@@ -1,0 +1,43 @@
+# Generated from bmo-app.toml by bmo-app-sdk's bmo-app-declare.
+# Change the manifest and run `bmo-app-declare bmo-app.toml` again; do not hand-edit this file.
+
+# What installing this application needs on a machine, read by the testbed's install verb.
+install = 1
+
+restart = "systemctl --user restart bmo-project.service"
+
+[[needs]]
+program = "cargo"
+what = "Builds the service; the Rust toolchain from https://rustup.rs."
+
+[[needs]]
+program = "cc"
+what = "The C toolchain Cargo links the binary with; the build-essential package."
+
+[[port]]
+name = "project.server"
+number = 13136
+
+[[token]]
+name = "project.service"
+file = "env/project-service.token"
+
+[[token]]
+name = "project.console"
+file = "env/project-console.token"
+
+# The deployed settings the release links beside its own.
+[[settings]]
+file = "env/project.toml"
+text = """
+[server]
+listen = "127.0.0.1:{{port.project.server}}"
+token = "{{token.project.service}}"
+data_root = "{{data_root}}"
+
+[console]
+token = "{{token.project.console}}"
+
+[store]
+path = "{{data_root}}/project/project.db"
+"""

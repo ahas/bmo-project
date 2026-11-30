@@ -1,0 +1,22 @@
+# Generated from bmo-app.toml by bmo-app-sdk's bmo-app-declare.
+# The bmo-project service, run from its deploy tree.
+[Unit]
+Description=bmo-project: the space one undertaking is carried on in: its links, context, goals, issues, workers, queue and room
+After=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/.local/share/bmo-project/deploy
+Environment=BMO_PROJECT_LISTEN=127.0.0.1:13136
+Environment=BMO_PROJECT_DATA_DIR=%h/.local/share/bmo/data
+ExecStart=%h/.local/share/bmo-project/deploy/bin/bmo-project serve
+Restart=always
+RestartSec=2
+# Running work runs to its end: a stop waits for the service to end on its own, however long
+# its open streams and in-hand requests take, and is never escalated to a kill.
+TimeoutStopSec=infinity
+
+[Install]
+WantedBy=default.target
+# The repository's one service: stopped, restarted and watched by every deployment, which waits on its health.
+X-BMO-Deploy=bot

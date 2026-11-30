@@ -1,0 +1,3 @@
+# The Rust build and the deployment's own settings link.
+/target
+/settings.local.toml

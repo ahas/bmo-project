@@ -1,0 +1,45 @@
+//! The project service: the space one undertaking is carried on in, its links to what other units keep, its
+//! own words, its workers, its queue and its room, answered on its own port (`docs/design.md`, `docs/api.md`).
+
+pub mod api;
+pub mod app;
+pub mod error;
+pub mod settings;
+pub mod store;
+pub mod wire;
+
+use tokio::net::TcpListener;
+
+use crate::api::router;
+use crate::app::App;
+use crate::settings::Settings;
+use crate::store::Store;
+
+/// The version this build answers with: the set's, which the testbed hands the build as `BMO_VERSION`, else
+/// the manifest's placeholder (bmo-chat's `docs/conventions.md`, 「Versions」).
+pub const VERSION: &str = match option_env!("BMO_VERSION") {
+  Some(version) => version,
+  None => env!("CARGO_PKG_VERSION"),
+};
+
+/// Opens the store and answers the routes on the settings' address until the process is told to stop.
+pub async fn serve(settings: Settings) -> Result<(), String> {
+  let listener = TcpListener::bind(settings.server.listen)
+    .await
+    .map_err(|why| format!("{} could not be listened on: {why}", settings.server.listen))?;
+  serve_on(settings, listener, bmo_app_service::shutdown_signal()).await
+}
+
+/// The service on a listener already bound, until `stop` resolves.
+pub async fn serve_on(
+  settings: Settings,
+  listener: TcpListener,
+  stop: impl Future<Output = ()> + Send + 'static,
+) -> Result<(), String> {
+  let store = Store::open(&settings.store_path())?;
+  let app = App::new(settings, store);
+  let running_work = bmo_app_service::manifest!()?.running_work;
+  bmo_app_service::serve_as_until(listener, router(app), running_work, stop)
+    .await
+    .map_err(|why| why.to_string())
+}

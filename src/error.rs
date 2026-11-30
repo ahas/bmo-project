@@ -1,0 +1,94 @@
+//! A refusal or a failure, answered in the platform's refusal shape (`docs/api.md`, 「Codes」).
+
+use axum::http::StatusCode;
+use axum::response::{IntoResponse, Response};
+use bmo_app_service::Refusal;
+
+/// Every code the service answers, with its status, as `docs/api.md` 「Codes」 lists them.
+pub const CODES: [(&str, u16); 22] = [
+  ("bad-request", 400),
+  ("unauthorized", 401),
+  ("forbidden", 403),
+  ("no-route", 404),
+  ("not-found", 404),
+  ("version-conflict", 409),
+  ("not-empty", 409),
+  ("too-large", 413),
+  ("archived", 422),
+  ("owner", 422),
+  ("owning-unit", 422),
+  ("other-company", 422),
+  ("not-a-member", 422),
+  ("not-your-agent", 422),
+  ("unknown-repository", 422),
+  ("not-in-project", 422),
+  ("unknown-goal", 422),
+  ("unknown-issue", 422),
+  ("no-text", 422),
+  ("failed", 500),
+  ("unreachable", 502),
+  ("unavailable", 503),
+];
+
+/// A refusal or a failure: its status, code and sentence, and for a refusal of what the caller may not do, who
+/// may do it and the step the caller takes instead.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ApiError {
+  pub status: u16,
+  pub code: &'static str,
+  pub error: String,
+  pub who_may: Option<String>,
+  pub next: Option<String>,
+}
+
+impl ApiError {
+  /// The refusal of `code`, at the status the code names.
+  pub fn of(code: &'static str, error: impl Into<String>) -> Self {
+    let status = CODES.iter().find(|(name, _)| *name == code).map(|(_, status)| *status).unwrap_or(500);
+
+    Self {
+      status,
+      code,
+      error: error.into(),
+      who_may: None,
+      next: None,
+    }
+  }
+
+  /// Who may do what was refused.
+  pub fn who_may(mut self, who: impl Into<String>) -> Self {
+    self.who_may = Some(who.into());
+    self
+  }
+
+  /// The step the caller takes instead.
+  pub fn next(mut self, next: impl Into<String>) -> Self {
+    self.next = Some(next.into());
+    self
+  }
+
+  pub fn unauthorized() -> Self {
+    Self::of("unauthorized", "The bearer token is missing or wrong.")
+  }
+
+  pub fn no_route() -> Self {
+    Self::of("no-route", "No route answers this method and path.")
+  }
+
+  pub fn failed(error: impl Into<String>) -> Self {
+    Self::of("failed", error)
+  }
+}
+
+impl IntoResponse for ApiError {
+  fn into_response(self) -> Response {
+    let status = StatusCode::from_u16(self.status).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR);
+    let refusal = Refusal {
+      code: self.code.to_owned(),
+      error: self.error,
+      who_may: self.who_may,
+      next: self.next,
+    };
+    bmo_app_service::refusal(status, refusal)
+  }
+}

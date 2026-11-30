@@ -24,6 +24,34 @@ A call with no credential or a wrong one is 401 `unauthorized`. A call the accou
 `not-found`, as bmo-work answers a work its reader does not read, so a project's existence is not told to one
 outside it.
 
+## Codes
+
+Every code the service answers, with its status:
+
+| Code | Status | Means |
+|---|---|---|
+| `bad-request` | 400 | The body or the query is not the shape the route takes |
+| `unauthorized` | 401 | The credential is missing or wrong |
+| `forbidden` | 403 | The caller reads the project but its permission does not reach this |
+| `no-route` | 404 | No route answers this method and path |
+| `not-found` | 404 | Nothing stands at the key the path names, or the caller does not read the project it is in |
+| `version-conflict` | 409 | A write made from behind the stored version |
+| `not-empty` | 409 | A delete of a project that still holds something |
+| `too-large` | 413 | A text past its limit |
+| `archived` | 422 | A write on an archived project |
+| `owner` | 422 | A lower permission for the owner of a person's project |
+| `owning-unit` | 422 | The owning unit taken out of its project |
+| `other-company` | 422 | A person or a unit outside the owner's company |
+| `not-a-member` | 422 | A person named who does not hold what the change needs |
+| `not-your-agent` | 422 | A worker declared that is not the caller's agent |
+| `unknown-repository` | 422 | A repository agency does not hold |
+| `not-in-project` | 422 | A repository that is not one of the project's |
+| `unknown-goal`, `unknown-issue` | 422 | A goal or an issue that is not the project's |
+| `no-text` | 422 | A source's thing that has no text to read |
+| `failed` | 500 | The service failed |
+| `unreachable` | 502 | A unit the call needed did not answer, or answered with a failure |
+| `unavailable` | 503 | The service is not ready to answer |
+
 ## Health
 
 | Method | Path | Does |
@@ -319,29 +347,36 @@ The service publishes each change on its stream, `GET /events`, as server-sent e
 ## The beat
 
 Every `[beat] seconds` the service finishes what a request left pending: a room not yet made, members not yet
-carried to the room, a worker whose removal waited on its run, a queue to pause or release, an approval a screen-raised TODO item did not get. Every
-`[beat] members_seconds` it reads each joined unit's members anew from bmo-web, since a person joins or leaves a
-unit there with no call here: the room's members follow, and a person no longer reached loses their workers as a
-member leaving does. Each step is
-idempotent, so a beat that meets a step already done changes nothing.
+carried to the room, a worker whose removal waited on its run, a queue to pause or release, an approval a
+screen-raised TODO item did not get. Every `[beat] members_seconds` it reads each joined unit's members anew
+from bmo-web, since a person joins or leaves a unit there with no call here: the room's members follow, and a
+person no longer reached loses their workers as a member leaving does. Each step is idempotent, so a beat that
+meets a step already done changes nothing.
 
 ## Settings
 
-`env/project.toml` under the data root:
+The defaults stand in the repository's `settings.toml`; a deployment overrides them with `env/project.toml` under
+the data root, which its release links beside them as `settings.local.toml`, and `BMO_PROJECT_<TABLE>__<KEY>` in
+the environment overrides both. A unit this one calls is named by its address and the file holding the token it
+calls with; an empty address leaves the unit uncalled, and a relative token file is read under the data root's
+`env/` folder.
 
 | Key | Holds |
 |---|---|
-| `[server] listen`, `[server] token` | The control port and the service token |
-| `[console] token` | The console credential |
-| `[store] path` | The SQLite file |
-| `[web] url`, `[web] token` | bmo-web |
-| `[receiver] url`, `[receiver] token` | The receiver |
-| `[agency] url`, `[agency] token` | Agency |
-| `[job] url`, `[job] token` | bmo-job |
-| `[toolhost] url` | The tool host, for a session token's record |
+| `[server] listen` | Where the service answers, as host and port |
+| `[server] token` | The service token; an empty one lets no caller in |
+| `[server] data_root` | The data root; the deployment's conventional one under the home where empty |
+| `[console] token` | The console credential; an empty one reaches nothing |
+| `[console] folder` | The console bundle's built folder |
+| `[store] path` | The SQLite file; a relative one is read under the data root's `project/` folder |
+| `[web] address`, `[web] token_file` | bmo-web |
+| `[receiver] address`, `[receiver] token_file` | The receiver |
+| `[agency] address`, `[agency] token_file` | Agency |
+| `[job] address`, `[job] token_file` | bmo-job, with the token of this unit's own caller there, which bmo-job's settings name `project` |
+| `[toolhost] address` | The tool host, for a session token's record |
+| `[brain] address`, `[brain] token_file` | The brain, for the holder rows |
+| `[sources.<name>] address`, `[sources.<name>] token_file` | Each source this deployment links from, by the name its manifest gives it |
 | `[project] max_context_chars` | The context's limit, by default 8,000 |
 | `[project] max_brief_chars` | The brief's limit, by default 16,000 |
 | `[beat] seconds` | How often the beat runs, by default 30 |
 | `[beat] members_seconds` | How often the joined units' members are read anew, by default 300 |
-| `[sources.<name>] url`, `[sources.<name>] token_file` | Each source this deployment links from, by the name its manifest gives it |
-| `[brain] url`, `[brain] token_file` | The brain, for the holder rows |

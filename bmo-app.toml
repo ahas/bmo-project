@@ -1,0 +1,38 @@
+# The one declaration this application answers to: bmo-app-sdk's docs/manifest.md states every
+# field, and testbed.toml, install.toml, the unit and the removal script are generated from this
+# file by bmo-app-declare. What is bmo-project's own — its routes, its store and its settings —
+# stands in src/ and docs/.
+
+app = 1
+name = "bmo-project"
+description = "the space one undertaking is carried on in: its links, context, goals, issues, workers, queue and room"
+env_prefix = "BMO_PROJECT"
+deploy_root = "~/.local/share/bmo-project"
+data_root = "~/.local/share/bmo/data"
+data_folder = "project"
+service_port = 13136
+port_name = "project.server"
+checkout = "~/repos/ahas/bmo/services/project"
+
+[[token]]
+name = "project.service"
+file = "env/project-service.token"
+
+[[token]]
+name = "project.console"
+file = "env/project-console.token"
+
+[[settings]]
+file = "env/project.toml"
+text = """
+[server]
+listen = "127.0.0.1:{{port.project.server}}"
+token = "{{token.project.service}}"
+data_root = "{{data_root}}"
+
+[console]
+token = "{{token.project.console}}"
+
+[store]
+path = "{{data_root}}/project/project.db"
+"""

@@ -1,0 +1,66 @@
+# The project service's settings (docs/api.md, 「Settings」). A deployment's settings.local.toml overrides any
+# key here, and BMO_PROJECT_<TABLE>__<KEY> in the environment overrides both.
+
+[server]
+# Where the service answers, as host:port.
+listen = "127.0.0.1:13136"
+# The service token every caller but the console and an agent presents. A deployment names its own; empty lets
+# no one in.
+token = ""
+# The data root under which the store's folder and the token files stand where their paths are relative; the
+# deployment's conventional one under the home where empty.
+data_root = ""
+
+# The console bundle the service serves.
+[console]
+# The console's credential; empty, the console reaches nothing.
+token = ""
+# The bundle's built folder; a relative one is read from where the process starts, a deployment's release.
+folder = "client/dist"
+
+[store]
+# The SQLite file of the projects; a relative one is read under the data root's project/ folder.
+path = "project.db"
+
+# The units this one calls (docs/api.md, 「Calls it makes」): each one's address, empty leaving it uncalled, and
+# the file holding the token it is called with, a relative one read under the data root's env/ folder.
+[web]
+address = ""
+token_file = "web.token"
+
+[receiver]
+address = ""
+token_file = "receiver.token"
+
+[agency]
+address = ""
+token_file = "agency.token"
+
+# bmo-job, called as this unit's own caller there.
+[job]
+address = ""
+token_file = "job-project.token"
+
+# The tool host, which reads an agent's session token; it is called with the token itself.
+[toolhost]
+address = ""
+
+[brain]
+address = ""
+token_file = "brain.token"
+
+# Each source this deployment links from, as [sources.<name>] with an address and a token_file, by the name its
+# console manifest gives it. None is named here.
+[sources]
+
+[project]
+# The context's limit, in characters.
+max_context_chars = 8000
+# The brief's limit, in characters.
+max_brief_chars = 16000
+
+[beat]
+# How often the beat finishes what a request left pending, in seconds.
+seconds = 30
+# How often the joined units' members are read anew, in seconds.
+members_seconds = 300

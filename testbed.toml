@@ -1,0 +1,26 @@
+# Generated from bmo-app.toml by bmo-app-sdk's bmo-app-declare.
+# Change the manifest and run `bmo-app-declare bmo-app.toml` again; do not hand-edit this file.
+
+testbed = 0
+name = "bmo-project"
+
+# The shared base whose generator and skeletons this repository stands on.
+upstreams = ["bmo-app-sdk"]
+
+[test]
+languages = ["cargo"]
+
+[check]
+# The base library the service crate takes by a path beside this checkout.
+base_libraries = ["bmo-app-service"]
+
+[build]
+binaries = ["bmo-project"]
+
+# The service's deploy tree and its data, kept apart from every release.
+[deploy]
+root = "~/.local/share/bmo-project"
+link = "deploy"
+data_root = "~/.local/share/bmo/data"
+units = ["deploy/*.service"]
+health = "~/.local/share/bmo-project/deploy/bin/bmo-project health"
