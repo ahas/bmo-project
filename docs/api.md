@@ -205,11 +205,15 @@ bmo-job with the project's queue and scope and:
 - the `goal` and `issue` labels — the short-term goal it serves and the issue it was raised from, where given;
 - its `brief` with the project's brief laid ahead of the caller's words (「The turn's brief」).
 
-A raised item opens at once: a member who may `edit` the project puts work into its queue on their own word, so
-this unit gives the item its approval right after raising it, as a change carrying `approval`. bmo-job records it
-as an approval, not a recommendation, only where its deployment marks this unit's caller an approver (its
-settings' `[callers.project] approves`); a deployment that does not leaves the project's items drafts until the
-member's supervisor approves them. The item's orderer is notified once it opens, as for any item.
+An item a member raises from the screen, on the console credential, opens at once: a member who may `edit` the
+project puts work into its queue on their own word, so this unit gives the item its approval right after raising
+it, as a change carrying `approval`. bmo-job records it as an approval, not a recommendation, only where its
+deployment marks this unit's caller an approver (its settings' `[callers.project] approves`); a deployment that
+does not leaves the item a draft until the member's supervisor approves it. An item an agent's tool raises is
+given no approval here and stays a draft for its supervisor to approve, as any item an agent raises does. Where
+the item is raised but the approval is refused or does not arrive, the raise answers 201 with the item a draft, as
+bmo-job holds it, and the next beat gives the approval again. The item's orderer is notified once it opens, as
+for any item.
 
 A `repository` or a `repositories` entry that is not one of the project's is 422 `not-in-project`; a `goal` or
 `issue` not of the project is 422 `unknown-goal` or `unknown-issue`.
@@ -315,7 +319,7 @@ The service publishes each change on its stream, `GET /events`, as server-sent e
 ## The beat
 
 Every `[beat] seconds` the service finishes what a request left pending: a room not yet made, members not yet
-carried to the room, a worker whose removal waited on its run, a queue to pause or release. Every
+carried to the room, a worker whose removal waited on its run, a queue to pause or release, an approval a screen-raised TODO item did not get. Every
 `[beat] members_seconds` it reads each joined unit's members anew from bmo-web, since a person joins or leaves a
 unit there with no call here: the room's members follow, and a person no longer reached loses their workers as a
 member leaving does. Each step is

@@ -146,8 +146,8 @@ elsewhere, and files and launches the project's work. What is the project's own 
     resolves of them — the branch, the last commit, the open items filed to it — beside the other items.
 - **Its TODO queue.** A queue in bmo-job named for the project, holding the project's TODO items in their
   order; every item raised there carries the project as its scope. The members raise, order, hold and close
-  items in it from the project's screen, and an item a member who may edit raises is open to be worked at once,
-  with no further approval; their supervisors raise items and launch the jobs that work them
+  items in it from the project's screen, and an item a member who may edit raises there is open to be worked at
+  once, with no further approval, while one an agent raises waits as a draft for its supervisor; their supervisors raise items and launch the jobs that work them
   through bmo-job as they do for any item, and what a job produces is filed back into the project as an item.
 - **Its room.** An agent room in the receiver, on the record alone with no chat service behind it, titled with
   the project's name, with the project's members as its members and the supervisor of the member who made the
