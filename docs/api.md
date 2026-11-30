@@ -1,0 +1,343 @@
+# The boundary API
+
+Every route bmo-project answers, the source contract it asks of other units, the events it publishes, the calls
+it makes and its settings. What a project is and why it stands so is `docs/design.md`; this document states the
+boundary alone. The wire format is the platform's (bmo-chat `docs/conventions.md`): camelCase keys, times in epoch
+milliseconds, ids as strings, a list `{items, more}` walked with `after` and `limit`, and a failure a non-2xx status
+whose body is `code` (kebab-case), `error` (one English sentence) and, where the refusal has them, `whoMay` and
+`next` — the application SDK's refusal shape.
+
+## The control port
+
+The service listens on the loopback at the address `env/project.toml` names (`[server] listen`), under
+`Authorization: Bearer <token>`, one of three:
+
+- **The console credential** (`[console] token`), with the reader's headers the console sets on every call it
+  relays. The route reads the account from `Owner-Key`; one longer than 200 characters is refused as one missing.
+- **The service token** (`[server] token`), held by the units of the deployment that call this one. A
+  service-token call names the account it acts for with an `account` query, and is judged as that account.
+- **An agent's session token**, the `BMO_MCP_TOKEN` the tool host hands a run. The service asks the tool host
+  for the record the token stands for and acts for the account that record names, never more (「Tools」).
+
+A call with no credential or a wrong one is 401 `unauthorized`. A call the account's permission does not reach is
+403 `forbidden`, naming the permission it needs in `whoMay`; a project the account does not read is 404
+`not-found`, as bmo-work answers a work its reader does not read, so a project's existence is not told to one
+outside it.
+
+## Health
+
+| Method | Path | Does |
+|---|---|---|
+| GET | `/health` | `ready`, `reason` (null when ready), `version` |
+
+The service is ready once its store is open. The units it calls are no part of its readiness: a call that needs
+one answers for itself, and the beat finishes what an unanswered call left (「The beat」).
+
+## Projects
+
+| Method | Path | Does |
+|---|---|---|
+| GET | `/projects?group=&archived=&after=&limit=` | The projects the caller reads, newest changed first — `{items, more}`; `group` is `own`, `member` or `unit` to read one group alone; `archived=true` answers the archived ones instead of the live |
+| POST | `/projects` | Makes a project: `name`, `description?`, `icon?`, and `unit?`, the organisation unit that owns it, a person's project where it is left out — 201 the project, its room and its members there `pending` until made (「What stands up with a project」) |
+| GET | `/projects/{projectId}` | One project |
+| PATCH | `/projects/{projectId}` | Changes `name`, `description` or `icon` as a merge patch — 200 the project; `manage` |
+| POST | `/projects/{projectId}/archive` | Archives it — 200; `manage` |
+| POST | `/projects/{projectId}/restore` | Restores it — 200; `manage` |
+| POST | `/projects/{projectId}/handover` | Hands a person's project to another member: `to`, an account — 200; the owner alone |
+| DELETE | `/projects/{projectId}` | Deletes a project holding no item, no issue and no TODO item — 204; the owner alone; 409 `not-empty` otherwise, with `next` saying to archive it |
+
+A project is `id`, `name` (1 to 120 characters), `description` (at most 1,000), `icon` (at most 16 characters,
+empty for none), `owner` (`{kind: "person", account}` or `{kind: "unit", unit}`), `access` (what the caller holds:
+`owner`, `manage`, `edit` or `read`), `room` (the room's id in the receiver, null while pending), `queue` (the queue's
+name in bmo-job), `standing` (each of `room`, `queue` and `members` as `ready` or `pending`), `createdAt`,
+`changedAt` and `archivedAt` (null while live).
+
+A unit's project is made only by a member of that unit (403 otherwise); a unit outside the caller's company is 404.
+An archived project answers every write but `restore` with 422 `archived`.
+
+### What stands up with a project
+
+Making a project writes it at once and answers it; its room in the receiver and its members there are made by
+the same request where the receiver answers, and otherwise by the beat. Its queue in bmo-job stands with the
+first item raised into it, as every queue of bmo-job does, under the name `project-<projectId>`. `standing` says
+which are still to be made; the screen shows a pending room as being made, never as missing.
+
+## Members and units
+
+| Method | Path | Does |
+|---|---|---|
+| GET | `/projects/{projectId}/members?after=&limit=` | Every person who holds a permission on the project, with how — `{items, more}` |
+| PUT | `/projects/{projectId}/members/{account}` | Sets a person's own permission: `permission` (`read`, `edit`, `manage` or `none`) — 200 the member; `manage` |
+| DELETE | `/projects/{projectId}/members/{account}` | Takes a person's own permission away, leaving what their units give — 204; `manage`, or the person themself |
+| GET | `/projects/{projectId}/units` | The joined units, each `unit`, `name` and `permission` |
+| PUT | `/projects/{projectId}/units/{unit}` | Joins a unit, or changes its permission: `permission` — 200; `manage` |
+| DELETE | `/projects/{projectId}/units/{unit}` | Takes a unit out — 204; `manage`, or a head of that unit |
+
+A member is `account`, `name`, `permission` (the one they hold), `own` (the permission set for them, `none`
+taking them out, or null where none is set) and `via` (the joined units that reach them). The permission a person
+holds is their own where one is set, else the highest of the units that reach them, where a unit reaches its
+members by home unit or post and the members of every unit below it (`docs/design.md`, 「Who owns a project」).
+The owning unit of a unit's project cannot be taken out (422 `owning-unit`); the owner of a person's project holds
+`owner` and cannot be given a lower one (422 `owner`). A person or unit outside the owner's company is 422
+`other-company`.
+
+Every change here is carried to the room's members in the same request (「Calls it makes」); one the receiver
+does not answer leaves `standing.members` `pending` until the beat carries it.
+
+## The context
+
+| Method | Path | Does |
+|---|---|---|
+| GET | `/projects/{projectId}/context` | The context: `text`, `version`, `writtenBy`, `writtenAt` |
+| PUT | `/projects/{projectId}/context` | Writes it: `text`, `version` (the one it was written from) — 200; `edit`; 409 `version-conflict` answering the current one where another was written since |
+| GET | `/projects/{projectId}/context/versions?after=&limit=` | Its earlier versions, newest first — `{items, more}` |
+
+The text is plain text in the line grammar, at most `[project] max_context_chars` characters (413 `too-large`).
+
+## Goals
+
+| Method | Path | Does |
+|---|---|---|
+| GET | `/projects/{projectId}/goal` | The project goal: `statement`, `conditions` (lines), `reachedAt`, `version`, `writtenBy`, `writtenAt` |
+| PUT | `/projects/{projectId}/goal` | Writes it: `statement`, `conditions`, `version` — 200; `edit`; 409 `version-conflict` as the context's |
+| GET | `/projects/{projectId}/goal/versions?after=&limit=` | Its earlier versions, newest first — `{items, more}` |
+| POST | `/projects/{projectId}/goal/reached` | Marks it reached — 200; the owner alone |
+| GET | `/projects/{projectId}/short-goals?state=` | The short-term goals in their order, `active` ones where `state` names none — `{items, more}` |
+| POST | `/projects/{projectId}/short-goals` | Sets one: `title`, `why?`, `dueAt?`, `position?` — 201; `edit` |
+| PATCH | `/projects/{projectId}/short-goals/{goalId}` | Changes `title`, `why`, `dueAt`, `position` or `state` (`active`, `reached`, `dropped`) — 200; `edit` |
+
+A short-term goal is `id`, `title`, `why`, `dueAt` (null for none), `state`, `position`, `setBy` (a person's account
+or an agent's name), `setAt`, `issues` (the ids of the issues that serve it) and `todos`: the TODO items naming it,
+each `itemId`, `title` and `state` as bmo-job holds them, read from it at each answer. An item names the goal it
+serves with its `goal` label (「The TODO queue」).
+
+## Issues
+
+| Method | Path | Does |
+|---|---|---|
+| GET | `/projects/{projectId}/issues?state=&severity=&label=&q=&after=&limit=` | Issues, open ones first and the most severe first among them, then newest — `{items, more}` |
+| POST | `/projects/{projectId}/issues` | Raises one: `title`, `body?`, `severity?` (`normal` where left out), `labels?`, `assignee?`, `goal?` — 201; `edit` |
+| GET | `/projects/{projectId}/issues/{issueId}` | One issue with its comments |
+| PATCH | `/projects/{projectId}/issues/{issueId}` | Changes `title`, `body`, `state`, `severity`, `labels`, `assignee` or `goal` — 200; `edit` |
+| POST | `/projects/{projectId}/issues/{issueId}/comments` | Adds a comment: `body` — 201; `edit` |
+| POST | `/projects/{projectId}/issues/{issueId}/todos` | Raises a TODO item from the issue into the project's queue: `title`, `brief`, `role?`, `repository?` — 201 the item as bmo-job answers it; `edit` |
+
+An issue is `id`, `number` (from 1 within its project), `title` (1 to 200 characters), `body` (line grammar),
+`state` (`open`, `in-progress`, `resolved`, `closed`), `severity` (`low`, `normal`, `high`, `critical`), `labels`,
+`raisedBy`, `raisedAt`, `assignee` (an account, or null), `goal` (a short-term goal's id, or null), `items` (the
+project items it links) and `todos` (the TODO items raised from it, read from bmo-job as a goal's are). A comment is
+`id`, `body`, `by`, `at`. An assignee must hold `edit` (422 `not-a-member`).
+
+## Items and sections
+
+| Method | Path | Does |
+|---|---|---|
+| GET | `/projects/{projectId}/items?section=&source=&kind=&after=&limit=` | The project's items in their sections' order and their own — `{items, more}` |
+| POST | `/projects/{projectId}/items` | Links one thing: `source`, `kind`, `ref`, `why?`, `section?` — 201, or 200 with the item as it stands where the thing is already linked; `edit` |
+| PATCH | `/projects/{projectId}/items/{itemId}` | Changes `why`, `section` or `position` — 200; `edit` |
+| DELETE | `/projects/{projectId}/items/{itemId}` | Unlinks it — 204; `edit` |
+| GET | `/projects/{projectId}/sections` | The sections in their order |
+| POST | `/projects/{projectId}/sections` | Adds one: `name`, `position?` — 201; `edit` |
+| PATCH | `/projects/{projectId}/sections/{sectionId}` | Renames or moves one — 200; `edit` |
+| DELETE | `/projects/{projectId}/sections/{sectionId}` | Removes one; its items stand in none — 204; `edit` |
+
+An item is `id`, `source` (the unit's key), `kind` (the source's own word), `ref` (the id the source knows the thing
+by, as the source gave it), `why`, `section` (a section's id, or null), `position`, `addedBy` and `addedAt`. It
+carries nothing of the thing; a reader resolves it from its source (「The source contract」). One thing is linked
+once a project: a second link of the same `source`, `kind` and `ref` answers the first.
+
+## Workers
+
+| Method | Path | Does |
+|---|---|---|
+| GET | `/projects/{projectId}/workers?account=` | The workers declared in the project, or one member's — each `agent`, `role`, `account` |
+| POST | `/projects/{projectId}/workers` | Declares one of the caller's own agents as a worker of the project: `agent`, `role` — 201; `edit` |
+| DELETE | `/projects/{projectId}/workers/{agent}` | Takes one off — 204; its member, or `manage` |
+
+A worker is made by its member, on agency's own role agent routes: the project screen calls agency's
+`POST /role-agents` through the console's relay as that member, so agency files the agent under the member's own
+account, judges its roads against the credentials that member may use, and holds it to the policy's number of one
+role's agents a person may have. The screen then declares it here with the agent's key — `POST` above carries
+`agent` and `role`, not settings — and this unit checks with agency that the agent stands and is the caller's
+(422 `not-your-agent` otherwise). Its settings are changed on agency's routes in the same way, by its member alone.
+
+Taking a worker off, a member leaving the project, or the project being deleted asks agency to remove the agent,
+under the service token as the deployment's own call. Agency refuses that while the agent carries a run (409),
+and the beat removes it once the run ends. Before it is removed, every open TODO item of the project naming it
+is labelled anew: with the member's other worker of the same role where they have one, else with its `role` and
+the `model` the worker ran, so it takes a free agent from the shared pool rather than failing at its launch.
+
+Archiving a project switches its workers off (`PATCH /role-agents/{agentName}` with `enabled` false) and a restore
+switches them on again.
+
+## Repositories
+
+| Method | Path | Does |
+|---|---|---|
+| GET | `/projects/{projectId}/repositories` | The project's repositories, each `repository` and `addedBy`, `addedAt` |
+| PUT | `/projects/{projectId}/repositories/{repository}` | Includes one — 200; `manage`; 422 `unknown-repository` where agency's store holds none of that name, with `next` naming agency's repository routes |
+| DELETE | `/projects/{projectId}/repositories/{repository}` | Leaves it out — 204; `manage` |
+
+## The TODO queue
+
+The project's TODO items are bmo-job's items in the queue `project-<projectId>`, each carrying the scope
+`project:<projectId>`. bmo-job judges no person's reach, so the project's permissions hold over its queue only
+where this unit stands in front of it: the screen and the tools read and write the project's TODO items on the
+routes below, and this unit calls bmo-job under its own caller token. Nothing of an item is kept here.
+
+| Method | Path | Does |
+|---|---|---|
+| GET | `/projects/{projectId}/todos?state=&goal=&issue=&after=&limit=` | The project's TODO items in queue order, as bmo-job answers them — `{items, more}`; `read` |
+| POST | `/projects/{projectId}/todos` | Raises one: `title`, `brief`, `role`, `repository?`, `repositories?`, `goal?`, `issue?`, `priority?` — 201 the item as bmo-job answers it; `edit` |
+| PATCH | `/projects/{projectId}/todos/{itemId}` | Changes `title`, `brief`, `priority`, `position`, `goal` or `issue`, or holds or releases it — 200; `edit` |
+| POST | `/projects/{projectId}/todos/{itemId}/close` | Closes it as dropped, with a `reason` — 200; `edit` |
+
+An item another queue holds, or one of another project, is 404 `not-found` here. Raising writes the item into
+bmo-job with the project's queue and scope and:
+
+- `requesterName` — the supervisor of the member who raised it, found among agency's supervisors by its owner
+  account, so that supervisor is the item's orderer: agency tells it when the item can be taken and when its
+  job ends, and it launches the job, as for any item it ordered. An item raised by an agent's tool takes the
+  agent's own supervisor;
+- the `agent` label — the member's worker of `role` in the project, where they declared one; else `role` and the
+  `model` their supervisor would name, as any item does;
+- `repository` and `repositories` — one or more of the project's repositories, as agency reads them;
+- the `goal` and `issue` labels — the short-term goal it serves and the issue it was raised from, where given;
+- its `brief` with the project's brief laid ahead of the caller's words (「The turn's brief」).
+
+A raised item opens at once: a member who may `edit` the project puts work into its queue on their own word, so
+this unit gives the item its approval right after raising it, as a change carrying `approval`. bmo-job records it
+as an approval, not a recommendation, only where its deployment marks this unit's caller an approver (its
+settings' `[callers.project] approves`); a deployment that does not leaves the project's items drafts until the
+member's supervisor approves them. The item's orderer is notified once it opens, as for any item.
+
+A `repository` or a `repositories` entry that is not one of the project's is 422 `not-in-project`; a `goal` or
+`issue` not of the project is 422 `unknown-goal` or `unknown-issue`.
+
+## The turn's brief
+
+| Method | Path | Does |
+|---|---|---|
+| GET | `/projects/{projectId}/brief?account=` | What an agent working on the project is handed, in the order it is handed: `context`, `goal`, `shortGoals` (the active ones), `issues` (the open ones, most severe first), each as its route answers it, and `text`, all of them laid out as one block of plain text |
+
+It reaches an agent by roads that already stand, none of them new:
+
+- **A job** is handed it in its item's brief: raising a TODO item lays the project's brief, as it stands then,
+  ahead of the caller's words. A worker reads the brief as it stands now with the `open` tool.
+- **A turn in the project's room** is handed it as rows this unit leaves in the brains of the supervisors
+  designated there: the unit declares itself the room's holder with the receiver (`PUT /room-holders/{holderName}`),
+  and the gate hands a holder's rows to a turn beside the brain's own (the gate's `docs/reference-selection.md`,
+  「What a turn is given」). The rows are written anew whenever the context, the goals or the open issues change.
+- **A turn elsewhere that carries on a project** reads it with the `open` tool.
+
+The text is bounded by `[project] max_brief_chars`; where the issues would pass it, the least severe are left out
+and the text says how many.
+
+## The source contract
+
+What a unit answers to be a source. It is stated here because this unit is the one that reads it; each source's
+own `docs/api.md` states how it answers. Every read is for one reader, the account the console's relay or the
+agent's session token names, and answers only what that reader may open.
+
+A source names itself in its console manifest under `projectSource`: `kinds`, each `kind` and the word a screen
+shows it by in each language, and `base`, the path under its own API the three reads stand at.
+
+- **The project bundle reaches a source through the console's relay,** which lets a bundle call only the services
+  its manifest names under `calls`. This unit serves its own manifest, so it names there the sources its settings
+  list (「Settings」) and no service by its code.
+- **This unit and its tools reach a source by the address and token its settings give for it,** as every unit
+  reaches the units it calls. The deployment's settings name the sources; adding one is a settings change, never
+  a change to this unit's code.
+
+| Method | Path under `base` | Does |
+|---|---|---|
+| GET | `/find?kind=&q=&limit=` | The reader's things of `kind` matching `q`, best first — `items`: each `ref`, `title`, `summary?` |
+| POST | `/resolve` | For `refs`, each `ref` with `state`: `ok` with `title`, `icon?`, `summary?`, `changedAt`, `path` (the console path that opens it); `gone`; or `refused` |
+| GET | `/read?ref=` | The thing as plain text: `text`, `truncated`; or 422 `no-text` for a thing with none |
+
+A source answers `refused` for a thing the reader may not open, never its title or anything else of it. A thing
+in no state the source can name is `gone`. `read` answers at most what the source itself bounds.
+
+## Tools
+
+The tools an agent calls stand in `tools/project/`, each declared by its manifest and served by the tool host; the
+tool's calls come to the routes above under the run's session token and act for its account.
+
+| Tool | Does |
+|---|---|
+| `projects` | The projects the account reads |
+| `open` | One project's brief, its sections and its items resolved as the account |
+| `link` | Links a thing: `project`, `source`, `kind`, `ref`, `why` |
+| `unlink` | Unlinks an item |
+| `todo` | Raises a TODO item as `POST /projects/{projectId}/todos` |
+| `issue` | Raises an issue, or changes or comments on one |
+| `goal` | Sets or changes a short-term goal, or marks one reached |
+| `context` | Reads or writes the context |
+
+A filing by `link`, `todo` or `issue` is told in the room the agent is answering in by the agent itself, in one
+line naming the project, as `docs/design.md` 「Agents and projects」 asks.
+
+## Events
+
+The service publishes each change on its stream, `GET /events`, as server-sent events, each `type` with
+`projectId` and the changed object's id; a reader is sent only the events of projects it reads.
+
+| Type | When |
+|---|---|
+| `project.changed` | Made, renamed, archived, restored, handed over, its standing changed |
+| `project.deleted` | Deleted |
+| `project.members` | A member or a unit added, changed or taken out |
+| `project.context` | The context written |
+| `project.goals` | The project goal or a short-term goal changed |
+| `project.issue` | An issue raised, changed or commented on |
+| `project.item` | An item linked, changed or unlinked; a section changed |
+| `project.workers` | A worker declared or taken off |
+| `project.repositories` | A repository included or left out |
+
+## Calls it makes
+
+| Unit | Call | For |
+|---|---|---|
+| bmo-web | `GET /users/{user}/unit`, `GET /users/{user}/person`, `GET /units/{unit}` | A person's company, home unit and posts; a unit's members, heads, children and company |
+| receiver | `POST /rooms` (no `provider`, with `title`, `supervisors`, `openedBy`) | The project's room |
+| receiver | `POST /rooms/{roomId}/accounts`, `DELETE /rooms/{roomId}/accounts/{account}`, `PUT /rooms/{roomId}/title`, `PUT /rooms/{roomId}/archive` | Keeping the room's members, title and archive with the project's |
+| receiver | `POST /rooms/{roomId}/supervisors`, `DELETE /rooms/{roomId}/supervisors/{supervisorName}` | Designating members' supervisors in the room |
+| receiver | `PUT /room-holders/{holderName}` | Declaring this unit the holder of the rows it leaves for the room's turns |
+| brain | its holder rows' writes | The project's brief as rows in the room's supervisors' brains |
+| agency | `GET /role-agents`, `PATCH /role-agents/{agentName}`, `DELETE /role-agents/{agentName}` | Checking a declared worker, switching it off and on, removing it |
+| agency | `GET /supervisors` | A member's supervisor, by its owner account |
+| agency | `GET /repositories/{repositoryName}` | Whether a repository is held |
+| bmo-job | `POST /items`, `GET /items`, `PATCH /items/{itemId}` | Raising, approving, reading and changing the project's TODO items, as the caller `project` its settings name an approver |
+| bmo-job | `PATCH /queues/{queueName}` | Pausing the queue at archiving, opening it at a restore |
+| sources | `find`, `resolve`, `read` | The source contract, for the tools |
+| tool host | the session token's record | Who an agent's call acts for |
+
+## The beat
+
+Every `[beat] seconds` the service finishes what a request left pending: a room not yet made, members not yet
+carried to the room, a worker whose removal waited on its run, a queue to pause or release. Every
+`[beat] members_seconds` it reads each joined unit's members anew from bmo-web, since a person joins or leaves a
+unit there with no call here: the room's members follow, and a person no longer reached loses their workers as a
+member leaving does. Each step is
+idempotent, so a beat that meets a step already done changes nothing.
+
+## Settings
+
+`env/project.toml` under the data root:
+
+| Key | Holds |
+|---|---|
+| `[server] listen`, `[server] token` | The control port and the service token |
+| `[console] token` | The console credential |
+| `[store] path` | The SQLite file |
+| `[web] url`, `[web] token` | bmo-web |
+| `[receiver] url`, `[receiver] token` | The receiver |
+| `[agency] url`, `[agency] token` | Agency |
+| `[job] url`, `[job] token` | bmo-job |
+| `[toolhost] url` | The tool host, for a session token's record |
+| `[project] max_context_chars` | The context's limit, by default 8,000 |
+| `[project] max_brief_chars` | The brief's limit, by default 16,000 |
+| `[beat] seconds` | How often the beat runs, by default 30 |
+| `[beat] members_seconds` | How often the joined units' members are read anew, by default 300 |
+| `[sources.<name>] url`, `[sources.<name>] token_file` | Each source this deployment links from, by the name its manifest gives it |
+| `[brain] url`, `[brain] token_file` | The brain, for the holder rows |

@@ -56,8 +56,10 @@ the next member start from what was already done.
   its versions, each with who wrote it and when.
 - **Every agent working on the project is handed it.** A supervisor's turn in the project's room, a turn that
   carries on a project elsewhere, and every job of the project's queue open with the context ahead of anything
-  else the project gives them; a job is handed it beside its item's brief, so a worker knows what the project
-  is without the brief restating it.
+  else the project gives them, so a worker knows what the project is without each brief restating it. They
+  reach it by roads that already stand: a job in its item's brief, laid there as the item is raised; a turn in
+  the project's room as rows this unit leaves in its supervisors' brains; any other turn through the project's
+  tools (`docs/api.md`, 「The turn's brief」).
 - **The context is kept short enough to hand whole.** It carries a limit in characters, the service's setting;
   what exceeds it belongs in a linked note the context names.
 
@@ -144,7 +146,8 @@ elsewhere, and files and launches the project's work. What is the project's own 
     resolves of them — the branch, the last commit, the open items filed to it — beside the other items.
 - **Its TODO queue.** A queue in bmo-job named for the project, holding the project's TODO items in their
   order; every item raised there carries the project as its scope. The members raise, order, hold and close
-  items in it from the project's screen; their supervisors raise items and launch the jobs that work them
+  items in it from the project's screen, and an item a member who may edit raises is open to be worked at once,
+  with no further approval; their supervisors raise items and launch the jobs that work them
   through bmo-job as they do for any item, and what a job produces is filed back into the project as an item.
 - **Its room.** An agent room in the receiver, on the record alone with no chat service behind it, titled with
   the project's name, with the project's members as its members and the supervisor of the member who made the
@@ -285,8 +288,4 @@ through its own documents, never worked around here.
 - **agency: an agent held for runs that name it.** A mark on a role agent under which it is let in only on a
   run naming it by its key, and never counted as a candidate for a launch naming a model and a role, nor for a
   run naming no agent.
-- **agency and the receiver: the project's context in a turn.** A job whose item carries a project as its scope
-  is handed the project's context, its project goal, its active short-term goals and its open issues in its first prompt, and a supervisor's
-  turn in a project's room is handed the same in the room's block; each reads them from this unit's API, which
-  serves them in one call.
 - **Every source: the source contract** (「Sources」), and its declaration in the source's console manifest.
