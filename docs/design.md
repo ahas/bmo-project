@@ -1,0 +1,292 @@
+# bmo-project
+
+> **Status: draft,** settled with the owner and not yet built.
+
+A project is the place one undertaking is carried on. It gathers the undertaking's material, which lives in the
+services that own it — notes, theater sessions, artifacts, schedules, files, repositories, research runs, job
+items — and stays scattered across them: the project holds a link to each piece, so a person or an
+agent opens the project and finds everything the undertaking has produced and rests on, in one place, for as long
+as it runs. Beside the material, every project has four things of its own to carry the work on with: its own
+workers, its own repositories, its own TODO queue, and its own chat room (「What a project carries」).
+
+The need it answers: what a person has BMO investigate or build today ends in the room where it was asked. The
+answer is read once and sinks under the talk that follows; nothing gathers it with the other pieces of the same
+undertaking. A project is where it is kept, by the person and by BMO alike, so the next turn, the next week and
+the next member start from what was already done.
+
+## What the unit stands on
+
+- One Rust service answering a loopback port, owning its own SQLite store, its settings under the data root,
+  its own user unit and its own `testbed.toml`, as the other services do.
+- A console plugin bundle built from this repository, shown under its sidebar entry (bmo-ui
+  `docs/console-bundles.md`).
+- The tools an agent calls on a project, declared under `tools/` and served by the tool host.
+- Every other unit is reached through its documented API alone.
+
+## What a project is
+
+- **A project** has an id, a name, a description of a few lines, an icon, its context (「The context」), its
+  project goal and short-term goals (「Goals」), its owner (「Who owns a project」), its members where it has them, its sections, its items, its issues (「Issues」),
+  and its creation, change and archive moments.
+- **An item is a link to one thing another service owns,** never a copy of it:
+  - the **source**: the unit that owns the thing;
+  - the **kind**: what the thing is in that unit's own word (a note, a session, an artifact, an event, a file,
+    a repository, a research run, a job item);
+  - the **id** the source knows it by;
+  - who added it, person or agent, and when;
+  - the section it stands in, where it stands in one, and its place there;
+  - a line of the adder's own words saying why it is here, where one was given.
+- **The item keeps no title, body or preview of the thing.** What the thing is called and what it holds is
+  read from its source each time the item is shown (「Reading an item」), so a renamed note shows its new name
+  and a deleted file shows as gone.
+- **Sections** order a project's items into named groups of the members' choosing; an item stands in one
+  section or in none. Sections carry no meaning to any other unit.
+- **A project's own words are its description, its context, its goals and its issues.** Other writing about the project —
+  meeting notes, a specification, a write-up — is a note in bmo-note, linked as an item like any other, so the
+  platform keeps one editor and one place for writing.
+- **One thing may be linked from any number of projects,** and once in each.
+- **A project is archived, never deleted, while it holds items.** An archived project is read only and leaves
+  the default lists; its owner restores it. An empty project may be deleted.
+
+## The context
+
+- **The context says what the project is:** its purpose, its scope, the decisions that stand, the terms it
+  uses, the people and units it answers to, and how its work is to be done. It is the project's own text, in
+  the line grammar bmo-note's documents read as plain text, written by any member with `edit` and kept with
+  its versions, each with who wrote it and when.
+- **Every agent working on the project is handed it.** A supervisor's turn in the project's room, a turn that
+  carries on a project elsewhere, and every job of the project's queue open with the context ahead of anything
+  else the project gives them; a job is handed it beside its item's brief, so a worker knows what the project
+  is without the brief restating it.
+- **The context is kept short enough to hand whole.** It carries a limit in characters, the service's setting;
+  what exceeds it belongs in a linked note the context names.
+
+## Goals
+
+A project holds two kinds of goal, both its own records: the one it ends at, and the ones it must reach now.
+
+- **The project goal (프로젝트 목표)** is the end the whole project works towards: one statement of what is
+  true when the project is done, with the conditions that show it reached. A project holds one; it is written
+  by any member with `edit`, kept with its versions, and marked reached by the owner, who then archives the
+  project or sets it a new one.
+- **A short-term goal (단기목표)** is what must be done now: an outcome to reach soon, on the way to the
+  project goal. A project holds any number, in the members' order. Each holds a title, a line of why, a due
+  moment where it has one, its state (`active`, `reached`, `dropped`), who set it and when, and the TODO items
+  and issues that serve it.
+  - **TODO items serve a short-term goal:** an item of the project's queue names the goal it serves, and the
+    goal lists its items with their states read from bmo-job, never kept here, so it shows what is waiting,
+    under way, held and done as bmo-job holds it.
+  - **A short-term goal is reached by a member's word or an agent's,** never by its items closing alone, since
+    the items may be done while the outcome is not.
+- **The TODO queue stays the order of the work** (「What a project carries」); the goals say what the work is
+  for. An item serving an active short-term goal is shown under it on the project's screen.
+- **Every agent working on the project is handed the goals:** the project goal and the active short-term goals,
+  after the context and before anything else the project gives it.
+
+## Issues
+
+- **An issue is a problem, risk or open question the project tracks,** apart from the work that answers it: a
+  bug found, a blocker, a decision not yet taken. It is the project's own record, since no other unit keeps one;
+  bmo-job's items are orders of work, and an issue is not yet one.
+- **An issue holds** a title, a body in the line grammar, its state (`open`, `in-progress`, `resolved`,
+  `closed`), its severity (`low`, `normal`, `high`, `critical`), its labels, who raised it (person or agent) and
+  when, whom it is assigned to where it is, the items and TODO items it links, and a thread of comments.
+- **An issue raises work:** a member or an agent raises a TODO item from an issue into the project's queue,
+  and the item names the issue in its brief; the issue lists the items raised from it with their states read
+  from bmo-job. An issue is resolved by a member's word or an agent's, never by its items closing alone.
+- **Agents raise issues** as they meet them — a worker that finds a fault outside its item, a supervisor told
+  of a problem in the room — through this unit's tools, each told in the project's room in one line.
+- **Open issues are handed to an agent carrying on the project,** the critical and high ones ahead, after the
+  context and the goals.
+
+## What a project carries
+
+Every project is made with four things of its own. Each is held by the unit that already owns that kind of
+thing; bmo-project makes or names it, keeps only its key, and keeps its members in step with the project's
+(「Keeping them in step」). No copy of an agent, a repository, a queue or a room stands in this unit.
+
+The supervisors stay as they are: each member's own chat agent answers them, in the project's room and
+elsewhere, and files and launches the project's work. What is the project's own is who does that work.
+
+- **Its workers.** The role agents in agency that work the project's items — a coder, a researcher, any role.
+  Each member declares their own workers in the project, one or more, each by its agent key, and sets them as
+  they like.
+  - **Why:** with one coder set for everything, a project's items wait behind every other item that coder is
+    given, and the project stalls. A member who declares a worker in a project has their project work done by
+    that worker, and it waits only behind their other work in the same project.
+  - **A worker belongs to one member and one project.** Declaring it makes a new agent in agency, owned by the
+    member's own account; no other project and no other member declares it, and no work outside the project
+    takes it. It is removed from agency when its member takes it off the project, leaves the project, or the
+    project is deleted.
+  - **Its settings are its member's own:** its role, its roads (provider, model, effort), its sessions, its
+    prompt, bundles and skills laid over its role's. They are agency's rows, added and changed from the
+    project's screen through agency's own role agent routes, by that member alone; bmo-project keeps only the
+    keys and whose each is. Its runs count against its member's own account, as any of their agents' do.
+  - **An item takes the worker of the member whose work it is:** an item of the project's queue raised by a
+    member, or by their supervisor, names with its `agent` label that member's worker of the item's role, set
+    as the item is raised and without asking where the member has one of that role. That member's supervisor
+    launches it on that worker, as agency does for any item naming its agent.
+  - **A project's worker is held for its project.** It takes the runs that name it and no other: no launch
+    naming only a model and a role, and no run naming no agent, is let in on it, so other work never fills the
+    seat the project counts on. Agency holds no such mark on an agent today; it is a requirement this unit
+    places on agency (「Requirements on other units」).
+  - **A member with no worker of an item's role** has the item name a model and a role as any item does, and it
+    takes a free agent from that member's shared pool, waiting behind other work as it does now.
+  - **Declaring a worker asks the `edit` permission** on the project; a manager may take a member's worker off
+    the project (「Who owns a project」).
+- **Its repositories.** The code repositories the project works in, any number, each a repository agency's
+  store holds (agency `docs/repositories.md`), named on the project by its key; a repository not yet held is
+  added through agency's own repository routes first. One repository may stand in several projects.
+  - **The project's code work goes to them:** an item of the project's queue that changes code is filed to one
+    of the project's repositories, and one whose work spans several names them in its `repositories` label as
+    agency reads it, so the project's workers work in the project's repositories.
+  - **Each also shows as material:** the project's screen lists its repositories with what their source
+    resolves of them — the branch, the last commit, the open items filed to it — beside the other items.
+- **Its TODO queue.** A queue in bmo-job named for the project, holding the project's TODO items in their
+  order; every item raised there carries the project as its scope. The members raise, order, hold and close
+  items in it from the project's screen; their supervisors raise items and launch the jobs that work them
+  through bmo-job as they do for any item, and what a job produces is filed back into the project as an item.
+- **Its room.** An agent room in the receiver, on the record alone with no chat service behind it, titled with
+  the project's name, with the project's members as its members and the supervisor of the member who made the
+  project designated in it; any member designates their own supervisor beside it. A project holds this one
+  room, and what is made there is filed into the project without being asked (「Agents and projects」). Talk about the project
+  happens here rather than scattered over each member's private chat.
+
+### Keeping them in step
+
+- **Members follow the project.** A person invited, a unit joined, a member removed or a permission changed on
+  the project is carried to the room's members through the receiver's member routes in the same request; the
+  room never holds a member the project does not, nor misses one it does.
+- **A name follows the project:** a rename renames the room.
+- **Archiving rests them:** the room is read only, the queue is paused, the project's workers are switched
+  off; a restore brings them back. Deleting an empty project removes the room and the workers made for it
+  through their units' own routes; the queue, holding no item, has nothing to remove.
+- **A step that fails is retried, never left half done.** The project records which of its four stands and
+  which still waits, and its beat finishes what a failed request left, so a project never shows a room it does
+  not have.
+
+## Who owns a project
+
+A project belongs either to one person or to one organisation unit, chosen when it is made. Who else is in it
+comes from people invited one by one and from units joined whole, and every member holds one permission on it.
+
+- **The permissions,** from least to most:
+  - `read` opens the project: its context, goals, issues, items, queue and room.
+  - `edit` adds, moves and removes items and sections; writes the context, the goals and the issues; raises and
+    orders TODO items; talks in the room; and declares the member's own workers.
+  - `manage` invites and removes people, joins and removes units, sets each member's permission, takes a
+    member's worker off the project, adds and removes repositories, and renames and archives the project.
+  - The owner holds every permission and alone deletes the project or hands it to another owner.
+- **A person's project** is made by a console account, its owner. The owner, and any member with `manage`,
+  invites people of the owner's company, as the console's people directory finds them, through bmo-ui's one
+  share dialog.
+- **A unit's project** is made in one organisation unit by a member of it. That unit is joined to it with
+  `edit`, and the heads of that unit and of every unit above it hold `manage` and stand as its owner.
+- **Units take part whole.** Beside its owner, a project holds any number of joined units, each with a
+  permission, and every member of a joined unit holds that permission — those whose home unit it is, those
+  holding a post in it, and the members of every unit below it. A head of a joined unit takes their own unit out.
+- **A permission set for one person stands over what their units give them.** A member with `manage` sets any
+  member's own permission, higher or lower than the units they came in by, or takes them out of the project
+  altogether while their unit stays joined. With no permission set for them, a person reached through several
+  units holds the highest those units give.
+- **A project never reaches outside its company.** A person or unit outside it is never a member, and a share
+  link that opens a project to anyone holding it does not exist.
+- **A work of bmo-work enters a project only as an item,** linked like any other thing; a project and the work
+  tree hold no other tie, the tree being the organisation's record of assignment and the project a place of
+  work.
+- **The superadmin reads every project and changes none of another's,** as `STRUCTURE.md` states for all data.
+
+## A link grants nothing
+
+- **Being in a project never opens an item's thing to anyone.** Whether a member may read a linked note, file or
+  session is the source's decision alone, made for that reader. A member the source refuses sees the item as
+  an entry it cannot open — its source and kind, who added it and why — and nothing of the thing itself.
+- **Linking does not share.** Adding a private note to a project does not share the note; its owner shares it
+  in bmo-note where the members are to read it. The project screen offers that step where the adder owns the
+  thing and the source says it can share it, and takes it only on the adder's word.
+- **What a person said to their supervisor alone never enters a project.** An agent filing from a room outside
+  the project files the thing it produced — a research run, an artifact, a note — never the talk around it, and
+  the item shows the other members only its source, its kind and its line of why; the thing stays as private
+  as its source keeps it until its owner shares it (「Agents and projects」).
+
+## Sources
+
+- **bmo-project keeps no list of the services it gathers from.** Each source declares, for itself, that it
+  answers the source contract below, and which kinds of its own can be linked. A service added later becomes a
+  source by answering the contract, with no change to this unit.
+- **The source contract** is three reads a source answers on its own API, always for one reader:
+  - **find**: the reader's things of a kind that match a few words, for the picker;
+  - **resolve**: for a list of ids, each thing's title, icon, one line of summary, its change moment and the
+    console path that opens it — or that it is gone, or that this reader may not open it;
+  - **read**: the thing's content as plain text, for an agent that works from the project; a source whose
+    things have no text answer (a file's bytes, a session's recording) says so instead.
+  `docs/api.md` states the contract's routes and shapes; each source's own `docs/api.md` states how it answers.
+- **A source names itself and its kinds in its console manifest,** so the console knows which attached bundles
+  are sources without bmo-project listing them.
+- **A source that does not answer yet** is not offered in the picker. Its items already in a project stay and
+  show as unreachable until it answers again.
+
+## Reading an item
+
+- **An item is resolved by its reader, as that reader.** The project bundle asks each source's resolve read
+  through the console's relay under the reader's own credential, and an agent asks it with its own session
+  token. bmo-project itself never reads a thing's content and holds no credential that would read it for
+  someone else.
+- **Resolution is batched by source:** one call per source per screen, never one per item.
+- **A thing its source answers as gone** is shown as gone with its last-known kind; a member with `edit` removes
+  the item or leaves it standing.
+
+## Agents and projects
+
+The reason for the unit: what an agent produces for a person is kept where the undertaking is, not left in a
+room.
+
+- **An agent reaches projects through its tools:** list the projects its user reads, open one (its sections and
+  items, resolved as the user), add an item, move or remove one, and write a line on an item. It acts with its
+  user's own reach, never more: it opens what its user may open and edits what its user may edit.
+- **An agent files an item on its user's word** — "put this research in project X" — linking the thing where it
+  already stands: the research run, the artifact it built, the note it wrote. An answer worth keeping that
+  stands only as words in a room is first written into a note or an artifact, and that is linked; a chat
+  message is never an item, and a room's talk stays in the receiver.
+- **In the project's own room,** what an agent produces there — a research run, an artifact, a job's result, a
+  note — is filed into the project without being asked.
+- **In any other room,** an agent files into a project in two cases, and in no other:
+  - its user tells it to record something in the project;
+  - the talk is about the project's matter — its user names the project, or carries on work the agent knows
+    to be the project's — and the agent produces something for it there.
+  Each filing is told in the room in one line, naming the project, with the key that takes it back. Where the
+  agent cannot tell which project the talk is for, it asks rather than guesses.
+- **A project is context an agent works from.** Asked to carry on with a project, the agent reads its items
+  through their sources' read, newest and most relevant first within the turn's budget, and works from them in
+  whatever room it is asked in.
+
+## The console surface
+
+- **The sidebar entry** lists the projects the reader reads: their own, those they are a member of, and those
+  of their units, each group apart; archived ones under a fold.
+- **A project's screen** shows its description and its sections with their items, each item resolved as the
+  reader with its source's icon and kind, its title, who added it and why, and opens the thing at the path its
+  source gave.
+- **Adding** opens one picker over every source the console attached: a kind, a few words, the source's find
+  answers, and a pick adds the item. A console path pasted into it is read back into a source, kind and id
+  where a source claims it.
+
+## Events
+
+The service publishes a stream of what changed — a project made, renamed, archived, moved; an item added, moved,
+removed; a member added or changed — so the console refreshes an open screen and an agent in the project's room sees what
+was filed.
+
+## Requirements on other units
+
+What this design needs that the units it stands on do not answer yet. Each is that unit's change, made there
+through its own documents, never worked around here.
+
+- **agency: an agent held for runs that name it.** A mark on a role agent under which it is let in only on a
+  run naming it by its key, and never counted as a candidate for a launch naming a model and a role, nor for a
+  run naming no agent.
+- **agency and the receiver: the project's context in a turn.** A job whose item carries a project as its scope
+  is handed the project's context, its project goal, its active short-term goals and its open issues in its first prompt, and a supervisor's
+  turn in a project's room is handed the same in the room's block; each reads them from this unit's API, which
+  serves them in one call.
+- **Every source: the source contract** (「Sources」), and its declaration in the source's console manifest.
