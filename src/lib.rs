@@ -4,8 +4,10 @@
 pub mod api;
 pub mod app;
 pub mod error;
+pub mod model;
 pub mod settings;
 pub mod store;
+pub mod upstream;
 pub mod wire;
 
 use tokio::net::TcpListener;

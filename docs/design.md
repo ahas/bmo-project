@@ -57,9 +57,9 @@ the next member start from what was already done.
 - **Every agent working on the project is handed it.** A supervisor's turn in the project's room, a turn that
   carries on a project elsewhere, and every job of the project's queue open with the context ahead of anything
   else the project gives them, so a worker knows what the project is without each brief restating it. They
-  reach it by roads that already stand: a job in its item's brief, laid there as the item is raised; a turn in
-  the project's room as rows this unit leaves in its supervisors' brains; any other turn through the project's
-  tools (`docs/api.md`, 「The turn's brief」).
+  reach it by roads that already stand: a job in its item's brief, laid there as the item is raised; any turn,
+  in the project's room or elsewhere, through the project's tools, which this unit's one standing line in every
+  agent's brain tells a turn in a project's room to open first (`docs/api.md`, 「The turn's brief」).
 - **The context is kept short enough to hand whole.** It carries a limit in characters, the service's setting;
   what exceeds it belongs in a linked note the context names.
 
@@ -232,9 +232,9 @@ comes from people invited one by one and from units joined whole, and every memb
 ## Reading an item
 
 - **An item is resolved by its reader, as that reader.** The project bundle asks each source's resolve read
-  through the console's relay under the reader's own credential, and an agent asks it with its own session
-  token. bmo-project itself never reads a thing's content and holds no credential that would read it for
-  someone else.
+  through the console's relay under the reader's own credential; an agent's tool asks this unit, which asks the
+  source for the account the tool's call acts for and for no one else. bmo-project keeps nothing a source
+  answers.
 - **Resolution is batched by source:** one call per source per screen, never one per item.
 - **A thing its source answers as gone** is shown as gone with its last-known kind; a member with `edit` removes
   the item or leaves it standing.

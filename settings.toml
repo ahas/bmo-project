@@ -41,14 +41,6 @@ token_file = "agency.token"
 address = ""
 token_file = "job-project.token"
 
-# The tool host, which reads an agent's session token; it is called with the token itself.
-[toolhost]
-address = ""
-
-[brain]
-address = ""
-token_file = "brain.token"
-
 # Each source this deployment links from, as [sources.<name>] with an address and a token_file, by the name its
 # console manifest gives it. None is named here.
 [sources]

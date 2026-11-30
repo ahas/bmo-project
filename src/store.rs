@@ -8,7 +8,8 @@ use rusqlite::Connection;
 
 /// The schema's steps, in order; the store's version is how many of them it has taken.
 const STEPS: [&str; 1] = [
-  // The projects: their own words, who owns them, and what stands up with them in other units.
+  // The projects: their own words, who owns them, who else is in them, what they link and track, and the
+  // keys of what stands up with them in other units.
   "CREATE TABLE projects (
      id TEXT PRIMARY KEY,
      name TEXT NOT NULL,
@@ -18,12 +19,158 @@ const STEPS: [&str; 1] = [
      owner_unit TEXT,
      company TEXT NOT NULL,
      room TEXT,
+     goal_reached_at INTEGER,
+     issue_count INTEGER NOT NULL DEFAULT 0,
      created_at INTEGER NOT NULL,
      changed_at INTEGER NOT NULL,
      archived_at INTEGER,
      CHECK ((owner_account IS NULL) <> (owner_unit IS NULL))
    );
-   CREATE INDEX projects_changed ON projects (changed_at DESC, id DESC);",
+   CREATE INDEX projects_changed ON projects (changed_at DESC, id DESC);
+   CREATE INDEX projects_owner_account ON projects (owner_account);
+   CREATE INDEX projects_owner_unit ON projects (owner_unit);
+
+   CREATE TABLE members (
+     project TEXT NOT NULL REFERENCES projects (id) ON DELETE CASCADE,
+     account TEXT NOT NULL,
+     permission TEXT NOT NULL CHECK (permission IN ('none', 'read', 'edit', 'manage', 'owner')),
+     set_at INTEGER NOT NULL,
+     PRIMARY KEY (project, account)
+   );
+   CREATE INDEX members_account ON members (account);
+
+   CREATE TABLE joined_units (
+     project TEXT NOT NULL REFERENCES projects (id) ON DELETE CASCADE,
+     unit TEXT NOT NULL,
+     permission TEXT NOT NULL CHECK (permission IN ('read', 'edit', 'manage')),
+     joined_at INTEGER NOT NULL,
+     PRIMARY KEY (project, unit)
+   );
+   CREATE INDEX joined_units_unit ON joined_units (unit);
+
+   CREATE TABLE room_members (
+     project TEXT NOT NULL REFERENCES projects (id) ON DELETE CASCADE,
+     account TEXT NOT NULL,
+     PRIMARY KEY (project, account)
+   );
+
+   CREATE TABLE context_versions (
+     project TEXT NOT NULL REFERENCES projects (id) ON DELETE CASCADE,
+     version INTEGER NOT NULL,
+     text TEXT NOT NULL,
+     written_by TEXT NOT NULL,
+     written_at INTEGER NOT NULL,
+     PRIMARY KEY (project, version)
+   );
+
+   CREATE TABLE goal_versions (
+     project TEXT NOT NULL REFERENCES projects (id) ON DELETE CASCADE,
+     version INTEGER NOT NULL,
+     statement TEXT NOT NULL,
+     conditions TEXT NOT NULL,
+     written_by TEXT NOT NULL,
+     written_at INTEGER NOT NULL,
+     PRIMARY KEY (project, version)
+   );
+
+   CREATE TABLE short_goals (
+     id TEXT PRIMARY KEY,
+     project TEXT NOT NULL REFERENCES projects (id) ON DELETE CASCADE,
+     title TEXT NOT NULL,
+     why TEXT NOT NULL DEFAULT '',
+     due_at INTEGER,
+     state TEXT NOT NULL CHECK (state IN ('active', 'reached', 'dropped')),
+     position REAL NOT NULL,
+     set_by TEXT NOT NULL,
+     set_at INTEGER NOT NULL,
+     changed_at INTEGER NOT NULL
+   );
+   CREATE INDEX short_goals_project ON short_goals (project, position);
+
+   CREATE TABLE issues (
+     id TEXT PRIMARY KEY,
+     project TEXT NOT NULL REFERENCES projects (id) ON DELETE CASCADE,
+     number INTEGER NOT NULL,
+     title TEXT NOT NULL,
+     body TEXT NOT NULL DEFAULT '',
+     state TEXT NOT NULL CHECK (state IN ('open', 'in-progress', 'resolved', 'closed')),
+     severity TEXT NOT NULL CHECK (severity IN ('low', 'normal', 'high', 'critical')),
+     labels TEXT NOT NULL DEFAULT '[]',
+     raised_by TEXT NOT NULL,
+     raised_at INTEGER NOT NULL,
+     assignee TEXT,
+     goal TEXT REFERENCES short_goals (id) ON DELETE SET NULL,
+     changed_at INTEGER NOT NULL,
+     UNIQUE (project, number)
+   );
+
+   CREATE TABLE comments (
+     id TEXT PRIMARY KEY,
+     issue TEXT NOT NULL REFERENCES issues (id) ON DELETE CASCADE,
+     body TEXT NOT NULL,
+     by TEXT NOT NULL,
+     at INTEGER NOT NULL
+   );
+   CREATE INDEX comments_issue ON comments (issue, at);
+
+   CREATE TABLE sections (
+     id TEXT PRIMARY KEY,
+     project TEXT NOT NULL REFERENCES projects (id) ON DELETE CASCADE,
+     name TEXT NOT NULL,
+     position REAL NOT NULL
+   );
+   CREATE INDEX sections_project ON sections (project, position);
+
+   CREATE TABLE items (
+     id TEXT PRIMARY KEY,
+     project TEXT NOT NULL REFERENCES projects (id) ON DELETE CASCADE,
+     source TEXT NOT NULL,
+     kind TEXT NOT NULL,
+     ref TEXT NOT NULL,
+     why TEXT NOT NULL DEFAULT '',
+     section TEXT REFERENCES sections (id) ON DELETE SET NULL,
+     position REAL NOT NULL,
+     added_by TEXT NOT NULL,
+     added_at INTEGER NOT NULL,
+     UNIQUE (project, source, kind, ref)
+   );
+
+   CREATE TABLE issue_items (
+     issue TEXT NOT NULL REFERENCES issues (id) ON DELETE CASCADE,
+     item TEXT NOT NULL REFERENCES items (id) ON DELETE CASCADE,
+     PRIMARY KEY (issue, item)
+   );
+
+   CREATE TABLE repositories (
+     project TEXT NOT NULL REFERENCES projects (id) ON DELETE CASCADE,
+     repository TEXT NOT NULL,
+     added_by TEXT NOT NULL,
+     added_at INTEGER NOT NULL,
+     PRIMARY KEY (project, repository)
+   );
+
+   CREATE TABLE workers (
+     project TEXT NOT NULL REFERENCES projects (id) ON DELETE CASCADE,
+     agent TEXT NOT NULL,
+     role TEXT NOT NULL,
+     account TEXT NOT NULL,
+     declared_at INTEGER NOT NULL,
+     PRIMARY KEY (agent)
+   );
+   CREATE INDEX workers_project ON workers (project, account, role);
+
+   -- What a request left for the beat to finish: one step, what it acts on, and when it is next tried. A
+   -- step outlives its project where it removes what the project stood up elsewhere.
+   CREATE TABLE pending (
+     id INTEGER PRIMARY KEY,
+     project TEXT NOT NULL,
+     step TEXT NOT NULL,
+     subject TEXT NOT NULL DEFAULT '',
+     tries INTEGER NOT NULL DEFAULT 0,
+     next_at INTEGER NOT NULL,
+     last_error TEXT,
+     UNIQUE (project, step, subject)
+   );",
 ];
 
 /// The open store, shared by every route.

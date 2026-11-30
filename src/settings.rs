@@ -30,8 +30,6 @@ pub struct Settings {
   pub receiver: Unit,
   pub agency: Unit,
   pub job: Unit,
-  pub toolhost: ToolHost,
-  pub brain: Unit,
   /// The sources this deployment links from, by the name each one's console manifest gives it.
   #[serde(default)]
   pub sources: BTreeMap<String, Unit>,
@@ -73,12 +71,6 @@ pub struct Unit {
   pub address: String,
   /// A relative one is read under the data root's `env/` folder.
   pub token_file: PathBuf,
-}
-
-/// The tool host, which is called with the session token it is asked about.
-#[derive(Clone, Debug, Deserialize)]
-pub struct ToolHost {
-  pub address: String,
 }
 
 /// The project's own limits.
