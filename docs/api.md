@@ -211,7 +211,9 @@ once a project: a second link of the same `source`, `kind` and `ref` answers the
 
 A worker is an agent this unit makes in agency for its member and for this project alone: on agency's
 `POST /role-agents`, acting for the member — the member's account in `Owner-Key` — with the `role` and the
-`settings` the call gives (agency's own fields, such as `provider`, `model` and `effort`), so agency files it under
+`settings` the call gives (agency's own fields, such as `provider`, `model` and `effort`) and `namedOnly` true, so
+agency lets it in only on the runs that name it — the project's items carry its key in their `agent` label — and
+files it under
 the member's own account, judges its roads against the credentials that member may use, holds it to the policy's
 number of one role's agents a person may have, and answers its refusal, which this unit carries as 400. An agent
 this unit did not make is never declared here, so nothing this unit switches off or removes is one the member keeps

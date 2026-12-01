@@ -129,6 +129,9 @@ async fn make_agent(
     body.remove(owned);
   }
   body.insert("role".into(), json!(role));
+  // Held for the runs that name it, so the project's items alone take it (docs/design.md, 「What a project
+  // carries」).
+  body.insert("namedOnly".into(), json!(true));
   let made = app
     .agency
     .call_with_body(Method::POST, "/role-agents", &Value::Object(body), &[("Owner-Key", account)])

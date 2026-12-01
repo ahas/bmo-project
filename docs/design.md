@@ -131,8 +131,7 @@ elsewhere, and files and launches the project's work. What is the project's own 
     launches it on that worker, as agency does for any item naming its agent.
   - **A project's worker is held for its project.** It takes the runs that name it and no other: no launch
     naming only a model and a role, and no run naming no agent, is let in on it, so other work never fills the
-    seat the project counts on. Agency holds no such mark on an agent today; it is a requirement this unit
-    places on agency (「Requirements on other units」).
+    seat the project counts on. It is made with agency's mark for this, `namedOnly`.
   - **A member with no worker of an item's role** has the item name a model and a role as any item does, and it
     takes a free agent from that member's shared pool, waiting behind other work as it does now.
   - **Declaring a worker asks the `edit` permission** on the project; a manager may take a member's worker off
@@ -282,10 +281,10 @@ was filed.
 
 ## Requirements on other units
 
-What this design needs that the units it stands on do not answer yet. Each is that unit's change, made there
-through its own documents, never worked around here.
+What this design needs of the units it stands on, each that unit's own change, made there through its own
+documents:
 
-- **agency: an agent held for runs that name it.** A mark on a role agent under which it is let in only on a
-  run naming it by its key, and never counted as a candidate for a launch naming a model and a role, nor for a
-  run naming no agent.
+- **agency: an agent held for runs that name it.** Its role agents carry `namedOnly`, under which an agent is let in
+  only on a run naming it by its key, and never counted as a candidate for a launch naming a model and a role, nor
+  for a run naming no agent.
 - **Every source: the source contract** (「Sources」), answered under one base path of its own API.
