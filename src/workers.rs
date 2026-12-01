@@ -111,10 +111,8 @@ pub async fn list(
 
 #[derive(Debug, Deserialize)]
 pub struct Declaring {
-  /// An agent of the caller's agency holds already; with none, one is made for the caller.
-  pub agent: Option<String>,
   pub role: String,
-  /// What a new agent is made with beside its role: agency's own fields, such as `provider`, `model` and `effort`.
+  /// What the agent is made with beside its role: agency's own fields, such as `provider`, `model` and `effort`.
   #[serde(default)]
   pub settings: serde_json::Map<String, Value>,
 }
@@ -148,7 +146,7 @@ async fn make_agent(
     .ok_or_else(|| ApiError::of("unreachable", "Agency answered the agent with no name."))
 }
 
-/// `POST /projects/{projectId}/workers`: one of the caller's own agents, declared for this project alone.
+/// `POST /projects/{projectId}/workers`: a new agent of the caller's, made in agency for this project alone.
 pub async fn declare(
   State(app): State<Arc<App>>,
   headers: HeaderMap,
@@ -159,35 +157,10 @@ pub async fn declare(
   let opened = open(&app, &headers, query.account.as_deref(), &id).await?;
   opened.writes(Permission::Edit)?;
   let account = opened.caller.account.clone();
-  let name = match &body.agent {
-    Some(name) => name.clone(),
-    None => make_agent(&app, &account, &body.role, &body.settings).await?,
-  };
-  let standing = agent(&app, &name).await.map_err(upstream)?;
-  let theirs = standing.as_ref().is_some_and(|agent| {
-    crate::directory::id_text(&agent["ownerAccount"]).as_deref() == Some(account.as_str())
-      && agent["role"].as_str() == Some(body.role.as_str())
-  });
-  if !theirs {
-    return Err(
-      ApiError::of(
-        "not-your-agent",
-        format!("No agent {name} of the role {} is yours in agency.", body.role),
-      )
-      .next("Make the agent in agency under your own account first, then declare it."),
-    );
-  }
-  if let Some((other, _)) = app.store.worker(&name)?
-    && other != id
-  {
-    return Err(
-      ApiError::of("not-your-agent", format!("The agent {name} is another project's worker."))
-        .next("Make a new agent for this project."),
-    );
-  }
+  let name = make_agent(&app, &account, &body.role, &body.settings).await?;
   app.store.with(|db| {
     db.execute(
-      "INSERT OR IGNORE INTO workers (project, agent, role, account, declared_at) VALUES (?1, ?2, ?3, ?4, ?5)",
+      "INSERT INTO workers (project, agent, role, account, declared_at) VALUES (?1, ?2, ?3, ?4, ?5)",
       params![id, name, body.role, account, now_ms()],
     )
   })?;

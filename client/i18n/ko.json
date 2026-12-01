@@ -93,9 +93,8 @@
       "comment": "댓글",
       "account": "계정 번호",
       "unit": "조직 번호",
-      "agent": "또는 기존 에이전트 키",
       "repository": "저장소 이름",
-      "model": "새 에이전트의 모델",
+      "model": "모델",
       "person": "이름, 조직, 직함"
     },
     "action": {
@@ -120,7 +119,7 @@
       "invite": "추가",
       "take_out": "제거",
       "join": "참여시키기",
-      "declare": "지정",
+      "declare": "에이전트 추가",
       "take_off": "지정 해제",
       "include": "추가",
       "leave_out": "제거",
@@ -178,7 +177,6 @@
       "owning-unit": "프로젝트를 소유한 조직은 뺄 수 없습니다",
       "other-company": "다른 회사의 사람이나 조직은 들일 수 없습니다",
       "not-a-member": "편집 권한이 있는 멤버만 담당할 수 있습니다",
-      "not-your-agent": "내 에이전트만 지정할 수 있습니다",
       "unknown-repository": "에이전시에 없는 저장소입니다",
       "not-in-project": "프로젝트에 추가되지 않은 저장소입니다",
       "agent-unnamed": "이 역할의 내 에이전트가 없습니다. 모델을 적거나 에이전트를 지정하세요",

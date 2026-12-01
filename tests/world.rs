@@ -24,8 +24,6 @@ pub struct World {
   pub job: Standin,
   /// The one source, `note`.
   pub note: Standin,
-  /// The role agents agency holds, which a test adds to.
-  pub agents: Arc<Mutex<Vec<Value>>>,
   /// The items bmo-job holds.
   pub items: Arc<Mutex<Vec<Value>>>,
   _scratch: Scratch,
@@ -53,7 +51,7 @@ fn shape(id: &str) -> Option<Shape> {
       vec![],
       vec![],
       vec![3],
-      json!([{ "user": 5, "head": false }]),
+      json!([{ "user": "5", "head": false }]),
     ),
     "2" => ("Other", None, "2", vec!["20"], vec![], vec![], json!([])),
     "20" => ("Elsewhere", Some("2"), "2", vec![], vec![9], vec![9], json!([])),
@@ -95,12 +93,12 @@ fn unit(id: &str) -> Option<Value> {
   Some(json!({
     "id": id.parse::<i64>().unwrap(),
     "name": name,
-    "parent": parent.map(|parent| json!({ "id": parent.parse::<i64>().unwrap() })),
+    "parent": parent.map(|parent| parent.parse::<i64>().unwrap()),
     "company": { "id": company.parse::<i64>().unwrap() },
     "path": path,
-    "children": children.iter().map(|child| json!({ "id": child.parse::<i64>().unwrap() })).collect::<Vec<_>>(),
-    "heads": heads,
-    "members": members,
+    "children": children.iter().map(|child| json!({ "id": child.parse::<i64>().unwrap(), "name": child })).collect::<Vec<_>>(),
+    "heads": heads.iter().map(i64::to_string).collect::<Vec<_>>(),
+    "members": members.iter().map(i64::to_string).collect::<Vec<_>>(),
     "left": [],
     "concurrent": concurrent,
   }))
@@ -320,7 +318,6 @@ impl World {
       receiver,
       job,
       note,
-      agents,
       items,
       _scratch: scratch,
     }
@@ -345,14 +342,5 @@ impl World {
     let (status, made) = answered(self.as_person("POST", "/projects", account).json(&body)).await;
     assert_eq!(status, StatusCode::CREATED, "{made}");
     made["id"].as_str().unwrap().to_owned()
-  }
-
-  /// Adds a role agent to agency.
-  pub fn agent(&self, name: &str, role: &str, owner: i64, model: &str) {
-    self
-      .agents
-      .lock()
-      .unwrap()
-      .push(json!({ "name": name, "role": role, "ownerAccount": owner, "model": model }));
   }
 }

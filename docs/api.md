@@ -47,7 +47,6 @@ Every code the service answers, with its status:
 | `owning-unit` | 422 | The owning unit taken out of its project |
 | `other-company` | 422 | A person or a unit outside the owner's company |
 | `not-a-member` | 422 | A person named who does not hold what the change needs |
-| `not-your-agent` | 422 | A worker declared that is not the caller's agent |
 | `unknown-repository` | 422 | A repository agency does not hold |
 | `not-in-project` | 422 | A repository that is not one of the project's |
 | `unknown-goal`, `unknown-issue` | 422 | A goal or an issue that is not the project's |
@@ -207,17 +206,16 @@ once a project: a second link of the same `source`, `kind` and `ref` answers the
 | Method | Path | Does |
 |---|---|---|
 | GET | `/projects/{projectId}/workers?member=` | The workers declared in the project, or one member's — each `agent`, `role`, `account` |
-| POST | `/projects/{projectId}/workers` | Declares a worker of the caller's for the project: `role`, and `agent`, one of the caller's own agents, or with no `agent`, `settings` a new one is made with — 201; `edit` |
+| POST | `/projects/{projectId}/workers` | Makes the caller a worker for the project: `role`, and `settings` the new agent is made with — 201; `edit` |
 | DELETE | `/projects/{projectId}/workers/{agent}` | Takes one off — 204; its member, or `manage` |
 
-A worker is its member's own agent in agency. With no `agent` named, this unit makes one on agency's
-`POST /role-agents` acting for the member — the member's account in `Owner-Key` — with the `role` and the
+A worker is an agent this unit makes in agency for its member and for this project alone: on agency's
+`POST /role-agents`, acting for the member — the member's account in `Owner-Key` — with the `role` and the
 `settings` the call gives (agency's own fields, such as `provider`, `model` and `effort`), so agency files it under
 the member's own account, judges its roads against the credentials that member may use, holds it to the policy's
-number of one role's agents a person may have, and answers its refusal, which this unit carries as 400. With an
-`agent` named, this unit checks with agency that the agent stands, is of the `role` and is the caller's (422
-`not-your-agent` otherwise), and that no other project declares it. The agent's settings are changed on agency's
-own routes by its member alone.
+number of one role's agents a person may have, and answers its refusal, which this unit carries as 400. An agent
+this unit did not make is never declared here, so nothing this unit switches off or removes is one the member keeps
+for other work. The agent's settings are changed on agency's own routes by its member alone.
 
 Taking a worker off, a member leaving the project, or the project being deleted asks agency to remove the agent,
 under the service token as the deployment's own call. Agency refuses that while the agent carries a run (409),

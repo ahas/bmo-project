@@ -234,11 +234,10 @@ async fn a_reader_cannot_rename_and_says_who_may() {
 async fn archiving_rests_the_room_queue_and_workers_and_refuses_writes() {
   let world = World::start("archive").await;
   let id = world.project("4", json!({ "name": "Done soon" })).await;
-  world.agent("coder-4", "coder", 4, "model-a");
   answered(
     world
       .as_person("POST", &format!("/projects/{id}/workers"), "4")
-      .json(&json!({ "agent": "coder-4", "role": "coder" })),
+      .json(&json!({ "role": "coder", "settings": { "model": "model-a" } })),
   )
   .await;
 
@@ -256,13 +255,13 @@ async fn archiving_rests_the_room_queue_and_workers_and_refuses_writes() {
   assert_eq!(archived_room.body["archived"], true);
   assert!(archived_room.path.ends_with("?by=4"), "{}", archived_room.path);
   assert_eq!(world.job.calls_to("PATCH", &format!("/queues/project-{id}"))[0].body["state"], "paused");
-  assert_eq!(world.agency.calls_to("PATCH", "/role-agents/coder-4")[0].body["enabled"], false);
+  assert_eq!(world.agency.calls_to("PATCH", "/role-agents/coder-4-new")[0].body["enabled"], false);
   assert_eq!(refused, StatusCode::UNPROCESSABLE_ENTITY);
   assert_eq!(body["code"], "archived");
 
   let (restored, _) = answered(world.as_person("POST", &format!("/projects/{id}/restore"), "4")).await;
   assert_eq!(restored, StatusCode::OK);
-  assert_eq!(world.agency.calls_to("PATCH", "/role-agents/coder-4")[1].body["enabled"], true);
+  assert_eq!(world.agency.calls_to("PATCH", "/role-agents/coder-4-new")[1].body["enabled"], true);
 }
 
 #[tokio::test]
@@ -342,4 +341,49 @@ async fn the_room_finds_its_project_and_the_beat_carries_members_left_pending() 
   let (_, found) = answered(world.as_person("GET", "/projects?room=77", "4")).await;
 
   assert_eq!(found["items"][0]["id"], id);
+}
+
+#[tokio::test]
+async fn the_administrator_reads_every_project_and_changes_none_of_anothers() {
+  let world = World::start("administrator").await;
+  let id = world.project("4", json!({ "name": "Someone's" })).await;
+  let admin = |method: &str, path: &str| {
+    world
+      .ran
+      .call(method, path, crate::support::CONSOLE)
+      .header("Owner-Key", "9")
+      .header("Owner-Role", "administrator")
+  };
+
+  let (read, body) = answered(admin("GET", &format!("/projects/{id}"))).await;
+  let (designate, _) = answered(admin("POST", &format!("/projects/{id}/room/supervisors"))).await;
+  let (rename, _) =
+    answered(admin("PATCH", &format!("/projects/{id}")).json(&json!({ "name": "Mine now" }))).await;
+
+  assert_eq!(read, StatusCode::OK);
+  assert_eq!(body["access"], "read");
+  assert_eq!(designate, StatusCode::FORBIDDEN);
+  assert_eq!(rename, StatusCode::FORBIDDEN);
+  assert!(world.receiver.calls_to("POST", "/rooms/77/supervisors").is_empty());
+}
+
+#[tokio::test]
+async fn an_answer_of_bmo_web_it_cannot_read_takes_nobody_out() {
+  let world = World::start("unreadable-web").await;
+  let id = world.project("4", json!({ "name": "Shared" })).await;
+  answered(
+    world
+      .as_person("PUT", &format!("/projects/{id}/units/10"), "4")
+      .json(&json!({ "permission": "read" })),
+  )
+  .await;
+  world.web.answer("GET", "/units/10", 200, json!({ "id": 10 }));
+  world.web.answer("GET", "/units/11", 200, json!({ "id": 11 }));
+
+  answered(world.ran.call("POST", "/beats", crate::support::TOKEN)).await;
+
+  assert!(
+    world.receiver.calls().iter().all(|call| call.method != "DELETE"),
+    "a member was taken out"
+  );
 }

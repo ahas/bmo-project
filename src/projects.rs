@@ -149,6 +149,9 @@ pub struct Opened {
   pub caller: Caller,
   pub project: Row,
   pub held: Permission,
+  /// Whether the caller holds it as one of the project's, not by the administrator's reading of every project
+  /// alone, which changes nothing (`docs/design.md`, 「Who owns a project」).
+  pub member: bool,
   pub directory: Directory,
 }
 
@@ -170,8 +173,12 @@ impl Opened {
     Ok(())
   }
 
-  /// Refused unless the caller holds `need` and the project is live: what every write opens with.
+  /// Refused unless the caller holds `need` as one of the project's and the project is live: what every write
+  /// opens with.
   pub fn writes(&self, need: Permission) -> Answer<()> {
+    if !self.member {
+      return Err(short_of(need));
+    }
     self.needs(need)?;
     self.live()
   }
@@ -189,10 +196,20 @@ pub async fn open(app: &App, headers: &HeaderMap, account: Option<&str>, id: &st
   let project = app.store.project(id)?.ok_or_else(|| unread(id))?;
   let directory = app.directory();
   let held = permission(app, &directory, &caller, &project).await?.ok_or_else(|| unread(id))?;
+  let member = if caller.administrator {
+    let as_person = Caller {
+      administrator: false,
+      ..caller.clone()
+    };
+    permission(app, &directory, &as_person, &project).await?.is_some()
+  } else {
+    true
+  };
   Ok(Opened {
     caller,
     project,
     held,
+    member,
     directory,
   })
 }

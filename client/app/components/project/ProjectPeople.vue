@@ -56,8 +56,7 @@
       <form v-if="editable" class="flex flex-wrap gap-2" @submit.prevent="declare">
         <UInput v-model="agentRole" class="w-28" :placeholder="$t('project.label.role')" :aria-label="$t('project.label.role')" />
         <UInput v-model="agentModel" class="min-w-0 flex-1" :placeholder="$t('project.placeholder.model')" :aria-label="$t('project.placeholder.model')" />
-        <UInput v-model="agent" class="min-w-0 flex-1" :placeholder="$t('project.placeholder.agent')" :aria-label="$t('project.placeholder.agent')" />
-        <UButton type="submit" :label="$t('project.action.declare')" :disabled="agentRole.trim().length === 0 || (agent.trim().length === 0 && agentModel.trim().length === 0)" />
+        <UButton type="submit" :label="$t('project.action.declare')" :disabled="agentRole.trim().length === 0 || agentModel.trim().length === 0" :loading="busy === 'declare'" />
       </form>
       <p v-if="workers.length === 0" class="text-sm text-muted">{{ $t("project.message.no_workers") }}</p>
       <ul class="flex flex-col">
@@ -125,7 +124,6 @@ const busy = ref<string | null>(null);
 const permission = ref("edit");
 const unit = ref("");
 const unitPermission = ref("read");
-const agent = ref("");
 const agentRole = ref("coder");
 const agentModel = ref("");
 const repository = ref("");
@@ -180,18 +178,14 @@ async function invite(user: string): Promise<void> {
 const takeOut = (who: string) => act(() => api.setMember(props.project.id, who, "none"), () => {});
 const join = () => act(() => api.joinUnit(props.project.id, unit.value.trim(), unitPermission.value), () => (unit.value = ""));
 const leave = (which: string) => act(() => api.leaveUnit(props.project.id, which), () => {});
-const declare = () =>
-  act(
-    () =>
-      api.declareWorker(props.project.id, {
-        role: agentRole.value.trim(),
-        ...(agent.value.trim() ? { agent: agent.value.trim() } : { settings: { model: agentModel.value.trim() } })
-      }),
-    () => {
-      agent.value = "";
-      agentModel.value = "";
-    }
+async function declare(): Promise<void> {
+  busy.value = "declare";
+  await act(
+    () => api.declareWorker(props.project.id, { role: agentRole.value.trim(), settings: { model: agentModel.value.trim() } }),
+    () => (agentModel.value = "")
   );
+  busy.value = null;
+}
 const takeOff = (name: string) => act(() => api.takeOffWorker(props.project.id, name), () => {});
 const include = () => act(() => api.include(props.project.id, repository.value.trim()), () => (repository.value = ""));
 const leaveOut = (name: string) => act(() => api.leaveOut(props.project.id, name), () => {});

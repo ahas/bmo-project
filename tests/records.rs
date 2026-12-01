@@ -77,13 +77,12 @@ async fn the_goal_is_reached_by_the_owner_and_short_goals_list_their_todos() {
   .await;
   assert_eq!(made, StatusCode::CREATED);
   let goal_id = short["id"].as_str().unwrap().to_owned();
-  world.agent("coder-4", "coder", 4, "model-a");
   call(
     &world,
     "POST",
     &format!("/projects/{id}/workers"),
     "4",
-    json!({ "agent": "coder-4", "role": "coder" }),
+    json!({ "role": "coder", "settings": { "model": "model-a" } }),
   )
   .await;
   call(

@@ -2,7 +2,7 @@
 //! sends a reader only the events of the projects it reads.
 
 use serde::Serialize;
-use tokio::sync::broadcast;
+use tokio::sync::{broadcast, watch};
 
 /// How many events a slow stream may fall behind before it misses some.
 const BACKLOG: usize = 256;
@@ -22,6 +22,8 @@ pub struct Event {
 /// The publisher every route and the beat hand their changes to.
 pub struct Events {
   sender: broadcast::Sender<Event>,
+  /// Set once the service is told to stop, which ends every open stream so the stop does not wait on them.
+  stop: watch::Sender<bool>,
 }
 
 impl Default for Events {
@@ -34,6 +36,20 @@ impl Events {
   pub fn new() -> Self {
     Self {
       sender: broadcast::channel(BACKLOG).0,
+      stop: watch::channel(false).0,
+    }
+  }
+
+  /// Ends every open stream, at once and from then on.
+  pub fn stop(&self) {
+    self.stop.send_replace(true);
+  }
+
+  /// Resolves once the service is told to stop.
+  pub fn stopped(&self) -> impl Future<Output = ()> + Send + 'static {
+    let mut stop = self.stop.subscribe();
+    async move {
+      let _ = stop.wait_for(|stopped| *stopped).await;
     }
   }
 
@@ -63,6 +79,7 @@ pub async fn stream(
 
   let caller = crate::access::caller(&app, &headers, query.account.as_deref()).await?;
   let mut changes = app.subscribe_events();
+  let stopped = app.events.stopped();
   let (sender, receiver) = tokio::sync::mpsc::channel::<Result<Sent, std::convert::Infallible>>(64);
   tokio::spawn(async move {
     let mut reads: HashMap<String, bool> = HashMap::new();
@@ -104,7 +121,7 @@ pub async fn stream(
       }
     }
   });
-  let stream = tokio_stream_of(receiver);
+  let stream = futures_util::StreamExt::take_until(tokio_stream_of(receiver), stopped);
   Ok(Sse::new(stream).keep_alive(KeepAlive::default()).into_response())
 }
 

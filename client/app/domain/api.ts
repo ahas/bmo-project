@@ -121,7 +121,7 @@ export function createProjectApi(raw: Call) {
     joinUnit: (id: string, unit: string, permission: string) => call<JoinedUnit>(at(id, `/units/${seg(unit)}`), { method: "PUT", body: { permission } }),
     leaveUnit: (id: string, unit: string) => call<null>(at(id, `/units/${seg(unit)}`), { method: "DELETE" }),
     workers: (id: string) => call<ListPage<Worker>>(at(id, "/workers")),
-    declareWorker: (id: string, body: { role: string; agent?: string; settings?: Record<string, string> }) => call<Worker>(at(id, "/workers"), { method: "POST", body }),
+    declareWorker: (id: string, body: { role: string; settings: Record<string, string> }) => call<Worker>(at(id, "/workers"), { method: "POST", body }),
     handover: (id: string, to: string) => call<Project>(at(id, "/handover"), { method: "POST", body: { to } }),
     takeOffWorker: (id: string, agent: string) => call<null>(at(id, `/workers/${seg(agent)}`), { method: "DELETE" }),
     repositories: (id: string) => call<ListPage<Repository>>(at(id, "/repositories")),

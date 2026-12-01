@@ -4,6 +4,7 @@
 
 use std::collections::{BTreeSet, HashMap};
 
+use serde::Deserialize;
 use serde_json::Value;
 use tokio::sync::Mutex;
 
@@ -18,16 +19,43 @@ pub fn id_text(value: &Value) -> Option<String> {
   }
 }
 
-fn ids(list: &Value, field: Option<&str>) -> Vec<String> {
+fn ids(list: &Value, field: Option<&str>) -> Result<Vec<String>, Failed> {
+  let unreadable = || Failed::Unreachable(format!("bmo-web answered a list this unit cannot read: {list}"));
   list
     .as_array()
-    .map(|entries| {
-      entries
-        .iter()
-        .filter_map(|entry| id_text(field.map_or(entry, |field| &entry[field])))
-        .collect()
-    })
-    .unwrap_or_default()
+    .ok_or_else(unreadable)?
+    .iter()
+    .map(|entry| id_text(field.map_or(entry, |field| &entry[field])).ok_or_else(unreadable))
+    .collect()
+}
+
+/// A unit reference as bmo-web writes one.
+#[derive(Debug, Deserialize)]
+struct UnitRef {
+  id: Value,
+}
+
+/// A post as `GET /units/{unit}` answers it.
+#[derive(Debug, Deserialize)]
+struct Post {
+  user: Value,
+  head: bool,
+}
+
+/// `GET /units/{unit}` as bmo-web answers it (its `Unit` and `UnitView`), the fields this unit reads held to their
+/// shape, so an answer of another shape fails the read rather than reading as a unit nobody stands in.
+#[derive(Debug, Deserialize)]
+struct UnitAnswer {
+  id: Value,
+  name: String,
+  company: UnitRef,
+  path: Vec<UnitRef>,
+  children: Vec<UnitRef>,
+  heads: Vec<Value>,
+  members: Vec<Value>,
+  #[serde(default)]
+  left: Vec<Value>,
+  concurrent: Vec<Post>,
 }
 
 /// One unit as bmo-web answers it.
@@ -46,28 +74,33 @@ pub struct Unit {
 }
 
 impl Unit {
-  fn read(value: &Value) -> Option<Self> {
-    let id = id_text(&value["id"])?;
-    let left: BTreeSet<String> = ids(&value["left"], None).into_iter().collect();
-    let mut heads: BTreeSet<String> = ids(&value["heads"], None).into_iter().collect();
+  fn read(value: Value) -> Result<Self, Failed> {
+    let unreadable =
+      |why: String| Failed::Unreachable(format!("bmo-web answered a unit this unit cannot read: {why}"));
+    let answer: UnitAnswer = serde_json::from_value(value).map_err(|why| unreadable(why.to_string()))?;
+    let text =
+      |value: &Value| id_text(value).ok_or_else(|| unreadable(format!("an id that is none: {value}")));
+    let texts = |values: &[Value]| values.iter().map(text).collect::<Result<Vec<_>, _>>();
+    let left: BTreeSet<String> = texts(&answer.left)?.into_iter().collect();
+    let mut heads: BTreeSet<String> = texts(&answer.heads)?.into_iter().collect();
     let mut people: BTreeSet<String> =
-      ids(&value["members"], None).into_iter().filter(|user| !left.contains(user)).collect();
-    for post in value["concurrent"].as_array().into_iter().flatten() {
-      if let Some(user) = id_text(&post["user"]) {
-        if post["head"].as_bool() == Some(true) {
-          heads.insert(user.clone());
-        }
-        people.insert(user);
+      texts(&answer.members)?.into_iter().filter(|user| !left.contains(user)).collect();
+    for post in &answer.concurrent {
+      let user = text(&post.user)?;
+      if post.head {
+        heads.insert(user.clone());
       }
+      people.insert(user);
     }
-    Some(Self {
-      name: value["name"].as_str().unwrap_or_default().to_owned(),
-      company: id_text(&value["company"]["id"]).unwrap_or_else(|| id.clone()),
-      path: ids(&value["path"], Some("id")),
-      children: ids(&value["children"], Some("id")),
+    let refs = |list: &[UnitRef]| list.iter().map(|unit| text(&unit.id)).collect::<Result<Vec<_>, _>>();
+    Ok(Self {
+      id: text(&answer.id)?,
+      name: answer.name,
+      company: text(&answer.company.id)?,
+      path: refs(&answer.path)?,
+      children: refs(&answer.children)?,
       heads,
       people,
-      id,
     })
   }
 }
@@ -103,7 +136,7 @@ impl Directory {
       return Ok(known.clone());
     }
     let read = match self.web.get(&format!("/units/{id}")).await {
-      Ok(value) => Unit::read(&value),
+      Ok(value) => Some(Unit::read(value)?),
       Err(failed) if failed.is(reqwest::StatusCode::NOT_FOUND) => None,
       Err(failed) => return Err(failed),
     };
@@ -127,16 +160,21 @@ impl Directory {
       Err(failed) if failed.is(reqwest::StatusCode::NOT_FOUND) => return Ok(None),
       Err(failed) => return Err(failed),
     };
-    let mut reached_by: BTreeSet<String> = ids(&placed["path"], Some("id")).into_iter().collect();
-    reached_by.extend(id_text(&placed["unit"]["id"]));
-    let company = id_text(&placed["company"]["id"]).unwrap_or_default();
+    let mut reached_by: BTreeSet<String> = ids(&placed["path"], Some("id"))?.into_iter().collect();
+    let unplaced =
+      || Failed::Unreachable(format!("bmo-web answered a placing this unit cannot read for {account}"));
+    reached_by.insert(id_text(&placed["unit"]["id"]).ok_or_else(unplaced)?);
+    let company = id_text(&placed["company"]["id"]).ok_or_else(unplaced)?;
     let posts = self
       .web
       .call_with(reqwest::Method::GET, &format!("/users/{account}/person"), &[("Owner-Key", account)])
       .await;
     if let Ok(person) = posts {
       let posts = person["posts"].as_array().into_iter().flatten();
-      for unit in posts.filter_map(|post| id_text(&post["unit"]["id"])) {
+      for unit in posts
+        .map(|post| id_text(&post["unit"]["id"]).ok_or_else(unplaced))
+        .collect::<Result<Vec<_>, _>>()?
+      {
         if let Some(unit) = self.unit(&unit).await? {
           reached_by.extend(unit.path.iter().cloned());
           reached_by.insert(unit.id);

@@ -16,11 +16,10 @@ async fn setup(name: &str) -> (World, String) {
 #[tokio::test]
 async fn a_member_raises_an_item_their_worker_takes_and_it_opens_at_once() {
   let (world, id) = setup("raise").await;
-  world.agent("coder-4", "coder", 4, "model-a");
   let (declared, _) = answered(
     world
       .as_person("POST", &format!("/projects/{id}/workers"), "4")
-      .json(&json!({ "agent": "coder-4", "role": "coder" })),
+      .json(&json!({ "role": "coder", "settings": { "model": "model-a" } })),
   )
   .await;
   assert_eq!(declared, StatusCode::CREATED);
@@ -38,7 +37,7 @@ async fn a_member_raises_an_item_their_worker_takes_and_it_opens_at_once() {
   assert_eq!(raised["scope"], format!("project:{id}"));
   assert_eq!(raised["requesterName"], "u4");
   assert_eq!(raised["assigneeName"], "app");
-  assert_eq!(raised["labels"]["agent"], "coder-4");
+  assert_eq!(raised["labels"]["agent"], "coder-4-new");
   assert_eq!(raised["labels"]["account"], "4");
   assert!(raised["brief"].as_str().unwrap().starts_with("# Project: Queue"));
   assert!(raised["brief"].as_str().unwrap().ends_with("Make the form."));
@@ -130,25 +129,14 @@ async fn an_approval_bmo_job_takes_as_a_recommendation_is_not_asked_again() {
 }
 
 #[tokio::test]
-async fn a_worker_must_be_the_callers_and_taking_it_off_relabels_its_items() {
+async fn taking_a_worker_off_relabels_its_items_and_removes_it_from_agency() {
   let (world, id) = setup("workers").await;
-  world.agent("coder-4", "coder", 4, "model-a");
-  world.agent("coder-2", "coder", 2, "model-a");
   let path = format!("/projects/{id}/workers");
-
-  let (foreign, body) = answered(
-    world
-      .as_person("POST", &path, "4")
-      .json(&json!({ "agent": "coder-2", "role": "coder" })),
-  )
-  .await;
-  assert_eq!(foreign, StatusCode::UNPROCESSABLE_ENTITY);
-  assert_eq!(body["code"], "not-your-agent");
 
   answered(
     world
       .as_person("POST", &path, "4")
-      .json(&json!({ "agent": "coder-4", "role": "coder" })),
+      .json(&json!({ "role": "coder", "settings": { "model": "model-a" } })),
   )
   .await;
   answered(world.as_person("POST", &format!("/projects/{id}/todos"), "4").json(&json!({
@@ -156,9 +144,11 @@ async fn a_worker_must_be_the_callers_and_taking_it_off_relabels_its_items() {
   })))
   .await;
 
-  let (taken, _) = answered(world.as_person("DELETE", &format!("{path}/coder-4"), "4")).await;
+  let (other, _) = answered(world.as_person("DELETE", &format!("{path}/coder-4-new"), "2")).await;
+  let (taken, _) = answered(world.as_person("DELETE", &format!("{path}/coder-4-new"), "4")).await;
+  assert_eq!(other, StatusCode::NOT_FOUND);
   assert_eq!(taken, StatusCode::NO_CONTENT);
-  assert_eq!(world.agency.calls_to("DELETE", "/role-agents/coder-4").len(), 1);
+  assert_eq!(world.agency.calls_to("DELETE", "/role-agents/coder-4-new").len(), 1);
   let relabelled = &world.job.calls_to("PATCH", "/items")[0].body;
   assert_eq!(relabelled["labels"], json!({ "agent": null, "role": "coder", "model": "model-a" }));
   let (_, left) = answered(world.as_person("GET", &path, "4")).await;

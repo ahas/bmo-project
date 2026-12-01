@@ -93,9 +93,8 @@
       "comment": "Comment",
       "account": "Account number",
       "unit": "Unit number",
-      "agent": "Or an existing agent's key",
       "repository": "Repository name",
-      "model": "New agent's model",
+      "model": "Model",
       "person": "Name, unit or title"
     },
     "action": {
@@ -120,7 +119,7 @@
       "invite": "Add",
       "take_out": "Remove",
       "join": "Join",
-      "declare": "Declare",
+      "declare": "Add agent",
       "take_off": "Take off",
       "include": "Include",
       "leave_out": "Remove",
@@ -133,7 +132,7 @@
       "todo_from_issue": "Raise a TODO"
     },
     "status": {
-      "loading": "Loading projects\u2026",
+      "loading": "Loading projects…",
       "reached": "Reached"
     },
     "message": {
@@ -178,7 +177,6 @@
       "owning-unit": "The owning unit cannot be taken out",
       "other-company": "People and units of another company cannot join",
       "not-a-member": "Only a member who edits can be assigned",
-      "not-your-agent": "Only an agent of your own can be a worker",
       "unknown-repository": "Agency holds no such repository",
       "not-in-project": "The repository is not one of the project's",
       "agent-unnamed": "You have no worker of the role. Name a model or declare a worker",

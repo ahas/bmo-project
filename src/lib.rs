@@ -73,9 +73,13 @@ pub async fn serve_on(
       }
     }
   };
-  let served = bmo_app_service::serve_as_until(listener, router(app, face), running_work, stop)
-    .await
-    .map_err(|why| why.to_string());
+  let stopping = std::sync::Arc::clone(&app);
+  let served = bmo_app_service::serve_as_until(listener, router(app, face), running_work, async move {
+    stop.await;
+    stopping.events.stop();
+  })
+  .await
+  .map_err(|why| why.to_string());
   beat.abort();
   served
 }
