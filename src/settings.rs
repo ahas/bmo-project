@@ -76,9 +76,14 @@ pub struct Unit {
 /// A source this deployment links from: where it answers and the kinds of its things a project links.
 #[derive(Clone, Debug, Deserialize)]
 pub struct Source {
+  #[serde(default)]
   pub address: String,
   #[serde(default)]
   pub token_file: PathBuf,
+  /// The source's own settings file, a relative one under the data root's `env/` folder, whose `[server] listen` and
+  /// `[server] token` are read where no address is given, as the units' other callers find them.
+  #[serde(default)]
+  pub settings: PathBuf,
   #[serde(default)]
   pub kinds: Vec<String>,
 }

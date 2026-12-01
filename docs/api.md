@@ -418,7 +418,7 @@ generates and bmo-job's settings name as the caller `project`.
 | `[receiver] address`, `[receiver] token_file` | The receiver |
 | `[agency] address`, `[agency] token_file` | Agency |
 | `[job] address`, `[job] token_file` | bmo-job, with the token of this unit's own caller there, which bmo-job's settings name `project` |
-| `[sources.<name>] address`, `[sources.<name>] token_file`, `[sources.<name>] kinds` | Each source this deployment links from, by the name its items carry as `source`: the address its three reads stand under and the kinds of its things the picker offers |
+| `[sources.<name>] address`, `[sources.<name>] token_file`, `[sources.<name>] settings`, `[sources.<name>] kinds` | Each source this deployment links from, by the name its items carry as `source`: the address its three reads stand under and the file holding its token, or with no address its own settings file under the data root's `env/`, whose `[server] listen` and `[server] token` are read; and the kinds of its things the picker offers |
 | `[project] max_context_chars` | The context's limit, by default 8,000 |
 | `[project] max_brief_chars` | The brief's limit, by default 16,000 |
 | `[beat] seconds` | How often the beat runs, by default 30 |

@@ -34,7 +34,10 @@ impl App {
     let sources = settings
       .sources
       .iter()
-      .map(|(name, source)| (name.clone(), Upstream::of("a source", &settings, &source.unit())))
+      .map(|(name, source)| {
+        let (address, token) = crate::peers::source(&settings, source);
+        (name.clone(), Upstream::at("a source", &address, &token))
+      })
       .collect();
     Arc::new(Self {
       settings,

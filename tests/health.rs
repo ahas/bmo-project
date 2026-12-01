@@ -110,7 +110,16 @@ async fn units_named_nowhere_are_found_by_their_own_files_under_the_data_root() 
   let settings =
     bmo_project::settings::Settings::read(&folder, Some(std::collections::HashMap::new())).unwrap();
 
+  std::fs::write(scratch.join("env/note.toml"), "[server]\nlisten = \"127.0.0.1:4005\"\ntoken = \"n\"\n")
+    .unwrap();
+  let note = bmo_project::settings::Source {
+    address: String::new(),
+    token_file: std::path::PathBuf::new(),
+    settings: "note.toml".into(),
+    kinds: vec!["note".to_owned()],
+  };
   use bmo_project::peers;
+  assert_eq!(peers::source(&settings, &note), ("http://127.0.0.1:4005".to_owned(), "n".to_owned()));
   assert_eq!(peers::web(&settings), ("http://127.0.0.1:4001".to_owned(), "w".to_owned()));
   assert_eq!(peers::receiver(&settings), ("http://127.0.0.1:4002".to_owned(), "r".to_owned()));
   assert_eq!(peers::agency(&settings), ("http://127.0.0.1:4003".to_owned(), "a".to_owned()));

@@ -59,6 +59,26 @@ fn named(settings: &Settings, unit: &Unit) -> Option<(String, String)> {
   (!unit.address.is_empty()).then(|| (address(&unit.address), read_token(&settings.token_path(unit))))
 }
 
+/// A source: the address and token file the settings name, else its own settings file's `[server]` table.
+pub fn source(settings: &Settings, source: &crate::settings::Source) -> (String, String) {
+  if let Some(named) = named(settings, &source.unit()) {
+    return named;
+  }
+  if source.settings.as_os_str().is_empty() {
+    return (String::new(), String::new());
+  }
+  let path = if source.settings.is_absolute() {
+    source.settings.clone()
+  } else {
+    settings.data_root().join("env").join(&source.settings)
+  };
+  let file = toml_file(&path);
+  (
+    text(&file, Some("server"), "listen").map(|listen| address(&listen)).unwrap_or_default(),
+    text(&file, Some("server"), "token").unwrap_or_default(),
+  )
+}
+
 /// bmo-web: the settings', else its own `env/web.toml`.
 pub fn web(settings: &Settings) -> (String, String) {
   named(settings, &settings.web).unwrap_or_else(|| {
