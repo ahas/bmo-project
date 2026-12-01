@@ -1,14 +1,28 @@
 //! The project service: the space one undertaking is carried on in, its links to what other units keep, its
 //! own words, its workers, its queue and its room, answered on its own port (`docs/design.md`, `docs/api.md`).
 
+pub mod access;
 pub mod api;
 pub mod app;
+pub mod brief;
+pub mod directory;
 pub mod error;
+pub mod events;
+pub mod goals;
+pub mod issues;
+pub mod items;
+pub mod members;
 pub mod model;
+pub mod projects;
+pub mod repositories;
+pub mod room;
 pub mod settings;
+pub mod steps;
 pub mod store;
+pub mod todos;
 pub mod upstream;
 pub mod wire;
+pub mod workers;
 
 use tokio::net::TcpListener;
 
@@ -40,8 +54,11 @@ pub async fn serve_on(
 ) -> Result<(), String> {
   let store = Store::open(&settings.store_path())?;
   let app = App::new(settings, store);
+  let beat = tokio::spawn(steps::run(std::sync::Arc::clone(&app)));
   let running_work = bmo_app_service::manifest!()?.running_work;
-  bmo_app_service::serve_as_until(listener, router(app), running_work, stop)
+  let served = bmo_app_service::serve_as_until(listener, router(app), running_work, stop)
     .await
-    .map_err(|why| why.to_string())
+    .map_err(|why| why.to_string());
+  beat.abort();
+  served
 }

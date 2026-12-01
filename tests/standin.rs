@@ -81,6 +81,14 @@ impl Standin {
     })
   }
 
+  /// Takes back the rule set last.
+  pub fn forget_last(&self) {
+    let mut held = self.held.lock().expect("the stand-in's lock");
+    if !held.rules.is_empty() {
+      drop(held.rules.remove(0));
+    }
+  }
+
   /// Every call given so far.
   pub fn calls(&self) -> Vec<Call> {
     self.held.lock().expect("the stand-in's lock").calls.clone()

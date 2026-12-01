@@ -6,19 +6,19 @@ every row is done.
 | Part | State |
 |---|---|
 | Health, settings, store | built |
-| Test stand-ins for the units called | to do |
-| The three credentials and permission judging | to do |
-| Projects, members, units | to do |
-| Context, goals, short-term goals | to do |
-| Issues and comments | to do |
-| Items and sections | to do |
-| Pending steps and the beat | to do |
-| The room: made, members, supervisors, title, archive, holder rows | to do |
-| Repositories | to do |
-| Workers | to do |
-| The TODO queue and its approval | to do |
-| The turn's brief | to do |
-| Events | to do |
+| Test stand-ins for the units called | built |
+| The credentials and permission judging | built |
+| Projects, members, units | built |
+| Context, goals, short-term goals | built |
+| Issues and comments | built |
+| Items and sections | built |
+| Pending steps and the beat | built |
+| The room: made, members, supervisors, title, archive | built |
+| Repositories | built |
+| Workers | built |
+| The TODO queue and its approval | built |
+| The turn's brief | built |
+| Events | built |
 | Tools under `tools/project` | to do |
 | The console bundle and the manifest's console half | to do |
 | A browser test at a phone's width | to do |

@@ -133,6 +133,36 @@ impl Upstream {
     }
   }
 
+  /// A call without a body, carrying `headers` beside the token.
+  pub async fn call_with(
+    &self,
+    method: Method,
+    path: &str,
+    headers: &[(&str, &str)],
+  ) -> Result<Value, Failed> {
+    if !self.named() {
+      return Err(Failed::Unreachable(format!("no address is set for {}", self.name)));
+    }
+    let mut request =
+      self.client.request(method, format!("{}{path}", self.address)).bearer_auth(&self.token);
+    for (name, value) in headers {
+      request = request.header(*name, *value);
+    }
+    let response = request
+      .send()
+      .await
+      .map_err(|why| Failed::Unreachable(format!("{} did not answer: {why}", self.name)))?;
+    let status = response.status();
+    let value = response.json::<Value>().await.unwrap_or(Value::Null);
+    if status.is_success() {
+      Ok(value)
+    } else if status.is_server_error() {
+      Err(Failed::Unreachable(format!("{} failed with {status}", self.name)))
+    } else {
+      Err(Failed::Refused(status, value))
+    }
+  }
+
   pub async fn get(&self, path: &str) -> Result<Value, Failed> {
     self.call::<Value>(Method::GET, path, None).await
   }

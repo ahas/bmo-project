@@ -5,7 +5,7 @@ use axum::response::{IntoResponse, Response};
 use bmo_app_service::Refusal;
 
 /// Every code the service answers, with its status, as `docs/api.md` 「Codes」 lists them.
-pub const CODES: [(&str, u16); 22] = [
+pub const CODES: [(&str, u16); 23] = [
   ("bad-request", 400),
   ("unauthorized", 401),
   ("forbidden", 403),
@@ -25,6 +25,7 @@ pub const CODES: [(&str, u16); 22] = [
   ("unknown-goal", 422),
   ("unknown-issue", 422),
   ("no-text", 422),
+  ("agent-unnamed", 422),
   ("failed", 500),
   ("unreachable", 502),
   ("unavailable", 503),

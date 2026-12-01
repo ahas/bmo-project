@@ -13,6 +13,7 @@ license = "MIT"
 axum = { version = "0.8.9", features = ["macros"] }
 clap = { version = "4.6.7", features = ["derive", "env"] }
 config = { version = "0.15", default-features = false, features = ["toml"] }
+futures-util = "0.3.34"
 reqwest = { version = "0.13.5", features = ["json", "query"] }
 rusqlite = { version = "0.32.1", features = ["bundled"] }
 serde = { version = "1.0.229", features = ["derive"] }
@@ -46,7 +47,9 @@ bmo-app-service = { path = "../../../bmo-app-sdk/crates/service" }
 clap.workspace = true
 # The settings: the built-in defaults, the deployment's files and the environment, layered in that order.
 config.workspace = true
-# The health verb's call to the service.
+# The event stream, handed on as it comes.
+futures-util.workspace = true
+# The calls to the units this one calls, and the health verb's call to the service.
 reqwest.workspace = true
 # The projects, one SQLite file.
 rusqlite.workspace = true

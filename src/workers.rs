@@ -1,0 +1,263 @@
+//! The workers each member declares in a project (`docs/api.md`, 「Workers」): role agents of agency's, made by
+//! their member through agency's own routes, whose keys and owners alone this unit keeps. Taking one off, its
+//! member leaving or the project going removes it from agency; archiving switches it off and a restore on.
+
+use std::sync::Arc;
+
+use axum::extract::{Path, Query, State};
+use axum::http::{HeaderMap, StatusCode};
+use axum::response::{IntoResponse, Json, Response};
+use reqwest::Method;
+use rusqlite::{OptionalExtension, params};
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
+
+use crate::access::{Answer, upstream};
+use crate::app::App;
+use crate::error::ApiError;
+use crate::model::{Permission, now_ms};
+use crate::projects::{AccountQuery, Page, open, queue_of};
+
+/// One worker declared in a project.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+pub struct Worker {
+  pub agent: String,
+  pub role: String,
+  pub account: String,
+}
+
+impl crate::store::Store {
+  pub fn workers_of(&self, project: &str) -> Result<Vec<Worker>, ApiError> {
+    self.with(|db| {
+      let mut statement = db.prepare_cached(
+        "SELECT agent, role, account FROM workers WHERE project = ?1 ORDER BY account, role, agent",
+      )?;
+      let rows = statement.query_map([project], |row| {
+        Ok(Worker {
+          agent: row.get(0)?,
+          role: row.get(1)?,
+          account: row.get(2)?,
+        })
+      })?;
+      rows.collect()
+    })
+  }
+
+  /// The worker `account` declared in `project` for `role`, the first by its key where several stand.
+  pub fn worker_for(&self, project: &str, account: &str, role: &str) -> Result<Option<String>, ApiError> {
+    self.with(|db| {
+      db.query_row(
+        "SELECT agent FROM workers WHERE project = ?1 AND account = ?2 AND role = ?3 ORDER BY agent LIMIT 1",
+        [project, account, role],
+        |row| row.get(0),
+      )
+      .optional()
+    })
+  }
+
+  fn worker(&self, agent: &str) -> Result<Option<(String, Worker)>, ApiError> {
+    self.with(|db| {
+      db.query_row("SELECT project, agent, role, account FROM workers WHERE agent = ?1", [agent], |row| {
+        Ok((
+          row.get(0)?,
+          Worker {
+            agent: row.get(1)?,
+            role: row.get(2)?,
+            account: row.get(3)?,
+          },
+        ))
+      })
+      .optional()
+    })
+  }
+}
+
+/// The role agent `name` as agency holds it, or none where it holds none.
+async fn agent(app: &App, name: &str) -> Result<Option<Value>, crate::upstream::Failed> {
+  let found = app.agency.get("/role-agents").await?;
+  Ok(
+    found["items"]
+      .as_array()
+      .into_iter()
+      .flatten()
+      .find(|agent| agent["name"].as_str() == Some(name))
+      .cloned(),
+  )
+}
+
+#[derive(Debug, Default, Deserialize)]
+pub struct WorkersQuery {
+  pub account: Option<String>,
+  /// The member whose workers alone are read.
+  pub member: Option<String>,
+}
+
+/// `GET /projects/{projectId}/workers`.
+pub async fn list(
+  State(app): State<Arc<App>>,
+  headers: HeaderMap,
+  Path(id): Path<String>,
+  Query(query): Query<WorkersQuery>,
+) -> Answer<Json<Page<Worker>>> {
+  open(&app, &headers, query.account.as_deref(), &id).await?;
+  let items = app
+    .store
+    .workers_of(&id)?
+    .into_iter()
+    .filter(|worker| query.member.as_deref().is_none_or(|member| worker.account == member))
+    .collect();
+  Ok(Json(Page { items, more: false }))
+}
+
+#[derive(Debug, Deserialize)]
+pub struct Declaring {
+  pub agent: String,
+  pub role: String,
+}
+
+/// `POST /projects/{projectId}/workers`: one of the caller's own agents, declared for this project alone.
+pub async fn declare(
+  State(app): State<Arc<App>>,
+  headers: HeaderMap,
+  Path(id): Path<String>,
+  Query(query): Query<AccountQuery>,
+  Json(body): Json<Declaring>,
+) -> Answer<Response> {
+  let opened = open(&app, &headers, query.account.as_deref(), &id).await?;
+  opened.writes(Permission::Edit)?;
+  let account = opened.caller.account.clone();
+  let standing = agent(&app, &body.agent).await.map_err(upstream)?;
+  let theirs = standing.as_ref().is_some_and(|agent| {
+    crate::directory::id_text(&agent["ownerAccount"]).as_deref() == Some(account.as_str())
+      && agent["role"].as_str() == Some(body.role.as_str())
+  });
+  if !theirs {
+    return Err(
+      ApiError::of(
+        "not-your-agent",
+        format!("No agent {} of the role {} is yours in agency.", body.agent, body.role),
+      )
+      .next("Make the agent in agency under your own account first, then declare it."),
+    );
+  }
+  if let Some((other, _)) = app.store.worker(&body.agent)?
+    && other != id
+  {
+    return Err(
+      ApiError::of("not-your-agent", format!("The agent {} is another project's worker.", body.agent))
+        .next("Make a new agent for this project."),
+    );
+  }
+  app.store.with(|db| {
+    db.execute(
+      "INSERT OR IGNORE INTO workers (project, agent, role, account, declared_at) VALUES (?1, ?2, ?3, ?4, ?5)",
+      params![id, body.agent, body.role, account, now_ms()],
+    )
+  })?;
+  app.events.publish("project.workers", &id, Some(&body.agent));
+  let worker = Worker {
+    agent: body.agent,
+    role: body.role,
+    account,
+  };
+  Ok((StatusCode::CREATED, Json(worker)).into_response())
+}
+
+/// `DELETE /projects/{projectId}/workers/{agent}`: by its member, or a manager; agency removes it after.
+pub async fn take_off(
+  State(app): State<Arc<App>>,
+  headers: HeaderMap,
+  Path((id, name)): Path<(String, String)>,
+  Query(query): Query<AccountQuery>,
+) -> Answer<StatusCode> {
+  let opened = open(&app, &headers, query.account.as_deref(), &id).await?;
+  let Some((project, worker)) = app.store.worker(&name)?.filter(|(project, _)| *project == id) else {
+    return Err(ApiError::of("not-found", format!("No worker {name} stands in the project.")));
+  };
+  if worker.account != opened.caller.account {
+    opened.needs(Permission::Manage)?;
+  }
+  app.store.wait(&project, "worker-remove", &name)?;
+  crate::steps::run_project(&app, &project).await;
+  app.events.publish("project.workers", &id, Some(&name));
+  Ok(StatusCode::NO_CONTENT)
+}
+
+/// Switches every worker of the project off or on in agency.
+pub async fn switch(app: &App, project: &str, on: bool) -> Result<(), String> {
+  for worker in app.store.workers_of(project).map_err(|failed| failed.error)? {
+    match app
+      .agency
+      .send(Method::PATCH, &format!("/role-agents/{}", worker.agent), &json!({ "enabled": on }))
+      .await
+    {
+      Ok(_) => {}
+      Err(failed) if failed.is(reqwest::StatusCode::NOT_FOUND) => {}
+      Err(failed) => return Err(failed.to_string()),
+    }
+  }
+  Ok(())
+}
+
+/// Removes a worker: the project's open TODO items naming it are labelled anew first, with its member's other
+/// worker of the role, else its role and the model it ran; agency then removes it, and refuses while it carries a
+/// run, which leaves the step for the beat.
+pub async fn remove(app: &App, project: &str, name: &str) -> Result<(), String> {
+  let declared = app.store.worker(name).map_err(|failed| failed.error)?;
+  let standing = agent(app, name).await.map_err(|why| why.to_string())?;
+  if let Some((_, worker)) = &declared {
+    let other = app
+      .store
+      .workers_of(project)
+      .map_err(|failed| failed.error)?
+      .into_iter()
+      .find(|other| other.agent != name && other.account == worker.account && other.role == worker.role);
+    let labels = match &other {
+      Some(other) => json!({ "agent": other.agent }),
+      None => {
+        let model = standing.as_ref().and_then(|agent| agent["model"].as_str()).unwrap_or_default();
+        json!({ "agent": null, "role": worker.role, "model": model })
+      }
+    };
+    relabel(app, project, name, labels).await?;
+  }
+  if standing.is_some() {
+    match app.agency.call::<Value>(Method::DELETE, &format!("/role-agents/{name}"), None).await {
+      Ok(_) => {}
+      Err(failed) if failed.is(reqwest::StatusCode::NOT_FOUND) => {}
+      Err(failed) => return Err(failed.to_string()),
+    }
+  }
+  app
+    .store
+    .with(|db| db.execute("DELETE FROM workers WHERE agent = ?1", [name]))
+    .map_err(|failed| failed.error)?;
+  Ok(())
+}
+
+async fn relabel(app: &App, project: &str, name: &str, labels: Value) -> Result<(), String> {
+  let mut url = reqwest::Url::parse("http://query.invalid/items").expect("a fixed address parses");
+  url
+    .query_pairs_mut()
+    .append_pair("queueName", &queue_of(project))
+    .append_pair("label", &format!("agent={name}"))
+    .append_pair("open", "1");
+  let path = format!("/items?{}", url.query().unwrap_or_default());
+  let found = app.job.get(&path).await.map_err(|why| why.to_string())?;
+  let ids: Vec<Value> = found["items"]
+    .as_array()
+    .into_iter()
+    .flatten()
+    .filter(|item| !matches!(item["state"].as_str(), Some("leased")))
+    .map(|item| item["id"].clone())
+    .collect();
+  if ids.is_empty() {
+    return Ok(());
+  }
+  app
+    .job
+    .send(Method::PATCH, "/items", &json!({ "ids": ids, "labels": labels }))
+    .await
+    .map(drop)
+    .map_err(|why| why.to_string())
+}

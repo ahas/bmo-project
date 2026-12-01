@@ -1,56 +1,89 @@
-//! The routes (`docs/api.md`): who calls, and what each route answers.
+//! The routes (`docs/api.md`): the health, every project route, the event stream, and `no-route` for the rest.
 
 use std::sync::Arc;
 
 use axum::Router;
 use axum::extract::State;
-use axum::http::{HeaderMap, header};
+use axum::http::HeaderMap;
 use axum::response::Json;
-use axum::routing::get;
+use axum::routing::{delete, get, post, put};
 
+use crate::access::{Answer, credential};
 use crate::app::App;
 use crate::error::ApiError;
 use crate::wire::Health;
-
-pub(crate) type Answer<T> = Result<T, ApiError>;
+use crate::{brief, events, goals, issues, items, members, projects, repositories, room, todos, workers};
 
 /// Every route, the unknown ones answered `no-route`.
 pub fn router(app: Arc<App>) -> Router {
   Router::new()
     .route("/health", get(health))
+    .route("/events", get(events::stream))
+    .route("/beats", post(beat))
+    .route("/projects", get(projects::list).post(projects::create))
+    .route("/projects/{id}", get(projects::show).patch(projects::change).delete(projects::delete))
+    .route("/projects/{id}/archive", post(projects::archive))
+    .route("/projects/{id}/restore", post(projects::restore))
+    .route("/projects/{id}/handover", post(projects::handover))
+    .route("/projects/{id}/members", get(members::list))
+    .route("/projects/{id}/members/{account}", put(members::set).delete(members::unset))
+    .route("/projects/{id}/units", get(members::units))
+    .route("/projects/{id}/units/{unit}", put(members::join).delete(members::leave))
+    .route("/projects/{id}/room/supervisors", post(room::designate))
+    .route("/projects/{id}/room/supervisors/{supervisor}", delete(room::undesignate))
+    .route("/projects/{id}/context", get(goals::context).put(goals::write_context))
+    .route("/projects/{id}/context/versions", get(goals::context_versions))
+    .route("/projects/{id}/goal", get(goals::goal).put(goals::write_goal))
+    .route("/projects/{id}/goal/versions", get(goals::goal_versions))
+    .route("/projects/{id}/goal/reached", post(goals::reached))
+    .route("/projects/{id}/short-goals", get(goals::short_goals).post(goals::set_short_goal))
+    .route("/projects/{id}/short-goals/{goal}", axum::routing::patch(goals::change_short_goal))
+    .route("/projects/{id}/issues", get(issues::list).post(issues::create))
+    .route("/projects/{id}/issues/{issue}", get(issues::show).patch(issues::change))
+    .route("/projects/{id}/issues/{issue}/comments", post(issues::comment))
+    .route("/projects/{id}/issues/{issue}/todos", post(issues::todo))
+    .route("/projects/{id}/items", get(items::list).post(items::create))
+    .route("/projects/{id}/items/{item}", axum::routing::patch(items::change).delete(items::delete))
+    .route("/projects/{id}/sections", get(items::sections).post(items::add_section))
+    .route(
+      "/projects/{id}/sections/{section}",
+      axum::routing::patch(items::change_section).delete(items::delete_section),
+    )
+    .route("/projects/{id}/workers", get(workers::list).post(workers::declare))
+    .route("/projects/{id}/workers/{agent}", delete(workers::take_off))
+    .route("/projects/{id}/repositories", get(repositories::list))
+    .route(
+      "/projects/{id}/repositories/{repository}",
+      put(repositories::include).delete(repositories::leave_out),
+    )
+    .route("/projects/{id}/todos", get(todos::list).post(todos::create))
+    .route("/projects/{id}/todos/{item}", axum::routing::patch(todos::change))
+    .route("/projects/{id}/todos/{item}/close", post(todos::close))
+    .route("/projects/{id}/brief", get(brief::show))
     .fallback(|| async { ApiError::no_route() })
     .with_state(app)
 }
 
-/// The bearer token a request carries, where it carries one.
-fn bearer(headers: &HeaderMap) -> Option<&str> {
-  headers
-    .get(header::AUTHORIZATION)?
-    .to_str()
-    .ok()?
-    .strip_prefix("Bearer ")
-    .filter(|token| !token.is_empty())
-}
-
-/// The call is the service's or the console's, or it is refused `unauthorized`; an empty token in the settings
-/// lets nobody in by it (`docs/api.md`, 「The control port」).
-fn service_or_console(app: &App, headers: &HeaderMap) -> Answer<()> {
-  let given = bearer(headers).ok_or_else(ApiError::unauthorized)?;
-  let held = [&app.settings.server.token, &app.settings.console.token];
-  if held.iter().any(|token| !token.is_empty() && token.as_str() == given) {
-    Ok(())
-  } else {
-    Err(ApiError::unauthorized())
-  }
-}
-
 /// Ready once the store answers; the units the service calls are no part of it (`docs/api.md`, 「Health」).
 async fn health(State(app): State<Arc<App>>, headers: HeaderMap) -> Answer<Json<Health>> {
-  service_or_console(&app, &headers)?;
+  credential(&app, &headers)?;
   let reason = app.store.version().err();
   Ok(Json(Health {
     ready: reason.is_none(),
     reason,
     version: crate::VERSION.to_owned(),
   }))
+}
+
+/// `POST /beats`: one beat now, for the service token alone.
+async fn beat(State(app): State<Arc<App>>, headers: HeaderMap) -> Answer<axum::http::StatusCode> {
+  if !credential(&app, &headers)? || headers.contains_key("holder-name") {
+    return Err(
+      ApiError::of("forbidden", "A beat is run on the service token alone.")
+        .who_may("the deployment")
+        .next("Wait for the next beat."),
+    );
+  }
+  crate::steps::beat(&app, true, true).await;
+  Ok(axum::http::StatusCode::NO_CONTENT)
 }

@@ -90,3 +90,13 @@ pub fn lines(text: &str, what: &str, max: usize) -> Result<String, ApiError> {
   }
   Ok(kept)
 }
+
+/// What a change does to a field that may stand empty: none where it keeps it, else the value it leaves, none for
+/// cleared.
+pub fn given<T>(patch: &bmo_app_service::Patch<T>) -> Option<Option<&T>> {
+  match patch {
+    bmo_app_service::Patch::Keep => None,
+    bmo_app_service::Patch::Clear => Some(None),
+    bmo_app_service::Patch::Set(value) => Some(Some(value)),
+  }
+}

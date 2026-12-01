@@ -95,6 +95,17 @@ the same request where the receiver answers, and otherwise by the beat. Its queu
 first item raised into it, as every queue of bmo-job does, under the name `project-<projectId>`. `standing` says
 which are still to be made; the screen shows a pending room as being made, never as missing.
 
+The receiver lets an account in or out of a room, renames and archives it on the word of one that governs it, so
+every such call names, as `by`, the account that made the project, whose supervisor the room names from its
+making. The room is made with that account's supervisor, found among agency's supervisors by its owner account,
+and the account as its first member. Deleting a project archives its room, since a room's removal is the
+administrator's.
+
+| Method | Path | Does |
+|---|---|---|
+| POST | `/projects/{projectId}/room/supervisors` | Designates the caller's own supervisor in the room — 200 the room's `supervisors`; `read` |
+| DELETE | `/projects/{projectId}/room/supervisors/{supervisorName}` | Takes a supervisor out of the room — 200 the room's `supervisors`; its owner, or `manage` |
+
 ## Members and units
 
 | Method | Path | Does |
@@ -149,9 +160,9 @@ serves with its `goal` label (「The TODO queue」).
 | Method | Path | Does |
 |---|---|---|
 | GET | `/projects/{projectId}/issues?state=&severity=&label=&q=&after=&limit=` | Issues, open ones first and the most severe first among them, then newest — `{items, more}` |
-| POST | `/projects/{projectId}/issues` | Raises one: `title`, `body?`, `severity?` (`normal` where left out), `labels?`, `assignee?`, `goal?` — 201; `edit` |
+| POST | `/projects/{projectId}/issues` | Raises one: `title`, `body?`, `severity?` (`normal` where left out), `labels?`, `assignee?`, `goal?`, `items?` (the project items it links) — 201; `edit` |
 | GET | `/projects/{projectId}/issues/{issueId}` | One issue with its comments |
-| PATCH | `/projects/{projectId}/issues/{issueId}` | Changes `title`, `body`, `state`, `severity`, `labels`, `assignee` or `goal` — 200; `edit` |
+| PATCH | `/projects/{projectId}/issues/{issueId}` | Changes `title`, `body`, `state`, `severity`, `labels`, `assignee`, `goal` or `items` (the whole list) — 200; `edit` |
 | POST | `/projects/{projectId}/issues/{issueId}/comments` | Adds a comment: `body` — 201; `edit` |
 | POST | `/projects/{projectId}/issues/{issueId}/todos` | Raises a TODO item from the issue into the project's queue, as `POST /projects/{projectId}/todos` with its `issue` set to this one — 201 the item as bmo-job answers it; `edit` |
 
@@ -183,7 +194,7 @@ once a project: a second link of the same `source`, `kind` and `ref` answers the
 
 | Method | Path | Does |
 |---|---|---|
-| GET | `/projects/{projectId}/workers?account=` | The workers declared in the project, or one member's — each `agent`, `role`, `account` |
+| GET | `/projects/{projectId}/workers?member=` | The workers declared in the project, or one member's — each `agent`, `role`, `account` |
 | POST | `/projects/{projectId}/workers` | Declares one of the caller's own agents as a worker of the project: `agent`, `role` — 201; `edit` |
 | DELETE | `/projects/{projectId}/workers/{agent}` | Takes one off — 204; its member, or `manage` |
 
@@ -223,7 +234,7 @@ id of one whose approval is still to be given, as the beat's step (「The beat�
 |---|---|---|
 | GET | `/projects/{projectId}/todos?state=&goal=&issue=&after=&limit=` | The project's TODO items in queue order, as bmo-job answers them — `{items, more}`; `read` |
 | POST | `/projects/{projectId}/todos` | Raises one: `title`, `brief`, `role`, `model?`, `repository?`, `repositories?`, `goal?`, `issue?`, `priority?` — 201 the item as bmo-job answers it; `edit` |
-| PATCH | `/projects/{projectId}/todos/{itemId}` | Changes `title`, `brief`, `priority`, `position`, `goal` or `issue`, or holds or releases it — 200; `edit` |
+| PATCH | `/projects/{projectId}/todos/{itemId}` | Changes `title`, `brief`, `priority`, `position`, `goal` or `issue` (null takes it off), or holds it (`held` true, with a `reason`) or releases it (`held` false) — 200; `edit` |
 | POST | `/projects/{projectId}/todos/{itemId}/close` | Closes it as dropped, with a `reason`, which is left on the item as a note — 200; `edit` |
 
 An item another queue holds, or one of another project, is 404 `not-found` here. Raising writes the item into
@@ -348,7 +359,7 @@ The service publishes each change on its stream, `GET /events`, as server-sent e
 |---|---|---|
 | bmo-web | `GET /users/{user}/unit`, `GET /users/{user}/person`, `GET /units/{unit}` | A person's company and home unit with its path, and their posts; a unit's path, company, heads, members, post holders and children, walked down for everyone a joined unit reaches |
 | receiver | `POST /rooms` (no `provider`, with `title`, `supervisors`, `openedBy`) | The project's room |
-| receiver | `POST /rooms/{roomId}/accounts`, `DELETE /rooms/{roomId}/accounts/{account}`, `PUT /rooms/{roomId}/title`, `PUT /rooms/{roomId}/archive` | Keeping the room's members, title and archive with the project's |
+| receiver | `POST /rooms/{roomId}/accounts`, `DELETE /rooms/{roomId}/accounts/{account}`, `PUT /rooms/{roomId}/title`, `PUT /rooms/{roomId}/archive`, each with `by` | Keeping the room's members, title and archive with the project's |
 | receiver | `POST /rooms/{roomId}/supervisors`, `DELETE /rooms/{roomId}/supervisors/{supervisorName}` | Designating members' supervisors in the room |
 | agency | `GET /role-agents`, `PATCH /role-agents/{agentName}`, `DELETE /role-agents/{agentName}` | Checking a declared worker, switching it off and on, removing it |
 | agency | `GET /supervisors`, `GET /supervisors/{supervisorName}` | A member's supervisor, by its owner account; the account a tool's holder acts for |
@@ -365,6 +376,10 @@ screen-raised TODO item did not get. Every `[beat] members_seconds` it reads eac
 from bmo-web, since a person joins or leaves a unit there with no call here: the room's members follow, and a
 person no longer reached loses their workers as a member leaving does. Each step is idempotent, so a beat that
 meets a step already done changes nothing.
+
+| Method | Path | Does |
+|---|---|---|
+| POST | `/beats` | Runs one beat now, taking every waiting step whatever its next try says and reading the members anew — 204; the service token alone, with no account |
 
 ## Settings
 

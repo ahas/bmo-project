@@ -206,6 +206,7 @@ dependencies = [
  "bmo-app-service",
  "clap",
  "config",
+ "futures-util",
  "reqwest",
  "rusqlite",
  "serde",

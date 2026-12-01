@@ -162,8 +162,9 @@ elsewhere, and files and launches the project's work. What is the project's own 
   room never holds a member the project does not, nor misses one it does.
 - **A name follows the project:** a rename renames the room.
 - **Archiving rests them:** the room is read only, the queue is paused, the project's workers are switched
-  off; a restore brings them back. Deleting an empty project removes the room and the workers made for it
-  through their units' own routes; the queue, holding no item, has nothing to remove.
+  off; a restore brings them back. Deleting an empty project removes the workers made for it through
+  agency's own routes and archives its room, whose removal the receiver leaves to the administrator; the queue,
+  holding no item, has nothing to remove.
 - **A step that fails is retried, never left half done.** The project records which of its four stands and
   which still waits, and its beat finishes what a failed request left, so a project never shows a room it does
   not have.

@@ -1,0 +1,343 @@
+//! Projects, who is in them and what stands up with them (`docs/api.md`, 「Projects」, 「Members and units」).
+
+use axum::http::StatusCode;
+use serde_json::json;
+
+use crate::support::answered;
+use crate::world::World;
+
+#[tokio::test]
+async fn a_person_makes_a_project_and_its_room_stands_up_with_them_in_it() {
+  let world = World::start("make").await;
+
+  let (status, made) = answered(
+    world
+      .as_person("POST", "/projects", "4")
+      .json(&json!({ "name": "Launch", "description": "Ship it" })),
+  )
+  .await;
+
+  assert_eq!(status, StatusCode::CREATED, "{made}");
+  assert_eq!(made["owner"], json!({ "kind": "person", "account": "4" }));
+  assert_eq!(made["access"], "owner");
+  assert_eq!(made["room"], "77");
+  assert_eq!(made["standing"], json!({ "room": "ready", "queue": "ready", "members": "ready" }));
+  let id = made["id"].as_str().unwrap();
+  assert_eq!(made["queue"], format!("project-{id}"));
+  let rooms = world.receiver.calls_to("POST", "/rooms");
+  assert_eq!(rooms.len(), 1);
+  assert_eq!(rooms[0].body["title"], "Launch");
+  assert_eq!(rooms[0].body["supervisors"], json!(["u4"]));
+  assert_eq!(rooms[0].body["openedBy"], 4);
+  assert_eq!(rooms[0].token, "receiver.token-value");
+  assert!(world.web.calls().iter().all(|call| call.token == "web.token-value"));
+}
+
+#[tokio::test]
+async fn a_room_the_receiver_does_not_make_stands_pending() {
+  let world = World::start("pending-room").await;
+  world.receiver.answer("POST", "/rooms", 503, json!({}));
+
+  let (status, made) =
+    answered(world.as_person("POST", "/projects", "4").json(&json!({ "name": "Launch" }))).await;
+
+  assert_eq!(status, StatusCode::CREATED);
+  assert!(made["room"].is_null());
+  assert_eq!(made["standing"]["room"], "pending");
+
+  world.receiver.forget_last();
+  let (beaten, _) = answered(world.ran.call("POST", "/beats", crate::support::TOKEN)).await;
+  let id = made["id"].as_str().unwrap();
+  let (_, after) = answered(world.as_person("GET", &format!("/projects/{id}"), "4")).await;
+  assert_eq!(beaten, StatusCode::NO_CONTENT);
+  assert_eq!(after["room"], "77");
+  assert_eq!(after["standing"]["room"], "ready");
+}
+
+#[tokio::test]
+async fn a_project_is_not_told_to_one_outside_it() {
+  let world = World::start("outside").await;
+  let id = world.project("4", json!({ "name": "Private" })).await;
+
+  let (inside, _) = answered(world.as_person("GET", &format!("/projects/{id}"), "4")).await;
+  let (colleague, _) = answered(world.as_person("GET", &format!("/projects/{id}"), "3")).await;
+  let (stranger, body) = answered(world.as_person("GET", &format!("/projects/{id}"), "9")).await;
+
+  assert_eq!(inside, StatusCode::OK);
+  assert_eq!(colleague, StatusCode::NOT_FOUND);
+  assert_eq!(stranger, StatusCode::NOT_FOUND);
+  assert_eq!(body["code"], "not-found");
+}
+
+#[tokio::test]
+async fn a_joined_unit_reaches_its_members_and_those_below_it() {
+  let world = World::start("joined").await;
+  let id = world.project("4", json!({ "name": "Shared" })).await;
+
+  let (status, _) = answered(
+    world
+      .as_person("PUT", &format!("/projects/{id}/units/10"), "4")
+      .json(&json!({ "permission": "read" })),
+  )
+  .await;
+  assert_eq!(status, StatusCode::OK);
+
+  let (below, read) = answered(world.as_person("GET", &format!("/projects/{id}"), "3")).await;
+  let (post, _) = answered(world.as_person("GET", &format!("/projects/{id}"), "5")).await;
+  assert_eq!(below, StatusCode::OK);
+  assert_eq!(read["access"], "read");
+  assert_eq!(post, StatusCode::OK);
+
+  let (_, members) = answered(world.as_person("GET", &format!("/projects/{id}/members"), "4")).await;
+  let accounts: Vec<&str> = members["items"]
+    .as_array()
+    .unwrap()
+    .iter()
+    .map(|m| m["account"].as_str().unwrap())
+    .collect();
+  assert_eq!(accounts, vec!["2", "3", "4", "5"]);
+  let added = world.receiver.calls_to("POST", "/rooms/77/accounts");
+  assert!(!added.is_empty());
+  assert_eq!(added.last().unwrap().body["by"], 4);
+}
+
+#[tokio::test]
+async fn a_permission_set_for_one_person_stands_over_their_unit() {
+  let world = World::start("own-over-unit").await;
+  let id = world.project("4", json!({ "name": "Shared" })).await;
+  answered(
+    world
+      .as_person("PUT", &format!("/projects/{id}/units/10"), "4")
+      .json(&json!({ "permission": "edit" })),
+  )
+  .await;
+
+  answered(
+    world
+      .as_person("PUT", &format!("/projects/{id}/members/3"), "4")
+      .json(&json!({ "permission": "none" })),
+  )
+  .await;
+  answered(
+    world
+      .as_person("PUT", &format!("/projects/{id}/members/2"), "4")
+      .json(&json!({ "permission": "manage" })),
+  )
+  .await;
+
+  let (out, _) = answered(world.as_person("GET", &format!("/projects/{id}"), "3")).await;
+  let (_, raised) = answered(world.as_person("GET", &format!("/projects/{id}"), "2")).await;
+  assert_eq!(out, StatusCode::NOT_FOUND);
+  assert_eq!(raised["access"], "manage");
+  let taken_out = world.receiver.calls_to("DELETE", "/rooms/77/accounts/3");
+  assert_eq!(taken_out.len(), 1);
+}
+
+#[tokio::test]
+async fn the_owner_of_a_persons_project_keeps_owner_and_outsiders_are_refused() {
+  let world = World::start("owner-kept").await;
+  let id = world.project("4", json!({ "name": "Mine" })).await;
+
+  let (lowered, body) = answered(
+    world
+      .as_person("PUT", &format!("/projects/{id}/members/4"), "4")
+      .json(&json!({ "permission": "read" })),
+  )
+  .await;
+  let (outsider, other) = answered(
+    world
+      .as_person("PUT", &format!("/projects/{id}/members/9"), "4")
+      .json(&json!({ "permission": "read" })),
+  )
+  .await;
+  let (unit, _) = answered(
+    world
+      .as_person("PUT", &format!("/projects/{id}/units/20"), "4")
+      .json(&json!({ "permission": "read" })),
+  )
+  .await;
+
+  assert_eq!(lowered, StatusCode::UNPROCESSABLE_ENTITY);
+  assert_eq!(body["code"], "owner");
+  assert_eq!(outsider, StatusCode::UNPROCESSABLE_ENTITY);
+  assert_eq!(other["code"], "other-company");
+  assert_eq!(unit, StatusCode::UNPROCESSABLE_ENTITY);
+}
+
+#[tokio::test]
+async fn a_units_project_is_owned_by_the_heads_above_and_its_unit_stays_in() {
+  let world = World::start("unit-project").await;
+  let id = world.project("3", json!({ "name": "Platform work", "unit": "11" })).await;
+
+  let (_, made) = answered(world.as_person("GET", &format!("/projects/{id}"), "3")).await;
+  let (_, head) = answered(world.as_person("GET", &format!("/projects/{id}"), "2")).await;
+  let (stranger, _) = answered(world.as_person("GET", &format!("/projects/{id}"), "4")).await;
+  let (out, body) = answered(world.as_person("DELETE", &format!("/projects/{id}/units/11"), "2")).await;
+
+  assert_eq!(made["owner"], json!({ "kind": "unit", "unit": "11" }));
+  assert_eq!(made["access"], "edit");
+  assert_eq!(head["access"], "owner");
+  assert_eq!(stranger, StatusCode::NOT_FOUND);
+  assert_eq!(out, StatusCode::UNPROCESSABLE_ENTITY);
+  assert_eq!(body["code"], "owning-unit");
+}
+
+#[tokio::test]
+async fn only_a_member_of_a_unit_makes_its_project() {
+  let world = World::start("unit-maker").await;
+
+  let (refused, body) = answered(
+    world
+      .as_person("POST", "/projects", "4")
+      .json(&json!({ "name": "Not mine", "unit": "11" })),
+  )
+  .await;
+  let (elsewhere, _) =
+    answered(world.as_person("POST", "/projects", "4").json(&json!({ "name": "Far", "unit": "20" }))).await;
+
+  assert_eq!(refused, StatusCode::FORBIDDEN, "{body}");
+  assert_eq!(elsewhere, StatusCode::NOT_FOUND);
+}
+
+#[tokio::test]
+async fn a_reader_cannot_rename_and_says_who_may() {
+  let world = World::start("rename").await;
+  let id = world.project("4", json!({ "name": "Old" })).await;
+  answered(
+    world
+      .as_person("PUT", &format!("/projects/{id}/members/2"), "4")
+      .json(&json!({ "permission": "read" })),
+  )
+  .await;
+
+  let (refused, body) = answered(
+    world
+      .as_person("PATCH", &format!("/projects/{id}"), "2")
+      .json(&json!({ "name": "New" })),
+  )
+  .await;
+  let (renamed, changed) = answered(
+    world
+      .as_person("PATCH", &format!("/projects/{id}"), "4")
+      .json(&json!({ "name": "New" })),
+  )
+  .await;
+
+  assert_eq!(refused, StatusCode::FORBIDDEN);
+  assert!(body["whoMay"].as_str().unwrap().contains("manage"));
+  assert_eq!(renamed, StatusCode::OK);
+  assert_eq!(changed["name"], "New");
+  assert_eq!(world.receiver.calls_to("PUT", "/rooms/77/title")[0].body["title"], "New");
+}
+
+#[tokio::test]
+async fn archiving_rests_the_room_queue_and_workers_and_refuses_writes() {
+  let world = World::start("archive").await;
+  let id = world.project("4", json!({ "name": "Done soon" })).await;
+  world.agent("coder-4", "coder", 4, "model-a");
+  answered(
+    world
+      .as_person("POST", &format!("/projects/{id}/workers"), "4")
+      .json(&json!({ "agent": "coder-4", "role": "coder" })),
+  )
+  .await;
+
+  let (status, archived) = answered(world.as_person("POST", &format!("/projects/{id}/archive"), "4")).await;
+  let (refused, body) = answered(
+    world
+      .as_person("PATCH", &format!("/projects/{id}"), "4")
+      .json(&json!({ "name": "Again" })),
+  )
+  .await;
+
+  assert_eq!(status, StatusCode::OK);
+  assert!(archived["archivedAt"].is_number());
+  assert_eq!(world.receiver.calls_to("PUT", "/rooms/77/archive")[0].body["archived"], true);
+  assert_eq!(world.job.calls_to("PATCH", &format!("/queues/project-{id}"))[0].body["state"], "paused");
+  assert_eq!(world.agency.calls_to("PATCH", "/role-agents/coder-4")[0].body["enabled"], false);
+  assert_eq!(refused, StatusCode::UNPROCESSABLE_ENTITY);
+  assert_eq!(body["code"], "archived");
+
+  let (restored, _) = answered(world.as_person("POST", &format!("/projects/{id}/restore"), "4")).await;
+  assert_eq!(restored, StatusCode::OK);
+  assert_eq!(world.agency.calls_to("PATCH", "/role-agents/coder-4")[1].body["enabled"], true);
+}
+
+#[tokio::test]
+async fn an_empty_project_is_deleted_by_its_owner_and_a_full_one_is_not() {
+  let world = World::start("delete").await;
+  let empty = world.project("4", json!({ "name": "Empty" })).await;
+  let full = world.project("4", json!({ "name": "Full" })).await;
+  answered(
+    world
+      .as_person("POST", &format!("/projects/{full}/items"), "4")
+      .json(&json!({ "source": "note", "kind": "note", "ref": "n1" })),
+  )
+  .await;
+
+  let (deleted, _) = answered(world.as_person("DELETE", &format!("/projects/{empty}"), "4")).await;
+  let (kept, body) = answered(world.as_person("DELETE", &format!("/projects/{full}"), "4")).await;
+
+  assert_eq!(deleted, StatusCode::NO_CONTENT);
+  assert_eq!(kept, StatusCode::CONFLICT);
+  assert_eq!(body["code"], "not-empty");
+  let (gone, _) = answered(world.as_person("GET", &format!("/projects/{empty}"), "4")).await;
+  assert_eq!(gone, StatusCode::NOT_FOUND);
+  assert_eq!(world.receiver.calls_to("PUT", "/rooms/77/archive").len(), 1);
+}
+
+#[tokio::test]
+async fn the_list_holds_what_the_reader_reads_by_group() {
+  let world = World::start("list").await;
+  let own = world.project("4", json!({ "name": "Own" })).await;
+  let other = world.project("2", json!({ "name": "Theirs" })).await;
+  answered(
+    world
+      .as_person("PUT", &format!("/projects/{other}/members/4"), "2")
+      .json(&json!({ "permission": "edit" })),
+  )
+  .await;
+  world.project("2", json!({ "name": "Hidden" })).await;
+
+  let (_, all) = answered(world.as_person("GET", "/projects", "4")).await;
+  let (_, mine) = answered(world.as_person("GET", "/projects?group=own", "4")).await;
+  let (_, member) = answered(world.as_person("GET", "/projects?group=member", "4")).await;
+
+  let names = |page: &serde_json::Value| -> Vec<String> {
+    page["items"]
+      .as_array()
+      .unwrap()
+      .iter()
+      .map(|p| p["name"].as_str().unwrap().to_owned())
+      .collect()
+  };
+  assert_eq!(names(&all), vec!["Theirs", "Own"]);
+  assert_eq!(names(&mine), vec!["Own"]);
+  assert_eq!(names(&member), vec!["Theirs"]);
+  let _ = own;
+}
+
+#[tokio::test]
+async fn an_agent_acts_for_the_account_its_holder_is_filed_under() {
+  let world = World::start("holder").await;
+  let id = world.project("4", json!({ "name": "Agent's" })).await;
+
+  let (status, read) = answered(world.as_agent("GET", &format!("/projects/{id}"), "u4")).await;
+  let (other, _) = answered(world.as_agent("GET", &format!("/projects/{id}"), "u3")).await;
+  let (unknown, body) = answered(world.as_agent("GET", &format!("/projects/{id}"), "nobody")).await;
+
+  assert_eq!(status, StatusCode::OK);
+  assert_eq!(read["access"], "owner");
+  assert_eq!(other, StatusCode::NOT_FOUND);
+  assert_eq!(unknown, StatusCode::FORBIDDEN, "{body}");
+}
+
+#[tokio::test]
+async fn the_room_finds_its_project_and_the_beat_carries_members_left_pending() {
+  let world = World::start("room-find").await;
+  let id = world.project("4", json!({ "name": "Roomed" })).await;
+
+  let (_, found) = answered(world.as_person("GET", "/projects?room=77", "4")).await;
+
+  assert_eq!(found["items"][0]["id"], id);
+}

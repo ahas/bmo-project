@@ -1,0 +1,320 @@
+//! The deployment a test runs the service in: stand-ins for bmo-web, agency, the receiver and bmo-job holding one
+//! small company and its people, and the service started over them.
+//!
+//! Company 1 holds unit 10 (headed by account 2, with account 4 in it) and unit 11 under it (account 3 in it, with a
+//! post held by account 5); company 2 holds unit 20 (account 9). Each account's supervisor is `u<account>`.
+
+use std::collections::HashMap;
+use std::fs;
+use std::sync::{Arc, Mutex};
+
+use axum::http::StatusCode;
+use serde_json::{Value, json};
+use tokio::net::TcpListener;
+
+use crate::standin::{Call, Standin};
+use crate::support::{CONSOLE, Ran, Scratch, TOKEN, answered};
+
+/// The stand-ins and the service over them.
+pub struct World {
+  pub ran: Ran,
+  pub web: Standin,
+  pub agency: Standin,
+  pub receiver: Standin,
+  pub job: Standin,
+  /// The role agents agency holds, which a test adds to.
+  pub agents: Arc<Mutex<Vec<Value>>>,
+  /// The items bmo-job holds.
+  pub items: Arc<Mutex<Vec<Value>>>,
+  _scratch: Scratch,
+}
+
+/// One unit of the stand-in's tree: its name, parent, company, children, heads, home members and post holders.
+struct Shape {
+  name: &'static str,
+  parent: Option<&'static str>,
+  company: &'static str,
+  children: Vec<&'static str>,
+  heads: Vec<i64>,
+  members: Vec<i64>,
+  concurrent: Value,
+}
+
+fn shape(id: &str) -> Option<Shape> {
+  let (name, parent, company, children, heads, members, concurrent) = match id {
+    "1" => ("Company", None, "1", vec!["10"], vec![], vec![], json!([])),
+    "10" => ("Development", Some("1"), "1", vec!["11"], vec![2], vec![2, 4], json!([])),
+    "11" => (
+      "Platform",
+      Some("10"),
+      "1",
+      vec![],
+      vec![],
+      vec![3],
+      json!([{ "user": 5, "head": false }]),
+    ),
+    "2" => ("Other", None, "2", vec!["20"], vec![], vec![], json!([])),
+    "20" => ("Elsewhere", Some("2"), "2", vec![], vec![9], vec![9], json!([])),
+    _ => return None,
+  };
+  Some(Shape {
+    name,
+    parent,
+    company,
+    children,
+    heads,
+    members,
+    concurrent,
+  })
+}
+
+fn unit(id: &str) -> Option<Value> {
+  let Shape {
+    name,
+    parent,
+    company,
+    children,
+    heads,
+    members,
+    concurrent,
+  } = shape(id)?;
+  let parent_of = |unit: &str| match unit {
+    "10" => Some("1"),
+    "11" => Some("10"),
+    "20" => Some("2"),
+    _ => None,
+  };
+  let mut path = Vec::new();
+  let mut step = Some(id);
+  while let Some(at) = step {
+    path.insert(0, json!({ "id": at.parse::<i64>().unwrap() }));
+    step = parent_of(at);
+  }
+  Some(json!({
+    "id": id.parse::<i64>().unwrap(),
+    "name": name,
+    "parent": parent.map(|parent| json!({ "id": parent.parse::<i64>().unwrap() })),
+    "company": { "id": company.parse::<i64>().unwrap() },
+    "path": path,
+    "children": children.iter().map(|child| json!({ "id": child.parse::<i64>().unwrap() })).collect::<Vec<_>>(),
+    "heads": heads,
+    "members": members,
+    "left": [],
+    "concurrent": concurrent,
+  }))
+}
+
+fn home_unit(account: &str) -> Option<&'static str> {
+  match account {
+    "2" | "4" => Some("10"),
+    "3" => Some("11"),
+    "5" => Some("10"),
+    "9" => Some("20"),
+    _ => None,
+  }
+}
+
+fn posts(account: &str) -> Value {
+  match account {
+    "5" => json!([{ "unit": { "id": 11 } }]),
+    _ => json!([]),
+  }
+}
+
+fn query(call: &Call, key: &str) -> Option<String> {
+  let url = reqwest::Url::parse(&format!("http://x{}", call.path)).ok()?;
+  url.query_pairs().find(|(name, _)| name == key).map(|(_, value)| value.into_owned())
+}
+
+fn ok(body: Value) -> Option<(StatusCode, Value)> {
+  Some((StatusCode::OK, body))
+}
+
+impl World {
+  pub async fn start(name: &str) -> Self {
+    let web = Standin::start().await;
+    web.on(|call| {
+      let path = call.path.split('?').next().unwrap_or_default();
+      let parts: Vec<&str> = path.split('/').collect();
+      match parts.as_slice() {
+        ["", "units", id] => Some(unit(id).map_or((StatusCode::NOT_FOUND, json!({"code": "not-found"})), |unit| (StatusCode::OK, unit))),
+        ["", "users", account, "unit"] => {
+          let home = home_unit(account)?;
+          let unit = unit(home)?;
+          ok(json!({ "user": account, "unit": { "id": unit["id"] }, "company": unit["company"], "path": unit["path"] }))
+        }
+        ["", "users", account, "person"] => ok(json!({ "user": account, "posts": posts(account) })),
+        _ => None,
+      }
+    });
+
+    let agents: Arc<Mutex<Vec<Value>>> = Arc::default();
+    let agency = Standin::start().await;
+    {
+      let agents = Arc::clone(&agents);
+      agency.on(move |call| {
+        let path = call.path.split('?').next().unwrap_or_default().to_owned();
+        let parts: Vec<&str> = path.split('/').collect();
+        match (call.method.as_str(), parts.as_slice()) {
+          ("GET", ["", "supervisors"]) => {
+            let owner = query(call, "ownerAccount")?;
+            ok(json!({ "items": [{ "name": format!("u{owner}"), "ownerAccount": owner.parse::<i64>().ok() }] }))
+          }
+          ("GET", ["", "supervisors", name]) => match name.strip_prefix('u') {
+            Some(owner) => ok(json!({ "name": name, "ownerAccount": owner.parse::<i64>().ok() })),
+            None => Some((StatusCode::NOT_FOUND, json!({"code": "not-found"}))),
+          },
+          ("GET", ["", "role-agents"]) => ok(json!({ "items": agents.lock().unwrap().clone() })),
+          ("PATCH", ["", "role-agents", _]) => ok(json!({})),
+          ("DELETE", ["", "role-agents", name]) => {
+            agents.lock().unwrap().retain(|agent| agent["name"] != *name);
+            Some((StatusCode::NO_CONTENT, Value::Null))
+          }
+          ("GET", ["", "repositories", "app"]) | ("GET", ["", "repositories", "site"]) => ok(json!({ "name": parts[2] })),
+          ("GET", ["", "repositories", _]) => Some((StatusCode::NOT_FOUND, json!({"code": "unknown-repository"}))),
+          _ => None,
+        }
+      });
+    }
+
+    let receiver = Standin::start().await;
+    receiver.on(|call| match (call.method.as_str(), call.path.as_str()) {
+      ("POST", "/rooms") => Some((StatusCode::CREATED, json!({ "id": 77, "title": call.body["title"] }))),
+      _ => ok(json!({ "supervisors": [] })),
+    });
+
+    let items: Arc<Mutex<Vec<Value>>> = Arc::default();
+    let job = Standin::start().await;
+    {
+      let items = Arc::clone(&items);
+      job.on(move |call| {
+        let path = call.path.split('?').next().unwrap_or_default().to_owned();
+        let parts: Vec<&str> = path.split('/').collect();
+        let mut held = items.lock().unwrap();
+        match (call.method.as_str(), parts.as_slice()) {
+          ("POST", ["", "items"]) => {
+            let mut item = call.body.clone();
+            item["id"] = json!(format!("{}", 500 + held.len() + 1));
+            item["state"] = json!("draft");
+            held.push(item.clone());
+            Some((StatusCode::CREATED, item))
+          }
+          ("GET", ["", "items"]) => {
+            let queue = query(call, "queueName");
+            let label = query(call, "label");
+            let listed: Vec<Value> = held
+              .iter()
+              .filter(|item| queue.as_deref().is_none_or(|queue| item["queueName"] == queue))
+              .filter(|item| {
+                label.as_deref().is_none_or(|label| {
+                  let (key, value) = label.split_once('=').unwrap_or((label, ""));
+                  item["labels"][key].as_str() == Some(value)
+                })
+              })
+              .cloned()
+              .collect();
+            ok(json!({ "items": listed, "more": false }))
+          }
+          ("GET", ["", "items", id]) => match held.iter().find(|item| item["id"] == *id) {
+            Some(item) => ok(item.clone()),
+            None => Some((StatusCode::NOT_FOUND, json!({"code": "not-found"}))),
+          },
+          ("PATCH", ["", "items", id]) => {
+            let item = held.iter_mut().find(|item| item["id"] == *id)?;
+            if call.body.get("approval").is_some() {
+              item["state"] = json!("open");
+            }
+            for (key, value) in call.body.as_object().unwrap() {
+              if key != "approval" {
+                item[key] = value.clone();
+              }
+            }
+            ok(item.clone())
+          }
+          ("PATCH", ["", "items"]) => {
+            let ids = call.body["ids"].as_array().cloned().unwrap_or_default();
+            for item in held.iter_mut().filter(|item| ids.contains(&item["id"])) {
+              for (key, value) in call.body["labels"].as_object().unwrap() {
+                if value.is_null() {
+                  item["labels"].as_object_mut().unwrap().remove(key);
+                } else {
+                  item["labels"][key] = value.clone();
+                }
+              }
+            }
+            ok(json!({ "changed": [], "refused": [] }))
+          }
+          ("POST", ["", "items", _, "notes"]) => Some((StatusCode::CREATED, json!({}))),
+          ("PATCH", ["", "queues", _]) => ok(json!({})),
+          _ => None,
+        }
+      });
+    }
+
+    let scratch = Scratch::make(name);
+    fs::create_dir_all(scratch.join("env")).unwrap();
+    for file in ["web.token", "receiver.token", "agency.token", "job-project.token"] {
+      fs::write(scratch.join("env").join(file), format!("{file}-value\n")).unwrap();
+    }
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let listen = listener.local_addr().unwrap();
+    let folder = scratch.join("conf");
+    fs::create_dir_all(&folder).unwrap();
+    let toml = format!(
+      "[server]\nlisten = \"{listen}\"\ntoken = \"{TOKEN}\"\ndata_root = \"{root}\"\n\
+       [console]\ntoken = \"{CONSOLE}\"\n\
+       [store]\npath = \"{root}/project.db\"\n\
+       [web]\naddress = \"{web}\"\n[agency]\naddress = \"{agency}\"\n\
+       [receiver]\naddress = \"{receiver}\"\n[job]\naddress = \"{job}\"\n\
+       [beat]\nseconds = 3600\nmembers_seconds = 3600\n",
+      root = scratch.path.display(),
+      web = web.address,
+      agency = agency.address,
+      receiver = receiver.address,
+      job = job.address,
+    );
+    fs::write(folder.join("settings.local.toml"), toml).unwrap();
+    let settings = bmo_project::settings::Settings::read(&folder, Some(HashMap::new())).unwrap();
+    let ran = Ran::start(settings, listener).await;
+    Self {
+      ran,
+      web,
+      agency,
+      receiver,
+      job,
+      agents,
+      items,
+      _scratch: scratch,
+    }
+  }
+
+  /// A call the console makes for `account`.
+  pub fn as_person(&self, method: &str, path: &str, account: &str) -> reqwest::RequestBuilder {
+    self
+      .ran
+      .call(method, path, CONSOLE)
+      .header("Owner-Key", account)
+      .header("Owner-Role", "member")
+  }
+
+  /// A call an agent makes through the tool, as `holder`.
+  pub fn as_agent(&self, method: &str, path: &str, holder: &str) -> reqwest::RequestBuilder {
+    self.ran.call(method, path, TOKEN).header("Holder-Name", holder)
+  }
+
+  /// Makes a project as `account`, its body `body`, answering its id.
+  pub async fn project(&self, account: &str, body: Value) -> String {
+    let (status, made) = answered(self.as_person("POST", "/projects", account).json(&body)).await;
+    assert_eq!(status, StatusCode::CREATED, "{made}");
+    made["id"].as_str().unwrap().to_owned()
+  }
+
+  /// Adds a role agent to agency.
+  pub fn agent(&self, name: &str, role: &str, owner: i64, model: &str) {
+    self
+      .agents
+      .lock()
+      .unwrap()
+      .push(json!({ "name": name, "role": role, "ownerAccount": owner, "model": model }));
+  }
+}

@@ -1,0 +1,204 @@
+//! The TODO queue fronted, and the workers it names (`docs/api.md`, 「The TODO queue」, 「Workers」).
+
+use axum::http::StatusCode;
+use serde_json::{Value, json};
+
+use crate::support::answered;
+use crate::world::World;
+
+async fn setup(name: &str) -> (World, String) {
+  let world = World::start(name).await;
+  let id = world.project("4", json!({ "name": "Queue" })).await;
+  answered(world.as_person("PUT", &format!("/projects/{id}/repositories/app"), "4")).await;
+  (world, id)
+}
+
+#[tokio::test]
+async fn a_member_raises_an_item_their_worker_takes_and_it_opens_at_once() {
+  let (world, id) = setup("raise").await;
+  world.agent("coder-4", "coder", 4, "model-a");
+  let (declared, _) = answered(
+    world
+      .as_person("POST", &format!("/projects/{id}/workers"), "4")
+      .json(&json!({ "agent": "coder-4", "role": "coder" })),
+  )
+  .await;
+  assert_eq!(declared, StatusCode::CREATED);
+
+  let (status, item) =
+    answered(world.as_person("POST", &format!("/projects/{id}/todos"), "4").json(&json!({
+      "title": "Add sign-in", "brief": "Make the form.", "role": "coder", "repository": "app"
+    })))
+    .await;
+
+  assert_eq!(status, StatusCode::CREATED, "{item}");
+  assert_eq!(item["state"], "open");
+  let raised = &world.job.calls_to("POST", "/items")[0].body;
+  assert_eq!(raised["queueName"], format!("project-{id}"));
+  assert_eq!(raised["scope"], format!("project:{id}"));
+  assert_eq!(raised["requesterName"], "u4");
+  assert_eq!(raised["assigneeName"], "app");
+  assert_eq!(raised["labels"]["agent"], "coder-4");
+  assert_eq!(raised["labels"]["account"], "4");
+  assert!(raised["brief"].as_str().unwrap().starts_with("# Project: Queue"));
+  assert!(raised["brief"].as_str().unwrap().ends_with("Make the form."));
+}
+
+#[tokio::test]
+async fn an_item_an_agent_raises_stays_a_draft() {
+  let (world, id) = setup("agent-raise").await;
+
+  let (status, item) =
+    answered(world.as_agent("POST", &format!("/projects/{id}/todos"), "u4").json(&json!({
+      "title": "Tidy", "brief": "Tidy up.", "role": "coder", "model": "model-b"
+    })))
+    .await;
+
+  assert_eq!(status, StatusCode::CREATED);
+  assert_eq!(item["state"], "draft");
+  assert_eq!(world.job.calls_to("POST", "/items")[0].body["labels"]["model"], "model-b");
+  assert!(world.job.calls().iter().all(|call| call.body.get("approval").is_none()));
+}
+
+#[tokio::test]
+async fn an_item_naming_no_worker_or_model_or_a_foreign_repository_is_refused() {
+  let (world, id) = setup("refused").await;
+  let path = format!("/projects/{id}/todos");
+
+  let (unnamed, body) = answered(
+    world
+      .as_person("POST", &path, "4")
+      .json(&json!({ "title": "T", "brief": "B", "role": "coder" })),
+  )
+  .await;
+  let (foreign, other) = answered(world.as_person("POST", &path, "4").json(&json!({
+    "title": "T", "brief": "B", "role": "coder", "model": "m", "repository": "site"
+  })))
+  .await;
+
+  assert_eq!(unnamed, StatusCode::UNPROCESSABLE_ENTITY);
+  assert_eq!(body["code"], "agent-unnamed");
+  assert_eq!(foreign, StatusCode::UNPROCESSABLE_ENTITY);
+  assert_eq!(other["code"], "not-in-project");
+  assert!(world.job.calls_to("POST", "/items").is_empty());
+}
+
+#[tokio::test]
+async fn an_approval_bmo_job_does_not_take_is_left_for_the_beat() {
+  let (world, id) = setup("approval-left").await;
+  world.job.on(|call| {
+    (call.method.as_str() == "PATCH" && call.body.get("approval").is_some())
+      .then_some((StatusCode::BAD_GATEWAY, Value::Null))
+  });
+
+  let (status, item) =
+    answered(world.as_person("POST", &format!("/projects/{id}/todos"), "4").json(&json!({
+      "title": "T", "brief": "B", "role": "coder", "model": "m"
+    })))
+    .await;
+
+  assert_eq!(status, StatusCode::CREATED);
+  assert_eq!(item["state"], "draft");
+  assert_eq!(world.items.lock().unwrap()[0]["state"], "draft");
+
+  world.job.forget_last();
+  answered(world.ran.call("POST", "/beats", crate::support::TOKEN)).await;
+  assert_eq!(world.items.lock().unwrap()[0]["state"], "open");
+}
+
+#[tokio::test]
+async fn a_worker_must_be_the_callers_and_taking_it_off_relabels_its_items() {
+  let (world, id) = setup("workers").await;
+  world.agent("coder-4", "coder", 4, "model-a");
+  world.agent("coder-2", "coder", 2, "model-a");
+  let path = format!("/projects/{id}/workers");
+
+  let (foreign, body) = answered(
+    world
+      .as_person("POST", &path, "4")
+      .json(&json!({ "agent": "coder-2", "role": "coder" })),
+  )
+  .await;
+  assert_eq!(foreign, StatusCode::UNPROCESSABLE_ENTITY);
+  assert_eq!(body["code"], "not-your-agent");
+
+  answered(
+    world
+      .as_person("POST", &path, "4")
+      .json(&json!({ "agent": "coder-4", "role": "coder" })),
+  )
+  .await;
+  answered(world.as_person("POST", &format!("/projects/{id}/todos"), "4").json(&json!({
+    "title": "T", "brief": "B", "role": "coder"
+  })))
+  .await;
+
+  let (taken, _) = answered(world.as_person("DELETE", &format!("{path}/coder-4"), "4")).await;
+  assert_eq!(taken, StatusCode::NO_CONTENT);
+  assert_eq!(world.agency.calls_to("DELETE", "/role-agents/coder-4").len(), 1);
+  let relabelled = &world.job.calls_to("PATCH", "/items")[0].body;
+  assert_eq!(relabelled["labels"], json!({ "agent": null, "role": "coder", "model": "model-a" }));
+  let (_, left) = answered(world.as_person("GET", &path, "4")).await;
+  assert_eq!(left["items"].as_array().unwrap().len(), 0);
+}
+
+#[tokio::test]
+async fn an_item_is_changed_held_and_closed_only_within_its_project() {
+  let (world, id) = setup("change").await;
+  let (_, item) = answered(world.as_person("POST", &format!("/projects/{id}/todos"), "4").json(&json!({
+    "title": "T", "brief": "B", "role": "coder", "model": "m"
+  })))
+  .await;
+  let item_id = item["id"].as_str().unwrap();
+  let other = world.project("4", json!({ "name": "Other" })).await;
+
+  let (held, changed) = answered(
+    world
+      .as_person("PATCH", &format!("/projects/{id}/todos/{item_id}"), "4")
+      .json(&json!({ "held": true, "reason": "Waiting" })),
+  )
+  .await;
+  let (elsewhere, _) = answered(
+    world
+      .as_person("PATCH", &format!("/projects/{other}/todos/{item_id}"), "4")
+      .json(&json!({ "title": "X" })),
+  )
+  .await;
+  let (closed, dropped) = answered(
+    world
+      .as_person("POST", &format!("/projects/{id}/todos/{item_id}/close"), "4")
+      .json(&json!({ "reason": "Not needed" })),
+  )
+  .await;
+
+  assert_eq!(held, StatusCode::OK);
+  assert_eq!(changed["state"], "held");
+  assert_eq!(elsewhere, StatusCode::NOT_FOUND);
+  assert_eq!(closed, StatusCode::OK);
+  assert_eq!(dropped["state"], "dropped");
+  assert_eq!(world.job.calls_to("POST", &format!("/items/{item_id}/notes")).len(), 1);
+}
+
+#[tokio::test]
+async fn an_issue_raises_a_todo_that_names_it() {
+  let (world, id) = setup("issue-todo").await;
+  let (_, issue) = answered(
+    world
+      .as_person("POST", &format!("/projects/{id}/issues"), "4")
+      .json(&json!({ "title": "Broken" })),
+  )
+  .await;
+  let issue_id = issue["id"].as_str().unwrap();
+
+  let (status, _) = answered(
+    world
+      .as_person("POST", &format!("/projects/{id}/issues/{issue_id}/todos"), "4")
+      .json(&json!({ "title": "Fix", "brief": "Fix it", "role": "coder", "model": "m" })),
+  )
+  .await;
+  let (_, shown) =
+    answered(world.as_person("GET", &format!("/projects/{id}/issues/{issue_id}"), "4")).await;
+
+  assert_eq!(status, StatusCode::CREATED);
+  assert_eq!(shown["todos"][0]["title"], "Fix");
+}

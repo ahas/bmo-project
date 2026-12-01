@@ -6,6 +6,8 @@ use std::sync::{Arc, Mutex};
 
 use rusqlite::Connection;
 
+use crate::error::ApiError;
+
 /// The schema's steps, in order; the store's version is how many of them it has taken.
 const STEPS: [&str; 1] = [
   // The projects: their own words, who owns them, who else is in them, what they link and track, and the
@@ -18,6 +20,7 @@ const STEPS: [&str; 1] = [
      owner_account TEXT,
      owner_unit TEXT,
      company TEXT NOT NULL,
+     made_by TEXT NOT NULL,
      room TEXT,
      goal_reached_at INTEGER,
      issue_count INTEGER NOT NULL DEFAULT 0,
@@ -197,12 +200,14 @@ impl Store {
 
   /// The schema step the store stands at.
   pub fn version(&self) -> Result<usize, String> {
-    self.with(version)
+    self.with(version).map_err(|failed| failed.error)
   }
 
-  fn with<T>(&self, work: impl FnOnce(&Connection) -> rusqlite::Result<T>) -> Result<T, String> {
-    let connection = self.connection.lock().map_err(|_| "the store's lock is poisoned".to_owned())?;
-    work(&connection).map_err(|why| format!("the store: {why}"))
+  /// Runs `work` on the store's one connection; a failure of the store is `failed`.
+  pub fn with<T>(&self, work: impl FnOnce(&Connection) -> rusqlite::Result<T>) -> Result<T, ApiError> {
+    let connection =
+      self.connection.lock().map_err(|_| ApiError::failed("The store's lock is poisoned."))?;
+    work(&connection).map_err(|why| ApiError::failed(format!("The store failed: {why}")))
   }
 }
 

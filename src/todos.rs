@@ -1,0 +1,404 @@
+//! The project's TODO queue in bmo-job (`docs/api.md`, 「The TODO queue」): this unit stands in front of the queue,
+//! judges the project's permissions over it and raises, reads and changes its items under its own caller token.
+//! Nothing of an item is kept here but the id of one whose approval is still to be given.
+
+use std::sync::Arc;
+
+use axum::extract::{Path, Query, State};
+use axum::http::{HeaderMap, StatusCode};
+use axum::response::{IntoResponse, Json, Response};
+use reqwest::Method;
+use serde::Deserialize;
+use serde_json::{Map, Value, json};
+
+use crate::access::{Answer, Via, upstream};
+use crate::app::App;
+use crate::error::ApiError;
+use crate::model::{Permission, given};
+use crate::projects::{AccountQuery, Opened, open, queue_of, scope_of};
+use bmo_app_service::Patch;
+
+fn query_text(pairs: &[(&str, &str)]) -> String {
+  let mut url = reqwest::Url::parse("http://query.invalid/").expect("a fixed address parses");
+  url.query_pairs_mut().extend_pairs(pairs.iter().filter(|(_, value)| !value.is_empty()));
+  url.query().map(|query| format!("?{query}")).unwrap_or_default()
+}
+
+/// Whether the project's queue holds any item.
+pub async fn any(app: &App, project: &str) -> Answer<bool> {
+  let found = app
+    .job
+    .get(&format!("/items{}", query_text(&[("queueName", &queue_of(project)), ("limit", "1")])))
+    .await;
+  match found {
+    Ok(page) => Ok(page["items"].as_array().is_some_and(|items| !items.is_empty())),
+    Err(failed) => Err(upstream(failed)),
+  }
+}
+
+/// The project's TODO items that carry `label`, `key=value`, as bmo-job holds them: each `itemId`, `title`, `state`.
+pub async fn labelled(app: &App, project: &str, label: &str) -> Answer<Vec<Value>> {
+  let path = format!(
+    "/items{}",
+    query_text(&[("queueName", &queue_of(project)), ("label", label), ("limit", "500")])
+  );
+  let page = app.job.get(&path).await.map_err(upstream)?;
+  Ok(
+    page["items"]
+      .as_array()
+      .into_iter()
+      .flatten()
+      .map(|item| json!({ "itemId": item["id"], "title": item["title"], "state": item["state"] }))
+      .collect(),
+  )
+}
+
+/// Pauses or opens the project's queue; a queue that does not stand yet, holding no item, needs neither.
+pub async fn queue(app: &App, project: &str, state: &str) -> Result<(), String> {
+  match app
+    .job
+    .send(Method::PATCH, &format!("/queues/{}", queue_of(project)), &json!({ "state": state }))
+    .await
+  {
+    Ok(_) => Ok(()),
+    Err(failed) if failed.is(reqwest::StatusCode::NOT_FOUND) => Ok(()),
+    Err(failed) => Err(failed.to_string()),
+  }
+}
+
+/// Gives a screen-raised item its approval; one no longer a draft needs none.
+pub async fn approve(app: &App, item: &str) -> Result<(), String> {
+  let standing = app.job.get(&format!("/items/{item}")).await.map_err(|why| why.to_string())?;
+  if standing["state"].as_str() != Some("draft") {
+    return Ok(());
+  }
+  let approved = app
+    .job
+    .send(Method::PATCH, &format!("/items/{item}"), &json!({ "approval": {} }))
+    .await
+    .map_err(|why| why.to_string())?;
+  if approved["state"].as_str() == Some("draft") {
+    return Err(
+      "bmo-job recorded the approval as a recommendation; its settings do not mark this unit an approver"
+        .into(),
+    );
+  }
+  Ok(())
+}
+
+/// The item `item` where it stands in the project's queue, else 404.
+async fn item_of(app: &App, project: &str, item: &str) -> Answer<Value> {
+  let refused = || ApiError::of("not-found", format!("No TODO item {item} stands in the project."));
+  match app.job.get(&format!("/items/{item}")).await {
+    Ok(found) if found["queueName"].as_str() == Some(queue_of(project).as_str()) => Ok(found),
+    Ok(_) => Err(refused()),
+    Err(failed) if failed.is(reqwest::StatusCode::NOT_FOUND) => Err(refused()),
+    Err(failed) => Err(upstream(failed)),
+  }
+}
+
+/// A refusal of bmo-job's, carried as it answered it where it is the caller's to mend.
+fn carried(failed: crate::upstream::Failed) -> ApiError {
+  match &failed {
+    crate::upstream::Failed::Refused(status, body) if status.is_client_error() => {
+      let code = match status.as_u16() {
+        409 => "version-conflict",
+        404 => "not-found",
+        _ => "bad-request",
+      };
+      ApiError::of(code, body["error"].as_str().unwrap_or("bmo-job refused the change.").to_owned())
+    }
+    _ => upstream(failed),
+  }
+}
+
+#[derive(Debug, Default, Deserialize)]
+pub struct TodosQuery {
+  pub account: Option<String>,
+  pub state: Option<String>,
+  pub goal: Option<String>,
+  pub issue: Option<String>,
+  pub after: Option<String>,
+  pub limit: Option<usize>,
+}
+
+/// `GET /projects/{projectId}/todos`: the queue's items as bmo-job answers them.
+pub async fn list(
+  State(app): State<Arc<App>>,
+  headers: HeaderMap,
+  Path(id): Path<String>,
+  Query(query): Query<TodosQuery>,
+) -> Answer<Json<Value>> {
+  open(&app, &headers, query.account.as_deref(), &id).await?;
+  let label = match (&query.goal, &query.issue) {
+    (Some(goal), _) => format!("goal={goal}"),
+    (None, Some(issue)) => format!("issue={issue}"),
+    (None, None) => String::new(),
+  };
+  let limit = crate::projects::limit_of(query.limit).to_string();
+  let path = format!(
+    "/items{}",
+    query_text(&[
+      ("queueName", &queue_of(&id)),
+      ("state", query.state.as_deref().unwrap_or_default()),
+      ("label", &label),
+      ("after", query.after.as_deref().unwrap_or_default()),
+      ("limit", &limit),
+    ])
+  );
+  let page = app.job.get(&path).await.map_err(upstream)?;
+  Ok(Json(json!({ "items": page["items"], "more": page["more"].as_bool().unwrap_or(false) })))
+}
+
+/// A TODO item to raise.
+#[derive(Debug, Deserialize)]
+pub struct NewTodo {
+  pub title: String,
+  pub brief: String,
+  pub role: String,
+  pub model: Option<String>,
+  pub repository: Option<String>,
+  #[serde(default)]
+  pub repositories: Vec<String>,
+  pub goal: Option<String>,
+  pub issue: Option<String>,
+  pub priority: Option<i64>,
+}
+
+/// Raises `todo` into the project's queue for the caller (「The TODO queue」); answers the item as bmo-job holds it.
+pub async fn raise(app: &App, opened: &Opened, todo: NewTodo) -> Answer<Value> {
+  opened.writes(Permission::Edit)?;
+  let id = opened.project.id.as_str();
+  let title = crate::model::line(&todo.title, "title", 1, 200)?;
+  let role = crate::model::line(&todo.role, "role", 1, 64)?;
+  let held = app.store.repositories_of(id)?;
+  for repository in todo.repository.iter().chain(&todo.repositories) {
+    if !held.contains(repository) {
+      return Err(
+        ApiError::of("not-in-project", format!("The repository {repository} is not one of the project's."))
+          .next("Include it in the project first."),
+      );
+    }
+  }
+  if let Some(goal) = &todo.goal
+    && !app.store.short_goal_in(id, goal)?
+  {
+    return Err(ApiError::of(
+      "unknown-goal",
+      format!("No short-term goal {goal} stands in the project."),
+    ));
+  }
+  if let Some(issue) = &todo.issue
+    && !app.store.issue_in(id, issue)?
+  {
+    return Err(ApiError::of("unknown-issue", format!("No issue {issue} stands in the project.")));
+  }
+  let account = opened.caller.account.as_str();
+  let mut labels = Map::new();
+  labels.insert("account".into(), json!(account));
+  labels.insert("role".into(), json!(role));
+  match app.store.worker_for(id, account, &role)? {
+    Some(agent) => {
+      labels.insert("agent".into(), json!(agent));
+    }
+    None => match todo.model.as_deref().map(str::trim).filter(|model| !model.is_empty()) {
+      Some(model) => {
+        labels.insert("model".into(), json!(model));
+      }
+      None => {
+        return Err(
+          ApiError::of(
+            "agent-unnamed",
+            format!("You have no worker of the role {role} in the project, and no model is named."),
+          )
+          .next("Name a model, or declare a worker of the role in the project."),
+        );
+      }
+    },
+  }
+  if !todo.repositories.is_empty() {
+    labels.insert("repositories".into(), json!(todo.repositories.join(",")));
+  }
+  if let Some(goal) = &todo.goal {
+    labels.insert("goal".into(), json!(goal));
+  }
+  if let Some(issue) = &todo.issue {
+    labels.insert("issue".into(), json!(issue));
+  }
+  let requester = crate::room::supervisor_of(app, account)
+    .await
+    .map_err(|why| ApiError::of("unreachable", why))?;
+  let project_brief = crate::brief::of(app, &opened.project).await?.text;
+  let brief = format!("{project_brief}\n\n---\n\n{}", todo.brief.trim());
+  let mut body = json!({
+    "title": title,
+    "brief": brief,
+    "queueName": queue_of(id),
+    "scope": scope_of(id),
+    "labels": labels,
+  });
+  if let Some(requester) = requester {
+    body["requesterName"] = json!(requester);
+  }
+  if let Some(repository) = &todo.repository {
+    body["assigneeName"] = json!(repository);
+  }
+  if let Some(priority) = todo.priority {
+    body["priority"] = json!(priority);
+  }
+  let mut item = app.job.send(Method::POST, "/items", &body).await.map_err(carried)?;
+  if opened.caller.via == Via::Console
+    && item["state"].as_str() == Some("draft")
+    && let Some(item_id) = crate::directory::id_text(&item["id"])
+  {
+    match approve(app, &item_id).await {
+      Ok(()) => {
+        if let Ok(now) = app.job.get(&format!("/items/{item_id}")).await {
+          item = now;
+        }
+      }
+      Err(_) => app.store.wait(id, "approve", &item_id)?,
+    }
+  }
+  Ok(item)
+}
+
+/// `POST /projects/{projectId}/todos`.
+pub async fn create(
+  State(app): State<Arc<App>>,
+  headers: HeaderMap,
+  Path(id): Path<String>,
+  Query(query): Query<AccountQuery>,
+  Json(todo): Json<NewTodo>,
+) -> Answer<Response> {
+  let opened = open(&app, &headers, query.account.as_deref(), &id).await?;
+  let item = raise(&app, &opened, todo).await?;
+  Ok((StatusCode::CREATED, Json(item)).into_response())
+}
+
+/// A change of a TODO item.
+#[derive(Debug, Deserialize)]
+pub struct TodoPatch {
+  pub title: Option<String>,
+  pub brief: Option<String>,
+  pub priority: Option<i64>,
+  pub position: Option<Value>,
+  /// A short-term goal's id, or null to take it off.
+  #[serde(default)]
+  pub goal: Patch<String>,
+  #[serde(default)]
+  pub issue: Patch<String>,
+  /// True holds it, false releases it.
+  pub held: Option<bool>,
+  pub reason: Option<String>,
+}
+
+/// `PATCH /projects/{projectId}/todos/{itemId}`.
+pub async fn change(
+  State(app): State<Arc<App>>,
+  headers: HeaderMap,
+  Path((id, item)): Path<(String, String)>,
+  Query(query): Query<AccountQuery>,
+  Json(patch): Json<TodoPatch>,
+) -> Answer<Json<Value>> {
+  let opened = open(&app, &headers, query.account.as_deref(), &id).await?;
+  opened.writes(Permission::Edit)?;
+  let standing = item_of(&app, &id, &item).await?;
+  let mut body = Map::new();
+  if let Some(title) = &patch.title {
+    body.insert("title".into(), json!(crate::model::line(title, "title", 1, 200)?));
+  }
+  if let Some(brief) = &patch.brief {
+    body.insert("brief".into(), json!(brief));
+  }
+  if let Some(priority) = patch.priority {
+    body.insert("priority".into(), json!(priority));
+  }
+  if let Some(position) = &patch.position {
+    body.insert("position".into(), position.clone());
+  }
+  let mut labels = Map::new();
+  if let Some(goal) = given(&patch.goal) {
+    if let Some(goal) = goal
+      && !app.store.short_goal_in(&id, goal)?
+    {
+      return Err(ApiError::of(
+        "unknown-goal",
+        format!("No short-term goal {goal} stands in the project."),
+      ));
+    }
+    labels.insert("goal".into(), json!(goal));
+  }
+  if let Some(issue) = given(&patch.issue) {
+    if let Some(issue) = issue
+      && !app.store.issue_in(&id, issue)?
+    {
+      return Err(ApiError::of("unknown-issue", format!("No issue {issue} stands in the project.")));
+    }
+    labels.insert("issue".into(), json!(issue));
+  }
+  if !labels.is_empty() {
+    let mut merged = standing["labels"].as_object().cloned().unwrap_or_default();
+    for (key, value) in labels {
+      if value.is_null() {
+        merged.remove(&key);
+      } else {
+        merged.insert(key, value);
+      }
+    }
+    body.insert("labels".into(), Value::Object(merged));
+  }
+  match patch.held {
+    Some(true) => {
+      body.insert("state".into(), json!("held"));
+      body.insert(
+        "reason".into(),
+        json!(patch.reason.clone().unwrap_or_else(|| "Held from the project.".into())),
+      );
+    }
+    Some(false) if standing["state"].as_str() == Some("held") => {
+      body.insert("state".into(), json!("open"));
+    }
+    _ => {}
+  }
+  let changed = app
+    .job
+    .send(Method::PATCH, &format!("/items/{item}"), &Value::Object(body))
+    .await
+    .map_err(carried)?;
+  Ok(Json(changed))
+}
+
+#[derive(Debug, Deserialize)]
+pub struct Closing {
+  pub reason: String,
+}
+
+/// `POST /projects/{projectId}/todos/{itemId}/close`: dropped, its reason left as a note.
+pub async fn close(
+  State(app): State<Arc<App>>,
+  headers: HeaderMap,
+  Path((id, item)): Path<(String, String)>,
+  Query(query): Query<AccountQuery>,
+  Json(closing): Json<Closing>,
+) -> Answer<Json<Value>> {
+  let opened = open(&app, &headers, query.account.as_deref(), &id).await?;
+  opened.writes(Permission::Edit)?;
+  item_of(&app, &id, &item).await?;
+  let reason = crate::model::line(&closing.reason, "reason", 1, 1000)?;
+  let closed = app
+    .job
+    .send(Method::PATCH, &format!("/items/{item}"), &json!({ "state": "dropped" }))
+    .await
+    .map_err(carried)?;
+  app
+    .job
+    .send(
+      Method::POST,
+      &format!("/items/{item}/notes"),
+      &json!({ "text": format!("Dropped from the project: {reason}"), "actorName": opened.caller.actor() }),
+    )
+    .await
+    .map_err(upstream)?;
+  Ok(Json(closed))
+}
