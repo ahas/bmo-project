@@ -127,39 +127,39 @@ async fn people(app: &App, caller: &Caller, q: &str, limit: usize) -> Answer<Vec
   )
 }
 
+// Every unit of the caller's company, walked down from the company by bmo-web's own reading of each unit, which the
+// service's call reads whoever the caller is; each with the units above it.
 async fn units(app: &App, caller: &Caller) -> Answer<Vec<Choice>> {
-  let person = app.directory().person(&caller.account).await.map_err(crate::access::upstream)?;
+  let directory = app.directory();
+  let person = directory.person(&caller.account).await.map_err(crate::access::upstream)?;
   let Some(company) = person.map(|person| person.company).filter(|company| !company.is_empty()) else {
     return Ok(vec![]);
   };
-  let answer = app
-    .web
-    .get(&format!("/units/{company}/subtree"))
-    .await
-    .map_err(crate::access::upstream)?;
-  let units: Vec<&Value> = listed(&answer, "units").collect();
-  let names: HashMap<i64, String> = units
-    .iter()
-    .filter_map(|unit| Some((unit["id"].as_i64()?, text(unit, "name"))))
-    .collect();
-  let parents: HashMap<i64, i64> = units
-    .iter()
-    .filter_map(|unit| Some((unit["id"].as_i64()?, unit["parent"].as_i64()?)))
-    .collect();
+  let mut names: HashMap<String, String> = HashMap::new();
+  let mut walked: Vec<(String, Vec<String>)> = vec![];
+  let mut next = vec![company];
+  while let Some(id) = next.pop() {
+    if names.contains_key(&id) || walked.len() >= MOST {
+      continue;
+    }
+    let Some(unit) = directory.unit(&id).await.map_err(crate::access::upstream)? else {
+      continue;
+    };
+    names.insert(unit.id.clone(), unit.name.clone());
+    next.extend(unit.children.iter().rev().cloned());
+    walked.push((unit.id, unit.path));
+  }
   Ok(
-    units
-      .iter()
-      .filter_map(|unit| {
-        let id = unit["id"].as_i64()?;
-        let mut above = vec![];
-        let mut at = parents.get(&id).copied();
-        while let Some(parent) = at {
-          let Some(name) = names.get(&parent) else { break };
-          above.push(name.clone());
-          at = parents.get(&parent).copied();
-        }
-        above.reverse();
-        Some(Choice::new(id.to_string(), text(unit, "name"), Some(above.join(" › "))))
+    walked
+      .into_iter()
+      .map(|(id, path)| {
+        let above: Vec<String> = path
+          .iter()
+          .filter(|step| **step != id)
+          .filter_map(|step| names.get(step).cloned())
+          .collect();
+        let name = names.get(&id).cloned().unwrap_or_else(|| id.clone());
+        Choice::new(id, name, Some(above.join(" › ")))
       })
       .collect(),
   )
@@ -270,7 +270,9 @@ async fn agents(app: &App, caller: &Caller, role: Option<&str>) -> Answer<Vec<Ch
           .join(" · ");
         // An agent is shown by its label, the name its owner gave it, and by its key where it has none.
         let name = text(agent, "name");
-        let label = Some(text(agent, "label")).filter(|label| !label.is_empty()).unwrap_or_else(|| name.clone());
+        let label = Some(text(agent, "label"))
+          .filter(|label| !label.is_empty())
+          .unwrap_or_else(|| name.clone());
         Choice::new(name, label, Some(line))
       })
       .filter(|choice| !choice.value.is_empty())

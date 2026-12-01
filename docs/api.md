@@ -248,7 +248,7 @@ line under it or null. Every kind is read for the caller and no one else, as the
 | Kind | Read from | `value` | What the caller sees |
 |---|---|---|---|
 | `people` | bmo-web's people search, as the caller | the account | the people of their company the search finds, each with their organisation and job title |
-| `units` | bmo-web's subtree of the caller's company | the unit's id | every unit of the caller's company, with the units above it |
+| `units` | bmo-web's units, walked down from the caller's company | the unit's id | every unit of the caller's company, with the units above it |
 | `roles` | agency's roles | the role's name | every role, with its description |
 | `models` | agency's agents and registry, as the caller | the model as an item's `model` label names it | every model the caller's reachable agents run, narrowed to those of `role` where it is given, and every registered model the caller reaches, each with its provider |
 | `repositories` | agency's repositories, as the caller | the repository's name | the repositories the caller reaches |

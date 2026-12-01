@@ -144,14 +144,6 @@ impl World {
           ok(json!({ "user": account, "unit": { "id": unit["id"] }, "company": unit["company"], "path": unit["path"] }))
         }
         ["", "users", account, "person"] => ok(json!({ "user": account, "posts": posts(account) })),
-        ["", "units", id, "subtree"] => {
-          let ids: &[&str] = match *id {
-            "1" => &["1", "10", "11"],
-            "2" => &["2", "20"],
-            _ => return Some((StatusCode::NOT_FOUND, json!({"code": "not-found"}))),
-          };
-          ok(json!({ "units": ids.iter().filter_map(|id| unit(id)).collect::<Vec<_>>() }))
-        }
         ["", "users", "search"] => {
           // The people of the asker's company alone, as bmo-web's search judges them.
           let people = match home_unit(&call.owner).and_then(unit).map(|unit| unit["company"]["id"].clone()) {

@@ -163,7 +163,8 @@
       "designated": "Your supervisor is in the room",
       "dropped_reason": "Dropped from the project screen",
       "no_models": "No model runs this role",
-      "designate_explained": "Brings your own supervisor, the BMO that helps you, into this project's room, where it answers when called by name."
+      "designate_explained": "Brings your own supervisor, the BMO that helps you, into this project's room, where it answers when called by name.",
+      "type_to_find": "Type a name to find them"
     },
     "question": {
       "archive": "Archive this project?",

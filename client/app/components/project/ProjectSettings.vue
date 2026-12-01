@@ -28,7 +28,7 @@
       <h2 id="project-handover" class="font-medium text-highlighted">{{ $t("project.heading.handover") }}</h2>
       <form class="flex gap-2" @submit.prevent="handover">
         <div class="min-w-0 flex-1">
-          <ChoicePick v-model="heir" kind="people" :placeholder="$t('project.placeholder.account')" :aria-label="$t('project.placeholder.account')" />
+          <ChoicePick v-model="heir" kind="people" :empty="$t('project.message.type_to_find')" :placeholder="$t('project.placeholder.account')" :aria-label="$t('project.placeholder.account')" />
         </div>
         <UButton type="submit" color="neutral" variant="outline" :label="$t('project.action.handover')" :disabled="heir === ''" :loading="busy === 'handover'" />
       </form>

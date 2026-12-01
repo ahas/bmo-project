@@ -163,7 +163,8 @@
       "designated": "내 감독관이 방에 들어왔습니다",
       "dropped_reason": "프로젝트 화면에서 버림",
       "no_models": "이 역할로 쓸 수 있는 모델이 없습니다",
-      "designate_explained": "내 감독관(나를 돕는 BMO)을 이 프로젝트의 방에 들입니다. 들인 뒤에는 방에서 이름을 부르면 대답합니다."
+      "designate_explained": "내 감독관(나를 돕는 BMO)을 이 프로젝트의 방에 들입니다. 들인 뒤에는 방에서 이름을 부르면 대답합니다.",
+      "type_to_find": "이름을 입력해 찾으세요"
     },
     "question": {
       "archive": "이 프로젝트를 보관할까요?",
