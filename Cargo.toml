@@ -54,6 +54,8 @@ config.workspace = true
 futures-util.workspace = true
 # The calls to the units this one calls, and the health verb's call to the service.
 reqwest.workspace = true
+# The settings files of the units it calls, read where its own settings name them not.
+toml.workspace = true
 # The projects, one SQLite file.
 rusqlite.workspace = true
 serde.workspace = true

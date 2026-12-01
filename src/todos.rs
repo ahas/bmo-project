@@ -72,18 +72,15 @@ pub async fn approve(app: &App, item: &str) -> Result<(), String> {
   if standing["state"].as_str() != Some("draft") {
     return Ok(());
   }
-  let approved = app
+  // An item still a draft after this is one bmo-job took a recommendation for, its settings marking this unit no
+  // approver; it waits for its supervisor (docs/api.md, 「The TODO queue」), and asking again would only pile up
+  // recommendations, so the step holds once bmo-job has answered.
+  app
     .job
     .send(Method::PATCH, &format!("/items/{item}"), &json!({ "approval": {} }))
     .await
-    .map_err(|why| why.to_string())?;
-  if approved["state"].as_str() == Some("draft") {
-    return Err(
-      "bmo-job recorded the approval as a recommendation; its settings do not mark this unit an approver"
-        .into(),
-    );
-  }
-  Ok(())
+    .map(drop)
+    .map_err(|why| why.to_string())
 }
 
 /// The item `item` where it stands in the project's queue, else 404.

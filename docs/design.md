@@ -183,8 +183,8 @@ comes from people invited one by one and from units joined whole, and every memb
     member's worker off the project, adds and removes repositories, and renames and archives the project.
   - The owner holds every permission and alone deletes the project or hands it to another owner.
 - **A person's project** is made by a console account, its owner. The owner, and any member with `manage`,
-  invites people of the owner's company, as the console's people directory finds them, through bmo-ui's one
-  share dialog.
+  invites people of the owner's company as the console's people directory finds them; the screen draws each
+  member by the name the directory answers.
 - **A unit's project** is made in one organisation unit by a member of it. That unit is joined to it with
   `edit`, and the heads of that unit and of every unit above it hold `manage` and stand as its owner.
 - **Units take part whole.** Beside its owner, a project holds any number of joined units, each with a
@@ -272,8 +272,7 @@ room.
   reader with its source's icon and kind, its title, who added it and why, and opens the thing at the path its
   source gave.
 - **Adding** opens one picker over every source the deployment names: a kind, a few words, the source's find
-  answers, and a pick adds the item. A console path pasted into it is read back into a source, kind and id
-  where a source claims it.
+  answers, and a pick adds the item.
 
 ## Events
 

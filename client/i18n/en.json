@@ -95,7 +95,8 @@
       "unit": "Unit number",
       "agent": "Or an existing agent's name",
       "repository": "Repository name",
-      "model": "New worker's model"
+      "model": "New worker's model",
+      "person": "Name, unit or title"
     },
     "action": {
       "back": "Back",

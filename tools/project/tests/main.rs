@@ -128,8 +128,15 @@ async fn each_entry_calls_its_route_naming_the_holder() {
     ),
     (
       "project_link",
-      json!({ "project": "p1", "item": "i1" }),
+      json!({ "project": "p1", "item": "i1", "unlink": true }),
       "DELETE",
+      "/projects/p1/items/i1",
+      "",
+    ),
+    (
+      "project_link",
+      json!({ "project": "p1", "item": "i1", "why": "Its spec" }),
+      "PATCH",
       "/projects/p1/items/i1",
       "",
     ),
@@ -191,7 +198,7 @@ async fn each_entry_calls_its_route_naming_the_holder() {
     assert_eq!((last.0.as_str(), last.1.as_str(), last.2.as_str()), (method, path, query), "{entry}");
     assert_eq!(last.4, "agent-a", "{entry}");
     if method != "GET" {
-      for name in ["project", "item", "issue", "goal", "comment"] {
+      for name in ["project", "item", "issue", "goal", "comment", "unlink"] {
         assert!(last.3.get(name).is_none(), "{entry} sent {name} in its body");
       }
     }

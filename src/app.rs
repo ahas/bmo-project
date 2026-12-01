@@ -25,10 +25,12 @@ pub struct App {
 
 impl App {
   pub fn new(settings: Settings, store: Store) -> Arc<Self> {
-    let web = Upstream::of("bmo-web", &settings, &settings.web);
-    let receiver = Upstream::of("the receiver", &settings, &settings.receiver);
-    let agency = Upstream::of("agency", &settings, &settings.agency);
-    let job = Upstream::of("bmo-job", &settings, &settings.job);
+    let reached =
+      |name: &'static str, (address, token): (String, String)| Upstream::at(name, &address, &token);
+    let web = reached("bmo-web", crate::peers::web(&settings));
+    let receiver = reached("the receiver", crate::peers::receiver(&settings));
+    let agency = reached("agency", crate::peers::agency(&settings));
+    let job = reached("bmo-job", crate::peers::job(&settings));
     let sources = settings
       .sources
       .iter()

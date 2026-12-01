@@ -107,6 +107,29 @@ async fn an_approval_bmo_job_does_not_take_is_left_for_the_beat() {
 }
 
 #[tokio::test]
+async fn an_approval_bmo_job_takes_as_a_recommendation_is_not_asked_again() {
+  let (world, id) = setup("not-approver").await;
+  world.job.on(|call| {
+    (call.method.as_str() == "PATCH" && call.body.get("approval").is_some())
+      .then(|| (StatusCode::OK, json!({ "id": "501", "state": "draft" })))
+  });
+
+  answered(world.as_person("POST", &format!("/projects/{id}/todos"), "4").json(&json!({
+    "title": "T", "brief": "B", "role": "coder", "model": "m"
+  })))
+  .await;
+  answered(world.ran.call("POST", "/beats", crate::support::TOKEN)).await;
+
+  let approvals = world
+    .job
+    .calls()
+    .into_iter()
+    .filter(|call| call.method == "PATCH" && call.body.get("approval").is_some())
+    .count();
+  assert_eq!(approvals, 1);
+}
+
+#[tokio::test]
 async fn a_worker_must_be_the_callers_and_taking_it_off_relabels_its_items() {
   let (world, id) = setup("workers").await;
   world.agent("coder-4", "coder", 4, "model-a");

@@ -50,8 +50,8 @@ capabilities = ["room.tools"]
 [[entry]]
 namespace = "bmo"
 name = "project_link"
-title = "Link or unlink a thing"
-description = "Links a thing another service keeps (a note, an artifact, a research run, a file) into a project, or with item unlinks one."
+title = "Link, move or unlink a thing"
+description = "Links a thing another service keeps (a note, an artifact, a research run, a file) into a project; with item moves it or writes its line, or with unlink removes it."
 manual = "manual.md"
 input = "project_link.json"
 capabilities = ["room.tools"]

@@ -35,6 +35,11 @@ file = "env/project-service.token"
 name = "project.console"
 file = "env/project-console.token"
 
+# This unit's own caller token at bmo-job, which bmo-job's settings name as the caller `project`.
+[[token]]
+name = "project.job"
+file = "env/job-project.token"
+
 [[settings]]
 file = "env/project.toml"
 text = """

@@ -252,7 +252,9 @@ async fn archiving_rests_the_room_queue_and_workers_and_refuses_writes() {
 
   assert_eq!(status, StatusCode::OK);
   assert!(archived["archivedAt"].is_number());
-  assert_eq!(world.receiver.calls_to("PUT", "/rooms/77/archive")[0].body["archived"], true);
+  let archived_room = &world.receiver.calls_to("PUT", "/rooms/77/archive")[0];
+  assert_eq!(archived_room.body["archived"], true);
+  assert!(archived_room.path.ends_with("?by=4"), "{}", archived_room.path);
   assert_eq!(world.job.calls_to("PATCH", &format!("/queues/project-{id}"))[0].body["state"], "paused");
   assert_eq!(world.agency.calls_to("PATCH", "/role-agents/coder-4")[0].body["enabled"], false);
   assert_eq!(refused, StatusCode::UNPROCESSABLE_ENTITY);

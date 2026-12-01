@@ -25,8 +25,9 @@ answers of it for the person (`state` `ok` with `title` and `path`, or `gone`, `
 
 **`project_read`** — `project`, `item`. Answer: `text`, `truncated`.
 
-**`project_link`** — `project`, `source`, `kind`, `ref`, `why`, `section`; or `project` and `item` to unlink it.
-Linking a thing already linked answers the item standing.
+**`project_link`** — `project`, `source`, `kind`, `ref`, `why`, `section` to link a thing; linking a thing already
+linked answers the item standing. With `item`, any of `why`, `section` and `position` move it or write its line;
+with `item` and `unlink` true, it is unlinked.
 
 **`project_todo`** — `project`, `title`, `brief`, `role`, and `model` where the person declared no worker of the
 role, `repository`, `repositories`, `goal`, `issue`, `priority`. The item waits as a draft for the person's

@@ -26,6 +26,10 @@ file = "env/project-service.token"
 name = "project.console"
 file = "env/project-console.token"
 
+[[token]]
+name = "project.job"
+file = "env/job-project.token"
+
 # The deployed settings the release links beside its own.
 [[settings]]
 file = "env/project.toml"

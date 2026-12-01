@@ -49,7 +49,21 @@
         "string",
         "null"
       ],
-      "description": "An item's id; unlinks that item instead of linking."
+      "description": "An item's id; moves it or writes its line of why, or with unlink true unlinks it."
+    },
+    "unlink": {
+      "type": [
+        "boolean",
+        "null"
+      ],
+      "description": "True unlinks the item named."
+    },
+    "position": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "description": "The item's place within its section."
     }
   }
 }

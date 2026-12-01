@@ -125,7 +125,7 @@ administrator's.
 | PUT | `/projects/{projectId}/units/{unit}` | Joins a unit, or changes its permission: `permission` — 200; `manage` |
 | DELETE | `/projects/{projectId}/units/{unit}` | Takes a unit out — 204; `manage`, or a head of that unit |
 
-A member is `account`, `name`, `permission` (the one they hold), `own` (the permission set for them, `none`
+A member is `account`, `permission` (the one they hold), `own` (the permission set for them, `none`
 taking them out, or null where none is set) and `via` (the joined units that reach them). The permission a person
 holds is their own where one is set, else the highest of the units that reach them, where a unit reaches its
 members by home unit or post and the members of every unit below it (`docs/design.md`, 「Who owns a project」).
@@ -341,7 +341,7 @@ The tool is one executable answering eight entries in the `bmo` namespace, each 
 | `project_list` | The projects the account reads, or with `room` the one whose room it is | `GET /projects` |
 | `project_open` | One project's brief, its sections and its items resolved as the account | `GET /projects/{projectId}/open` |
 | `project_read` | One item's thing as plain text, as its source reads it for the account | `GET /projects/{projectId}/items/{itemId}/text` |
-| `project_link` | Links a thing: `project`, `source`, `kind`, `ref`, `why`, `section?`; with `item`, unlinks that item instead | `POST /projects/{projectId}/items`, `DELETE /projects/{projectId}/items/{itemId}` |
+| `project_link` | Links a thing: `project`, `source`, `kind`, `ref`, `why`, `section?`; with `item`, moves it or writes its line, and with `unlink` true unlinks it | `POST /projects/{projectId}/items`, `PATCH` or `DELETE /projects/{projectId}/items/{itemId}` |
 | `project_todo` | Raises a TODO item | `POST /projects/{projectId}/todos` |
 | `project_issue` | Raises an issue; with `issue`, changes it, or with `comment` comments on it | `POST /projects/{projectId}/issues`, `PATCH` or `POST .../comments` on one |
 | `project_goal` | Sets a short-term goal; with `goal`, changes it — a `state` of `reached` marks it reached | `POST /projects/{projectId}/short-goals`, `PATCH` on one |
@@ -373,7 +373,7 @@ The service publishes each change on its stream, `GET /events`, as server-sent e
 |---|---|---|
 | bmo-web | `GET /users/{user}/unit`, `GET /users/{user}/person`, `GET /units/{unit}` | A person's company and home unit with its path, and their posts; a unit's path, company, heads, members, post holders and children, walked down for everyone a joined unit reaches |
 | receiver | `POST /rooms` (no `provider`, with `title`, `supervisors`, `openedBy`) | The project's room |
-| receiver | `POST /rooms/{roomId}/accounts`, `DELETE /rooms/{roomId}/accounts/{account}`, `PUT /rooms/{roomId}/title`, `PUT /rooms/{roomId}/archive`, each with `by` | Keeping the room's members, title and archive with the project's |
+| receiver | `POST /rooms/{roomId}/accounts`, `DELETE /rooms/{roomId}/accounts/{account}`, `PUT /rooms/{roomId}/title`, `PUT /rooms/{roomId}/archive`, each with `by`, the archive's in its query | Keeping the room's members, title and archive with the project's |
 | receiver | `POST /rooms/{roomId}/supervisors`, `DELETE /rooms/{roomId}/supervisors/{supervisorName}` | Designating members' supervisors in the room |
 | agency | `GET /role-agents`, `POST /role-agents` (with `Owner-Key`), `PATCH /role-agents/{agentName}`, `DELETE /role-agents/{agentName}` | Making a member's worker, checking a declared one, switching it off and on, removing it |
 | agency | `GET /supervisors`, `GET /supervisors/{supervisorName}` | A member's supervisor, by its owner account; the account a tool's holder acts for |
@@ -400,8 +400,11 @@ meets a step already done changes nothing.
 The defaults stand in the repository's `settings.toml`; a deployment overrides them with `env/project.toml` under
 the data root, which its release links beside them as `settings.local.toml`, and `BMO_PROJECT_<TABLE>__<KEY>` in
 the environment overrides both. A unit this one calls is named by its address and the file holding the token it
-calls with; an empty address leaves the unit uncalled, and a relative token file is read under the data root's
-`env/` folder.
+calls with, a relative token file read under the data root's `env/` folder; an empty address reads the unit's own
+settings files under the data root instead, as its other callers find it — bmo-web's `env/web.toml`, the
+receiver's `env/receiver.toml` and `env/receiver.token`, agency's `env/agency.env`, bmo-job's `env/bmo-job.toml` —
+and bmo-job is always called with this unit's own caller token, `env/job-project.token`, which the install
+generates and bmo-job's settings name as the caller `project`.
 
 | Key | Holds |
 |---|---|

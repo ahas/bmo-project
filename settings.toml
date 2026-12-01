@@ -22,8 +22,9 @@ folder = "client/dist"
 # The SQLite file of the projects; a relative one is read under the data root's project/ folder.
 path = "project.db"
 
-# The units this one calls (docs/api.md, 「Calls it makes」): each one's address, empty leaving it uncalled, and
-# the file holding the token it is called with, a relative one read under the data root's env/ folder.
+# The units this one calls (docs/api.md, 「Calls it makes」): each one's address and the file holding the token it is
+# called with, a relative one read under the data root's env/ folder. An empty address reads the unit's own settings
+# files under the data root instead, as its peers find it; bmo-job is always called with this unit's own caller token.
 [web]
 address = ""
 token_file = "web.token"

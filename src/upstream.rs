@@ -66,7 +66,7 @@ impl Upstream {
     let token = std::fs::read_to_string(settings.token_path(unit))
       .map(|read| read.trim().to_owned())
       .unwrap_or_default();
-    Self::at(name, unit.address.trim_end_matches('/'), &token)
+    Self::at(name, &unit.address, &token)
   }
 
   /// The unit `name` at `address`, called with `token`.
@@ -74,7 +74,7 @@ impl Upstream {
     let client = Client::builder().no_proxy().timeout(CALL_TIMEOUT).build().unwrap_or_default();
     Self {
       name,
-      address: address.to_owned(),
+      address: address.trim_end_matches('/').to_owned(),
       token: token.to_owned(),
       client,
     }

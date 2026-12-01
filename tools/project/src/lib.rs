@@ -58,11 +58,18 @@ pub const ENTRIES: [Entry; 8] = [
     name: "project_link",
     method: "POST",
     path: "/projects/{project}/items",
-    ways: &[Way {
-      argument: "item",
-      method: "DELETE",
-      path: "/projects/{project}/items/{item}",
-    }],
+    ways: &[
+      Way {
+        argument: "unlink",
+        method: "DELETE",
+        path: "/projects/{project}/items/{item}",
+      },
+      Way {
+        argument: "item",
+        method: "PATCH",
+        path: "/projects/{project}/items/{item}",
+      },
+    ],
   },
   Entry {
     name: "project_todo",
@@ -347,6 +354,7 @@ pub async fn answer(handed: &Handed, service: &Service) -> Answer {
     .iter()
     .find(|way| arguments.get(way.argument).is_some_and(|value| !matches!(value, Value::Bool(false))))
     .map_or((entry.method, entry.path), |way| (way.method, way.path));
+  arguments.remove("unlink");
   if let Some(comment) = arguments.remove("comment") {
     arguments.insert("body".into(), comment);
   }

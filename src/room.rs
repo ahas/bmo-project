@@ -115,8 +115,8 @@ pub async fn archive(app: &App, id: &str) -> Result<(), String> {
     .receiver
     .send(
       Method::PUT,
-      &format!("/rooms/{room}/archive"),
-      &json!({ "by": by(&row), "archived": row.archived_at.is_some() }),
+      &format!("/rooms/{room}/archive?by={}", row.made_by),
+      &json!({ "archived": row.archived_at.is_some() }),
     )
     .await
     .map(drop)
@@ -126,10 +126,9 @@ pub async fn archive(app: &App, id: &str) -> Result<(), String> {
 /// Archives the room of a project deleted since; its maker is read from the room's archive step's subject.
 pub async fn archive_gone(app: &App, _id: &str, subject: &str) -> Result<(), String> {
   let (room, maker) = subject.split_once('@').ok_or("the step names no room and maker")?;
-  let by = maker.parse::<i64>().map(Value::from).unwrap_or(Value::from(maker));
   app
     .receiver
-    .send(Method::PUT, &format!("/rooms/{room}/archive"), &json!({ "by": by, "archived": true }))
+    .send(Method::PUT, &format!("/rooms/{room}/archive?by={maker}"), &json!({ "archived": true }))
     .await
     .map(drop)
     .map_err(|why| why.to_string())

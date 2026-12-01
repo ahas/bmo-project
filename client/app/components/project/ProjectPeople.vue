@@ -5,16 +5,26 @@
   <div class="flex flex-col gap-6 p-4 pb-(--bmo-create-room)">
     <section class="flex flex-col gap-2" aria-labelledby="project-members">
       <h2 id="project-members" class="font-medium text-highlighted">{{ $t("project.heading.members") }}</h2>
-      <form v-if="managing" class="flex flex-wrap gap-2" @submit.prevent="invite">
-        <UInput v-model="account" class="min-w-0 flex-1" inputmode="numeric" :placeholder="$t('project.placeholder.account')" :aria-label="$t('project.placeholder.account')" />
+      <form v-if="managing" class="flex flex-wrap gap-2" @submit.prevent="find">
+        <UInput v-model="words" class="min-w-0 flex-1" :placeholder="$t('project.placeholder.person')" :aria-label="$t('project.placeholder.person')" />
         <ChoiceSelect v-model="permission" :items="permissionItems" value-key="value" class="w-28" :aria-label="$t('project.label.permission')" />
-        <UButton type="submit" :label="$t('project.action.invite')" :disabled="account.trim().length === 0" />
+        <UButton type="submit" color="neutral" variant="outline" icon="i-material-symbols-search" :label="$t('project.action.find')" :disabled="words.trim().length === 0" :loading="finding" />
       </form>
+      <ul v-if="found.length" class="flex flex-col rounded border border-default">
+        <li v-for="person in found" :key="person.user" class="flex min-h-12 items-center gap-3 px-3 py-2">
+          <span class="flex min-w-0 flex-1 flex-col">
+            <span class="truncate text-highlighted">{{ person.name }}</span>
+            <span class="truncate text-sm text-muted">{{ person.organization }}<template v-if="person.jobTitle"> · {{ person.jobTitle }}</template></span>
+          </span>
+          <UButton size="sm" :label="$t('project.action.invite')" :loading="busy === person.user" @click="invite(person.user)" />
+        </li>
+      </ul>
+      <p v-else-if="searched" class="text-sm text-muted">{{ $t("common.status.no_match") }}</p>
       <ul class="flex flex-col">
         <li v-for="member in members" :key="member.account" class="flex min-h-12 items-center gap-3 border-b border-default py-2">
           <UIcon name="i-material-symbols-person-outline" class="size-5 shrink-0 text-muted" />
           <span class="flex min-w-0 flex-1 flex-col">
-            <span class="truncate text-highlighted">{{ member.account }}</span>
+            <span class="truncate text-highlighted">{{ people.nameOf(member.account) }}</span>
             <span v-if="member.via.length" class="truncate text-sm text-muted">{{ $t("project.label.via", { units: member.via.join(", ") }) }}</span>
           </span>
           <UBadge color="neutral" variant="subtle" size="sm">{{ $t(`project.permission.${member.permission}`) }}</UBadge>
@@ -55,7 +65,7 @@
           <UIcon name="i-material-symbols-smart-toy-outline" class="size-5 shrink-0 text-muted" />
           <span class="flex min-w-0 flex-1 flex-col">
             <span class="truncate text-highlighted">{{ worker.agent }}</span>
-            <span class="truncate text-sm text-muted">{{ worker.role }} · {{ worker.account }}</span>
+            <span class="truncate text-sm text-muted">{{ worker.role }} · {{ people.nameOf(worker.account) }}</span>
           </span>
           <IconButton v-if="editable" :label="$t('project.action.take_off')" icon="i-material-symbols-close" @click="takeOff(worker.agent)" />
         </li>
@@ -90,7 +100,10 @@ import { useI18n } from "vue-i18n";
 import ChoiceSelect from "bmo-ui/app/components/ChoiceSelect.vue";
 import IconButton from "bmo-ui/app/components/IconButton.vue";
 
+import { usePeople } from "../../composables/usePeople";
 import { reaches, useProject } from "../../composables/useProject";
+
+import type { Person } from "../../composables/usePeople";
 
 import type { JoinedUnit, Member, Project, Repository, Worker } from "../../../shared/types";
 
@@ -103,7 +116,12 @@ const members = ref<Member[]>([]);
 const units = ref<JoinedUnit[]>([]);
 const workers = ref<Worker[]>([]);
 const repositories = ref<Repository[]>([]);
-const account = ref("");
+const people = usePeople();
+const words = ref("");
+const found = ref<Person[]>([]);
+const finding = ref(false);
+const searched = ref(false);
+const busy = ref<string | null>(null);
 const permission = ref("edit");
 const unit = ref("");
 const unitPermission = ref("read");
@@ -137,7 +155,28 @@ async function act(run: () => Promise<unknown>, clear: () => void): Promise<void
   }
 }
 
-const invite = () => act(() => api.setMember(props.project.id, account.value.trim(), permission.value), () => (account.value = ""));
+async function find(): Promise<void> {
+  finding.value = true;
+  try {
+    found.value = await people.search(words.value);
+    searched.value = true;
+  } catch (error) {
+    failed(error);
+  } finally {
+    finding.value = false;
+  }
+}
+
+async function invite(user: string): Promise<void> {
+  busy.value = user;
+  await act(
+    () => api.setMember(props.project.id, user, permission.value),
+    () => {
+      found.value = found.value.filter((person) => person.user !== user);
+    }
+  );
+  busy.value = null;
+}
 const takeOut = (who: string) => act(() => api.setMember(props.project.id, who, "none"), () => {});
 const join = () => act(() => api.joinUnit(props.project.id, unit.value.trim(), unitPermission.value), () => (unit.value = ""));
 const leave = (which: string) => act(() => api.leaveUnit(props.project.id, which), () => {});
