@@ -69,9 +69,13 @@ impl Upstream {
     Self::at(name, &unit.address, &token)
   }
 
-  /// The unit `name` at `address`, called with `token`.
+  /// The unit `name` at `address`, called with `token`. The call travels the road the base gives that
+  /// address: the unit's socket beside its port where one answers on this machine, its address everywhere
+  /// else, so one client stands per unit and the URL the calls carry does not change.
   pub fn at(name: &'static str, address: &str, token: &str) -> Self {
-    let client = Client::builder().no_proxy().timeout(CALL_TIMEOUT).build().unwrap_or_default();
+    let client = bmo_app_transport::apply(Client::builder().no_proxy().timeout(CALL_TIMEOUT), address)
+      .build()
+      .unwrap_or_default();
     Self {
       name,
       address: address.trim_end_matches('/').to_owned(),
