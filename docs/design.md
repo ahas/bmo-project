@@ -1,6 +1,6 @@
 # bmo-project
 
-> **Status: built.** What it needs of other units (「Requirements on other units」) waits on those units.
+> **Status: built,** with what it needs of the units it stands on answered by them (「What the units it stands on answer」).
 
 A project is the place one undertaking is carried on. It gathers the undertaking's material, which lives in the
 services that own it — notes, theater sessions, artifacts, schedules, files, repositories, research runs, job
@@ -279,12 +279,16 @@ The service publishes a stream of what changed — a project made, renamed, arch
 removed; a member added or changed — so the console refreshes an open screen and an agent in the project's room sees what
 was filed.
 
-## Requirements on other units
+## What the units it stands on answer
 
-What this design needs of the units it stands on, each that unit's own change, made there through its own
-documents:
+What this design needs of the units it stands on, each that unit's own, stated in its own documents:
 
 - **agency: an agent held for runs that name it.** Its role agents carry `namedOnly`, under which an agent is let in
   only on a run naming it by its key, and never counted as a candidate for a launch naming a model and a role, nor
   for a run naming no agent.
-- **Every source: the source contract** (「Sources」), answered under one base path of its own API.
+- **The sources: the source contract** (「Sources」), answered under `/project-source` of each one's own API: the
+  note service for notes, the drive for the files of a person's own space, the calendar for events, the artifact
+  service for documents, and the theater for titles. What a research run produces is a document of the artifact
+  service and is linked as one; a job's work enters a project through its TODO queue, and what it produces is linked
+  where it is kept; a repository stands in the project as one of its own (「What a project carries」). A unit that
+  answers the contract later becomes a source by a deployment naming it, with no change here.
