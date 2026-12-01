@@ -26,9 +26,10 @@ function project(id: string, name: string): Project {
 export const FIRST = project("p1", "Shop launch");
 
 /** Starts the stand-in on a free loopback port; `stop` takes it down. */
-export function standIn(): { address: string; stop: () => void } {
+export function standIn(): { address: string; linked: unknown[]; stop: () => void } {
   const projects: Project[] = [FIRST];
   const sections: Section[] = [{ id: "s1", name: "Research", position: 1 }];
+  const linked: unknown[] = [];
   const items: Item[] = [
     { id: "i1", source: "note", kind: "note", ref: "n1", why: "The spec", section: "s1", position: 1, addedBy: "1", addedAt: AT, resolved: { state: "ok", title: "Spec note", path: "/note/n1", sharePath: "/note/n1/share" } },
     { id: "i2", source: "drive", kind: "file", ref: "f1", why: "", section: null, position: 2, addedBy: "2", addedAt: AT, resolved: { state: "refused" } }
@@ -48,6 +49,26 @@ export function standIn(): { address: string; stop: () => void } {
       const tail = one?.[2] ?? "";
 
       if (path === "/events") return new Response(new ReadableStream({ start() {} }), { headers: { "content-type": "text/event-stream" } });
+      if (path === "/sources") return Response.json(page([{ name: "note", kinds: ["note"] }, { name: "drive", kinds: ["file"] }]));
+      if (path === "/sources/note/find") {
+        const q = (url.searchParams.get("q") ?? "").toLowerCase();
+        const notes = [
+          { ref: "n1", title: "Shop spec" },
+          { ref: "n2", title: "Launch plan" }
+        ];
+        return Response.json({ items: notes.filter((note) => note.title.toLowerCase().includes(q)) });
+      }
+      if (path.startsWith("/sources/")) return Response.json({ items: [] });
+      if (path.startsWith("/choices/")) {
+        const choices: Record<string, { value: string; label: string; description: string | null }[]> = {
+          roles: [{ value: "coder", label: "Coder", description: "Writes code" }],
+          models: [{ value: "opus-x", label: "opus-x", description: "claude-code" }],
+          units: [{ value: "10", label: "Development", description: "Company" }]
+        };
+        const q = (url.searchParams.get("q") ?? "").toLowerCase();
+        const kind = path.slice("/choices/".length);
+        return Response.json(page((choices[kind] ?? []).filter((choice) => choice.label.toLowerCase().includes(q))));
+      }
       if (path === "/projects" && request.method === "GET") {
         const group = url.searchParams.get("group");
         const archived = url.searchParams.get("archived") === "true";
@@ -64,6 +85,10 @@ export function standIn(): { address: string; stop: () => void } {
       if (tail === "/goal") return Response.json({ statement: "", conditions: [], reachedAt: null, version: 0, writtenBy: null, writtenAt: null });
       if (tail === "/short-goals") return Response.json(page([]));
       if (tail === "/open") return Response.json({ brief: { text: "" }, sections, items });
+      if (tail === "/items" && request.method === "POST") {
+        linked.push(body);
+        return Response.json({ id: "i9", ...body }, { status: 201 });
+      }
       if (tail === "/issues" && request.method === "POST") {
         const raised: Issue = {
           id: `x${issues.length + 1}`,
@@ -92,5 +117,5 @@ export function standIn(): { address: string; stop: () => void } {
     }
   });
 
-  return { address: `http://127.0.0.1:${server.port}`, stop: () => void server.stop(true) };
+  return { address: `http://127.0.0.1:${server.port}`, linked, stop: () => void server.stop(true) };
 }

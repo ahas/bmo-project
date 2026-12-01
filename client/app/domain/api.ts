@@ -3,6 +3,8 @@
 // module names no address and no fetcher, and a screen never reaches another unit.
 
 import type {
+  Choice,
+  ChoiceKind,
   Comment,
   Context,
   Found,
@@ -104,6 +106,7 @@ export function createProjectApi(raw: Call) {
       call<Item>(at(id, "/items"), { method: "POST", body }),
     unlink: (id: string, item: string) => call<null>(at(id, `/items/${seg(item)}`), { method: "DELETE" }),
     sources: () => call<ListPage<Source>>("/sources"),
+    choices: (kind: ChoiceKind, q = "", role?: string) => call<ListPage<Choice>>(`/choices/${seg(kind)}`, { query: { q, ...(role ? { role } : {}) } }),
     find: (source: string, kind: string, q: string) => call<{ items: Found[] }>(`/sources/${seg(source)}/find`, { query: { kind, q } }),
 
     todos: (id: string) => call<ListPage<Todo>>(at(id, "/todos"), { query: { limit: "200" } }),

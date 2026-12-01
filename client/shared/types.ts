@@ -150,6 +150,16 @@ export interface Repository {
   resolved?: Resolved;
 }
 
+/** The kinds a screen chooses among (`docs/api.md`, 「Choices」). */
+export type ChoiceKind = "people" | "units" | "roles" | "models" | "repositories" | "agents";
+
+/** One choice: the word handed on, what a person reads, and a line under it. */
+export interface Choice {
+  value: string;
+  label: string;
+  description: string | null;
+}
+
 export interface Source {
   name: string;
   kinds: string[];

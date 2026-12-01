@@ -144,6 +144,29 @@ impl World {
           ok(json!({ "user": account, "unit": { "id": unit["id"] }, "company": unit["company"], "path": unit["path"] }))
         }
         ["", "users", account, "person"] => ok(json!({ "user": account, "posts": posts(account) })),
+        ["", "units", id, "subtree"] => {
+          let ids: &[&str] = match *id {
+            "1" => &["1", "10", "11"],
+            "2" => &["2", "20"],
+            _ => return Some((StatusCode::NOT_FOUND, json!({"code": "not-found"}))),
+          };
+          ok(json!({ "units": ids.iter().filter_map(|id| unit(id)).collect::<Vec<_>>() }))
+        }
+        ["", "users", "search"] => {
+          // The people of the asker's company alone, as bmo-web's search judges them.
+          let people = match home_unit(&call.owner).and_then(unit).map(|unit| unit["company"]["id"].clone()) {
+            Some(company) if company == json!(1) => vec![("2", "Ada Head"), ("3", "Bo Builder"), ("4", "Cy Member")],
+            Some(_) => vec![("9", "Di Elsewhere")],
+            None => vec![],
+          };
+          let q = query(call, "q").unwrap_or_default().to_lowercase();
+          let found: Vec<Value> = people
+            .into_iter()
+            .filter(|(_, name)| name.to_lowercase().contains(&q))
+            .map(|(user, name)| json!({ "user": user, "name": name, "organization": "Development", "jobTitle": "Engineer", "rank": "", "duty": "" }))
+            .collect();
+          ok(json!({ "people": found }))
+        }
         _ => None,
       }
     });
@@ -164,7 +187,21 @@ impl World {
             Some(owner) => ok(json!({ "name": name, "ownerAccount": owner.parse::<i64>().ok() })),
             None => Some((StatusCode::NOT_FOUND, json!({"code": "not-found"}))),
           },
-          ("GET", ["", "role-agents"]) => ok(json!({ "items": agents.lock().unwrap().clone() })),
+          ("GET", ["", "role-agents"]) => {
+            // An account reads its own agents; the service's own call reads every one.
+            let held = agents.lock().unwrap().clone();
+            let reached: Vec<Value> = held
+              .into_iter()
+              .filter(|agent| call.owner.is_empty() || agent["ownerAccount"].as_i64() == call.owner.parse::<i64>().ok())
+              .collect();
+            ok(json!({ "items": reached }))
+          }
+          ("GET", ["", "roles"]) => ok(json!({ "roles": [
+            { "name": "coder", "label": "Coder", "description": "Writes code" },
+            { "name": "writer", "label": "Writer", "description": "Writes documents" },
+          ] })),
+          ("GET", ["", "models"]) => ok(json!({ "items": [{ "name": "local-flash", "label": "Local Flash", "provider": "registered" }], "more": false })),
+          ("GET", ["", "repositories"]) => ok(json!({ "items": [{ "name": "app", "label": "App" }, { "name": "site", "label": "site" }], "more": false })),
           ("POST", ["", "role-agents"]) => {
             let owner: i64 = call.owner.parse().ok()?;
             let name = format!("{}-{owner}-new", call.body["role"].as_str()?);

@@ -107,6 +107,55 @@ describe.skipIf(!ready)("the project screens on a phone", () => {
   );
 
   test(
+    "a thing is linked by choosing its kind and picking it from what the typed words find",
+    async () => {
+      const page = await phone();
+      await page.goto(`${host.address}/project/${FIRST.id}`);
+      await page.getByRole("tab", { name: say("project.view.items") }).tap();
+      await page.getByRole("button", { name: say("project.action.link") }).first().tap();
+      const dialog = page.getByRole("dialog", { name: say("project.title_link") });
+
+      // The kinds stand by their own words, the first chosen; the drive's is pressed and the note's again.
+      await dialog.getByRole("radio", { name: say("project.kind.drive.file") }).tap();
+      await dialog.getByRole("radio", { name: say("project.kind.note.note") }).tap();
+      expect(await dialog.getByRole("radio", { name: say("project.kind.note.note") }).getAttribute("aria-checked")).toBe("true");
+
+      // The things are searched as the words are typed, and the one pressed is linked.
+      await dialog.getByRole("button", { name: say("project.label.thing"), exact: true }).tap();
+      await page.getByRole("combobox").last().fill("launch");
+      await page.getByRole("option", { name: "Launch plan" }).tap();
+      await dialog.getByRole("button", { name: say("project.action.link"), exact: true }).tap();
+      await dialog.waitFor({ state: "hidden" });
+      expect(host.linked).toContainEqual(expect.objectContaining({ source: "note", kind: "note", ref: "n2" }));
+      await page.close();
+    },
+    TEST_MS
+  );
+
+  test(
+    "a to-do's role and model are chosen from what the service offers",
+    async () => {
+      const page = await phone();
+      await page.goto(`${host.address}/project/${FIRST.id}`);
+      await page.getByRole("tab", { name: say("project.view.todos") }).tap();
+      await page.getByRole("button", { name: say("project.action.new_todo") }).tap();
+      const dialog = page.getByRole("dialog", { name: say("project.title_todo") });
+
+      const role = dialog.getByRole("button", { name: say("project.label.role"), exact: true });
+      const model = dialog.getByRole("button", { name: say("project.label.model"), exact: true });
+
+      await role.tap();
+      await page.getByRole("option", { name: /Coder/ }).tap();
+      expect(await role.textContent()).toContain("Coder");
+      await model.tap();
+      await page.getByRole("option", { name: /opus-x/ }).tap();
+      expect(await model.textContent()).toContain("opus-x");
+      await page.close();
+    },
+    TEST_MS
+  );
+
+  test(
     "a dialog asks before a change is thrown away and only then",
     async () => {
       const page = await phone();

@@ -3,7 +3,7 @@
     "title": "Projects",
     "title_new": "New project",
     "title_link": "Link an item",
-    "title_todo": "Raise a TODO",
+    "title_todo": "Add a to-do",
     "aria": {
       "toolbar": "Project toolbar"
     },
@@ -69,10 +69,10 @@
       "description": "Description",
       "unit": "Owning unit (optional)",
       "conditions": "Conditions",
-      "no_section": "No section",
-      "source": "Kind",
-      "section": "Section",
-      "why": "Why it belongs",
+      "no_section": "No group",
+      "source": "What to link",
+      "section": "Group (optional)",
+      "why": "Note (optional)",
       "severity": "Severity",
       "title": "Title",
       "brief": "What to do",
@@ -81,21 +81,27 @@
       "repository": "Repository",
       "no_repository": "No repository",
       "permission": "Permission",
-      "via": "Through {units}"
+      "via": "Through {units}",
+      "thing": "Link to"
     },
     "hint": {
-      "conditions": "One condition a line"
+      "conditions": "One condition a line",
+      "unit": "Leave it empty for a project of your own",
+      "model": "Leave it empty and an agent of the role takes it"
     },
     "placeholder": {
       "short_goal": "New short-term goal",
-      "section": "New section name",
+      "section": "New group name",
       "issue": "New issue title",
       "comment": "Comment",
-      "account": "Account number",
-      "unit": "Unit number",
-      "repository": "Repository name",
-      "model": "Model",
-      "person": "Name, unit or title"
+      "account": "Find the new owner",
+      "unit": "Find a unit",
+      "repository": "Find a repository",
+      "model": "Find a model",
+      "person": "Find a person",
+      "thing": "Find by name",
+      "why": "Why it is linked",
+      "own_project": "My own project"
     },
     "action": {
       "back": "Back",
@@ -107,13 +113,13 @@
       "reached": "Reached",
       "drop": "Drop",
       "link": "Link",
-      "add_section": "Add",
-      "remove_section": "Delete section",
+      "add_section": "Add a group",
+      "remove_section": "Delete group",
       "unlink": "Unlink",
       "find": "Find",
-      "raise": "Raise",
+      "raise": "Add",
       "comment": "Comment",
-      "new_todo": "Raise",
+      "new_todo": "Add a to-do",
       "hold": "Hold",
       "release": "Release",
       "invite": "Add",
@@ -123,13 +129,13 @@
       "take_off": "Take off",
       "include": "Include",
       "leave_out": "Remove",
-      "designate": "Call my supervisor in",
+      "designate": "Bring my supervisor into the room",
       "archive": "Archive",
       "restore": "Restore",
       "delete": "Delete",
       "share": "Share",
       "handover": "Hand over",
-      "todo_from_issue": "Raise a TODO"
+      "todo_from_issue": "Add a to-do"
     },
     "status": {
       "loading": "Loading projects…",
@@ -153,15 +159,17 @@
       "no_repositories": "No repositories included",
       "room_pending": "The room is being made",
       "designated": "Your supervisor is in the room",
-      "dropped_reason": "Dropped from the project screen"
+      "dropped_reason": "Dropped from the project screen",
+      "no_models": "No model runs this role",
+      "designate_explained": "Brings your own supervisor, the BMO that helps you, into this project's room, where it answers when called by name."
     },
     "question": {
       "archive": "Archive this project?",
       "archive_effect": "Its room turns read only, its queue pauses and its workers switch off",
       "delete": "Delete this project?",
       "delete_effect": "This cannot be undone: its workers are removed and its room archived",
-      "remove_section": "Delete this section?",
-      "remove_section_effect": "Its items move to no section",
+      "remove_section": "Delete this group?",
+      "remove_section_effect": "Its items move to no group",
       "unlink": "Unlink this item?",
       "drop_todo": "Drop this TODO?",
       "handover": "Hand the project to this account?"
@@ -190,6 +198,23 @@
       "done": "Done",
       "dropped": "Dropped",
       "merged": "Merged"
+    },
+    "kind": {
+      "note": {
+        "note": "Note"
+      },
+      "drive": {
+        "file": "Drive file"
+      },
+      "calendar": {
+        "event": "Event"
+      },
+      "artifact": {
+        "artifact": "Document"
+      },
+      "theater": {
+        "title": "Title"
+      }
     }
   }
 }

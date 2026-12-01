@@ -19,6 +19,8 @@ const QUOTED_CHARS = 4_000;
 
 export interface Host {
   address: string;
+  /** What the stand-in was asked to link, each call's body. */
+  linked: unknown[];
   down: () => Promise<void>;
 }
 
@@ -95,7 +97,7 @@ export async function stoodUp(): Promise<Host> {
       await Bun.sleep(ASK_EVERY_MS);
     }
 
-    return { address, down };
+    return { address, linked: service.linked, down };
   } catch (why) {
     await down();
     throw why;

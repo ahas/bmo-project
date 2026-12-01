@@ -17,6 +17,7 @@
 
     <section class="flex flex-col gap-2" aria-labelledby="project-room">
       <h2 id="project-room" class="font-medium text-highlighted">{{ $t("project.heading.room") }}</h2>
+      <p class="text-sm text-muted">{{ $t("project.message.designate_explained") }}</p>
       <p v-if="props.project.standing.room === 'pending'" class="text-sm text-muted">{{ $t("project.message.room_pending") }}</p>
       <div>
         <UButton color="neutral" variant="outline" icon="i-material-symbols-smart-toy-outline" :label="$t('project.action.designate')" :loading="busy === 'designate'" :disabled="props.project.room === null || props.project.archivedAt !== null" @click="designate" />
@@ -26,8 +27,10 @@
     <section v-if="handing" class="flex flex-col gap-2" aria-labelledby="project-handover">
       <h2 id="project-handover" class="font-medium text-highlighted">{{ $t("project.heading.handover") }}</h2>
       <form class="flex gap-2" @submit.prevent="handover">
-        <UInput v-model="heir" class="min-w-0 flex-1" inputmode="numeric" :placeholder="$t('project.placeholder.account')" :aria-label="$t('project.placeholder.account')" />
-        <UButton type="submit" color="neutral" variant="outline" :label="$t('project.action.handover')" :disabled="heir.trim().length === 0" :loading="busy === 'handover'" />
+        <div class="min-w-0 flex-1">
+          <ChoicePick v-model="heir" kind="people" :placeholder="$t('project.placeholder.account')" :aria-label="$t('project.placeholder.account')" />
+        </div>
+        <UButton type="submit" color="neutral" variant="outline" :label="$t('project.action.handover')" :disabled="heir === ''" :loading="busy === 'handover'" />
       </form>
     </section>
 
@@ -50,6 +53,7 @@ import GrowingTextarea from "bmo-ui/app/components/GrowingTextarea.vue";
 import { askQuestion } from "bmo-ui/app/domain/question";
 
 import { reaches, useProject } from "../../composables/useProject";
+import ChoicePick from "./ChoicePick.vue";
 
 import type { Project } from "../../../shared/types";
 

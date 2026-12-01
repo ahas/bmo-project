@@ -5,6 +5,7 @@ pub mod access;
 pub mod api;
 pub mod app;
 pub mod brief;
+pub mod choices;
 pub mod console;
 pub mod directory;
 pub mod error;

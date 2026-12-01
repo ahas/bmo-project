@@ -1,47 +1,51 @@
 <template>
-  <!-- The picker over the deployment's sources (`docs/design.md`, 「The console surface」): a source and a kind, a
-       few words, what the source finds of the reader's things, and a pick that links it with a line of why. -->
+  <!-- The picker over the deployment's sources (`docs/design.md`, 「The console surface」): what kind of thing to link,
+       chosen by its own words and icon; the reader's things of that kind, found as the words are typed; and, where
+       the reader wants them, the section it stands in and a note on why. -->
   <SettingsDialog v-model:open="open" :title="$t('project.title_link')" :dirty="changes">
     <p v-if="sources.length === 0" class="text-sm text-muted">{{ $t("project.message.no_sources") }}</p>
 
     <template v-else>
-      <div class="grid gap-4 sm:grid-cols-2">
-        <UFormField :label="$t('project.label.source')">
-          <ChoiceSelect v-model="kindKey" :items="kindItems" value-key="value" class="w-full" />
-        </UFormField>
-        <UFormField :label="$t('project.label.section')">
-          <ChoiceSelect v-model="section" :items="sectionItems" value-key="value" class="w-full" />
-        </UFormField>
-      </div>
+      <UFormField :label="$t('project.label.source')">
+        <div class="flex flex-wrap gap-2" role="radiogroup" :aria-label="$t('project.label.source')">
+          <UButton
+            v-for="kind in kinds"
+            :key="kind.value"
+            role="radio"
+            :aria-checked="kindKey === kind.value"
+            :color="kindKey === kind.value ? 'primary' : 'neutral'"
+            :variant="kindKey === kind.value ? 'soft' : 'outline'"
+            :icon="kind.icon"
+            :label="kind.label"
+            @click="kindKey = kind.value"
+          />
+        </div>
+      </UFormField>
 
-      <form class="flex gap-2" @submit.prevent="find">
-        <UInput v-model="words" class="min-w-0 flex-1" :placeholder="$t('common.placeholder.search')" :aria-label="$t('common.placeholder.search')" />
-        <UButton type="submit" color="neutral" variant="outline" icon="i-material-symbols-search" :label="$t('project.action.find')" :loading="finding" />
-      </form>
+      <UFormField :label="$t('project.label.thing')" required>
+        <ChoiceSelect
+          :key="kindKey"
+          v-model="pickedRef"
+          :items="firstFound"
+          :find="find"
+          value-key="value"
+          :placeholder="$t('project.placeholder.thing')"
+          :aria-label="$t('project.label.thing')"
+          class="w-full"
+        />
+      </UFormField>
 
-      <ul v-if="found.length" class="flex max-h-64 flex-col overflow-y-auto rounded border border-default">
-        <li v-for="thing in found" :key="thing.ref">
-          <button
-            type="button"
-            class="flex min-h-12 w-full flex-col items-start px-3 py-2 text-start transition-colors hover:bg-elevated focus-inset"
-            :class="picked?.ref === thing.ref ? 'bg-accented' : ''"
-            :aria-pressed="picked?.ref === thing.ref"
-            @click="picked = thing"
-          >
-            <span class="truncate text-highlighted">{{ thing.title }}</span>
-            <span v-if="thing.summary" class="truncate text-sm text-muted">{{ thing.summary }}</span>
-          </button>
-        </li>
-      </ul>
-      <p v-else-if="searched" class="text-sm text-muted">{{ $t("common.status.no_match") }}</p>
+      <UFormField v-if="props.sections.length" :label="$t('project.label.section')">
+        <ChoiceSelect v-model="section" :items="sectionItems" value-key="value" class="w-full" />
+      </UFormField>
 
       <UFormField :label="$t('project.label.why')">
-        <UInput v-model="why" class="w-full" :maxlength="500" />
+        <UInput v-model="why" class="w-full" :maxlength="500" :placeholder="$t('project.placeholder.why')" />
       </UFormField>
     </template>
 
     <template #footer>
-      <UButton :label="$t('project.action.link')" :disabled="picked === null" :loading="saving" @click="link" />
+      <UButton :label="$t('project.action.link')" :disabled="pickedRef === ''" :loading="saving" @click="link" />
     </template>
   </SettingsDialog>
 </template>
@@ -54,8 +58,10 @@ import SettingsDialog from "bmo-ui/app/components/SettingsDialog.vue";
 import { useOpenedWith } from "bmo-ui/app/domain/form-save";
 
 import { useProject } from "../../composables/useProject";
+import { kindIcon, kindLabel } from "../../domain/kinds";
 
-import type { Found, Project, Section, Source } from "../../../shared/types";
+import type { SelectMenuItem } from "@nuxt/ui";
+import type { Project, Section, Source } from "../../../shared/types";
 
 const props = defineProps<{ project: Project; sections: Section[] }>();
 
@@ -63,7 +69,7 @@ const open = defineModel<boolean>("open", { default: false });
 
 const emit = defineEmits<{ linked: [] }>();
 
-const { t } = useI18n();
+const { t, te } = useI18n();
 const { api, failed } = useProject();
 
 // A section's item takes no empty value, so this word stands for none.
@@ -72,54 +78,60 @@ const NONE = "none";
 const sources = ref<Source[]>([]);
 const kindKey = ref("");
 const section = ref(NONE);
-const words = ref("");
-const found = ref<Found[]>([]);
-const picked = ref<Found | null>(null);
+const firstFound = ref<SelectMenuItem[]>([]);
+const pickedRef = ref("");
 const why = ref("");
-const finding = ref(false);
-const searched = ref(false);
 const saving = ref(false);
-const changes = useOpenedWith(() => ({ kind: kindKey.value, section: section.value, picked: picked.value?.ref ?? null, why: why.value }), { open });
+const changes = useOpenedWith(() => ({ kind: kindKey.value, section: section.value, picked: pickedRef.value, why: why.value }), { open });
 
-const kindItems = computed(() => sources.value.flatMap((source) => source.kinds.map((kind) => ({ label: `${source.name} · ${kind}`, value: `${source.name}/${kind}` }))));
+const kinds = computed(() =>
+  sources.value.flatMap((source) =>
+    source.kinds.map((kind) => ({ value: `${source.name}/${kind}`, label: kindLabel(t, te, source.name, kind), icon: kindIcon(kind) }))
+  )
+);
 const sectionItems = computed(() => [{ label: t("project.label.no_section"), value: NONE }, ...props.sections.map((standing) => ({ label: standing.name, value: standing.id }))]);
 
-watch(open, async (now) => {
-  if (!now) return;
-  found.value = [];
-  picked.value = null;
-  why.value = "";
-  words.value = "";
-  searched.value = false;
+function chosen(): [string, string] | null {
+  const [source, kind] = kindKey.value.split("/");
+  return source && kind ? [source, kind] : null;
+}
+
+async function find(words: string): Promise<SelectMenuItem[]> {
+  const kind = chosen();
+  if (kind === null) return [];
+  const found = (await api.find(kind[0], kind[1], words)).items;
+  return found.map((thing) => ({ value: thing.ref, label: thing.title, description: thing.summary }));
+}
+
+watch(kindKey, async () => {
+  pickedRef.value = "";
+  firstFound.value = [];
   try {
-    sources.value = (await api.sources()).items;
-    kindKey.value = kindItems.value[0]?.value ?? "";
+    firstFound.value = await find("");
   } catch (error) {
     failed(error);
   }
 });
 
-async function find(): Promise<void> {
-  const [source, kind] = kindKey.value.split("/");
-  if (!source || !kind) return;
-  finding.value = true;
+watch(open, async (now) => {
+  if (!now) return;
+  pickedRef.value = "";
+  why.value = "";
+  section.value = NONE;
   try {
-    found.value = (await api.find(source, kind, words.value)).items;
-    picked.value = null;
-    searched.value = true;
+    sources.value = (await api.sources()).items;
+    kindKey.value = kinds.value[0]?.value ?? "";
   } catch (error) {
     failed(error);
-  } finally {
-    finding.value = false;
   }
-}
+});
 
 async function link(): Promise<void> {
-  const [source, kind] = kindKey.value.split("/");
-  if (!source || !kind || picked.value === null) return;
+  const kind = chosen();
+  if (kind === null || pickedRef.value === "") return;
   saving.value = true;
   try {
-    await api.link(props.project.id, { source, kind, ref: picked.value.ref, why: why.value, section: section.value === NONE ? null : section.value });
+    await api.link(props.project.id, { source: kind[0], kind: kind[1], ref: pickedRef.value, why: why.value, section: section.value === NONE ? null : section.value });
     open.value = false;
     emit("linked");
   } catch (error) {

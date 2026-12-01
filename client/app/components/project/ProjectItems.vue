@@ -5,9 +5,10 @@
   <div class="flex flex-col pb-(--bmo-create-room)">
     <div v-if="editable" class="flex flex-wrap items-center gap-2 border-b border-default px-4 py-2">
       <UButton icon="i-material-symbols-add-link" :label="$t('project.action.link')" @click="picking = true" />
-      <form class="flex min-w-0 flex-1 gap-2" @submit.prevent="addSection">
-        <UInput v-model="newSection" class="min-w-0 flex-1" :placeholder="$t('project.placeholder.section')" :aria-label="$t('project.placeholder.section')" />
-        <UButton type="submit" color="neutral" variant="outline" :label="$t('project.action.add_section')" :disabled="newSection.trim().length === 0" />
+      <UButton v-if="!naming" color="neutral" variant="ghost" icon="i-material-symbols-create-new-folder-outline" :label="$t('project.action.add_section')" @click="naming = true" />
+      <form v-else class="flex min-w-0 flex-1 gap-2" @submit.prevent="addSection">
+        <UInput v-model="newSection" class="min-w-0 flex-1" autofocus :placeholder="$t('project.placeholder.section')" :aria-label="$t('project.placeholder.section')" @keydown.escape="naming = false" />
+        <UButton type="submit" color="neutral" variant="outline" :label="$t('project.action.add')" :disabled="newSection.trim().length === 0" />
       </form>
     </div>
 
@@ -24,7 +25,7 @@
           <span class="flex min-w-0 flex-1 flex-col">
             <a v-if="item.resolved?.state === 'ok' && item.resolved.path" :href="item.resolved.path" class="truncate text-highlighted underline-offset-2 hover:underline">{{ item.resolved.title }}</a>
             <span v-else class="truncate text-muted">{{ labelOf(item) }}</span>
-            <span class="truncate text-sm text-muted">{{ item.source }} · {{ item.kind }}<template v-if="item.why"> · {{ item.why }}</template></span>
+            <span class="truncate text-sm text-muted">{{ kindLabel(t, te, item.source, item.kind) }}<template v-if="item.why"> · {{ item.why }}</template></span>
           </span>
           <IconButton v-if="item.resolved?.sharePath" :label="$t('project.action.share')" icon="i-material-symbols-share-outline" :to="item.resolved.sharePath" />
           <IconButton v-if="editable" :label="$t('project.action.unlink')" icon="i-material-symbols-link-off" @click="unlink(item)" />
@@ -43,13 +44,14 @@ import IconButton from "bmo-ui/app/components/IconButton.vue";
 import { askQuestion } from "bmo-ui/app/domain/question";
 
 import { reaches, useProject } from "../../composables/useProject";
+import { kindIcon, kindLabel } from "../../domain/kinds";
 import LinkDialog from "./LinkDialog.vue";
 
 import type { Item, Project, Section } from "../../../shared/types";
 
 const props = defineProps<{ project: Project }>();
 
-const { t } = useI18n();
+const { t, te } = useI18n();
 const { api, failed, attempt } = useProject();
 
 const items = ref<Item[]>([]);
@@ -57,6 +59,7 @@ const sections = ref<Section[]>([]);
 const read = ref(false);
 const picking = ref(false);
 const newSection = ref("");
+const naming = ref(false);
 
 const editable = computed(() => props.project.archivedAt === null && reaches(props.project.access, "edit"));
 const groups = computed(() => {
@@ -75,7 +78,7 @@ function iconOf(item: Item): string {
     case "unreachable":
       return "i-material-symbols-cloud-off-outline";
     default:
-      return "i-material-symbols-link";
+      return kindIcon(item.kind);
   }
 }
 
@@ -97,6 +100,7 @@ async function load(): Promise<void> {
 async function addSection(): Promise<void> {
   if (await attempt(() => api.addSection(props.project.id, newSection.value.trim()))) {
     newSection.value = "";
+    naming.value = false;
     await load();
   }
 }

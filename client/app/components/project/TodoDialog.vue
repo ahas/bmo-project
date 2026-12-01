@@ -10,10 +10,10 @@
     </UFormField>
     <div class="grid gap-4 sm:grid-cols-2">
       <UFormField :label="$t('project.label.role')" required>
-        <UInput v-model="role" class="w-full" />
+        <ChoicePick v-model="role" kind="roles" :aria-label="$t('project.label.role')" />
       </UFormField>
-      <UFormField :label="$t('project.label.model')">
-        <UInput v-model="model" class="w-full" />
+      <UFormField :label="$t('project.label.model')" :hint="$t('project.hint.model')">
+        <ChoicePick v-model="model" kind="models" :role="role" :aria-label="$t('project.label.model')" :empty="$t('project.message.no_models')" />
       </UFormField>
     </div>
     <UFormField v-if="repositoryItems.length > 1" :label="$t('project.label.repository')">
@@ -21,7 +21,7 @@
     </UFormField>
 
     <template #footer>
-      <UButton :label="$t('project.action.raise')" :disabled="!savable" :loading="saving" @click="save" />
+      <UButton :label="$t('project.action.new_todo')" :disabled="!savable" :loading="saving" @click="save" />
     </template>
   </SettingsDialog>
 </template>
@@ -35,6 +35,7 @@ import SettingsDialog from "bmo-ui/app/components/SettingsDialog.vue";
 import { useOpenedWith } from "bmo-ui/app/domain/form-save";
 
 import { useProject } from "../../composables/useProject";
+import ChoicePick from "./ChoicePick.vue";
 
 import type { Project } from "../../../shared/types";
 
@@ -63,6 +64,10 @@ const changes = useOpenedWith(
 
 const savable = computed(() => title.value.trim().length > 0 && brief.value.trim().length > 0 && role.value.trim().length > 0);
 const repositoryItems = computed(() => [{ label: t("project.label.no_repository"), value: NONE }, ...repositories.value.map((value) => ({ label: value, value }))]);
+
+watch(role, () => {
+  model.value = "";
+});
 
 watch(open, async (now) => {
   if (!now) return;

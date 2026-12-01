@@ -5,21 +5,13 @@
   <div class="flex flex-col gap-6 p-4 pb-(--bmo-create-room)">
     <section class="flex flex-col gap-2" aria-labelledby="project-members">
       <h2 id="project-members" class="font-medium text-highlighted">{{ $t("project.heading.members") }}</h2>
-      <form v-if="managing" class="flex flex-wrap gap-2" @submit.prevent="find">
-        <UInput v-model="words" class="min-w-0 flex-1" :placeholder="$t('project.placeholder.person')" :aria-label="$t('project.placeholder.person')" />
+      <form v-if="managing" class="flex flex-wrap gap-2" @submit.prevent="invite">
+        <div class="min-w-0 flex-1 basis-48">
+          <ChoicePick v-model="person" kind="people" :without="members.map((member) => member.account)" :placeholder="$t('project.placeholder.person')" :aria-label="$t('project.placeholder.person')" />
+        </div>
         <ChoiceSelect v-model="permission" :items="permissionItems" value-key="value" class="w-28" :aria-label="$t('project.label.permission')" />
-        <UButton type="submit" color="neutral" variant="outline" icon="i-material-symbols-search" :label="$t('project.action.find')" :disabled="words.trim().length === 0" :loading="finding" />
+        <UButton type="submit" :label="$t('project.action.invite')" :disabled="person === ''" :loading="busy === 'invite'" />
       </form>
-      <ul v-if="found.length" class="flex flex-col rounded border border-default">
-        <li v-for="person in found" :key="person.user" class="flex min-h-12 items-center gap-3 px-3 py-2">
-          <span class="flex min-w-0 flex-1 flex-col">
-            <span class="truncate text-highlighted">{{ person.name }}</span>
-            <span class="truncate text-sm text-muted">{{ person.organization }}<template v-if="person.jobTitle"> · {{ person.jobTitle }}</template></span>
-          </span>
-          <UButton size="sm" :label="$t('project.action.invite')" :loading="busy === person.user" @click="invite(person.user)" />
-        </li>
-      </ul>
-      <p v-else-if="searched" class="text-sm text-muted">{{ $t("common.status.no_match") }}</p>
       <ul class="flex flex-col">
         <li v-for="member in members" :key="member.account" class="flex min-h-12 items-center gap-3 border-b border-default py-2">
           <UIcon name="i-material-symbols-person-outline" class="size-5 shrink-0 text-muted" />
@@ -36,9 +28,11 @@
     <section class="flex flex-col gap-2" aria-labelledby="project-units">
       <h2 id="project-units" class="font-medium text-highlighted">{{ $t("project.heading.units") }}</h2>
       <form v-if="managing" class="flex flex-wrap gap-2" @submit.prevent="join">
-        <UInput v-model="unit" class="min-w-0 flex-1" inputmode="numeric" :placeholder="$t('project.placeholder.unit')" :aria-label="$t('project.placeholder.unit')" />
+        <div class="min-w-0 flex-1 basis-48">
+          <ChoicePick v-model="unit" kind="units" :without="units.map((joined) => joined.unit)" :placeholder="$t('project.placeholder.unit')" :aria-label="$t('project.placeholder.unit')" />
+        </div>
         <ChoiceSelect v-model="unitPermission" :items="permissionItems" value-key="value" class="w-28" :aria-label="$t('project.label.permission')" />
-        <UButton type="submit" :label="$t('project.action.join')" :disabled="unit.trim().length === 0" />
+        <UButton type="submit" :label="$t('project.action.join')" :disabled="unit === ''" />
       </form>
       <p v-if="units.length === 0" class="text-sm text-muted">{{ $t("project.message.no_units") }}</p>
       <ul class="flex flex-col">
@@ -54,9 +48,13 @@
     <section class="flex flex-col gap-2" aria-labelledby="project-workers">
       <h2 id="project-workers" class="font-medium text-highlighted">{{ $t("project.heading.workers") }}</h2>
       <form v-if="editable" class="flex flex-wrap gap-2" @submit.prevent="declare">
-        <UInput v-model="agentRole" class="w-28" :placeholder="$t('project.label.role')" :aria-label="$t('project.label.role')" />
-        <UInput v-model="agentModel" class="min-w-0 flex-1" :placeholder="$t('project.placeholder.model')" :aria-label="$t('project.placeholder.model')" />
-        <UButton type="submit" :label="$t('project.action.declare')" :disabled="agentRole.trim().length === 0 || agentModel.trim().length === 0" :loading="busy === 'declare'" />
+        <div class="w-40">
+          <ChoicePick v-model="agentRole" kind="roles" :placeholder="$t('project.label.role')" :aria-label="$t('project.label.role')" />
+        </div>
+        <div class="min-w-0 flex-1 basis-48">
+          <ChoicePick v-model="agentModel" kind="models" :placeholder="$t('project.placeholder.model')" :aria-label="$t('project.placeholder.model')" :empty="$t('project.message.no_models')" />
+        </div>
+        <UButton type="submit" :label="$t('project.action.declare')" :disabled="agentRole === '' || agentModel === ''" :loading="busy === 'declare'" />
       </form>
       <p v-if="workers.length === 0" class="text-sm text-muted">{{ $t("project.message.no_workers") }}</p>
       <ul class="flex flex-col">
@@ -74,8 +72,10 @@
     <section class="flex flex-col gap-2" aria-labelledby="project-repositories">
       <h2 id="project-repositories" class="font-medium text-highlighted">{{ $t("project.heading.repositories") }}</h2>
       <form v-if="managing" class="flex gap-2" @submit.prevent="include">
-        <UInput v-model="repository" class="min-w-0 flex-1" :placeholder="$t('project.placeholder.repository')" :aria-label="$t('project.placeholder.repository')" />
-        <UButton type="submit" :label="$t('project.action.include')" :disabled="repository.trim().length === 0" />
+        <div class="min-w-0 flex-1">
+          <ChoicePick v-model="repository" kind="repositories" :without="repositories.map((included) => included.repository)" :placeholder="$t('project.placeholder.repository')" :aria-label="$t('project.placeholder.repository')" />
+        </div>
+        <UButton type="submit" :label="$t('project.action.include')" :disabled="repository === ''" />
       </form>
       <p v-if="repositories.length === 0" class="text-sm text-muted">{{ $t("project.message.no_repositories") }}</p>
       <ul class="flex flex-col">
@@ -101,8 +101,7 @@ import IconButton from "bmo-ui/app/components/IconButton.vue";
 
 import { usePeople } from "../../composables/usePeople";
 import { reaches, useProject } from "../../composables/useProject";
-
-import type { Person } from "../../composables/usePeople";
+import ChoicePick from "./ChoicePick.vue";
 
 import type { JoinedUnit, Member, Project, Repository, Worker } from "../../../shared/types";
 
@@ -116,10 +115,7 @@ const units = ref<JoinedUnit[]>([]);
 const workers = ref<Worker[]>([]);
 const repositories = ref<Repository[]>([]);
 const people = usePeople();
-const words = ref("");
-const found = ref<Person[]>([]);
-const finding = ref(false);
-const searched = ref(false);
+const person = ref("");
 const busy = ref<string | null>(null);
 const permission = ref("edit");
 const unit = ref("");
@@ -153,30 +149,16 @@ async function act(run: () => Promise<unknown>, clear: () => void): Promise<void
   }
 }
 
-async function find(): Promise<void> {
-  finding.value = true;
-  try {
-    found.value = await people.search(words.value);
-    searched.value = true;
-  } catch (error) {
-    failed(error);
-  } finally {
-    finding.value = false;
-  }
-}
-
-async function invite(user: string): Promise<void> {
-  busy.value = user;
+async function invite(): Promise<void> {
+  busy.value = "invite";
   await act(
-    () => api.setMember(props.project.id, user, permission.value),
-    () => {
-      found.value = found.value.filter((person) => person.user !== user);
-    }
+    () => api.setMember(props.project.id, person.value, permission.value),
+    () => (person.value = "")
   );
   busy.value = null;
 }
 const takeOut = (who: string) => act(() => api.setMember(props.project.id, who, "none"), () => {});
-const join = () => act(() => api.joinUnit(props.project.id, unit.value.trim(), unitPermission.value), () => (unit.value = ""));
+const join = () => act(() => api.joinUnit(props.project.id, unit.value, unitPermission.value), () => (unit.value = ""));
 const leave = (which: string) => act(() => api.leaveUnit(props.project.id, which), () => {});
 async function declare(): Promise<void> {
   busy.value = "declare";
@@ -187,7 +169,7 @@ async function declare(): Promise<void> {
   busy.value = null;
 }
 const takeOff = (name: string) => act(() => api.takeOffWorker(props.project.id, name), () => {});
-const include = () => act(() => api.include(props.project.id, repository.value.trim()), () => (repository.value = ""));
+const include = () => act(() => api.include(props.project.id, repository.value), () => (repository.value = ""));
 const leaveOut = (name: string) => act(() => api.leaveOut(props.project.id, name), () => {});
 
 onMounted(load);

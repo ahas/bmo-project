@@ -20,7 +20,7 @@
           <span class="text-highlighted">{{ $t("project.message.archived") }}</span>
         </div>
 
-        <div class="shrink-0 overflow-x-auto border-b border-default [scrollbar-width:none]">
+        <div class="shrink-0 overflow-x-auto overflow-y-hidden border-b border-default [scrollbar-width:none]">
           <UTabs v-model="view" :items="views" :content="false" variant="link" size="sm" class="min-w-max px-2" />
         </div>
 
