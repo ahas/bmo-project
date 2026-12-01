@@ -60,7 +60,7 @@
       "workers": "에이전트",
       "repositories": "저장소",
       "naming": "이름과 설명",
-      "room": "채팅방",
+      "room": "방",
       "keeping": "보관과 삭제",
       "handover": "소유자 넘기기"
     },
@@ -151,15 +151,15 @@
       "no_units": "참여 조직이 없습니다",
       "no_workers": "지정된 에이전트가 없습니다",
       "no_repositories": "추가된 저장소가 없습니다",
-      "room_pending": "채팅방을 만드는 중입니다",
-      "designated": "내 감독관이 채팅방에 들어왔습니다",
+      "room_pending": "방을 만드는 중입니다",
+      "designated": "내 감독관이 방에 들어왔습니다",
       "dropped_reason": "프로젝트 화면에서 버림"
     },
     "question": {
       "archive": "이 프로젝트를 보관할까요?",
-      "archive_effect": "채팅방은 읽기 전용이 되고, 할 일은 멈추며, 에이전트는 꺼집니다",
+      "archive_effect": "방은 읽기 전용이 되고, 할 일은 멈추며, 에이전트는 꺼집니다",
       "delete": "이 프로젝트를 삭제할까요?",
-      "delete_effect": "되돌릴 수 없으며, 에이전트는 삭제되고 채팅방은 보관됩니다",
+      "delete_effect": "되돌릴 수 없으며, 에이전트는 삭제되고 방은 보관됩니다",
       "remove_section": "이 구역을 삭제할까요?",
       "remove_section_effect": "구역의 항목은 구역 없음으로 옮겨집니다",
       "unlink": "이 항목의 연결을 해제할까요?",
