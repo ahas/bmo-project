@@ -100,7 +100,7 @@ const views = computed(() => VIEWS.filter((value) => narrow.value || value !== "
 // views at least as much.
 const ROOM_MIN_PX = 320;
 const VIEWS_MIN_PX = 360;
-const ROOM_WIDTH_KEY = "project.room-width";
+const ROOM_WIDTH_KEY = "bmo-project-room-width";
 const split = ref<HTMLElement | null>(null);
 const splitWidth = ref(0);
 const roomMax = computed(() => Math.max(ROOM_MIN_PX, splitWidth.value - VIEWS_MIN_PX));
