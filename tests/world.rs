@@ -285,6 +285,7 @@ impl World {
       _ => None,
     });
     let scratch = Scratch::make(name);
+    let bundle = crate::support::bundle_folder(&scratch);
     fs::create_dir_all(scratch.join("env")).unwrap();
     for file in ["web.token", "receiver.token", "agency.token", "job-project.token"] {
       fs::write(scratch.join("env").join(file), format!("{file}-value\n")).unwrap();
@@ -295,13 +296,14 @@ impl World {
     fs::create_dir_all(&folder).unwrap();
     let toml = format!(
       "[server]\nlisten = \"{listen}\"\ntoken = \"{TOKEN}\"\ndata_root = \"{root}\"\n\
-       [console]\ntoken = \"{CONSOLE}\"\n\
+       [console]\ntoken = \"{CONSOLE}\"\nfolder = \"{bundle}\"\n\
        [store]\npath = \"{root}/project.db\"\n\
        [web]\naddress = \"{web}\"\n[agency]\naddress = \"{agency}\"\n\
        [receiver]\naddress = \"{receiver}\"\n[job]\naddress = \"{job}\"\n\
        [sources.note]\naddress = \"{note}\"\ntoken_file = \"web.token\"\n\
        [beat]\nseconds = 3600\nmembers_seconds = 3600\n",
       root = scratch.path.display(),
+      bundle = bundle.display(),
       web = web.address,
       agency = agency.address,
       receiver = receiver.address,

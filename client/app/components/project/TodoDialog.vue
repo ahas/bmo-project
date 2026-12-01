@@ -1,7 +1,7 @@
 <template>
   <!-- A TODO item raised into the project's queue (`docs/api.md`, 「The TODO queue」): what the work is, the role it is
        for, the model where the reader has no worker of that role, and the project's repository it is worked in. -->
-  <SettingsDialog v-model:open="open" :title="$t('project.title_todo')" :dirty="title.length > 0">
+  <SettingsDialog v-model:open="open" :title="$t('project.title_todo')" :dirty="changes">
     <UFormField :label="$t('project.label.title')" required>
       <UInput v-model="title" class="w-full" :maxlength="200" />
     </UFormField>
@@ -32,12 +32,13 @@ import { useI18n } from "vue-i18n";
 import ChoiceSelect from "bmo-ui/app/components/ChoiceSelect.vue";
 import GrowingTextarea from "bmo-ui/app/components/GrowingTextarea.vue";
 import SettingsDialog from "bmo-ui/app/components/SettingsDialog.vue";
+import { useOpenedWith } from "bmo-ui/app/domain/form-save";
 
 import { useProject } from "../../composables/useProject";
 
 import type { Project } from "../../../shared/types";
 
-const props = defineProps<{ project: Project }>();
+const props = withDefaults(defineProps<{ project: Project; issue?: string | null }>(), { issue: null });
 
 const open = defineModel<boolean>("open", { default: false });
 
@@ -55,6 +56,10 @@ const model = ref("");
 const repository = ref(NONE);
 const repositories = ref<string[]>([]);
 const saving = ref(false);
+const changes = useOpenedWith(
+  () => ({ title: title.value, brief: brief.value, role: role.value, model: model.value, repository: repository.value }),
+  { open }
+);
 
 const savable = computed(() => title.value.trim().length > 0 && brief.value.trim().length > 0 && role.value.trim().length > 0);
 const repositoryItems = computed(() => [{ label: t("project.label.no_repository"), value: NONE }, ...repositories.value.map((value) => ({ label: value, value }))]);
@@ -76,6 +81,7 @@ async function save(): Promise<void> {
   saving.value = true;
   try {
     await api.raiseTodo(props.project.id, {
+      ...(props.issue !== null ? { issue: props.issue } : {}),
       title: title.value.trim(),
       brief: brief.value,
       role: role.value.trim(),

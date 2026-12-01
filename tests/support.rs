@@ -3,7 +3,9 @@
 
 use std::fs;
 use std::net::SocketAddr;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::sync::OnceLock;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use axum::http::StatusCode;
@@ -123,4 +125,50 @@ pub fn settings(scratch: &Scratch, listen: SocketAddr) -> Settings {
   );
   fs::write(folder.join("settings.local.toml"), toml).expect("the settings are written");
   Settings::read(&folder, Some(std::collections::HashMap::new())).expect("the settings read")
+}
+
+/// The client's folder.
+const CLIENT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/client");
+
+/// The bmo-ui release file the client vendors, as its package manifest names it.
+pub fn vendored_release() -> PathBuf {
+  let manifest: Value = serde_json::from_slice(
+    &fs::read(Path::new(CLIENT).join("package.json")).expect("the client's manifest reads"),
+  )
+  .expect("the client's manifest is JSON");
+  let taken = manifest["devDependencies"]["bmo-ui"].as_str().expect("the client takes bmo-ui");
+  Path::new(CLIENT).join(taken.strip_prefix("file:").expect("bmo-ui is taken as a file"))
+}
+
+/// The layer the vendored release names, which a bundle built on it names.
+pub fn release_layer() -> &'static str {
+  static LAYER: OnceLock<String> = OnceLock::new();
+  LAYER.get_or_init(|| {
+    let read = Command::new("tar")
+      .arg("-xzOf")
+      .arg(vendored_release())
+      .arg("package/shared/layer.json")
+      .output()
+      .expect("tar runs");
+    assert!(read.status.success(), "{}", String::from_utf8_lossy(&read.stderr));
+    let file: Value = serde_json::from_slice(&read.stdout).expect("the release's layer file is JSON");
+    file["layer"].as_str().expect("the release names its layer").to_owned()
+  })
+}
+
+/// The console bundle as bmo-ui's bundle build leaves it, in a folder of the scratch: a module, a stylesheet, words
+/// and the layer it was built on.
+pub fn bundle_folder(scratch: &Scratch) -> PathBuf {
+  let folder = scratch.join("dist");
+  fs::create_dir_all(&folder).expect("the bundle folder is made");
+  fs::write(folder.join("bundle.js"), "export default { routes: [] };\n").expect("the module is written");
+  fs::write(folder.join("bundle.css"), ".project-screen{color:red}\n").expect("the stylesheet is written");
+  fs::write(
+    folder.join("words.json"),
+    r#"{"en":{"project":{"title":"Projects"}},"ko":{"project":{"title":"Projects"}}}"#,
+  )
+  .expect("the words are written");
+  fs::write(folder.join("layer.json"), serde_json::json!({ "layer": release_layer() }).to_string())
+    .expect("the layer is written");
+  folder
 }

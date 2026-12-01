@@ -25,6 +25,9 @@
           <div v-if="editable" class="flex flex-wrap gap-2">
             <UButton v-for="state in nextStates(opened.state)" :key="state" size="sm" color="neutral" variant="outline" :label="$t(`project.issue_to.${state}`)" :loading="moving === state" @click="move(opened, state)" />
           </div>
+          <div v-if="editable">
+            <UButton size="sm" color="neutral" variant="ghost" icon="i-material-symbols-add-task" :label="$t('project.action.todo_from_issue')" @click="raisingFor = opened.id" />
+          </div>
           <ul v-if="opened.todos.length" class="flex flex-col gap-1 text-sm">
             <li v-for="todo in opened.todos" :key="todo.itemId" class="flex items-center gap-2">
               <UBadge color="neutral" variant="outline" size="sm">{{ $te(`project.todo_state.${todo.state}`) ? $t(`project.todo_state.${todo.state}`) : todo.state }}</UBadge>
@@ -44,6 +47,8 @@
         </div>
       </li>
     </ul>
+
+    <TodoDialog :open="raisingFor !== null" :project="props.project" :issue="raisingFor" @update:open="(now: boolean) => { if (!now) raisingFor = null; }" @raised="raisedFromIssue" />
   </div>
 </template>
 
@@ -53,6 +58,7 @@ import { useI18n } from "vue-i18n";
 import ChoiceSelect from "bmo-ui/app/components/ChoiceSelect.vue";
 
 import { reaches, useProject } from "../../composables/useProject";
+import TodoDialog from "./TodoDialog.vue";
 
 import type { Issue, IssueState, Project, Severity } from "../../../shared/types";
 
@@ -68,6 +74,14 @@ const title = ref("");
 const severity = ref<Severity>("normal");
 const commentText = ref("");
 const moving = ref<IssueState | null>(null);
+// The issue a TODO item is being raised from, while its dialog stands.
+const raisingFor = ref<string | null>(null);
+
+async function raisedFromIssue(): Promise<void> {
+  const issue = opened.value;
+  raisingFor.value = null;
+  if (issue !== null) opened.value = await api.issue(props.project.id, issue.id);
+}
 
 const editable = computed(() => props.project.archivedAt === null && reaches(props.project.access, "edit"));
 const severityItems = computed(() => (["low", "normal", "high", "critical"] as const).map((value) => ({ label: t(`project.severity.${value}`), value })));

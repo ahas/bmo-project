@@ -14,8 +14,9 @@ import type { Host } from "./host";
 // relaying to a stand-in of the service: the list opens a project; a project made from the list's create key opens at
 // once; the views' row scrolls sideways and each view is reached by pressing it; an item stands as its source answered
 // it, its title opening it and one the reader may not open saying so; and an issue raised stands in the list. A press
-// is made as a finger makes it, so a press on something another element stands over fails. Skipped where the browser
-// build is not on the machine.
+// is made as a finger makes it, so a press on something another element stands over fails. A dialog closes at once
+// untouched or changed back to what it opened with, and asks before a change is thrown away, the change kept where
+// the question is turned down. Skipped where the browser build is not on the machine.
 
 const ready = existsSync(chromium.executablePath());
 
@@ -100,6 +101,47 @@ describe.skipIf(!ready)("the project screens on a phone", () => {
       await dialog.getByRole("textbox").first().fill("Second shop");
       await dialog.getByRole("button", { name: say("project.action.make") }).tap();
       await page.waitForURL(/\/project\/p2$/);
+      await page.close();
+    },
+    TEST_MS
+  );
+
+  test(
+    "a dialog asks before a change is thrown away and only then",
+    async () => {
+      const page = await phone();
+      await page.goto(`${host.address}/project`);
+      const create = page.getByRole("button", { name: say("project.action.new") });
+      const dialog = page.getByRole("dialog", { name: say("project.title_new") });
+      const name = dialog.getByRole("textbox", { name: say("project.label.name") });
+
+      await create.tap();
+      await name.waitFor();
+      await page.keyboard.press("Escape");
+      await dialog.waitFor({ state: "hidden" });
+
+      await create.tap();
+      await name.fill("Draft");
+      await name.fill("");
+      await page.keyboard.press("Escape");
+      await dialog.waitFor({ state: "hidden" });
+
+      await create.tap();
+      await name.fill("Kept");
+      await page.keyboard.press("Escape");
+      // The question opens over the form as a dialog of its own, the last one standing.
+      const dialogs = page.locator('[role="dialog"][data-state="open"]');
+      for (let waited = 0; (await dialogs.count()) < 2; waited += 100) {
+        if (waited > FOLLOWS_MS) throw new Error("no question was asked");
+        await page.waitForTimeout(100);
+      }
+      await page.keyboard.press("Escape");
+      for (let waited = 0; (await dialogs.count()) > 1; waited += 100) {
+        if (waited > FOLLOWS_MS) throw new Error("the question stood");
+        await page.waitForTimeout(100);
+      }
+      await name.waitFor();
+      expect(await name.inputValue()).toBe("Kept");
       await page.close();
     },
     TEST_MS

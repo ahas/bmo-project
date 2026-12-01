@@ -107,7 +107,7 @@ export function createProjectApi(raw: Call) {
     find: (source: string, kind: string, q: string) => call<{ items: Found[] }>(`/sources/${seg(source)}/find`, { query: { kind, q } }),
 
     todos: (id: string) => call<ListPage<Todo>>(at(id, "/todos"), { query: { limit: "200" } }),
-    raiseTodo: (id: string, body: { title: string; brief: string; role: string; model?: string; repository?: string }) =>
+    raiseTodo: (id: string, body: { title: string; brief: string; role: string; model?: string; repository?: string; issue?: string }) =>
       call<Todo>(at(id, "/todos"), { method: "POST", body }),
     holdTodo: (id: string, item: string, held: boolean) =>
       call<Todo>(at(id, `/todos/${seg(item)}`), { method: "PATCH", body: held ? { held, reason: "Held from the project." } : { held } }),

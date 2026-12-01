@@ -57,7 +57,7 @@
       "short_goals": "Short-term goals",
       "members": "Members",
       "units": "Units taking part",
-      "workers": "Workers",
+      "workers": "Agents",
       "repositories": "Repositories",
       "naming": "Name and description",
       "room": "Room",
@@ -93,9 +93,9 @@
       "comment": "Comment",
       "account": "Account number",
       "unit": "Unit number",
-      "agent": "Or an existing agent's name",
+      "agent": "Or an existing agent's key",
       "repository": "Repository name",
-      "model": "New worker's model",
+      "model": "New agent's model",
       "person": "Name, unit or title"
     },
     "action": {
@@ -117,22 +117,23 @@
       "new_todo": "Raise",
       "hold": "Hold",
       "release": "Release",
-      "invite": "Invite",
-      "take_out": "Take out",
+      "invite": "Add",
+      "take_out": "Remove",
       "join": "Join",
       "declare": "Declare",
       "take_off": "Take off",
       "include": "Include",
-      "leave_out": "Leave out",
-      "designate": "Let my BMO in",
+      "leave_out": "Remove",
+      "designate": "Call my supervisor in",
       "archive": "Archive",
       "restore": "Restore",
       "delete": "Delete",
       "share": "Share",
-      "handover": "Hand over"
+      "handover": "Hand over",
+      "todo_from_issue": "Raise a TODO"
     },
     "status": {
-      "loading": "Loading projects…",
+      "loading": "Loading projects\u2026",
       "reached": "Reached"
     },
     "message": {
@@ -149,10 +150,10 @@
       "no_issues": "No issues",
       "no_todos": "No TODOs",
       "no_units": "No units take part",
-      "no_workers": "No workers declared",
+      "no_workers": "No agents declared",
       "no_repositories": "No repositories included",
       "room_pending": "The room is being made",
-      "designated": "Your BMO is in the room",
+      "designated": "Your supervisor is in the room",
       "dropped_reason": "Dropped from the project screen"
     },
     "question": {

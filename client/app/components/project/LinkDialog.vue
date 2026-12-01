@@ -1,7 +1,7 @@
 <template>
   <!-- The picker over the deployment's sources (`docs/design.md`, 「The console surface」): a source and a kind, a
        few words, what the source finds of the reader's things, and a pick that links it with a line of why. -->
-  <SettingsDialog v-model:open="open" :title="$t('project.title_link')" :dirty="picked !== null">
+  <SettingsDialog v-model:open="open" :title="$t('project.title_link')" :dirty="changes">
     <p v-if="sources.length === 0" class="text-sm text-muted">{{ $t("project.message.no_sources") }}</p>
 
     <template v-else>
@@ -51,6 +51,7 @@ import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import ChoiceSelect from "bmo-ui/app/components/ChoiceSelect.vue";
 import SettingsDialog from "bmo-ui/app/components/SettingsDialog.vue";
+import { useOpenedWith } from "bmo-ui/app/domain/form-save";
 
 import { useProject } from "../../composables/useProject";
 
@@ -78,6 +79,7 @@ const why = ref("");
 const finding = ref(false);
 const searched = ref(false);
 const saving = ref(false);
+const changes = useOpenedWith(() => ({ kind: kindKey.value, section: section.value, picked: picked.value?.ref ?? null, why: why.value }), { open });
 
 const kindItems = computed(() => sources.value.flatMap((source) => source.kinds.map((kind) => ({ label: `${source.name} · ${kind}`, value: `${source.name}/${kind}` }))));
 const sectionItems = computed(() => [{ label: t("project.label.no_section"), value: NONE }, ...props.sections.map((standing) => ({ label: standing.name, value: standing.id }))]);

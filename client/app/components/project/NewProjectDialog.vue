@@ -1,7 +1,7 @@
 <template>
   <!-- A project made (`docs/api.md`, 「Projects」): its name, a few lines saying what it is for, and the unit that owns
        it where it is a unit's; a person's own where none is named. -->
-  <SettingsDialog v-model:open="open" :title="$t('project.title_new')" :dirty="name.length > 0">
+  <SettingsDialog v-model:open="open" :title="$t('project.title_new')" :dirty="changes">
     <UFormField :label="$t('project.label.name')" required>
       <UInput v-model="name" class="w-full" :maxlength="120" autofocus />
     </UFormField>
@@ -24,6 +24,7 @@
 import { ref, watch } from "vue";
 import GrowingTextarea from "bmo-ui/app/components/GrowingTextarea.vue";
 import SettingsDialog from "bmo-ui/app/components/SettingsDialog.vue";
+import { useOpenedWith } from "bmo-ui/app/domain/form-save";
 
 import { useProject } from "../../composables/useProject";
 
@@ -39,6 +40,8 @@ const name = ref("");
 const description = ref("");
 const unit = ref("");
 const saving = ref(false);
+// Whether the form holds a change from what it opened with, which closing it asks about.
+const changes = useOpenedWith(() => ({ name: name.value, description: description.value, unit: unit.value }), { open });
 
 watch(open, (now) => {
   if (now) {
