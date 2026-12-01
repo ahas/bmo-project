@@ -16,12 +16,24 @@ use crate::{
   brief, events, goals, issues, items, members, projects, repositories, room, sources, todos, workers,
 };
 
-/// Every route, the unknown ones answered `no-route`.
-pub fn router(app: Arc<App>) -> Router {
+/// Every route, the unknown ones answered `no-route`: the health and the beat, the screens' routes under the
+/// console face's guard, and the face's own, where a face stands (`docs/api.md`, 「The console face」).
+pub fn router(app: Arc<App>, face: Option<bmo_console_face::ConsoleFace>) -> Router {
+  let screens = screens();
+  let routes = Router::new().route("/health", get(health)).route("/beats", post(beat));
+  let routes = match &face {
+    Some(face) => routes.merge(face.guard_screens(screens)).merge(face.router()),
+    None => routes.merge(screens),
+  };
+  routes.fallback(|| async { ApiError::no_route() }).with_state(app)
+}
+
+/// The routes the screens call, which the console face guards where one stands.
+fn screens() -> Router<Arc<App>> {
   Router::new()
-    .route("/health", get(health))
     .route("/events", get(events::stream))
-    .route("/beats", post(beat))
+    .route("/sources", get(sources::list))
+    .route("/sources/{source}/find", get(sources::find))
     .route("/projects", get(projects::list).post(projects::create))
     .route("/projects/{id}", get(projects::show).patch(projects::change).delete(projects::delete))
     .route("/projects/{id}/archive", post(projects::archive))
@@ -64,8 +76,6 @@ pub fn router(app: Arc<App>) -> Router {
     .route("/projects/{id}/brief", get(brief::show))
     .route("/projects/{id}/open", get(sources::opening))
     .route("/projects/{id}/items/{item}/text", get(sources::text))
-    .fallback(|| async { ApiError::no_route() })
-    .with_state(app)
 }
 
 /// Ready once the store answers; the units the service calls are no part of it (`docs/api.md`, 「Health」).

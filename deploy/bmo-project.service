@@ -3,12 +3,13 @@
 [Unit]
 Description=bmo-project: the space one undertaking is carried on in: its links, context, goals, issues, workers, queue and room
 After=network-online.target
+# Without its deployed settings the service has no credential, so it does not
+# start where the deployment wrote none.
+ConditionPathExists=%h/.local/share/bmo/data/env/project.toml
 
 [Service]
 Type=simple
 WorkingDirectory=%h/.local/share/bmo-project/deploy
-Environment=BMO_PROJECT_LISTEN=127.0.0.1:13136
-Environment=BMO_PROJECT_DATA_DIR=%h/.local/share/bmo/data
 ExecStart=%h/.local/share/bmo-project/deploy/bin/bmo-project serve
 Restart=always
 RestartSec=2

@@ -32,7 +32,7 @@ pub struct Settings {
   pub job: Unit,
   /// The sources this deployment links from, by the name each one's console manifest gives it.
   #[serde(default)]
-  pub sources: BTreeMap<String, Unit>,
+  pub sources: BTreeMap<String, Source>,
   pub project: Project,
   pub beat: Beat,
 }
@@ -71,6 +71,26 @@ pub struct Unit {
   pub address: String,
   /// A relative one is read under the data root's `env/` folder.
   pub token_file: PathBuf,
+}
+
+/// A source this deployment links from: where it answers and the kinds of its things a project links.
+#[derive(Clone, Debug, Deserialize)]
+pub struct Source {
+  pub address: String,
+  #[serde(default)]
+  pub token_file: PathBuf,
+  #[serde(default)]
+  pub kinds: Vec<String>,
+}
+
+impl Source {
+  /// The source as a unit this one calls.
+  pub fn unit(&self) -> Unit {
+    Unit {
+      address: self.address.clone(),
+      token_file: self.token_file.clone(),
+    }
+  }
 }
 
 /// The project's own limits.

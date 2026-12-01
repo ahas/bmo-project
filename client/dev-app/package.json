@@ -1,0 +1,9 @@
+{
+  "name": "bmo-project-dev-app",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "nuxt dev --port 3416"
+  }
+}

@@ -1,0 +1,190 @@
+{
+  "project": {
+    "title": "Projects",
+    "title_new": "New project",
+    "title_link": "Link an item",
+    "title_todo": "Raise a TODO",
+    "aria": {
+      "toolbar": "Project toolbar"
+    },
+    "view": {
+      "overview": "Overview",
+      "items": "Items",
+      "issues": "Issues",
+      "todos": "TODOs",
+      "people": "Members",
+      "settings": "Settings"
+    },
+    "group": {
+      "own": "My projects",
+      "member": "Taking part",
+      "unit": "My units' projects",
+      "archived": "Archived ({n})"
+    },
+    "permission": {
+      "read": "Read",
+      "edit": "Edit",
+      "manage": "Manage",
+      "owner": "Owner"
+    },
+    "severity": {
+      "low": "Low",
+      "normal": "Normal",
+      "high": "High",
+      "critical": "Critical"
+    },
+    "issue_state": {
+      "open": "Open",
+      "in-progress": "In progress",
+      "resolved": "Resolved",
+      "closed": "Closed"
+    },
+    "issue_to": {
+      "open": "Reopen",
+      "in-progress": "Start",
+      "resolved": "Resolve",
+      "closed": "Close"
+    },
+    "item": {
+      "ok": "Open",
+      "gone": "Its source no longer holds it",
+      "refused": "You cannot open this item",
+      "unreachable": "Its service does not answer"
+    },
+    "heading": {
+      "context": "Context",
+      "goal": "Project goal",
+      "short_goals": "Short-term goals",
+      "members": "Members",
+      "units": "Units taking part",
+      "workers": "Workers",
+      "repositories": "Repositories",
+      "naming": "Name and description",
+      "room": "Room",
+      "keeping": "Archive and delete"
+    },
+    "label": {
+      "name": "Name",
+      "description": "Description",
+      "unit": "Owning unit (optional)",
+      "conditions": "Conditions",
+      "no_section": "No section",
+      "source": "Kind",
+      "section": "Section",
+      "why": "Why it belongs",
+      "severity": "Severity",
+      "title": "Title",
+      "brief": "What to do",
+      "role": "Role",
+      "model": "Model (optional)",
+      "repository": "Repository",
+      "no_repository": "No repository",
+      "permission": "Permission",
+      "via": "Through {units}"
+    },
+    "hint": {
+      "conditions": "One condition a line"
+    },
+    "placeholder": {
+      "short_goal": "New short-term goal",
+      "section": "New section name",
+      "issue": "New issue title",
+      "comment": "Comment",
+      "account": "Account number",
+      "unit": "Unit number",
+      "agent": "Agent name",
+      "repository": "Repository name"
+    },
+    "action": {
+      "back": "Back",
+      "new": "New project",
+      "make": "Make",
+      "edit": "Edit",
+      "add": "Add",
+      "reach_goal": "Mark reached",
+      "reached": "Reached",
+      "drop": "Drop",
+      "link": "Link",
+      "add_section": "Add",
+      "remove_section": "Delete section",
+      "unlink": "Unlink",
+      "find": "Find",
+      "raise": "Raise",
+      "comment": "Comment",
+      "new_todo": "Raise",
+      "hold": "Hold",
+      "release": "Release",
+      "invite": "Invite",
+      "take_out": "Take out",
+      "join": "Join",
+      "declare": "Declare",
+      "take_off": "Take off",
+      "include": "Include",
+      "leave_out": "Leave out",
+      "designate": "Let my BMO in",
+      "archive": "Archive",
+      "restore": "Restore",
+      "delete": "Delete"
+    },
+    "status": {
+      "loading": "Loading projects…",
+      "reached": "Reached"
+    },
+    "message": {
+      "none": "No projects yet",
+      "missing": "This project does not stand, or you do not read it",
+      "archived": "This project is archived",
+      "failed": "The request did not go through",
+      "saved": "Saved",
+      "no_context": "No context yet",
+      "no_goal": "No project goal yet",
+      "no_short_goals": "No short-term goals under way",
+      "no_items": "Nothing is linked",
+      "no_sources": "No service to link from is set up",
+      "no_issues": "No issues",
+      "no_todos": "No TODOs",
+      "no_units": "No units take part",
+      "no_workers": "No workers declared",
+      "no_repositories": "No repositories included",
+      "room_pending": "The room is being made",
+      "designated": "Your BMO is in the room",
+      "dropped_reason": "Dropped from the project screen"
+    },
+    "question": {
+      "archive": "Archive this project?",
+      "archive_effect": "Its room turns read only, its queue pauses and its workers switch off",
+      "delete": "Delete this project?",
+      "delete_effect": "This cannot be undone: its workers are removed and its room archived",
+      "remove_section": "Delete this section?",
+      "remove_section_effect": "Its items move to no section",
+      "unlink": "Unlink this item?",
+      "drop_todo": "Drop this TODO?"
+    },
+    "code": {
+      "not-found": "Not found",
+      "forbidden": "You may not do this",
+      "archived": "An archived project cannot change",
+      "version-conflict": "Someone wrote it since. Refresh and write again",
+      "too-large": "The text is too long",
+      "not-empty": "It still holds items or issues. Archive it instead",
+      "owner": "The owner's permission cannot change",
+      "owning-unit": "The owning unit cannot be taken out",
+      "other-company": "People and units of another company cannot join",
+      "not-a-member": "Only a member who edits can be assigned",
+      "not-your-agent": "Only an agent of your own can be a worker",
+      "unknown-repository": "Agency holds no such repository",
+      "not-in-project": "The repository is not one of the project's",
+      "agent-unnamed": "You have no worker of the role. Name a model or declare a worker",
+      "unreachable": "A service it needs does not answer"
+    },
+    "todo_state": {
+      "draft": "Draft",
+      "open": "Waiting",
+      "leased": "Under way",
+      "held": "Held",
+      "done": "Done",
+      "dropped": "Dropped",
+      "merged": "Merged"
+    }
+  }
+}

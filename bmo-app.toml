@@ -1,7 +1,7 @@
 # The one declaration this application answers to: bmo-app-sdk's docs/manifest.md states every
 # field, and testbed.toml, install.toml, the unit and the removal script are generated from this
-# file by bmo-app-declare. What is bmo-project's own — its routes, its store and its settings —
-# stands in src/ and docs/.
+# file by bmo-app-declare. What is bmo-project's own — its routes, its store, its bundle and
+# words, its tool — stands in src/, client/, tools/ and docs/.
 
 app = 1
 name = "bmo-project"
@@ -14,6 +14,13 @@ service_port = 13136
 port_name = "project.server"
 checkout = "~/repos/ahas/bmo/services/project"
 holder = "project"
+base_libraries = ["bmo-console-face", "bmo-ui"]
+shared_versions = "bmo-chat"
+
+[console]
+project = "client"
+install = "bun install --frozen-lockfile"
+reach = true
 
 [tool]
 name = "project"
@@ -42,6 +49,16 @@ token = "{{token.project.console}}"
 [store]
 path = "{{data_root}}/project/project.db"
 """
+
+[[line]]
+file = "env/web-console.env"
+key = "PROJECT_ADDRESS"
+value = "http://127.0.0.1:{{port.project.server}}"
+
+[[line]]
+file = "env/web-console.env"
+key = "PROJECT_TOKEN"
+value = "{{token.project.console}}"
 
 # The service's standing line in every agent's brain, held by its holder: when to reach for it.
 [[memory]]

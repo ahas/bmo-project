@@ -66,6 +66,14 @@ Every code the service answers, with its status:
 The service is ready once its store is open. The units it calls are no part of its readiness: a call that needs
 one answers for itself, and the beat finishes what an unanswered call left (「The beat」).
 
+## The console face
+
+The service serves its console face through bmo-chat's `bmo-console-face`: the manifest the console reads (its
+name `project`, its screen path `/project`, the `member` role and the owner key), the bundle built into
+`[console] folder`, and the guard it lays over the routes the screens call, which holds a call carrying the console
+credential to the manifest's role and owner key. With no console credential set, or no bundle built, the face is
+not served and the routes stand without it. `bmo-project console-reach` prints how a console reaches the service.
+
 ## Projects
 
 | Method | Path | Does |
@@ -180,6 +188,8 @@ project items it links) and `todos` (the TODO items raised from it, read from bm
 | POST | `/projects/{projectId}/items` | Links one thing: `source`, `kind`, `ref`, `why?`, `section?` — 201, or 200 with the item as it stands where the thing is already linked; `edit` |
 | PATCH | `/projects/{projectId}/items/{itemId}` | Changes `why`, `section` or `position` — 200; `edit` |
 | DELETE | `/projects/{projectId}/items/{itemId}` | Unlinks it — 204; `edit` |
+| GET | `/sources` | The sources this deployment links from, each `name` and the `kinds` its things are linked as, for the screen's picker |
+| GET | `/sources/{source}/find?kind=&q=&limit=` | The caller's things of `kind` matching `q`, as the source finds them for the caller (「The source contract」) |
 | GET | `/projects/{projectId}/open` | What an agent opening the project is handed: `brief` (「The turn's brief」), `sections`, and `items`, each item with `resolved`, what its source answers of it for the caller (「The source contract」), or `{state: "unreachable"}` where its source is not named or does not answer; `read` |
 | GET | `/projects/{projectId}/items/{itemId}/text` | The item's thing as plain text, as its source reads it for the caller: `text`, `truncated`; 422 `no-text` where it has none, 403 where the source does not open it to the caller; `read` |
 | GET | `/projects/{projectId}/sections` | The sections in their order |
@@ -298,15 +308,13 @@ own `docs/api.md` states how it answers. Every read is for one reader, the accou
 console's relay sets it for the person signed in, and this unit sets it to the account the call it carries acts
 for — and answers only what that reader may open.
 
-A source names itself in its console manifest under `projectSource`: `kinds`, each `kind` and the word a screen
-shows it by in each language, and `base`, the path under its own API the three reads stand at.
+A source's three reads stand under one path of its own API, its base. A deployment names each source in this unit's
+settings by a name, the address of that base and the kinds of its things a project links (「Settings」); adding a
+source is a settings change, never a change to this unit's code.
 
-- **The project bundle reaches a source through the console's relay,** which lets a bundle call only the services
-  its manifest names under `calls`. This unit serves its own manifest, so it names there the sources its settings
-  list (「Settings」) and no service by its code.
-- **This unit reaches a source by the address and token its settings give for it,** as every unit reaches the
-  units it calls, for the tools' `open` and `link`, and only within a call made for the reader it names. The deployment's settings name the sources; adding one is a settings change, never
-  a change to this unit's code.
+- **The screen and the tools reach a source through this unit** — its `open`, `text`, `sources` and `find` routes
+  above — and this unit asks the source with the token its settings give for it and the reader in `Owner-Key`,
+  only within a call made for that reader.
 
 | Method | Path under `base` | Does |
 |---|---|---|
@@ -405,7 +413,7 @@ calls with; an empty address leaves the unit uncalled, and a relative token file
 | `[receiver] address`, `[receiver] token_file` | The receiver |
 | `[agency] address`, `[agency] token_file` | Agency |
 | `[job] address`, `[job] token_file` | bmo-job, with the token of this unit's own caller there, which bmo-job's settings name `project` |
-| `[sources.<name>] address`, `[sources.<name>] token_file` | Each source this deployment links from, by the name its manifest gives it and its items carry as `source`: the address its three reads stand under, its `projectSource.base` included |
+| `[sources.<name>] address`, `[sources.<name>] token_file`, `[sources.<name>] kinds` | Each source this deployment links from, by the name its items carry as `source`: the address its three reads stand under and the kinds of its things the picker offers |
 | `[project] max_context_chars` | The context's limit, by default 8,000 |
 | `[project] max_brief_chars` | The brief's limit, by default 16,000 |
 | `[beat] seconds` | How often the beat runs, by default 30 |

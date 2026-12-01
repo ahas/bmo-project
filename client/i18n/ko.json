@@ -1,0 +1,190 @@
+{
+  "project": {
+    "title": "프로젝트",
+    "title_new": "새 프로젝트",
+    "title_link": "항목 연결",
+    "title_todo": "할 일 올리기",
+    "aria": {
+      "toolbar": "프로젝트 도구 모음"
+    },
+    "view": {
+      "overview": "개요",
+      "items": "항목",
+      "issues": "이슈",
+      "todos": "할 일",
+      "people": "멤버",
+      "settings": "설정"
+    },
+    "group": {
+      "own": "내 프로젝트",
+      "member": "참여 중",
+      "unit": "조직 프로젝트",
+      "archived": "보관됨 {n}개"
+    },
+    "permission": {
+      "read": "읽기",
+      "edit": "편집",
+      "manage": "관리",
+      "owner": "소유자"
+    },
+    "severity": {
+      "low": "낮음",
+      "normal": "보통",
+      "high": "높음",
+      "critical": "긴급"
+    },
+    "issue_state": {
+      "open": "열림",
+      "in-progress": "진행 중",
+      "resolved": "해결됨",
+      "closed": "닫힘"
+    },
+    "issue_to": {
+      "open": "다시 열기",
+      "in-progress": "진행 중으로",
+      "resolved": "해결됨으로",
+      "closed": "닫기"
+    },
+    "item": {
+      "ok": "열기",
+      "gone": "원본이 사라졌습니다",
+      "refused": "열 수 없는 항목입니다",
+      "unreachable": "원본 서비스에 연결할 수 없습니다"
+    },
+    "heading": {
+      "context": "맥락",
+      "goal": "프로젝트 목표",
+      "short_goals": "단기목표",
+      "members": "멤버",
+      "units": "참여 조직",
+      "workers": "워커",
+      "repositories": "저장소",
+      "naming": "이름과 설명",
+      "room": "채팅방",
+      "keeping": "보관과 삭제"
+    },
+    "label": {
+      "name": "이름",
+      "description": "설명",
+      "unit": "소유 조직 (선택)",
+      "conditions": "달성 조건",
+      "no_section": "구역 없음",
+      "source": "종류",
+      "section": "구역",
+      "why": "연결하는 이유",
+      "severity": "심각도",
+      "title": "제목",
+      "brief": "할 일 내용",
+      "role": "역할",
+      "model": "모델 (선택)",
+      "repository": "저장소",
+      "no_repository": "저장소 없음",
+      "permission": "권한",
+      "via": "{units} 조직을 통해"
+    },
+    "hint": {
+      "conditions": "한 줄에 조건 하나"
+    },
+    "placeholder": {
+      "short_goal": "새 단기목표",
+      "section": "새 구역 이름",
+      "issue": "새 이슈 제목",
+      "comment": "댓글",
+      "account": "계정 번호",
+      "unit": "조직 번호",
+      "agent": "에이전트 이름",
+      "repository": "저장소 이름"
+    },
+    "action": {
+      "back": "뒤로",
+      "new": "새 프로젝트",
+      "make": "만들기",
+      "edit": "편집",
+      "add": "추가",
+      "reach_goal": "달성 표시",
+      "reached": "달성",
+      "drop": "버리기",
+      "link": "연결",
+      "add_section": "추가",
+      "remove_section": "구역 삭제",
+      "unlink": "연결 해제",
+      "find": "찾기",
+      "raise": "올리기",
+      "comment": "댓글 달기",
+      "new_todo": "올리기",
+      "hold": "보류",
+      "release": "보류 해제",
+      "invite": "초대",
+      "take_out": "빼기",
+      "join": "참여시키기",
+      "declare": "지정",
+      "take_off": "지정 해제",
+      "include": "추가",
+      "leave_out": "빼기",
+      "designate": "내 BMO 들이기",
+      "archive": "보관",
+      "restore": "복원",
+      "delete": "삭제"
+    },
+    "status": {
+      "loading": "프로젝트를 불러오는 중…",
+      "reached": "달성"
+    },
+    "message": {
+      "none": "아직 프로젝트가 없습니다",
+      "missing": "이 프로젝트를 찾을 수 없거나 볼 권한이 없습니다",
+      "archived": "보관된 프로젝트입니다",
+      "failed": "요청을 처리하지 못했습니다",
+      "saved": "저장했습니다",
+      "no_context": "아직 맥락이 없습니다",
+      "no_goal": "아직 프로젝트 목표가 없습니다",
+      "no_short_goals": "진행 중인 단기목표가 없습니다",
+      "no_items": "연결된 항목이 없습니다",
+      "no_sources": "연결할 수 있는 서비스가 설정되지 않았습니다",
+      "no_issues": "이슈가 없습니다",
+      "no_todos": "할 일이 없습니다",
+      "no_units": "참여 조직이 없습니다",
+      "no_workers": "지정된 워커가 없습니다",
+      "no_repositories": "추가된 저장소가 없습니다",
+      "room_pending": "채팅방을 만드는 중입니다",
+      "designated": "내 BMO를 채팅방에 들였습니다",
+      "dropped_reason": "프로젝트 화면에서 버림"
+    },
+    "question": {
+      "archive": "이 프로젝트를 보관할까요?",
+      "archive_effect": "채팅방은 읽기 전용이 되고, 할 일 대기열은 멈추며, 워커는 꺼집니다",
+      "delete": "이 프로젝트를 삭제할까요?",
+      "delete_effect": "되돌릴 수 없으며, 워커는 지워지고 채팅방은 보관됩니다",
+      "remove_section": "이 구역을 삭제할까요?",
+      "remove_section_effect": "구역의 항목은 구역 없음으로 옮겨집니다",
+      "unlink": "이 항목의 연결을 해제할까요?",
+      "drop_todo": "이 할 일을 버릴까요?"
+    },
+    "code": {
+      "not-found": "찾을 수 없습니다",
+      "forbidden": "이 작업을 할 권한이 없습니다",
+      "archived": "보관된 프로젝트는 바꿀 수 없습니다",
+      "version-conflict": "그사이 다른 사람이 고쳤습니다. 새로고침한 뒤 다시 쓰세요",
+      "too-large": "글이 너무 깁니다",
+      "not-empty": "항목이나 이슈가 남아 있어 삭제할 수 없습니다. 대신 보관하세요",
+      "owner": "소유자의 권한은 바꿀 수 없습니다",
+      "owning-unit": "프로젝트를 소유한 조직은 뺄 수 없습니다",
+      "other-company": "다른 회사의 사람이나 조직은 들일 수 없습니다",
+      "not-a-member": "편집 권한이 있는 멤버만 담당할 수 있습니다",
+      "not-your-agent": "내 에이전트만 워커로 지정할 수 있습니다",
+      "unknown-repository": "에이전시에 없는 저장소입니다",
+      "not-in-project": "프로젝트에 추가되지 않은 저장소입니다",
+      "agent-unnamed": "이 역할의 내 워커가 없습니다. 모델을 적거나 워커를 지정하세요",
+      "unreachable": "연결된 서비스가 응답하지 않습니다"
+    },
+    "todo_state": {
+      "draft": "초안",
+      "open": "대기",
+      "leased": "진행 중",
+      "held": "보류",
+      "done": "완료",
+      "dropped": "버림",
+      "merged": "합쳐짐"
+    }
+  }
+}

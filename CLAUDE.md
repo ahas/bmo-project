@@ -12,11 +12,15 @@ boundary contract.
   the source contract (`docs/api.md`, 「The source contract」); nothing of a TODO item is kept here.
 - **This unit judges a project's permissions and nothing else's.** A link grants nothing: whether a reader may
   open a linked thing is its source's to judge.
-- **Tests live in `tests/`,** one harness `tests/main.rs`; checks: `bmo check`, which runs the testbed's Cargo
-  format, lint and tests over the change.
+- **Tests live in `tests/`,** one harness `tests/main.rs` over stand-ins of every unit the service calls; the
+  tool's own in `tools/project/tests/`; checks: `bmo check`, which runs the testbed's Cargo format, lint and tests
+  over the change, and the client's `bun run check`; the screens' browser test under `client/tests/browser/`,
+  which `client/package.json` declares to the suite's browser lane.
+- **The console face is bmo-console-face's,** and the bundle keeps to bmo-ui's console plugin contract: its screens
+  call this unit's API through the console's relay and nothing else, and reach a source only through this unit.
 - **`bmo-app.toml` is the one declaration.** `testbed.toml`, `install.toml`, the unit and the removal script are
   generated from it with bmo-app-sdk's `bmo-app-declare` and never edited by hand.
-- **English only** in code, documents, tests and commits.
+- **English only** in code, documents, tests and commits; Korean in the bundle's `ko` words alone.
 - **No personal data, no names of agents, owners or hosts** in code, documents or commits (`PERSONAL-DATA.md`).
 - **Versions:** the set's, read off the git tags when a build is made, as bmo-chat's `docs/conventions.md`
   「Versions」 states; the manifests' version fields are placeholders that never move.

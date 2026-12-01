@@ -7,10 +7,12 @@ bmo-job and one chat room in the receiver.
 
 | Folder | Holds |
 |---|---|
-| `src/` | The service |
-| `tests/` | Its one test harness |
+| `src/` | The service, and its console face |
+| `client/` | The console bundle: the project screens, their words and their browser test |
+| `tools/` | The tool an agent calls on a project, `tools/project/` |
+| `tests/` | The service's one test harness |
 | `docs/` | `design.md`, what the unit is; `api.md`, its boundary |
-| `deploy/` | The generated user unit |
+| `deploy/` | The generated user unit and holder line |
 | `scripts/` | The generated removal script |
 
 ## Running it

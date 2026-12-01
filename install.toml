@@ -8,11 +8,11 @@ restart = "systemctl --user restart bmo-project.service"
 
 [[needs]]
 program = "cargo"
-what = "Builds the service; the Rust toolchain from https://rustup.rs."
+what = "Builds the service and its tool; the Rust toolchain from https://rustup.rs."
 
 [[needs]]
-program = "cc"
-what = "The C toolchain Cargo links the binary with; the build-essential package."
+program = "bun"
+what = "Builds the console bundle at every release; the Bun runtime from https://bun.sh."
 
 [[port]]
 name = "project.server"
@@ -41,3 +41,13 @@ token = "{{token.project.console}}"
 [store]
 path = "{{data_root}}/project/project.db"
 """
+
+[[line]]
+file = "env/web-console.env"
+key = "PROJECT_ADDRESS"
+value = "http://127.0.0.1:{{port.project.server}}"
+
+[[line]]
+file = "env/web-console.env"
+key = "PROJECT_TOKEN"
+value = "{{token.project.console}}"

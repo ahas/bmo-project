@@ -225,17 +225,16 @@ comes from people invited one by one and from units joined whole, and every memb
   - **read**: the thing's content as plain text, for an agent that works from the project; a source whose
     things have no text answer (a file's bytes, a session's recording) says so instead.
   `docs/api.md` states the contract's routes and shapes; each source's own `docs/api.md` states how it answers.
-- **A source names itself and its kinds in its console manifest,** so the console knows which attached bundles
-  are sources without bmo-project listing them.
+- **A deployment names its sources in this unit's settings,** each by its name, its address and the kinds of
+  its things a project links, so a source added later is a settings change and no change to this unit's code.
 - **A source that does not answer yet** is not offered in the picker. Its items already in a project stay and
   show as unreachable until it answers again.
 
 ## Reading an item
 
-- **An item is resolved by its reader, as that reader.** The project bundle asks each source's resolve read
-  through the console's relay under the reader's own credential; an agent's tool asks this unit, which asks the
-  source for the account the tool's call acts for and for no one else. bmo-project keeps nothing a source
-  answers.
+- **An item is resolved by its reader, as that reader.** The project screen and an agent's tool ask this unit,
+  which asks each source's resolve read for the account the call acts for and for no one else. bmo-project keeps
+  nothing a source answers.
 - **Resolution is batched by source:** one call per source per screen, never one per item.
 - **A thing its source answers as gone** is shown as gone with its last-known kind; a member with `edit` removes
   the item or leaves it standing.
@@ -271,7 +270,7 @@ room.
 - **A project's screen** shows its description and its sections with their items, each item resolved as the
   reader with its source's icon and kind, its title, who added it and why, and opens the thing at the path its
   source gave.
-- **Adding** opens one picker over every source the console attached: a kind, a few words, the source's find
+- **Adding** opens one picker over every source the deployment names: a kind, a few words, the source's find
   answers, and a pick adds the item. A console path pasted into it is read back into a source, kind and id
   where a source claims it.
 
@@ -289,4 +288,4 @@ through its own documents, never worked around here.
 - **agency: an agent held for runs that name it.** A mark on a role agent under which it is let in only on a
   run naming it by its key, and never counted as a candidate for a launch naming a model and a role, nor for a
   run naming no agent.
-- **Every source: the source contract** (「Sources」), and its declaration in the source's console manifest.
+- **Every source: the source contract** (「Sources」), answered under one base path of its own API.

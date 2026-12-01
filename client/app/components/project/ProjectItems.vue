@@ -1,0 +1,115 @@
+<template>
+  <!-- The things the project links (`docs/design.md`, 「The console surface」, 「A link grants nothing」): its sections
+       in their order with their items, each shown as its source answers it for the reader — its title opening it at
+       the path its source gave — or as an entry the reader cannot open, or as gone; and the picker that adds one. -->
+  <div class="flex flex-col pb-(--bmo-create-room)">
+    <div v-if="editable" class="flex flex-wrap items-center gap-2 border-b border-default px-4 py-2">
+      <UButton icon="i-material-symbols-add-link" :label="$t('project.action.link')" @click="picking = true" />
+      <form class="flex min-w-0 flex-1 gap-2" @submit.prevent="addSection">
+        <UInput v-model="newSection" class="min-w-0 flex-1" :placeholder="$t('project.placeholder.section')" :aria-label="$t('project.placeholder.section')" />
+        <UButton type="submit" color="neutral" variant="outline" :label="$t('project.action.add_section')" :disabled="newSection.trim().length === 0" />
+      </form>
+    </div>
+
+    <p v-if="read && items.length === 0" class="px-4 py-10 text-center text-sm text-muted">{{ $t("project.message.no_items") }}</p>
+
+    <section v-for="group in groups" :key="group.id ?? 'none'" :aria-label="group.name">
+      <div class="flex min-h-10 items-center gap-2 px-4 pt-3">
+        <h2 class="text-xs font-medium text-muted">{{ group.name }}</h2>
+        <IconButton v-if="editable && group.id" class="ms-auto" :label="$t('project.action.remove_section')" icon="i-material-symbols-delete-outline" @click="removeSection(group.id)" />
+      </div>
+      <ul class="flex flex-col">
+        <li v-for="item in group.items" :key="item.id" class="flex min-h-14 items-center gap-3 border-b border-default px-4 py-2">
+          <UIcon :name="iconOf(item)" class="size-5 shrink-0 text-muted" />
+          <span class="flex min-w-0 flex-1 flex-col">
+            <a v-if="item.resolved?.state === 'ok' && item.resolved.path" :href="item.resolved.path" class="truncate text-highlighted underline-offset-2 hover:underline">{{ item.resolved.title }}</a>
+            <span v-else class="truncate text-muted">{{ labelOf(item) }}</span>
+            <span class="truncate text-sm text-muted">{{ item.source }} · {{ item.kind }}<template v-if="item.why"> · {{ item.why }}</template></span>
+          </span>
+          <IconButton v-if="editable" :label="$t('project.action.unlink')" icon="i-material-symbols-link-off" @click="unlink(item)" />
+        </li>
+      </ul>
+    </section>
+
+    <LinkDialog v-model:open="picking" :project="props.project" :sections="sections" @linked="load" />
+  </div>
+</template>
+
+<script setup lang="ts">
+import { computed, onMounted, ref } from "vue";
+import { useI18n } from "vue-i18n";
+import IconButton from "bmo-ui/app/components/IconButton.vue";
+import { askQuestion } from "bmo-ui/app/domain/question";
+
+import { reaches, useProject } from "../../composables/useProject";
+import LinkDialog from "./LinkDialog.vue";
+
+import type { Item, Project, Section } from "../../../shared/types";
+
+const props = defineProps<{ project: Project }>();
+
+const { t } = useI18n();
+const { api, failed, attempt } = useProject();
+
+const items = ref<Item[]>([]);
+const sections = ref<Section[]>([]);
+const read = ref(false);
+const picking = ref(false);
+const newSection = ref("");
+
+const editable = computed(() => props.project.archivedAt === null && reaches(props.project.access, "edit"));
+const groups = computed(() => {
+  const standing = sections.value.map((section) => ({ id: section.id as string | null, name: section.name, items: items.value.filter((item) => item.section === section.id) }));
+  const loose = items.value.filter((item) => item.section === null);
+  return [...standing, ...(loose.length ? [{ id: null, name: t("project.label.no_section"), items: loose }] : [])];
+});
+
+function iconOf(item: Item): string {
+  if (item.resolved?.icon) return item.resolved.icon;
+  switch (item.resolved?.state) {
+    case "gone":
+      return "i-material-symbols-link-off";
+    case "refused":
+      return "i-material-symbols-lock-outline";
+    case "unreachable":
+      return "i-material-symbols-cloud-off-outline";
+    default:
+      return "i-material-symbols-link";
+  }
+}
+
+function labelOf(item: Item): string {
+  return t(`project.item.${item.resolved?.state ?? "unreachable"}`);
+}
+
+async function load(): Promise<void> {
+  try {
+    const opened = await api.open(props.project.id);
+    items.value = opened.items;
+    sections.value = opened.sections;
+    read.value = true;
+  } catch (error) {
+    failed(error);
+  }
+}
+
+async function addSection(): Promise<void> {
+  if (await attempt(() => api.addSection(props.project.id, newSection.value.trim()))) {
+    newSection.value = "";
+    await load();
+  }
+}
+
+async function removeSection(section: string): Promise<void> {
+  const name = sections.value.find((standing) => standing.id === section)?.name;
+  if (!(await askQuestion({ title: t("project.question.remove_section"), item: name, effect: t("project.question.remove_section_effect"), confirm: t("project.action.remove_section") }))) return;
+  if (await attempt(() => api.removeSection(props.project.id, section))) await load();
+}
+
+async function unlink(item: Item): Promise<void> {
+  if (!(await askQuestion({ title: t("project.question.unlink"), item: item.resolved?.title ?? item.ref, confirm: t("project.action.unlink") }))) return;
+  if (await attempt(() => api.unlink(props.project.id, item.id))) await load();
+}
+
+onMounted(load);
+</script>

@@ -20,5 +20,5 @@ every row is done.
 | The turn's brief | built |
 | Events | built |
 | Tools under `tools/project` | built |
-| The console bundle and the manifest's console half | to do |
-| A browser test at a phone's width | to do |
+| The console bundle and the manifest's console half | built |
+| A browser test at a phone's width | built |

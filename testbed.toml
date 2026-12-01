@@ -8,22 +8,83 @@ name = "bmo-project"
 upstreams = ["bmo-app-sdk"]
 
 [test]
-languages = ["cargo"]
+languages = ["cargo", "bun"]
+
+[projects]
+# The console bundle is a project of its own, its manifest and lockfile outside any package workspace.
+paths = ["client"]
+
+# The tool the service places on the tool host.
+[tools]
+dir = "tools"
 
 [check]
+# The sweeps that read the tree before anything runs.
+quick = ["layout", "dependencies", "cargo-profile", "shared-versions"]
 # The base library the service crate takes by a path beside this checkout.
-base_libraries = ["bmo-app-service"]
+base_libraries = ["bmo-app-service", "bmo-console-face", "bmo-ui"]
+
+# The repository whose root holds the shared versions the manifests and the lock hold to.
+[check.shared_versions]
+repository = "bmo-chat"
 
 [build]
-binaries = ["bmo-project"]
+binaries = ["bmo-project", "project-tool"]
 
 # The service's deploy tree and its data, kept apart from every release.
 [deploy]
 root = "~/.local/share/bmo-project"
 link = "deploy"
 data_root = "~/.local/share/bmo/data"
+# The deployed settings each release links beside its own.
+env_links = [{ link = "settings.local.toml", target = "env/project.toml" }]
 units = ["deploy/*.service"]
 health = "~/.local/share/bmo-project/deploy/bin/bmo-project health"
+
+# The screen the service brings to a console, whose face the deployment probes once
+# the service is up.
+[deploy.console]
+reach = "bin/bmo-project console-reach"
+
+# The console bundle the service serves from the release: its locked packages laid
+# and its folder built inside the release, where the settings' console folder reads it.
+[[deploy.step]]
+id = "console-bundle"
+phase = "before-flip"
+command = '''
+set -eu
+cd client
+bun install --frozen-lockfile
+bun run bundle
+'''
+
+# The env file the tool and the other units read the service's address and token from.
+[[deploy.step]]
+id = "tool-env"
+phase = "before-flip"
+command = "bin/bmo-project tool-env"
+
+# The tool placed in its folder's .placed/, the folder the tool host reads: the executable
+# the release's bin/ holds, its manifest, its manual and the schemas beside it.
+[[deploy.step]]
+id = "place-project-tool"
+phase = "before-flip"
+command = '''
+set -eu
+rm -rf tools/project/.placed
+mkdir -p tools/project/.placed
+cp bin/project-tool tools/project/tool.toml tools/project/manual.md tools/project/*.json tools/project/.placed/
+'''
+
+# The placed tool registered with the tool host under this service's name, carrying the
+# capability its entries ask for.
+[[deploy.step]]
+id = "register-project-tool"
+phase = "after-health"
+command = '''
+set -eu
+bmo pocket put tools/project/.placed --placed --service project --allow room.tools
+'''
 
 # This service's standing line in every agent's brain, declared once the service is up (the brain's
 # docs/boundary-api.md, 「Declarations and holders」); a machine with no brain passes.

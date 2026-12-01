@@ -32,7 +32,7 @@ impl App {
     let sources = settings
       .sources
       .iter()
-      .map(|(name, unit)| (name.clone(), Upstream::of("a source", &settings, unit)))
+      .map(|(name, source)| (name.clone(), Upstream::of("a source", &settings, &source.unit())))
       .collect();
     Arc::new(Self {
       settings,

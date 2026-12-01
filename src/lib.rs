@@ -5,6 +5,7 @@ pub mod access;
 pub mod api;
 pub mod app;
 pub mod brief;
+pub mod console;
 pub mod directory;
 pub mod error;
 pub mod events;
@@ -58,7 +59,20 @@ pub async fn serve_on(
   let app = App::new(settings, store);
   let beat = tokio::spawn(steps::run(std::sync::Arc::clone(&app)));
   let running_work = bmo_app_service::manifest!()?.running_work;
-  let served = bmo_app_service::serve_as_until(listener, router(app), running_work, stop)
+  // An empty console credential reaches nothing, so no face stands to be reached.
+  let face = if app.settings.console.token.is_empty() {
+    eprintln!("bmo-project: the console face is not served: no console credential is set");
+    None
+  } else {
+    match console::face(&app.settings.console.folder, &app.settings.console.token) {
+      Ok(face) => Some(face),
+      Err(why) => {
+        eprintln!("bmo-project: the console face is not served: {why}");
+        None
+      }
+    }
+  };
+  let served = bmo_app_service::serve_as_until(listener, router(app, face), running_work, stop)
     .await
     .map_err(|why| why.to_string());
   beat.abort();

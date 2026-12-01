@@ -1,0 +1,12 @@
+{
+  "name": "project",
+  "title": "project.title",
+  "icon": "i-material-symbols-folder-managed-outline",
+  "screenPath": "/project",
+  "serviceName": "project",
+  "apiPrefix": "/",
+  "role": "member",
+  "ownerKey": true,
+  "events": true,
+  "websocket": false
+}

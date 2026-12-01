@@ -22,6 +22,8 @@ enum Verb {
   Serve,
   /// Whether the service the settings name answers ready: exit code 0 where it does, 1 where not.
   Health,
+  /// Prints how a console reaches the service, as one JSON object, for a deployment's console probe.
+  ConsoleReach,
   /// Writes the env file the tool reads the service's address and token from, under the data root.
   ToolEnv {
     /// The data root; the settings' where none is given.
@@ -71,6 +73,10 @@ async fn main() -> ExitCode {
       Verb::Serve => bmo_project::serve(settings).await,
       Verb::Health => health(&settings).await,
       Verb::ToolEnv { data_root } => tool_env(&settings, data_root),
+      Verb::ConsoleReach => {
+        println!("{}", bmo_project::console::reach(&settings));
+        Ok(())
+      }
     },
   };
   match ended {

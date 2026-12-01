@@ -1,0 +1,160 @@
+// The shapes the project service answers (`docs/api.md`), as the screens read them.
+
+export type Permission = "read" | "edit" | "manage" | "owner";
+
+export interface ListPage<T> {
+  items: T[];
+  more: boolean;
+}
+
+export interface Project {
+  id: string;
+  name: string;
+  description: string;
+  icon: string;
+  owner: { kind: "person"; account: string } | { kind: "unit"; unit: string };
+  access: Permission;
+  room: string | null;
+  queue: string;
+  standing: { room: "ready" | "pending"; queue: "ready" | "pending"; members: "ready" | "pending" };
+  createdAt: number;
+  changedAt: number;
+  archivedAt: number | null;
+}
+
+export interface Context {
+  text: string;
+  version: number;
+  writtenBy: string | null;
+  writtenAt: number | null;
+}
+
+export interface Goal {
+  statement: string;
+  conditions: string[];
+  reachedAt: number | null;
+  version: number;
+  writtenBy: string | null;
+  writtenAt: number | null;
+}
+
+export interface Todo {
+  id: string;
+  title: string;
+  state: string;
+  labels?: Record<string, string>;
+}
+
+export interface TodoRef {
+  itemId: string;
+  title: string;
+  state: string;
+}
+
+export interface ShortGoal {
+  id: string;
+  title: string;
+  why: string;
+  dueAt: number | null;
+  state: "active" | "reached" | "dropped";
+  position: number;
+  setBy: string;
+  setAt: number;
+  issues: string[];
+  todos: TodoRef[];
+}
+
+export type IssueState = "open" | "in-progress" | "resolved" | "closed";
+export type Severity = "low" | "normal" | "high" | "critical";
+
+export interface Comment {
+  id: string;
+  body: string;
+  by: string;
+  at: number;
+}
+
+export interface Issue {
+  id: string;
+  number: number;
+  title: string;
+  body: string;
+  state: IssueState;
+  severity: Severity;
+  labels: string[];
+  raisedBy: string;
+  raisedAt: number;
+  assignee: string | null;
+  goal: string | null;
+  items: string[];
+  todos: TodoRef[];
+  comments?: Comment[];
+}
+
+export interface Section {
+  id: string;
+  name: string;
+  position: number;
+}
+
+export interface Resolved {
+  state: "ok" | "gone" | "refused" | "unreachable";
+  title?: string;
+  icon?: string;
+  summary?: string;
+  path?: string;
+}
+
+export interface Item {
+  id: string;
+  source: string;
+  kind: string;
+  ref: string;
+  why: string;
+  section: string | null;
+  position: number;
+  addedBy: string;
+  addedAt: number;
+  resolved?: Resolved;
+}
+
+export interface Opening {
+  sections: Section[];
+  items: Item[];
+}
+
+export interface Member {
+  account: string;
+  permission: Permission;
+  own: string | null;
+  via: string[];
+}
+
+export interface JoinedUnit {
+  unit: string;
+  name: string;
+  permission: "read" | "edit" | "manage";
+}
+
+export interface Worker {
+  agent: string;
+  role: string;
+  account: string;
+}
+
+export interface Repository {
+  repository: string;
+  addedBy: string;
+  addedAt: number;
+}
+
+export interface Source {
+  name: string;
+  kinds: string[];
+}
+
+export interface Found {
+  ref: string;
+  title: string;
+  summary?: string;
+}

@@ -1,0 +1,22 @@
+<template>
+  <!-- One project in the list: its name, a line of what it is for, and what the reader holds on it. -->
+  <RouterLink
+    :to="`/project/${encodeURIComponent(props.project.id)}`"
+    class="flex min-h-14 items-center gap-3 border-b border-default px-4 py-2 transition-colors hover:bg-elevated active:bg-accented focus-inset"
+  >
+    <UIcon name="i-material-symbols-folder-managed-outline" class="size-5 shrink-0 text-muted" />
+    <span class="flex min-w-0 flex-1 flex-col">
+      <span class="truncate text-highlighted">{{ props.project.name }}</span>
+      <span v-if="props.project.description" class="truncate text-sm text-muted">{{ props.project.description }}</span>
+    </span>
+    <UBadge color="neutral" variant="subtle" size="sm" class="shrink-0">{{ $t(`project.permission.${props.project.access}`) }}</UBadge>
+  </RouterLink>
+</template>
+
+<script setup lang="ts">
+import { RouterLink } from "vue-router";
+
+import type { Project } from "../../../shared/types";
+
+const props = defineProps<{ project: Project }>();
+</script>

@@ -1,0 +1,96 @@
+import type { Issue, Item, Project, Section } from "../../shared/types";
+
+// A stand-in of the project service for the browser tests: the reads the screens make and the writes they press,
+// held in memory, so a test drives the screens without the service and the units it calls. The reader owns one
+// project with a section, a resolved item and one it may not open. Every path it does not know answers 404.
+
+const AT = Date.UTC(2030, 4, 1);
+
+function project(id: string, name: string): Project {
+  return {
+    id,
+    name,
+    description: "Ship the shop.",
+    icon: "",
+    owner: { kind: "person", account: "1" },
+    access: "owner",
+    room: "77",
+    queue: `project-${id}`,
+    standing: { room: "ready", queue: "ready", members: "ready" },
+    createdAt: AT,
+    changedAt: AT,
+    archivedAt: null
+  };
+}
+
+export const FIRST = project("p1", "Shop launch");
+
+/** Starts the stand-in on a free loopback port; `stop` takes it down. */
+export function standIn(): { address: string; stop: () => void } {
+  const projects: Project[] = [FIRST];
+  const sections: Section[] = [{ id: "s1", name: "Research", position: 1 }];
+  const items: Item[] = [
+    { id: "i1", source: "note", kind: "note", ref: "n1", why: "The spec", section: "s1", position: 1, addedBy: "1", addedAt: AT, resolved: { state: "ok", title: "Spec note", path: "/note/n1" } },
+    { id: "i2", source: "drive", kind: "file", ref: "f1", why: "", section: null, position: 2, addedBy: "2", addedAt: AT, resolved: { state: "refused" } }
+  ];
+  const issues: Issue[] = [];
+  const page = <T>(list: T[]) => ({ items: list, more: false });
+
+  const server = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    async fetch(request) {
+      const url = new URL(request.url);
+      const path = url.pathname;
+      const body = request.method === "GET" ? null : ((await request.json().catch(() => null)) as Record<string, unknown> | null);
+      const one = /^\/projects\/([^/]+)(\/.*)?$/.exec(path);
+      const found = one ? projects.find((standing) => standing.id === one[1]) : undefined;
+      const tail = one?.[2] ?? "";
+
+      if (path === "/events") return new Response(new ReadableStream({ start() {} }), { headers: { "content-type": "text/event-stream" } });
+      if (path === "/projects" && request.method === "GET") {
+        const group = url.searchParams.get("group");
+        const archived = url.searchParams.get("archived") === "true";
+        return Response.json(page(archived || (group !== null && group !== "own") ? [] : projects));
+      }
+      if (path === "/projects" && request.method === "POST") {
+        const made = project(`p${projects.length + 1}`, String(body?.name ?? ""));
+        projects.unshift(made);
+        return Response.json(made, { status: 201 });
+      }
+      if (found === undefined) return Response.json({ code: "not-found", error: "Not found." }, { status: 404 });
+      if (tail === "") return Response.json(found);
+      if (tail === "/context") return Response.json({ text: "We build a shop.", version: 1, writtenBy: "1", writtenAt: AT });
+      if (tail === "/goal") return Response.json({ statement: "", conditions: [], reachedAt: null, version: 0, writtenBy: null, writtenAt: null });
+      if (tail === "/short-goals") return Response.json(page([]));
+      if (tail === "/open") return Response.json({ brief: { text: "" }, sections, items });
+      if (tail === "/issues" && request.method === "POST") {
+        const raised: Issue = {
+          id: `x${issues.length + 1}`,
+          number: issues.length + 1,
+          title: String(body?.title ?? ""),
+          body: "",
+          state: "open",
+          severity: (body?.severity as Issue["severity"]) ?? "normal",
+          labels: [],
+          raisedBy: "1",
+          raisedAt: AT,
+          assignee: null,
+          goal: null,
+          items: [],
+          todos: []
+        };
+        issues.unshift(raised);
+        return Response.json(raised, { status: 201 });
+      }
+      if (tail === "/issues") return Response.json(page(issues));
+      if (tail === "/todos") return Response.json(page([]));
+      if (tail === "/members") return Response.json(page([{ account: "1", permission: "owner", own: "owner", via: [] }]));
+      if (["/units", "/workers", "/repositories"].includes(tail)) return Response.json(page([]));
+
+      return Response.json({ code: "not-found", error: "Not found." }, { status: 404 });
+    }
+  });
+
+  return { address: `http://127.0.0.1:${server.port}`, stop: () => void server.stop(true) };
+}

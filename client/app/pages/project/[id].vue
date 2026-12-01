@@ -1,0 +1,119 @@
+<template>
+  <!-- One project (`docs/design.md`, 「The console surface」): what it is and where it is going, the things it links,
+       its issues, its TODO queue, who is in it and what it carries, and its settings, each a view of its own. -->
+  <ProjectFrame id="project-one" :heading="project?.name ?? ''" back="/project" :refreshing="refreshing" @refresh="load">
+    <template #body>
+      <div v-if="project === null && !missing" class="p-4">
+        <ContentSkeleton :rows="4" list-class="flex flex-col gap-2" :label="$t('project.status.loading')">
+          <SkeletonLine size="base" width="w-64" />
+        </ContentSkeleton>
+      </div>
+
+      <div v-else-if="missing" class="flex flex-col items-center gap-3 px-4 py-16 text-center">
+        <UIcon name="i-material-symbols-folder-off-outline" class="size-10 text-dimmed" />
+        <p class="text-sm text-muted">{{ $t("project.message.missing") }}</p>
+      </div>
+
+      <div v-else-if="project" class="flex min-h-0 flex-1 flex-col">
+        <div v-if="project.archivedAt" role="status" class="flex min-h-10 shrink-0 items-center gap-2 border-b border-default bg-warning/10 px-4 text-sm">
+          <UIcon name="i-material-symbols-inventory-2-outline" class="size-5 shrink-0 text-warning" />
+          <span class="text-highlighted">{{ $t("project.message.archived") }}</span>
+        </div>
+
+        <div class="shrink-0 overflow-x-auto border-b border-default [scrollbar-width:none]">
+          <UTabs v-model="view" :items="views" :content="false" variant="link" size="sm" class="min-w-max px-2" />
+        </div>
+
+        <div class="min-h-0 flex-1 overflow-y-auto">
+          <ProjectOverview v-if="view === 'overview'" :key="`o-${stamp}`" :project="project" />
+          <ProjectItems v-else-if="view === 'items'" :key="`i-${stamp}`" :project="project" />
+          <ProjectIssues v-else-if="view === 'issues'" :key="`s-${stamp}`" :project="project" />
+          <ProjectTodos v-else-if="view === 'todos'" :key="`t-${stamp}`" :project="project" />
+          <ProjectPeople v-else-if="view === 'people'" :key="`p-${stamp}`" :project="project" />
+          <ProjectSettings v-else :key="`g-${stamp}`" :project="project" @changed="load" />
+        </div>
+      </div>
+    </template>
+  </ProjectFrame>
+</template>
+
+<script setup lang="ts">
+import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { useI18n } from "vue-i18n";
+import { useRoute } from "vue-router";
+import ContentSkeleton from "bmo-ui/app/components/ContentSkeleton.vue";
+import SkeletonLine from "bmo-ui/app/components/SkeletonLine.vue";
+import { relayAddress } from "bmo-ui/app/domain/relay";
+
+import ProjectFrame from "../../components/project/ProjectFrame.vue";
+import ProjectIssues from "../../components/project/ProjectIssues.vue";
+import ProjectItems from "../../components/project/ProjectItems.vue";
+import ProjectOverview from "../../components/project/ProjectOverview.vue";
+import ProjectPeople from "../../components/project/ProjectPeople.vue";
+import ProjectSettings from "../../components/project/ProjectSettings.vue";
+import ProjectTodos from "../../components/project/ProjectTodos.vue";
+import { SERVICE, useProject } from "../../composables/useProject";
+import { Refusal } from "../../domain/api";
+
+import type { Project } from "../../../shared/types";
+
+definePageMeta({ key: "project-one" });
+
+// The service's event types a project's screen reads again on (`docs/api.md`, 「Events」), each its prefix and kind.
+const EVENT_PREFIX = "project.";
+const EVENT_KINDS = ["changed", "members", "item", "issue", "goals", "context", "workers", "repositories"];
+
+const VIEWS = ["overview", "items", "issues", "todos", "people", "settings"] as const;
+
+const { t } = useI18n();
+const { api, failed } = useProject();
+const route = useRoute();
+
+const project = ref<Project | null>(null);
+const missing = ref(false);
+const refreshing = ref(false);
+const view = ref<(typeof VIEWS)[number]>("overview");
+// Bumped on each read, so the view standing reads its own afresh.
+const stamp = ref(0);
+
+const id = computed(() => String(route.params.id ?? ""));
+const views = computed(() => VIEWS.map((value) => ({ label: t(`project.view.${value}`), value })));
+
+async function load(): Promise<void> {
+  refreshing.value = true;
+  try {
+    project.value = await api.project(id.value);
+    missing.value = false;
+    stamp.value += 1;
+  } catch (error) {
+    if (error instanceof Refusal && error.status === 404) missing.value = true;
+    else failed(error);
+  } finally {
+    refreshing.value = false;
+  }
+}
+
+// The project's changes as they come: a change by another member, or a step the beat finished, reads it again.
+let source: EventSource | null = null;
+
+function listen(): void {
+  source?.close();
+  source = new EventSource(relayAddress(SERVICE, "/events"));
+  const heard = (message: MessageEvent<string>): void => {
+    try {
+      const event = JSON.parse(message.data) as { projectId?: string };
+      if (event.projectId === id.value) void load();
+    } catch {
+      // An event that does not read is passed over.
+    }
+  };
+  for (const kind of EVENT_KINDS) source.addEventListener(`${EVENT_PREFIX}${kind}`, heard);
+}
+
+watch(id, load);
+onMounted(() => {
+  void load();
+  listen();
+});
+onBeforeUnmount(() => source?.close());
+</script>

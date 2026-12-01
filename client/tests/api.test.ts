@@ -1,0 +1,46 @@
+import { describe, expect, test } from "bun:test";
+
+import { Refusal, Unreachable, createProjectApi } from "../app/domain/api";
+import { EN, KO, keysOf } from "./words";
+
+import type { Call } from "../app/domain/api";
+
+// The screens' calls go to the paths the service writes, each segment encoded; a refusal is told from a call that
+// never landed; and the two word packs hold the same keys.
+
+describe("the project api", () => {
+  test("a call goes to the service's own path with its segments encoded", async () => {
+    const asked: { path: string; options: unknown }[] = [];
+    const call = (async (path: string, options?: unknown) => {
+      asked.push({ path, options });
+      return {};
+    }) as Call;
+    const api = createProjectApi(call);
+
+    await api.unlink("p/1", "i 2");
+    await api.raiseTodo("p1", { title: "T", brief: "B", role: "coder" });
+
+    expect(asked[0]).toEqual({ path: "/projects/p%2F1/items/i%202", options: { method: "DELETE" } });
+    expect(asked[1]?.path).toBe("/projects/p1/todos");
+  });
+
+  test("a refusal keeps its code and a failure that never landed is unreachable", async () => {
+    const refusing = createProjectApi((async () => {
+      throw Object.assign(new Error("422"), { status: 422, data: { code: "agent-unnamed", error: "Name a model." } });
+    }) as Call);
+    const down = createProjectApi((async () => {
+      throw new Error("fetch failed");
+    }) as Call);
+
+    const refused = await refusing.project("p1").catch((error: unknown) => error);
+    const missed = await down.project("p1").catch((error: unknown) => error);
+
+    expect(refused).toBeInstanceOf(Refusal);
+    expect((refused as Refusal).code).toBe("agent-unnamed");
+    expect(missed).toBeInstanceOf(Unreachable);
+  });
+
+  test("the two word packs hold the same keys", () => {
+    expect(keysOf(KO).sort()).toEqual(keysOf(EN).sort());
+  });
+});

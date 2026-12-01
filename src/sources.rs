@@ -120,3 +120,54 @@ pub async fn text(
     }),
   }
 }
+
+/// `GET /sources`: the sources this deployment links from, each `name` and the `kinds` its things are linked as.
+pub async fn list(
+  State(app): State<Arc<App>>,
+  headers: HeaderMap,
+  Query(query): Query<AccountQuery>,
+) -> Answer<Json<Value>> {
+  crate::access::caller(&app, &headers, query.account.as_deref()).await?;
+  let items: Vec<Value> = app
+    .settings
+    .sources
+    .iter()
+    .map(|(name, source)| json!({ "name": name, "kinds": source.kinds }))
+    .collect();
+  Ok(Json(json!({ "items": items, "more": false })))
+}
+
+#[derive(Debug, Default, serde::Deserialize)]
+pub struct FindQuery {
+  pub account: Option<String>,
+  pub kind: String,
+  #[serde(default)]
+  pub q: String,
+  pub limit: Option<usize>,
+}
+
+/// `GET /sources/{source}/find`: the caller's things of a kind matching the words, as the source finds them.
+pub async fn find(
+  State(app): State<Arc<App>>,
+  headers: HeaderMap,
+  Path(name): Path<String>,
+  Query(query): Query<FindQuery>,
+) -> Answer<Json<Value>> {
+  let caller = crate::access::caller(&app, &headers, query.account.as_deref()).await?;
+  let source = app
+    .sources
+    .get(&name)
+    .ok_or_else(|| ApiError::of("not-found", format!("This deployment names no source {name}.")))?;
+  let mut url = reqwest::Url::parse("http://query.invalid/find").expect("a fixed address parses");
+  url
+    .query_pairs_mut()
+    .append_pair("kind", &query.kind)
+    .append_pair("q", &query.q)
+    .append_pair("limit", &crate::projects::limit_of(query.limit).min(50).to_string());
+  let path = format!("/find?{}", url.query().unwrap_or_default());
+  let found = source
+    .call_with(Method::GET, &path, &[("Owner-Key", &caller.account)])
+    .await
+    .map_err(crate::access::upstream)?;
+  Ok(Json(json!({ "items": found["items"].as_array().cloned().unwrap_or_default() })))
+}
