@@ -30,7 +30,7 @@ export function standIn(): { address: string; stop: () => void } {
   const projects: Project[] = [FIRST];
   const sections: Section[] = [{ id: "s1", name: "Research", position: 1 }];
   const items: Item[] = [
-    { id: "i1", source: "note", kind: "note", ref: "n1", why: "The spec", section: "s1", position: 1, addedBy: "1", addedAt: AT, resolved: { state: "ok", title: "Spec note", path: "/note/n1" } },
+    { id: "i1", source: "note", kind: "note", ref: "n1", why: "The spec", section: "s1", position: 1, addedBy: "1", addedAt: AT, resolved: { state: "ok", title: "Spec note", path: "/note/n1", sharePath: "/note/n1/share" } },
     { id: "i2", source: "drive", kind: "file", ref: "f1", why: "", section: null, position: 2, addedBy: "2", addedAt: AT, resolved: { state: "refused" } }
   ];
   const issues: Issue[] = [];

@@ -26,6 +26,7 @@
             <span v-else class="truncate text-muted">{{ labelOf(item) }}</span>
             <span class="truncate text-sm text-muted">{{ item.source }} · {{ item.kind }}<template v-if="item.why"> · {{ item.why }}</template></span>
           </span>
+          <IconButton v-if="item.resolved?.sharePath" :label="$t('project.action.share')" icon="i-material-symbols-share-outline" :to="item.resolved.sharePath" />
           <IconButton v-if="editable" :label="$t('project.action.unlink')" icon="i-material-symbols-link-off" @click="unlink(item)" />
         </li>
       </ul>

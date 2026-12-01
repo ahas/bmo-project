@@ -207,15 +207,17 @@ once a project: a second link of the same `source`, `kind` and `ref` answers the
 | Method | Path | Does |
 |---|---|---|
 | GET | `/projects/{projectId}/workers?member=` | The workers declared in the project, or one member's — each `agent`, `role`, `account` |
-| POST | `/projects/{projectId}/workers` | Declares one of the caller's own agents as a worker of the project: `agent`, `role` — 201; `edit` |
+| POST | `/projects/{projectId}/workers` | Declares a worker of the caller's for the project: `role`, and `agent`, one of the caller's own agents, or with no `agent`, `settings` a new one is made with — 201; `edit` |
 | DELETE | `/projects/{projectId}/workers/{agent}` | Takes one off — 204; its member, or `manage` |
 
-A worker is made by its member, on agency's own role agent routes: the project screen calls agency's
-`POST /role-agents` through the console's relay as that member, so agency files the agent under the member's own
-account, judges its roads against the credentials that member may use, and holds it to the policy's number of one
-role's agents a person may have. The screen then declares it here with the agent's key — `POST` above carries
-`agent` and `role`, not settings — and this unit checks with agency that the agent stands and is the caller's
-(422 `not-your-agent` otherwise). Its settings are changed on agency's routes in the same way, by its member alone.
+A worker is its member's own agent in agency. With no `agent` named, this unit makes one on agency's
+`POST /role-agents` acting for the member — the member's account in `Owner-Key` — with the `role` and the
+`settings` the call gives (agency's own fields, such as `provider`, `model` and `effort`), so agency files it under
+the member's own account, judges its roads against the credentials that member may use, holds it to the policy's
+number of one role's agents a person may have, and answers its refusal, which this unit carries as 400. With an
+`agent` named, this unit checks with agency that the agent stands, is of the `role` and is the caller's (422
+`not-your-agent` otherwise), and that no other project declares it. The agent's settings are changed on agency's
+own routes by its member alone.
 
 Taking a worker off, a member leaving the project, or the project being deleted asks agency to remove the agent,
 under the service token as the deployment's own call. Agency refuses that while the agent carries a run (409),
@@ -230,7 +232,7 @@ switches them on again.
 
 | Method | Path | Does |
 |---|---|---|
-| GET | `/projects/{projectId}/repositories` | The project's repositories, each `repository` and `addedBy`, `addedAt` |
+| GET | `/projects/{projectId}/repositories` | The project's repositories, each `repository`, `addedBy`, `addedAt`, and `resolved`, what the source the deployment names `repository` answers of it for the caller (its branch, last commit and open items, in the source's words), where one is named |
 | PUT | `/projects/{projectId}/repositories/{repository}` | Includes one — 200; `manage`; 422 `unknown-repository` where agency's store holds none of that name, with `next` naming agency's repository routes |
 | DELETE | `/projects/{projectId}/repositories/{repository}` | Leaves it out — 204; `manage` |
 
@@ -319,7 +321,7 @@ source is a settings change, never a change to this unit's code.
 | Method | Path under `base` | Does |
 |---|---|---|
 | GET | `/find?kind=&q=&limit=` | The reader's things of `kind` matching `q`, best first — `items`: each `ref`, `title`, `summary?` |
-| POST | `/resolve` | For `refs`, each `ref` with `state`: `ok` with `title`, `icon?`, `summary?`, `changedAt`, `path` (the console path that opens it); `gone`; or `refused` |
+| POST | `/resolve` | For `refs`, each `ref` with `state`: `ok` with `title`, `icon?`, `summary?`, `changedAt`, `path` (the console path that opens it) and `sharePath?` (the console path where the reader shares it, answered to its owner alone where the source shares it); `gone`; or `refused` |
 | GET | `/read?ref=` | The thing as plain text: `text`, `truncated`; or 422 `no-text` for a thing with none |
 
 A source answers `refused` for a thing the reader may not open, never its title or anything else of it. A thing
@@ -373,7 +375,7 @@ The service publishes each change on its stream, `GET /events`, as server-sent e
 | receiver | `POST /rooms` (no `provider`, with `title`, `supervisors`, `openedBy`) | The project's room |
 | receiver | `POST /rooms/{roomId}/accounts`, `DELETE /rooms/{roomId}/accounts/{account}`, `PUT /rooms/{roomId}/title`, `PUT /rooms/{roomId}/archive`, each with `by` | Keeping the room's members, title and archive with the project's |
 | receiver | `POST /rooms/{roomId}/supervisors`, `DELETE /rooms/{roomId}/supervisors/{supervisorName}` | Designating members' supervisors in the room |
-| agency | `GET /role-agents`, `PATCH /role-agents/{agentName}`, `DELETE /role-agents/{agentName}` | Checking a declared worker, switching it off and on, removing it |
+| agency | `GET /role-agents`, `POST /role-agents` (with `Owner-Key`), `PATCH /role-agents/{agentName}`, `DELETE /role-agents/{agentName}` | Making a member's worker, checking a declared one, switching it off and on, removing it |
 | agency | `GET /supervisors`, `GET /supervisors/{supervisorName}` | A member's supervisor, by its owner account; the account a tool's holder acts for |
 | agency | `GET /repositories/{repositoryName}` | Whether a repository is held |
 | bmo-job | `POST /items`, `GET /items`, `PATCH /items/{itemId}`, `POST /items/{itemId}/notes` | Raising, approving, reading and changing the project's TODO items, as the caller `project` its settings name an approver |

@@ -167,6 +167,13 @@ impl World {
             None => Some((StatusCode::NOT_FOUND, json!({"code": "not-found"}))),
           },
           ("GET", ["", "role-agents"]) => ok(json!({ "items": agents.lock().unwrap().clone() })),
+          ("POST", ["", "role-agents"]) => {
+            let owner: i64 = call.owner.parse().ok()?;
+            let name = format!("{}-{owner}-new", call.body["role"].as_str()?);
+            let made = json!({ "name": name, "role": call.body["role"], "ownerAccount": owner, "model": call.body["model"] });
+            agents.lock().unwrap().push(made.clone());
+            Some((StatusCode::CREATED, made))
+          }
           ("PATCH", ["", "role-agents", _]) => ok(json!({})),
           ("DELETE", ["", "role-agents", name]) => {
             agents.lock().unwrap().retain(|agent| agent["name"] != *name);

@@ -61,7 +61,8 @@
       "repositories": "Repositories",
       "naming": "Name and description",
       "room": "Room",
-      "keeping": "Archive and delete"
+      "keeping": "Archive and delete",
+      "handover": "Hand over"
     },
     "label": {
       "name": "Name",
@@ -92,8 +93,9 @@
       "comment": "Comment",
       "account": "Account number",
       "unit": "Unit number",
-      "agent": "Agent name",
-      "repository": "Repository name"
+      "agent": "Or an existing agent's name",
+      "repository": "Repository name",
+      "model": "New worker's model"
     },
     "action": {
       "back": "Back",
@@ -124,7 +126,9 @@
       "designate": "Let my BMO in",
       "archive": "Archive",
       "restore": "Restore",
-      "delete": "Delete"
+      "delete": "Delete",
+      "share": "Share",
+      "handover": "Hand over"
     },
     "status": {
       "loading": "Loading projects…",
@@ -158,7 +162,8 @@
       "remove_section": "Delete this section?",
       "remove_section_effect": "Its items move to no section",
       "unlink": "Unlink this item?",
-      "drop_todo": "Drop this TODO?"
+      "drop_todo": "Drop this TODO?",
+      "handover": "Hand the project to this account?"
     },
     "code": {
       "not-found": "Not found",

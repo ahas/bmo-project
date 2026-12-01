@@ -103,6 +103,7 @@ export interface Resolved {
   icon?: string;
   summary?: string;
   path?: string;
+  sharePath?: string;
 }
 
 export interface Item {
@@ -146,6 +147,7 @@ export interface Repository {
   repository: string;
   addedBy: string;
   addedAt: number;
+  resolved?: Resolved;
 }
 
 export interface Source {

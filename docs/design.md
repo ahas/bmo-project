@@ -1,6 +1,6 @@
 # bmo-project
 
-> **Status: draft,** settled with the owner and not yet built.
+> **Status: built.** What it needs of other units (「Requirements on other units」) waits on those units.
 
 A project is the place one undertaking is carried on. It gathers the undertaking's material, which lives in the
 services that own it — notes, theater sessions, artifacts, schedules, files, repositories, research runs, job
@@ -121,9 +121,10 @@ elsewhere, and files and launches the project's work. What is the project's own 
     takes it. It is removed from agency when its member takes it off the project, leaves the project, or the
     project is deleted.
   - **Its settings are its member's own:** its role, its roads (provider, model, effort), its sessions, its
-    prompt, bundles and skills laid over its role's. They are agency's rows, added and changed from the
-    project's screen through agency's own role agent routes, by that member alone; bmo-project keeps only the
-    keys and whose each is. Its runs count against its member's own account, as any of their agents' do.
+    prompt, bundles and skills laid over its role's. They are agency's rows: the project's screen makes the agent
+    through this unit, which asks agency as that member, and they are changed on agency's own routes by that member
+    alone; bmo-project keeps only the keys and whose each is. Its runs count against its member's own account, as
+    any of their agents' do.
   - **An item takes the worker of the member whose work it is:** an item of the project's queue raised by a
     member, or by their supervisor, names with its `agent` label that member's worker of the item's role, set
     as the item is raised and without asking where the member has one of that role. That member's supervisor

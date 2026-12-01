@@ -202,3 +202,21 @@ async fn an_issue_raises_a_todo_that_names_it() {
   assert_eq!(status, StatusCode::CREATED);
   assert_eq!(shown["todos"][0]["title"], "Fix");
 }
+
+#[tokio::test]
+async fn a_worker_is_made_in_agency_for_the_member_who_declares_it() {
+  let (world, id) = setup("make-worker").await;
+
+  let (status, worker) = answered(
+    world
+      .as_person("POST", &format!("/projects/{id}/workers"), "4")
+      .json(&json!({ "role": "coder", "settings": { "model": "model-c", "ownerAccount": 2 } })),
+  )
+  .await;
+
+  assert_eq!(status, StatusCode::CREATED, "{worker}");
+  assert_eq!(worker["agent"], "coder-4-new");
+  let made = &world.agency.calls_to("POST", "/role-agents")[0];
+  assert_eq!(made.owner, "4");
+  assert_eq!(made.body, json!({ "role": "coder", "model": "model-c" }));
+}

@@ -44,9 +44,10 @@
     <section class="flex flex-col gap-2" aria-labelledby="project-workers">
       <h2 id="project-workers" class="font-medium text-highlighted">{{ $t("project.heading.workers") }}</h2>
       <form v-if="editable" class="flex flex-wrap gap-2" @submit.prevent="declare">
-        <UInput v-model="agent" class="min-w-0 flex-1" :placeholder="$t('project.placeholder.agent')" :aria-label="$t('project.placeholder.agent')" />
         <UInput v-model="agentRole" class="w-28" :placeholder="$t('project.label.role')" :aria-label="$t('project.label.role')" />
-        <UButton type="submit" :label="$t('project.action.declare')" :disabled="agent.trim().length === 0 || agentRole.trim().length === 0" />
+        <UInput v-model="agentModel" class="min-w-0 flex-1" :placeholder="$t('project.placeholder.model')" :aria-label="$t('project.placeholder.model')" />
+        <UInput v-model="agent" class="min-w-0 flex-1" :placeholder="$t('project.placeholder.agent')" :aria-label="$t('project.placeholder.agent')" />
+        <UButton type="submit" :label="$t('project.action.declare')" :disabled="agentRole.trim().length === 0 || (agent.trim().length === 0 && agentModel.trim().length === 0)" />
       </form>
       <p v-if="workers.length === 0" class="text-sm text-muted">{{ $t("project.message.no_workers") }}</p>
       <ul class="flex flex-col">
@@ -71,7 +72,11 @@
       <ul class="flex flex-col">
         <li v-for="included in repositories" :key="included.repository" class="flex min-h-12 items-center gap-3 border-b border-default py-2">
           <UIcon name="i-material-symbols-code" class="size-5 shrink-0 text-muted" />
-          <span class="min-w-0 flex-1 truncate text-highlighted">{{ included.repository }}</span>
+          <span class="flex min-w-0 flex-1 flex-col">
+            <a v-if="included.resolved?.path" :href="included.resolved.path" class="truncate text-highlighted underline-offset-2 hover:underline">{{ included.repository }}</a>
+            <span v-else class="truncate text-highlighted">{{ included.repository }}</span>
+            <span v-if="included.resolved?.summary" class="truncate text-sm text-muted">{{ included.resolved.summary }}</span>
+          </span>
           <IconButton v-if="managing" :label="$t('project.action.leave_out')" icon="i-material-symbols-close" @click="leaveOut(included.repository)" />
         </li>
       </ul>
@@ -104,6 +109,7 @@ const unit = ref("");
 const unitPermission = ref("read");
 const agent = ref("");
 const agentRole = ref("coder");
+const agentModel = ref("");
 const repository = ref("");
 
 const live = computed(() => props.project.archivedAt === null);
@@ -135,7 +141,18 @@ const invite = () => act(() => api.setMember(props.project.id, account.value.tri
 const takeOut = (who: string) => act(() => api.setMember(props.project.id, who, "none"), () => {});
 const join = () => act(() => api.joinUnit(props.project.id, unit.value.trim(), unitPermission.value), () => (unit.value = ""));
 const leave = (which: string) => act(() => api.leaveUnit(props.project.id, which), () => {});
-const declare = () => act(() => api.declareWorker(props.project.id, agent.value.trim(), agentRole.value.trim()), () => (agent.value = ""));
+const declare = () =>
+  act(
+    () =>
+      api.declareWorker(props.project.id, {
+        role: agentRole.value.trim(),
+        ...(agent.value.trim() ? { agent: agent.value.trim() } : { settings: { model: agentModel.value.trim() } })
+      }),
+    () => {
+      agent.value = "";
+      agentModel.value = "";
+    }
+  );
 const takeOff = (name: string) => act(() => api.takeOffWorker(props.project.id, name), () => {});
 const include = () => act(() => api.include(props.project.id, repository.value.trim()), () => (repository.value = ""));
 const leaveOut = (name: string) => act(() => api.leaveOut(props.project.id, name), () => {});

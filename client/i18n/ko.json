@@ -61,7 +61,8 @@
       "repositories": "저장소",
       "naming": "이름과 설명",
       "room": "채팅방",
-      "keeping": "보관과 삭제"
+      "keeping": "보관과 삭제",
+      "handover": "소유자 넘기기"
     },
     "label": {
       "name": "이름",
@@ -92,8 +93,9 @@
       "comment": "댓글",
       "account": "계정 번호",
       "unit": "조직 번호",
-      "agent": "에이전트 이름",
-      "repository": "저장소 이름"
+      "agent": "또는 기존 에이전트 이름",
+      "repository": "저장소 이름",
+      "model": "새 워커의 모델"
     },
     "action": {
       "back": "뒤로",
@@ -124,7 +126,9 @@
       "designate": "내 BMO 들이기",
       "archive": "보관",
       "restore": "복원",
-      "delete": "삭제"
+      "delete": "삭제",
+      "share": "공유",
+      "handover": "넘기기"
     },
     "status": {
       "loading": "프로젝트를 불러오는 중…",
@@ -158,7 +162,8 @@
       "remove_section": "이 구역을 삭제할까요?",
       "remove_section_effect": "구역의 항목은 구역 없음으로 옮겨집니다",
       "unlink": "이 항목의 연결을 해제할까요?",
-      "drop_todo": "이 할 일을 버릴까요?"
+      "drop_todo": "이 할 일을 버릴까요?",
+      "handover": "이 계정에 프로젝트를 넘길까요?"
     },
     "code": {
       "not-found": "찾을 수 없습니다",

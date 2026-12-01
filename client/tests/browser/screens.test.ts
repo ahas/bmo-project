@@ -77,6 +77,7 @@ describe.skipIf(!ready)("the project screens on a phone", () => {
       const opening = page.getByRole("link", { name: "Spec note" });
       await opening.waitFor();
       expect(await opening.getAttribute("href")).toBe("/note/n1");
+      await page.getByRole("link", { name: say("project.action.share") }).waitFor();
       await page.getByText(say("project.item.refused")).waitFor();
       await page.close();
     },

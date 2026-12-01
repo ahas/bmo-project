@@ -23,6 +23,14 @@
       </div>
     </section>
 
+    <section v-if="handing" class="flex flex-col gap-2" aria-labelledby="project-handover">
+      <h2 id="project-handover" class="font-medium text-highlighted">{{ $t("project.heading.handover") }}</h2>
+      <form class="flex gap-2" @submit.prevent="handover">
+        <UInput v-model="heir" class="min-w-0 flex-1" inputmode="numeric" :placeholder="$t('project.placeholder.account')" :aria-label="$t('project.placeholder.account')" />
+        <UButton type="submit" color="neutral" variant="outline" :label="$t('project.action.handover')" :disabled="heir.trim().length === 0" :loading="busy === 'handover'" />
+      </form>
+    </section>
+
     <section v-if="managing || restorable || props.project.access === 'owner'" class="flex flex-col gap-2" aria-labelledby="project-keeping">
       <h2 id="project-keeping" class="font-medium text-highlighted">{{ $t("project.heading.keeping") }}</h2>
       <div class="flex flex-wrap gap-2">
@@ -70,12 +78,19 @@ async function busied(name: string, run: () => Promise<boolean>): Promise<boolea
 
 const managing = computed(() => props.project.archivedAt === null && reaches(props.project.access, "manage"));
 const restorable = computed(() => props.project.archivedAt !== null && reaches(props.project.access, "manage"));
+const heir = ref("");
+const handing = computed(() => props.project.archivedAt === null && props.project.access === "owner" && props.project.owner.kind === "person");
 const changed = computed(() => name.value !== props.project.name || description.value !== props.project.description);
 
 async function save(): Promise<void> {
   saving.value = true;
   if (await attempt(() => api.change(props.project.id, { name: name.value.trim(), description: description.value }), t("project.message.saved"))) emit("changed");
   saving.value = false;
+}
+
+async function handover(): Promise<void> {
+  if (!(await askQuestion({ title: t("project.question.handover"), item: heir.value.trim(), confirm: t("project.action.handover") }))) return;
+  if (await busied("handover", () => attempt(() => api.handover(props.project.id, heir.value.trim())))) emit("changed");
 }
 
 async function designate(): Promise<void> {
