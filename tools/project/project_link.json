@@ -1,0 +1,55 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "project"
+  ],
+  "properties": {
+    "project": {
+      "type": "string",
+      "description": "The project's id."
+    },
+    "source": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "The service that keeps the thing, by its source name."
+    },
+    "kind": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "What the thing is, in its source's word."
+    },
+    "ref": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "The id the source knows the thing by."
+    },
+    "why": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "One line of why it belongs in the project."
+    },
+    "section": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "A section's id to stand it in."
+    },
+    "item": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "An item's id; unlinks that item instead of linking."
+    }
+  }
+}

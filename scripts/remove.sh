@@ -11,8 +11,8 @@ DEPLOY_ROOT="$HOME/.local/share/bmo-project"
 DATA_ROOT="$HOME/.local/share/bmo/data"
 DATA_FOLDER="project"
 CHECKOUT="~/repos/ahas/bmo/services/project"
-TOOL=""
-HOLDER=""
+TOOL="project"
+HOLDER="project"
 CHECKOUTS="${BMO_DATA_DIR:-$HOME/.local/share/bmo/data}/testbed/checkouts.toml"
 
 DRY=1

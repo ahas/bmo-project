@@ -1,0 +1,18 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "project",
+    "item"
+  ],
+  "properties": {
+    "project": {
+      "type": "string",
+      "description": "The project's id."
+    },
+    "item": {
+      "type": "string",
+      "description": "The item's id, as project_open lists it."
+    }
+  }
+}

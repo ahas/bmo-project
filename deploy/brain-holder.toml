@@ -1,0 +1,11 @@
+# Generated from bmo-app.toml by bmo-app-sdk's bmo-app-declare.
+# Change the manifest and run `bmo-app-declare bmo-app.toml` again; do not hand-edit this file.
+# This service's standing line in every agent's brain: when to reach for it. How its tools are
+# called is their skill's and manual's, handed with a tool's first call in a session.
+held_by = "project"
+
+[[memory]]
+key = "project.when"
+type = "tip"
+recall_condition = "a turn in a project's room, or work that carries on a project"
+text = "In a room bmo/project_list finds a project for, open it with bmo/project_open first and file what you produce there with bmo/project_link, one line each."

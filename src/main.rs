@@ -1,9 +1,11 @@
 //! The `bmo-project` command: `serve` answers the routes until it is told to stop; `health` ends 0 only where
-//! the service its settings name answers ready.
+//! the service its settings name answers ready; `tool-env` writes where the tool finds the service.
 
+use std::path::PathBuf;
 use std::process::ExitCode;
 
 use bmo_project::settings::Settings;
+use bmo_project::tool_env::{Written, write_env};
 use bmo_project::wire::Health;
 use clap::{Parser, Subcommand};
 
@@ -20,6 +22,21 @@ enum Verb {
   Serve,
   /// Whether the service the settings name answers ready: exit code 0 where it does, 1 where not.
   Health,
+  /// Writes the env file the tool reads the service's address and token from, under the data root.
+  ToolEnv {
+    /// The data root; the settings' where none is given.
+    #[arg(long, value_name = "dir")]
+    data_root: Option<PathBuf>,
+  },
+}
+
+fn tool_env(settings: &Settings, data_root: Option<PathBuf>) -> Result<(), String> {
+  let root = data_root.unwrap_or_else(|| settings.data_root());
+  match write_env(settings, &root)? {
+    Written::Written(path) => println!("written: {}", path.display()),
+    Written::Unchanged(path) => println!("unchanged: {}", path.display()),
+  }
+  Ok(())
 }
 
 async fn health(settings: &Settings) -> Result<(), String> {
@@ -53,6 +70,7 @@ async fn main() -> ExitCode {
     Ok(settings) => match verb {
       Verb::Serve => bmo_project::serve(settings).await,
       Verb::Health => health(&settings).await,
+      Verb::ToolEnv { data_root } => tool_env(&settings, data_root),
     },
   };
   match ended {

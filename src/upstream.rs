@@ -140,6 +140,17 @@ impl Upstream {
     path: &str,
     headers: &[(&str, &str)],
   ) -> Result<Value, Failed> {
+    self.call_with_body(method, path, &Value::Null, headers).await
+  }
+
+  /// A call with `body` where it is not null, carrying `headers` beside the token.
+  pub async fn call_with_body(
+    &self,
+    method: Method,
+    path: &str,
+    body: &Value,
+    headers: &[(&str, &str)],
+  ) -> Result<Value, Failed> {
     if !self.named() {
       return Err(Failed::Unreachable(format!("no address is set for {}", self.name)));
     }
@@ -147,6 +158,9 @@ impl Upstream {
       self.client.request(method, format!("{}{path}", self.address)).bearer_auth(&self.token);
     for (name, value) in headers {
       request = request.header(*name, *value);
+    }
+    if !body.is_null() {
+      request = request.json(body);
     }
     let response = request
       .send()

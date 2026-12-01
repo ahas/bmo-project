@@ -1,0 +1,71 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "project",
+    "title",
+    "brief",
+    "role"
+  ],
+  "properties": {
+    "project": {
+      "type": "string",
+      "description": "The project's id."
+    },
+    "title": {
+      "type": "string"
+    },
+    "brief": {
+      "type": "string",
+      "description": "What the work is; the project's brief is laid ahead of it."
+    },
+    "role": {
+      "type": "string",
+      "description": "The role the work is for, such as coder."
+    },
+    "model": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "The model to run on where the person has no worker of the role."
+    },
+    "repository": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "One of the project's repositories the work is in."
+    },
+    "repositories": {
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "type": "string"
+      },
+      "description": "The project's repositories a change spanning several is lent."
+    },
+    "goal": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "The short-term goal it serves."
+    },
+    "issue": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "The issue it was raised from."
+    },
+    "priority": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    }
+  }
+}

@@ -1,0 +1,122 @@
+//! The sources a project's items name (`docs/api.md`, 「The source contract」), asked by this unit for the account
+//! a call acts for and no one else: what each item is as its source answers it, and its content as text. Nothing a
+//! source answers is kept.
+
+use std::collections::BTreeMap;
+use std::sync::Arc;
+
+use axum::extract::{Path, Query, State};
+use axum::http::HeaderMap;
+use axum::response::Json;
+use reqwest::Method;
+use serde::Serialize;
+use serde_json::{Value, json};
+
+use crate::access::Answer;
+use crate::app::App;
+use crate::brief::Brief;
+use crate::error::ApiError;
+use crate::items::{Item, ItemsQuery, Section};
+use crate::projects::{AccountQuery, open};
+
+/// An item with what its source answers of it for the reader: `state` `ok` with the source's fields, `gone`,
+/// `refused`, or `unreachable` where the source is not named or does not answer.
+#[derive(Clone, Debug, Serialize)]
+pub struct Resolved {
+  #[serde(flatten)]
+  pub item: Item,
+  pub resolved: Value,
+}
+
+/// Resolves `items` for `account`, one call a source.
+pub async fn resolve(app: &App, account: &str, items: Vec<Item>) -> Vec<Resolved> {
+  let mut by_source: BTreeMap<String, Vec<String>> = BTreeMap::new();
+  for item in &items {
+    by_source.entry(item.source.clone()).or_default().push(item.reference.clone());
+  }
+  let mut answers: BTreeMap<(String, String), Value> = BTreeMap::new();
+  for (source, refs) in by_source {
+    let Some(upstream) = app.sources.get(&source) else { continue };
+    let answered = upstream
+      .call_with_body(Method::POST, "/resolve", &json!({ "refs": refs }), &[("Owner-Key", account)])
+      .await;
+    if let Ok(answered) = answered {
+      for entry in answered["items"].as_array().into_iter().flatten() {
+        if let Some(reference) = entry["ref"].as_str() {
+          answers.insert((source.clone(), reference.to_owned()), entry.clone());
+        }
+      }
+    }
+  }
+  items
+    .into_iter()
+    .map(|item| {
+      let resolved = answers
+        .remove(&(item.source.clone(), item.reference.clone()))
+        .unwrap_or_else(|| json!({ "state": "unreachable" }));
+      Resolved { item, resolved }
+    })
+    .collect()
+}
+
+/// What an agent opening a project is handed.
+#[derive(Clone, Debug, Serialize)]
+pub struct Opening {
+  pub brief: Brief,
+  pub sections: Vec<Section>,
+  pub items: Vec<Resolved>,
+}
+
+/// `GET /projects/{projectId}/open`: the brief, the sections and every item resolved for the caller.
+pub async fn opening(
+  State(app): State<Arc<App>>,
+  headers: HeaderMap,
+  Path(id): Path<String>,
+  Query(query): Query<AccountQuery>,
+) -> Answer<Json<Opening>> {
+  let opened = open(&app, &headers, query.account.as_deref(), &id).await?;
+  let brief = crate::brief::of(&app, &opened.project).await?;
+  let sections = app.store.sections(&id)?;
+  let items = app.store.items(&id, &ItemsQuery::default())?;
+  let items = resolve(&app, &opened.caller.account, items).await;
+  Ok(Json(Opening {
+    brief,
+    sections,
+    items,
+  }))
+}
+
+/// `GET /projects/{projectId}/items/{itemId}/text`: the item's thing as plain text, as its source reads it for
+/// the caller.
+pub async fn text(
+  State(app): State<Arc<App>>,
+  headers: HeaderMap,
+  Path((id, item)): Path<(String, String)>,
+  Query(query): Query<AccountQuery>,
+) -> Answer<Json<Value>> {
+  let opened = open(&app, &headers, query.account.as_deref(), &id).await?;
+  let item = app
+    .store
+    .item(&id, &item)?
+    .ok_or_else(|| ApiError::of("not-found", format!("No item {item} stands in the project.")))?;
+  let source = app.sources.get(&item.source).ok_or_else(|| {
+    ApiError::of("unreachable", format!("This deployment names no source {}.", item.source))
+  })?;
+  let mut url = reqwest::Url::parse("http://query.invalid/read").expect("a fixed address parses");
+  url.query_pairs_mut().append_pair("ref", &item.reference);
+  let path = format!("/read?{}", url.query().unwrap_or_default());
+  match source.call_with(Method::GET, &path, &[("Owner-Key", &opened.caller.account)]).await {
+    Ok(read) => Ok(Json(
+      json!({ "text": read["text"], "truncated": read["truncated"].as_bool().unwrap_or(false) }),
+    )),
+    Err(failed) => Err(match failed.code() {
+      Some("no-text") => ApiError::of("no-text", "The source holds no text for this thing."),
+      _ if failed.is(reqwest::StatusCode::FORBIDDEN) || failed.is(reqwest::StatusCode::NOT_FOUND) => {
+        ApiError::of("forbidden", "The source does not open this thing to you.")
+          .who_may("a reader the source opens it to")
+          .next("Ask the thing's owner to share it with you in its own service.")
+      }
+      _ => crate::access::upstream(failed),
+    }),
+  }
+}

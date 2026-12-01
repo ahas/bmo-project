@@ -13,6 +13,12 @@ data_folder = "project"
 service_port = 13136
 port_name = "project.server"
 checkout = "~/repos/ahas/bmo/services/project"
+holder = "project"
+
+[tool]
+name = "project"
+binary = "project-tool"
+env = true
 
 [[token]]
 name = "project.service"
@@ -36,3 +42,10 @@ token = "{{token.project.console}}"
 [store]
 path = "{{data_root}}/project/project.db"
 """
+
+# The service's standing line in every agent's brain, held by its holder: when to reach for it.
+[[memory]]
+key = "project.when"
+type = "tip"
+recall_condition = "a turn in a project's room, or work that carries on a project"
+text = "In a room bmo/project_list finds a project for, open it with bmo/project_open first and file what you produce there with bmo/project_link, one line each."

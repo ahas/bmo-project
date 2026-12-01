@@ -1,0 +1,228 @@
+//! The tool's manifest and its entries, each called against a stand-in project service that records what it was
+//! asked.
+
+use std::sync::{Arc, Mutex};
+
+use axum::Router;
+use axum::body::Bytes;
+use axum::extract::{RawQuery, State};
+use axum::http::{HeaderMap, Method, StatusCode, Uri};
+use axum::response::{IntoResponse, Json, Response};
+use axum::routing::any;
+use project_tool::{ENTRIES, Handed, Service, Session, answer};
+use serde_json::{Value, json};
+
+const DIR: &str = env!("CARGO_MANIFEST_DIR");
+
+/// One request the stand-in was asked: method, path as it came on the wire, query, body and the holder it named.
+type Asked = (String, String, String, Value, String);
+
+#[derive(Clone, Default)]
+struct Stand {
+  asked: Arc<Mutex<Vec<Asked>>>,
+}
+
+async fn record(
+  State(stand): State<Stand>,
+  method: Method,
+  headers: HeaderMap,
+  uri: Uri,
+  RawQuery(query): RawQuery,
+  body: Bytes,
+) -> Response {
+  let body: Value = serde_json::from_slice(&body).unwrap_or(Value::Null);
+  let holder = headers
+    .get("holder-name")
+    .and_then(|value| value.to_str().ok())
+    .unwrap_or_default()
+    .to_owned();
+  stand.asked.lock().unwrap().push((
+    method.to_string(),
+    uri.path().to_owned(),
+    query.unwrap_or_default(),
+    body,
+    holder,
+  ));
+  if uri.path() == "/projects/hidden/open" {
+    let refusal = json!({
+      "code": "forbidden",
+      "error": "This asks the edit permission on the project.",
+      "whoMay": "a member holding edit or more",
+      "next": "Ask a member who manages the project.",
+    });
+    return (StatusCode::FORBIDDEN, Json(refusal)).into_response();
+  }
+  Json(json!({ "id": "answered" })).into_response()
+}
+
+async fn stand() -> (Stand, Service) {
+  let stand = Stand::default();
+  let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+  let url = format!("http://{}", listener.local_addr().unwrap());
+  let router = Router::new().route("/{*rest}", any(record)).with_state(stand.clone());
+  tokio::spawn(async move { axum::serve(listener, router).await.unwrap() });
+  (
+    stand,
+    Service {
+      url,
+      token: "token".into(),
+    },
+  )
+}
+
+fn handed(entry: &str, arguments: Value) -> Handed {
+  Handed {
+    protocol: 1,
+    entry: format!("bmo/{entry}"),
+    arguments,
+    session: Session {
+      holder_name: "agent-a".into(),
+      ..Session::default()
+    },
+  }
+}
+
+/// The number of requests the stand-in was asked so far.
+fn asked(stand: &Stand) -> usize {
+  stand.asked.lock().unwrap().len()
+}
+
+#[test]
+fn the_manifest_declares_exactly_the_entries_the_executable_answers() {
+  let manifest: toml::Table = std::fs::read_to_string(format!("{DIR}/tool.toml")).unwrap().parse().unwrap();
+  let declared: Vec<&str> = manifest["entry"]
+    .as_array()
+    .unwrap()
+    .iter()
+    .map(|entry| entry["name"].as_str().unwrap())
+    .collect();
+  let answered: Vec<&str> = ENTRIES.iter().map(|entry| entry.name).collect();
+  assert_eq!(declared, answered);
+  for entry in manifest["entry"].as_array().unwrap() {
+    let input = entry["input"].as_str().unwrap();
+    let schema: Value =
+      serde_json::from_str(&std::fs::read_to_string(format!("{DIR}/{input}")).unwrap()).unwrap();
+    assert_eq!(schema["type"], "object", "{input}");
+  }
+}
+
+#[tokio::test]
+async fn each_entry_calls_its_route_naming_the_holder() {
+  let (stand, service) = stand().await;
+  let cases = [
+    ("project_list", json!({ "room": "77" }), "GET", "/projects", "room=77"),
+    ("project_open", json!({ "project": "p1" }), "GET", "/projects/p1/open", ""),
+    (
+      "project_read",
+      json!({ "project": "p1", "item": "i1" }),
+      "GET",
+      "/projects/p1/items/i1/text",
+      "",
+    ),
+    (
+      "project_link",
+      json!({ "project": "p1", "source": "note", "kind": "note", "ref": "n1", "why": "The spec" }),
+      "POST",
+      "/projects/p1/items",
+      "",
+    ),
+    (
+      "project_link",
+      json!({ "project": "p1", "item": "i1" }),
+      "DELETE",
+      "/projects/p1/items/i1",
+      "",
+    ),
+    (
+      "project_todo",
+      json!({ "project": "p1", "title": "T", "brief": "B", "role": "coder", "model": "m" }),
+      "POST",
+      "/projects/p1/todos",
+      "",
+    ),
+    (
+      "project_issue",
+      json!({ "project": "p1", "title": "Broken" }),
+      "POST",
+      "/projects/p1/issues",
+      "",
+    ),
+    (
+      "project_issue",
+      json!({ "project": "p1", "issue": "s1", "state": "resolved" }),
+      "PATCH",
+      "/projects/p1/issues/s1",
+      "",
+    ),
+    (
+      "project_issue",
+      json!({ "project": "p1", "issue": "s1", "comment": "Seen" }),
+      "POST",
+      "/projects/p1/issues/s1/comments",
+      "",
+    ),
+    (
+      "project_goal",
+      json!({ "project": "p1", "title": "Ship" }),
+      "POST",
+      "/projects/p1/short-goals",
+      "",
+    ),
+    (
+      "project_goal",
+      json!({ "project": "p1", "goal": "g1", "state": "reached" }),
+      "PATCH",
+      "/projects/p1/short-goals/g1",
+      "",
+    ),
+    ("project_context", json!({ "project": "p1" }), "GET", "/projects/p1/context", ""),
+    (
+      "project_context",
+      json!({ "project": "p1", "text": "What", "version": 0 }),
+      "PUT",
+      "/projects/p1/context",
+      "",
+    ),
+  ];
+  for (entry, arguments, method, path, query) in cases {
+    let answered = answer(&handed(entry, arguments.clone()), &service).await;
+    assert!(!answered.is_error, "{entry}: {}", answered.text());
+    let last = stand.asked.lock().unwrap().last().cloned().unwrap();
+    assert_eq!((last.0.as_str(), last.1.as_str(), last.2.as_str()), (method, path, query), "{entry}");
+    assert_eq!(last.4, "agent-a", "{entry}");
+    if method != "GET" {
+      for name in ["project", "item", "issue", "goal", "comment"] {
+        assert!(last.3.get(name).is_none(), "{entry} sent {name} in its body");
+      }
+    }
+  }
+  let comment = stand
+    .asked
+    .lock()
+    .unwrap()
+    .iter()
+    .find(|asked| asked.1.ends_with("/comments"))
+    .cloned()
+    .unwrap();
+  assert_eq!(comment.3, json!({ "body": "Seen" }));
+  // A missing path argument, and a session naming no holder, are refused before any call.
+  let before = asked(&stand);
+  let refused = answer(&handed("project_open", json!({})), &service).await;
+  assert!(refused.is_error);
+  let mut holderless = handed("project_open", json!({ "project": "p1" }));
+  holderless.session.holder_name = String::new();
+  let refused = answer(&holderless, &service).await;
+  assert!(refused.is_error, "{}", refused.text());
+  assert_eq!(asked(&stand), before);
+}
+
+#[tokio::test]
+async fn a_refusal_says_who_may_and_what_next() {
+  let (_, service) = stand().await;
+  let refused = answer(&handed("project_open", json!({ "project": "hidden" })), &service).await;
+  assert!(refused.is_error);
+  assert_eq!(
+    refused.text(),
+    "This asks the edit permission on the project. Who may: a member holding edit or more. Next: Ask a member who manages the project. (forbidden)"
+  );
+}

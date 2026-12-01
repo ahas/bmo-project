@@ -1,0 +1,27 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "project"
+  ],
+  "properties": {
+    "project": {
+      "type": "string",
+      "description": "The project's id."
+    },
+    "text": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "The whole context to write."
+    },
+    "version": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "description": "The version it was written from, as last read."
+    }
+  }
+}

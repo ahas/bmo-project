@@ -268,3 +268,49 @@ async fn the_brief_lays_out_context_goals_and_open_issues_most_severe_first() {
   assert!(text.find("Major").unwrap() < text.find("Minor").unwrap());
   assert_eq!(brief["issues"][0]["title"], "Major");
 }
+
+#[tokio::test]
+async fn an_item_is_resolved_and_read_by_its_source_for_the_reader_alone() {
+  let world = World::start("sources").await;
+  let id = world.project("4", json!({ "name": "Sourced" })).await;
+  answered(
+    world
+      .as_person("PUT", &format!("/projects/{id}/members/2"), "4")
+      .json(&json!({ "permission": "read" })),
+  )
+  .await;
+  let (_, item) = call(
+    &world,
+    "POST",
+    &format!("/projects/{id}/items"),
+    "4",
+    json!({ "source": "note", "kind": "note", "ref": "n1" }),
+  )
+  .await;
+  call(
+    &world,
+    "POST",
+    &format!("/projects/{id}/items"),
+    "4",
+    json!({ "source": "drive", "kind": "file", "ref": "f1" }),
+  )
+  .await;
+  let item_id = item["id"].as_str().unwrap();
+
+  let (_, owner) = call(&world, "GET", &format!("/projects/{id}/open"), "4", Value::Null).await;
+  let (_, other) = call(&world, "GET", &format!("/projects/{id}/open"), "2", Value::Null).await;
+  let (read, text) =
+    call(&world, "GET", &format!("/projects/{id}/items/{item_id}/text"), "4", Value::Null).await;
+  let (refused, _) =
+    call(&world, "GET", &format!("/projects/{id}/items/{item_id}/text"), "2", Value::Null).await;
+
+  assert_eq!(owner["items"][0]["resolved"]["title"], "Spec");
+  assert_eq!(owner["items"][1]["resolved"]["state"], "unreachable");
+  assert_eq!(other["items"][0]["resolved"]["state"], "refused");
+  assert!(other["items"][0]["resolved"].get("title").is_none());
+  assert!(owner["brief"]["text"].as_str().unwrap().contains("Sourced"));
+  assert_eq!(read, StatusCode::OK);
+  assert_eq!(text["text"], "The spec says ship.");
+  assert_eq!(refused, StatusCode::FORBIDDEN);
+  assert_eq!(world.note.calls_to("POST", "/resolve").len(), 2);
+}

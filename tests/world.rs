@@ -22,6 +22,8 @@ pub struct World {
   pub agency: Standin,
   pub receiver: Standin,
   pub job: Standin,
+  /// The one source, `note`.
+  pub note: Standin,
   /// The role agents agency holds, which a test adds to.
   pub agents: Arc<Mutex<Vec<Value>>>,
   /// The items bmo-job holds.
@@ -251,6 +253,30 @@ impl World {
       });
     }
 
+    let note = Standin::start().await;
+    note.on(|call| match (call.method.as_str(), call.path.split('?').next().unwrap_or_default()) {
+      ("POST", "/resolve") => {
+        let reader = call.owner.clone();
+        let items: Vec<Value> = call.body["refs"]
+          .as_array()
+          .unwrap()
+          .iter()
+          .map(|reference| match (reference.as_str(), reader.as_str()) {
+            (Some("n1"), "4") => {
+              json!({ "ref": "n1", "state": "ok", "title": "Spec", "path": "/note/n1", "changedAt": 1 })
+            }
+            (Some(other), _) => json!({ "ref": other, "state": "refused" }),
+            _ => json!({}),
+          })
+          .collect();
+        ok(json!({ "items": items }))
+      }
+      ("GET", "/read") if call.owner == "4" => {
+        ok(json!({ "text": "The spec says ship.", "truncated": false }))
+      }
+      ("GET", "/read") => Some((StatusCode::FORBIDDEN, json!({ "code": "forbidden" }))),
+      _ => None,
+    });
     let scratch = Scratch::make(name);
     fs::create_dir_all(scratch.join("env")).unwrap();
     for file in ["web.token", "receiver.token", "agency.token", "job-project.token"] {
@@ -266,12 +292,14 @@ impl World {
        [store]\npath = \"{root}/project.db\"\n\
        [web]\naddress = \"{web}\"\n[agency]\naddress = \"{agency}\"\n\
        [receiver]\naddress = \"{receiver}\"\n[job]\naddress = \"{job}\"\n\
+       [sources.note]\naddress = \"{note}\"\ntoken_file = \"web.token\"\n\
        [beat]\nseconds = 3600\nmembers_seconds = 3600\n",
       root = scratch.path.display(),
       web = web.address,
       agency = agency.address,
       receiver = receiver.address,
       job = job.address,
+      note = note.address,
     );
     fs::write(folder.join("settings.local.toml"), toml).unwrap();
     let settings = bmo_project::settings::Settings::read(&folder, Some(HashMap::new())).unwrap();
@@ -282,6 +310,7 @@ impl World {
       agency,
       receiver,
       job,
+      note,
       agents,
       items,
       _scratch: scratch,

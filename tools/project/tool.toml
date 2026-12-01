@@ -1,0 +1,93 @@
+# The project tool: a project opened, read and filed into, in a turn (docs/api.md, 「Tools」), each entry one call of
+# a project route. The tool finds the service through the data root's env/project.env and names the session's
+# holder, which the service answers as the account agency files that holder under. The crate's own test holds every
+# entry here to the executable answering it.
+
+[tool]
+name = "project"
+protocol = 1
+language = "rust"
+build = 'cargo build --release -p project-tool && cp "$BMO_CARGO_TARGET/release/project-tool" "$BMO_TOOL_OUT/"'
+check = 'cargo test -p project-tool'
+run = ["project-tool"]
+
+[app]
+key = "project"
+name = "Projects"
+description = "The space one undertaking is carried on in: its links, context, goals, issues and TODO queue."
+icon = "i-lucide-folder-kanban"
+
+[[entry]]
+namespace = "bmo"
+name = "project_list"
+title = "List projects"
+description = "The projects the person reads, or with room the project whose room it is."
+manual = "manual.md"
+input = "project_list.json"
+hints = { read_only = true }
+capabilities = ["room.tools"]
+
+[[entry]]
+namespace = "bmo"
+name = "project_open"
+title = "Open a project"
+description = "A project's brief (context, goals, open issues), its sections and its linked items with what each source answers of them."
+manual = "manual.md"
+input = "project_open.json"
+hints = { read_only = true }
+capabilities = ["room.tools"]
+
+[[entry]]
+namespace = "bmo"
+name = "project_read"
+title = "Read a linked item"
+description = "One linked item's content as plain text, as its source reads it for the person."
+manual = "manual.md"
+input = "project_read.json"
+hints = { read_only = true }
+capabilities = ["room.tools"]
+
+[[entry]]
+namespace = "bmo"
+name = "project_link"
+title = "Link or unlink a thing"
+description = "Links a thing another service keeps (a note, an artifact, a research run, a file) into a project, or with item unlinks one."
+manual = "manual.md"
+input = "project_link.json"
+capabilities = ["room.tools"]
+
+[[entry]]
+namespace = "bmo"
+name = "project_todo"
+title = "Raise a TODO item"
+description = "Raises a TODO item into the project's queue, on the person's worker of the role or a named model; it waits as a draft."
+manual = "manual.md"
+input = "project_todo.json"
+capabilities = ["room.tools"]
+
+[[entry]]
+namespace = "bmo"
+name = "project_issue"
+title = "Raise, change or comment on an issue"
+description = "Raises an issue in the project; with issue changes it, and with comment comments on it."
+manual = "manual.md"
+input = "project_issue.json"
+capabilities = ["room.tools"]
+
+[[entry]]
+namespace = "bmo"
+name = "project_goal"
+title = "Set or change a short-term goal"
+description = "Sets a short-term goal; with goal changes it, state reached marking it reached."
+manual = "manual.md"
+input = "project_goal.json"
+capabilities = ["room.tools"]
+
+[[entry]]
+namespace = "bmo"
+name = "project_context"
+title = "Read or write the context"
+description = "Reads the project's context; with text and version writes it."
+manual = "manual.md"
+input = "project_context.json"
+capabilities = ["room.tools"]

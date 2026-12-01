@@ -180,6 +180,8 @@ project items it links) and `todos` (the TODO items raised from it, read from bm
 | POST | `/projects/{projectId}/items` | Links one thing: `source`, `kind`, `ref`, `why?`, `section?` — 201, or 200 with the item as it stands where the thing is already linked; `edit` |
 | PATCH | `/projects/{projectId}/items/{itemId}` | Changes `why`, `section` or `position` — 200; `edit` |
 | DELETE | `/projects/{projectId}/items/{itemId}` | Unlinks it — 204; `edit` |
+| GET | `/projects/{projectId}/open` | What an agent opening the project is handed: `brief` (「The turn's brief」), `sections`, and `items`, each item with `resolved`, what its source answers of it for the caller (「The source contract」), or `{state: "unreachable"}` where its source is not named or does not answer; `read` |
+| GET | `/projects/{projectId}/items/{itemId}/text` | The item's thing as plain text, as its source reads it for the caller: `text`, `truncated`; 422 `no-text` where it has none, 403 where the source does not open it to the caller; `read` |
 | GET | `/projects/{projectId}/sections` | The sections in their order |
 | POST | `/projects/{projectId}/sections` | Adds one: `name`, `position?` — 201; `edit` |
 | PATCH | `/projects/{projectId}/sections/{sectionId}` | Renames or moves one — 200; `edit` |
@@ -278,13 +280,13 @@ A `repository` or a `repositories` entry that is not one of the project's is 422
 It reaches an agent by roads that already stand, none of them new:
 
 - **A job** is handed it in its item's brief: raising a TODO item lays the project's brief, as it stands then,
-  ahead of the caller's words. A worker reads the brief as it stands now with the `open` tool.
-- **A turn in the project's room** opens it with the `open` tool, told to by the one standing line this unit
+  ahead of the caller's words. A worker reads the brief as it stands now with the `project_open` tool.
+- **A turn in the project's room** opens it with the `project_open` tool, told to by the one standing line this unit
   keeps in every agent's brain as its holder (its manifest's holder line, which the gate hands every turn): in a
-  room the `projects` tool answers as a project's, open that project before answering. A holder's rows reach
+  room the `project_list` tool answers as a project's, open that project before answering. A holder's rows reach
   every turn of the agents whose brains hold them, whatever room the turn is in, so no project's own words are
   left there; the line alone stands.
-- **A turn elsewhere that carries on a project** reads it with the `open` tool.
+- **A turn elsewhere that carries on a project** reads it with the `project_open` tool.
 
 The text is bounded by `[project] max_brief_chars`; where the issues would pass it, the least severe are left out
 and the text says how many.
@@ -322,18 +324,20 @@ tool reads the service's address and token from the data root's `env/project.env
 verb writes at each deployment, and calls the routes above with the session's holder in `Holder-Name`, so each
 call acts for the account agency files that holder under.
 
-| Tool | Does |
-|---|---|
-| `projects` | The projects the account reads, or the one whose room is the `room` it names |
-| `open` | One project's brief, its sections and its items resolved as the account |
-| `link` | Links a thing: `project`, `source`, `kind`, `ref`, `why` |
-| `unlink` | Unlinks an item |
-| `todo` | Raises a TODO item as `POST /projects/{projectId}/todos` |
-| `issue` | Raises an issue, or changes or comments on one |
-| `goal` | Sets or changes a short-term goal, or marks one reached |
-| `context` | Reads or writes the context |
+The tool is one executable answering eight entries in the `bmo` namespace, each one call of a route above:
 
-A filing by `link`, `todo` or `issue` is told in the room the agent is answering in by the agent itself, in one
+| Entry | Does | Route |
+|---|---|---|
+| `project_list` | The projects the account reads, or with `room` the one whose room it is | `GET /projects` |
+| `project_open` | One project's brief, its sections and its items resolved as the account | `GET /projects/{projectId}/open` |
+| `project_read` | One item's thing as plain text, as its source reads it for the account | `GET /projects/{projectId}/items/{itemId}/text` |
+| `project_link` | Links a thing: `project`, `source`, `kind`, `ref`, `why`, `section?`; with `item`, unlinks that item instead | `POST /projects/{projectId}/items`, `DELETE /projects/{projectId}/items/{itemId}` |
+| `project_todo` | Raises a TODO item | `POST /projects/{projectId}/todos` |
+| `project_issue` | Raises an issue; with `issue`, changes it, or with `comment` comments on it | `POST /projects/{projectId}/issues`, `PATCH` or `POST .../comments` on one |
+| `project_goal` | Sets a short-term goal; with `goal`, changes it — a `state` of `reached` marks it reached | `POST /projects/{projectId}/short-goals`, `PATCH` on one |
+| `project_context` | Reads the context; with `text` and `version`, writes it | `GET` or `PUT /projects/{projectId}/context` |
+
+A filing by `project_link`, `project_todo` or `project_issue` is told in the room the agent is answering in by the agent itself, in one
 line naming the project, as `docs/design.md` 「Agents and projects」 asks.
 
 ## Events
@@ -401,7 +405,7 @@ calls with; an empty address leaves the unit uncalled, and a relative token file
 | `[receiver] address`, `[receiver] token_file` | The receiver |
 | `[agency] address`, `[agency] token_file` | Agency |
 | `[job] address`, `[job] token_file` | bmo-job, with the token of this unit's own caller there, which bmo-job's settings name `project` |
-| `[sources.<name>] address`, `[sources.<name>] token_file` | Each source this deployment links from, by the name its manifest gives it |
+| `[sources.<name>] address`, `[sources.<name>] token_file` | Each source this deployment links from, by the name its manifest gives it and its items carry as `source`: the address its three reads stand under, its `projectSource.base` included |
 | `[project] max_context_chars` | The context's limit, by default 8,000 |
 | `[project] max_brief_chars` | The brief's limit, by default 16,000 |
 | `[beat] seconds` | How often the beat runs, by default 30 |

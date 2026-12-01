@@ -1,7 +1,7 @@
 # The workspace: the project service's own package at the root, which also holds the checks that span the
-# repository in `tests/`.
+# repository in `tests/`, and the project tool the tool host runs.
 [workspace]
-members = []
+members = ["tools/project"]
 resolver = "3"
 
 [workspace.package]
@@ -18,6 +18,7 @@ reqwest = { version = "0.13.5", features = ["json", "query"] }
 rusqlite = { version = "0.32.1", features = ["bundled"] }
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"
+toml = { version = "0.8.23", default-features = false, features = ["parse"] }
 tokio = { version = "1.53.3", features = ["macros", "net", "rt", "rt-multi-thread", "signal", "sync", "time"] }
 
 [package]

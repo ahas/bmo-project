@@ -1,0 +1,81 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "project"
+  ],
+  "properties": {
+    "project": {
+      "type": "string",
+      "description": "The project's id."
+    },
+    "issue": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "An issue's id; changes it, or comments on it with comment."
+    },
+    "comment": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "A comment's words, on the issue named."
+    },
+    "title": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "body": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "state": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "enum": [
+        "open",
+        "in-progress",
+        "resolved",
+        "closed",
+        null
+      ]
+    },
+    "severity": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "enum": [
+        "low",
+        "normal",
+        "high",
+        "critical",
+        null
+      ]
+    },
+    "labels": {
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "type": "string"
+      }
+    },
+    "goal": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "The short-term goal it bears on."
+    }
+  }
+}

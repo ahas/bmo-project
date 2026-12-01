@@ -1,0 +1,46 @@
+# The project tool
+
+Every entry acts for the person you work for, with their own reach on each project: you read what they read and
+change what they may change. A project is named by its id, which `project_list` gives.
+
+## When to use it
+
+- **In a project's room,** call `project_list` with the room's id first; where it answers a project, open it with
+  `project_open` before answering, and file what you produce there into it with `project_link`.
+- **Elsewhere,** file into a project only when the person tells you to record something there, or the talk is
+  about the project's matter and you produce something for it. Where you cannot tell which project, ask.
+- **Link the thing where it already stands** — the note, the artifact, the research run. An answer worth keeping
+  that stands only as words is written into a note or an artifact first, and that is linked. A chat message is
+  never linked.
+- **Say each filing in the room in one line,** naming the project and the item's id.
+
+## Entries
+
+**`project_list`** — `room`, `group` (`own`, `member`, `unit`), `archived`. Answer: `items`, each project's `id`,
+`name`, `description`, `access`, `room`.
+
+**`project_open`** — `project`. Answer: `brief` (`text`, the context, the goal, the active short-term goals, the
+open issues), `sections`, and `items`, each with `source`, `kind`, `ref`, `why`, and `resolved`, what its source
+answers of it for the person (`state` `ok` with `title` and `path`, or `gone`, `refused`, `unreachable`).
+
+**`project_read`** — `project`, `item`. Answer: `text`, `truncated`.
+
+**`project_link`** — `project`, `source`, `kind`, `ref`, `why`, `section`; or `project` and `item` to unlink it.
+Linking a thing already linked answers the item standing.
+
+**`project_todo`** — `project`, `title`, `brief`, `role`, and `model` where the person declared no worker of the
+role, `repository`, `repositories`, `goal`, `issue`, `priority`. The item waits as a draft for the person's
+supervisor to approve.
+
+**`project_issue`** — `project`, `title`, `body`, `severity`, `labels`, `goal` to raise one; with `issue`, any of
+those and `state` change it; with `issue` and `comment`, a comment.
+
+**`project_goal`** — `project`, `title`, `why`, `dueAt` to set one; with `goal`, any of those and `state`
+(`reached`, `dropped`) change it.
+
+**`project_context`** — `project` reads it; `text` and `version` (the one read) write it.
+
+## Refusals
+
+A refusal comes back with why, who may and the next step. `not-found` is a project or item the person does not
+read; `forbidden` asks a permission they lack; `version-conflict` asks to read the context again before writing.

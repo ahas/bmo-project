@@ -1,0 +1,51 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "project"
+  ],
+  "properties": {
+    "project": {
+      "type": "string",
+      "description": "The project's id."
+    },
+    "goal": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "A short-term goal's id; changes it."
+    },
+    "title": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "why": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "dueAt": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "description": "Epoch milliseconds."
+    },
+    "state": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "enum": [
+        "active",
+        "reached",
+        "dropped",
+        null
+      ]
+    }
+  }
+}

@@ -12,7 +12,9 @@ use crate::access::{Answer, credential};
 use crate::app::App;
 use crate::error::ApiError;
 use crate::wire::Health;
-use crate::{brief, events, goals, issues, items, members, projects, repositories, room, todos, workers};
+use crate::{
+  brief, events, goals, issues, items, members, projects, repositories, room, sources, todos, workers,
+};
 
 /// Every route, the unknown ones answered `no-route`.
 pub fn router(app: Arc<App>) -> Router {
@@ -60,6 +62,8 @@ pub fn router(app: Arc<App>) -> Router {
     .route("/projects/{id}/todos/{item}", axum::routing::patch(todos::change))
     .route("/projects/{id}/todos/{item}/close", post(todos::close))
     .route("/projects/{id}/brief", get(brief::show))
+    .route("/projects/{id}/open", get(sources::opening))
+    .route("/projects/{id}/items/{item}/text", get(sources::text))
     .fallback(|| async { ApiError::no_route() })
     .with_state(app)
 }

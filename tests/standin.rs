@@ -18,6 +18,8 @@ pub struct Call {
   /// The path with its query.
   pub path: String,
   pub token: String,
+  /// The account the call names in `Owner-Key`, empty where it names none.
+  pub owner: String,
   pub body: Value,
 }
 
@@ -115,6 +117,12 @@ async fn answer(State(held): State<Arc<Mutex<Held>>>, request: Request) -> Respo
       .get("authorization")
       .and_then(|value| value.to_str().ok())
       .and_then(|value| value.strip_prefix("Bearer "))
+      .unwrap_or_default()
+      .to_owned(),
+    owner: parts
+      .headers
+      .get("owner-key")
+      .and_then(|value| value.to_str().ok())
       .unwrap_or_default()
       .to_owned(),
     body: serde_json::from_slice(&bytes).unwrap_or(Value::Null),
