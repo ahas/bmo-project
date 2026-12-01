@@ -14,6 +14,7 @@ service_port = 13136
 port_name = "project.server"
 checkout = "~/repos/ahas/bmo/services/project"
 holder = "project"
+extension = "bmo-extension.toml"
 base_libraries = ["bmo-console-face", "bmo-ui"]
 shared_versions = "bmo-chat"
 
