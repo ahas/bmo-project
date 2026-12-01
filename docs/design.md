@@ -267,11 +267,16 @@ room.
 
 - **The sidebar entry** lists the projects the reader reads: their own, those they are a member of, and those
   of their units, each group apart; archived ones under a fold.
-- **A project's screen** shows its description and its sections with their items, each item resolved as the
-  reader with its source's icon and kind, its title, who added it and why, and opens the thing at the path its
-  source gave.
-- **Adding** opens one picker over every source the deployment names: a kind, a few words, the source's find
-  answers, and a pick adds the item.
+- **A project's screen** stands its room beside its views at a desk's width, the room on the left as the console's
+  own page of the room asked embedded (bmo-web's `docs/web.md`, 「A room embedded」), and the views on the right; on a
+  phone the room is one of the views.
+- **Its items view** shows its sections, called groups on the screen, with their items, each item resolved as the
+  reader with its source's icon and kind in the screen's own words, its title, who added it and why, and opens the
+  thing at the path its source gave.
+- **Adding** opens one picker over every source the deployment names: a kind chosen by its words and icon, the
+  source's find answering the words as they are typed, and a pick adds the item, its group and its note optional.
+- **Every name a screen asks for is chosen, never typed:** a person, a unit, a role, a model, a repository and an
+  agent are picked from searchable lists of what the reader may choose (`docs/api.md`, 「Choices」).
 
 ## Events
 

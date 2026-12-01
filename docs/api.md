@@ -252,7 +252,7 @@ line under it or null. Every kind is read for the caller and no one else, as the
 | `roles` | agency's roles | the role's name | every role, with its description |
 | `models` | agency's agents and registry, as the caller | the model as an item's `model` label names it | every model the caller's reachable agents run, narrowed to those of `role` where it is given, and every registered model the caller reaches, each with its provider |
 | `repositories` | agency's repositories, as the caller | the repository's name | the repositories the caller reaches |
-| `agents` | agency's role agents, as the caller | the agent's name | the switched-on agents the caller reaches, narrowed to `role` where it is given, each with its role and model |
+| `agents` | agency's role agents, as the caller | the agent's key | the switched-on agents the caller reaches, narrowed to `role` where it is given, each read by its label, its key where it has none, with its role and model |
 
 A kind this unit does not know is 404 `not-found`; a unit that does not answer is 502 `unreachable`, and the screen
 offers free entry meanwhile.

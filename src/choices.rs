@@ -268,7 +268,10 @@ async fn agents(app: &App, caller: &Caller, role: Option<&str>) -> Answer<Vec<Ch
           .filter(|part| !part.is_empty())
           .collect::<Vec<_>>()
           .join(" · ");
-        Choice::new(text(agent, "name"), text(agent, "name"), Some(line))
+        // An agent is shown by its label, the name its owner gave it, and by its key where it has none.
+        let name = text(agent, "name");
+        let label = Some(text(agent, "label")).filter(|label| !label.is_empty()).unwrap_or_else(|| name.clone());
+        Choice::new(name, label, Some(line))
       })
       .filter(|choice| !choice.value.is_empty())
       .collect(),

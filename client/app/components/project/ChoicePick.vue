@@ -35,9 +35,11 @@ interface Props {
   ariaLabel?: string;
   empty?: string;
   disabled?: boolean;
+  /** The words of a choice of nothing, listed first, for a pick that may be left empty. */
+  none?: string;
 }
 
-const props = withDefaults(defineProps<Props>(), { role: undefined, without: () => [], placeholder: undefined, ariaLabel: undefined, empty: undefined, disabled: false });
+const props = withDefaults(defineProps<Props>(), { role: undefined, without: () => [], placeholder: undefined, ariaLabel: undefined, empty: undefined, disabled: false, none: undefined });
 
 const value = defineModel<string>({ default: "" });
 
@@ -46,7 +48,8 @@ const { api, failed } = useProject();
 const first = ref<SelectMenuItem[]>([]);
 
 function offered(choices: Choice[]): SelectMenuItem[] {
-  return choices.filter((choice) => !props.without.includes(choice.value)).map((choice) => ({ value: choice.value, label: choice.label, description: choice.description ?? undefined }));
+  const listed = choices.filter((choice) => !props.without.includes(choice.value)).map((choice) => ({ value: choice.value, label: choice.label, description: choice.description ?? undefined }));
+  return props.none === undefined ? listed : [{ value: "", label: props.none }, ...listed];
 }
 
 async function find(words: string): Promise<SelectMenuItem[]> {

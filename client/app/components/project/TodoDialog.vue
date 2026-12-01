@@ -13,7 +13,7 @@
         <ChoicePick v-model="role" kind="roles" :aria-label="$t('project.label.role')" />
       </UFormField>
       <UFormField :label="$t('project.label.model')" :hint="$t('project.hint.model')">
-        <ChoicePick v-model="model" kind="models" :role="role" :aria-label="$t('project.label.model')" :empty="$t('project.message.no_models')" />
+        <ChoicePick v-model="model" kind="models" :role="role" :aria-label="$t('project.label.model')" :empty="$t('project.message.no_models')" :none="$t('project.label.any_model')" />
       </UFormField>
     </div>
     <UFormField v-if="repositoryItems.length > 1" :label="$t('project.label.repository')">

@@ -156,6 +156,32 @@ describe.skipIf(!ready)("the project screens on a phone", () => {
   );
 
   test(
+    "the room stands beside the views at a desk's width, and is a view of its own on a phone",
+    async () => {
+      const desk = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
+      desk.setDefaultTimeout(FOLLOWS_MS);
+      await desk.goto(`${host.address}/project/${FIRST.id}`);
+      const beside = desk.locator(`iframe[title="${say("project.view.chat")}"]`);
+      await beside.waitFor();
+      expect(await beside.getAttribute("src")).toBe("/rooms/77?embed=1");
+      expect(await desk.getByRole("tab", { name: say("project.view.chat") }).count()).toBe(0);
+      // The views stand to the room's right, each reached by a press.
+      await desk.getByRole("tab", { name: say("project.view.items") }).click();
+      await desk.getByText("Spec note").waitFor();
+      expect((await beside.boundingBox())!.x).toBeLessThan((await desk.getByRole("tab", { name: say("project.view.items") }).boundingBox())!.x);
+      await desk.close();
+
+      const page = await phone();
+      await page.goto(`${host.address}/project/${FIRST.id}`);
+      expect(await page.locator("iframe").count()).toBe(0);
+      await page.getByRole("tab", { name: say("project.view.chat") }).tap();
+      expect(await page.locator(`iframe[title="${say("project.view.chat")}"]`).getAttribute("src")).toBe("/rooms/77?embed=1");
+      await page.close();
+    },
+    TEST_MS
+  );
+
+  test(
     "a dialog asks before a change is thrown away and only then",
     async () => {
       const page = await phone();

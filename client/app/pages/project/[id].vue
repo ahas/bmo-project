@@ -14,7 +14,13 @@
         <p class="text-sm text-muted">{{ $t("project.message.missing") }}</p>
       </div>
 
-      <div v-else-if="project" class="flex min-h-0 flex-1 flex-col">
+      <div v-else-if="project" class="flex min-h-0 flex-1">
+        <!-- At a desk's width the room stands on the left and the views on the right; on a phone the room is a view. -->
+        <section v-if="!narrow" class="flex w-2/5 max-w-xl min-w-80 shrink-0 flex-col border-e border-default" :aria-label="$t('project.view.chat')">
+          <ProjectRoom :project="project" />
+        </section>
+
+        <div class="flex min-h-0 min-w-0 flex-1 flex-col">
         <div v-if="project.archivedAt" role="status" class="flex min-h-10 shrink-0 items-center gap-2 border-b border-default bg-warning/10 px-4 text-sm">
           <UIcon name="i-material-symbols-inventory-2-outline" class="size-5 shrink-0 text-warning" />
           <span class="text-highlighted">{{ $t("project.message.archived") }}</span>
@@ -24,13 +30,15 @@
           <UTabs v-model="view" :items="views" :content="false" variant="link" size="sm" class="min-w-max px-2" />
         </div>
 
-        <div class="min-h-0 flex-1 overflow-y-auto">
-          <ProjectOverview v-if="view === 'overview'" :key="`o-${stamp}`" :project="project" />
+        <div class="flex min-h-0 flex-1 flex-col overflow-y-auto">
+          <ProjectRoom v-if="view === 'chat'" :project="project" />
+          <ProjectOverview v-else-if="view === 'overview'" :key="`o-${stamp}`" :project="project" />
           <ProjectItems v-else-if="view === 'items'" :key="`i-${stamp}`" :project="project" />
           <ProjectIssues v-else-if="view === 'issues'" :key="`s-${stamp}`" :project="project" />
           <ProjectTodos v-else-if="view === 'todos'" :key="`t-${stamp}`" :project="project" />
           <ProjectPeople v-else-if="view === 'people'" :key="`p-${stamp}`" :project="project" />
           <ProjectSettings v-else :key="`g-${stamp}`" :project="project" @changed="load" />
+        </div>
         </div>
       </div>
     </template>
@@ -44,12 +52,14 @@ import { useRoute } from "vue-router";
 import ContentSkeleton from "bmo-ui/app/components/ContentSkeleton.vue";
 import SkeletonLine from "bmo-ui/app/components/SkeletonLine.vue";
 import { relayAddress } from "bmo-ui/app/domain/relay";
+import { useNarrow } from "bmo-ui/app/domain/screen";
 
 import ProjectFrame from "../../components/project/ProjectFrame.vue";
 import ProjectIssues from "../../components/project/ProjectIssues.vue";
 import ProjectItems from "../../components/project/ProjectItems.vue";
 import ProjectOverview from "../../components/project/ProjectOverview.vue";
 import ProjectPeople from "../../components/project/ProjectPeople.vue";
+import ProjectRoom from "../../components/project/ProjectRoom.vue";
 import ProjectSettings from "../../components/project/ProjectSettings.vue";
 import ProjectTodos from "../../components/project/ProjectTodos.vue";
 import { SERVICE, useProject } from "../../composables/useProject";
@@ -63,7 +73,7 @@ definePageMeta({ key: "project-one" });
 const EVENT_PREFIX = "project.";
 const EVENT_KINDS = ["changed", "members", "item", "issue", "goals", "context", "workers", "repositories"];
 
-const VIEWS = ["overview", "items", "issues", "todos", "people", "settings"] as const;
+const VIEWS = ["chat", "overview", "items", "issues", "todos", "people", "settings"] as const;
 
 const { t } = useI18n();
 const { api, failed } = useProject();
@@ -77,7 +87,14 @@ const view = ref<(typeof VIEWS)[number]>("overview");
 const stamp = ref(0);
 
 const id = computed(() => String(route.params.id ?? ""));
-const views = computed(() => VIEWS.map((value) => ({ label: t(`project.view.${value}`), value })));
+// On a phone the room is one of the views; at a desk's width it stands beside them.
+const narrow = useNarrow();
+const views = computed(() => VIEWS.filter((value) => narrow.value || value !== "chat").map((value) => ({ label: t(`project.view.${value}`), value })));
+
+// A desk's width leaves no room view to stand in, so the overview stands in its place.
+watch(narrow, (now) => {
+  if (!now && view.value === "chat") view.value = "overview";
+});
 
 async function load(): Promise<void> {
   refreshing.value = true;

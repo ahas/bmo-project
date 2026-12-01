@@ -13,7 +13,8 @@
       "issues": "Issues",
       "todos": "TODOs",
       "people": "Members",
-      "settings": "Settings"
+      "settings": "Settings",
+      "chat": "Chat"
     },
     "group": {
       "own": "My projects",
@@ -82,7 +83,8 @@
       "no_repository": "No repository",
       "permission": "Permission",
       "via": "Through {units}",
-      "thing": "Link to"
+      "thing": "Link to",
+      "any_model": "Any model"
     },
     "hint": {
       "conditions": "One condition a line",
