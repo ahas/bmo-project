@@ -141,6 +141,8 @@ export interface Worker {
   agent: string;
   role: string;
   account: string;
+  /** The name agency shows the agent by, its key where it answers none. */
+  label?: string;
 }
 
 export interface Repository {

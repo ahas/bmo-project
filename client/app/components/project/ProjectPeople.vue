@@ -61,7 +61,7 @@
         <li v-for="worker in workers" :key="worker.agent" class="flex min-h-12 items-center gap-3 border-b border-default py-2">
           <UIcon name="i-material-symbols-smart-toy-outline" class="size-5 shrink-0 text-muted" />
           <span class="flex min-w-0 flex-1 flex-col">
-            <span class="truncate text-highlighted">{{ worker.agent }}</span>
+            <span class="truncate text-highlighted">{{ worker.label ?? worker.agent }}</span>
             <span class="truncate text-sm text-muted">{{ worker.role }} · {{ people.nameOf(worker.account) }}</span>
           </span>
           <IconButton v-if="editable" :label="$t('project.action.take_off')" icon="i-material-symbols-close" @click="takeOff(worker.agent)" />

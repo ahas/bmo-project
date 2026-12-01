@@ -98,15 +98,40 @@ pub async fn list(
   headers: HeaderMap,
   Path(id): Path<String>,
   Query(query): Query<WorkersQuery>,
-) -> Answer<Json<Page<Worker>>> {
+) -> Answer<Json<Page<ShownWorker>>> {
   open(&app, &headers, query.account.as_deref(), &id).await?;
-  let items = app
+  let workers: Vec<Worker> = app
     .store
     .workers_of(&id)?
     .into_iter()
     .filter(|worker| query.member.as_deref().is_none_or(|member| worker.account == member))
     .collect();
+  // The names agency shows the agents by; a worker stands by its key where agency answers none.
+  let labels: std::collections::HashMap<String, String> = match app.agency.get("/role-agents").await {
+    Ok(answer) => answer["items"]
+      .as_array()
+      .into_iter()
+      .flatten()
+      .filter_map(|agent| Some((agent["name"].as_str()?.to_owned(), agent["label"].as_str()?.to_owned())))
+      .collect(),
+    Err(_) => Default::default(),
+  };
+  let items = workers
+    .into_iter()
+    .map(|worker| {
+      let label = labels.get(&worker.agent).cloned().unwrap_or_else(|| worker.agent.clone());
+      ShownWorker { worker, label }
+    })
+    .collect();
   Ok(Json(Page { items, more: false }))
+}
+
+/// A worker as the list answers it: its row and the name agency shows its agent by.
+#[derive(Clone, Debug, Serialize)]
+pub struct ShownWorker {
+  #[serde(flatten)]
+  pub worker: Worker,
+  pub label: String,
 }
 
 #[derive(Debug, Deserialize)]

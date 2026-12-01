@@ -144,6 +144,10 @@ async fn taking_a_worker_off_relabels_its_items_and_removes_it_from_agency() {
   })))
   .await;
 
+  // The list names each worker by the label agency shows it by, its key where agency answers none.
+  let (_, listed) = answered(world.as_person("GET", &path, "4")).await;
+  assert_eq!(listed["items"][0]["label"], "coder-4-new");
+
   let (other, _) = answered(world.as_person("DELETE", &format!("{path}/coder-4-new"), "2")).await;
   let (taken, _) = answered(world.as_person("DELETE", &format!("{path}/coder-4-new"), "4")).await;
   assert_eq!(other, StatusCode::NOT_FOUND);

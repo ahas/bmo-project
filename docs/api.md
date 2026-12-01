@@ -205,7 +205,7 @@ once a project: a second link of the same `source`, `kind` and `ref` answers the
 
 | Method | Path | Does |
 |---|---|---|
-| GET | `/projects/{projectId}/workers?member=` | The workers declared in the project, or one member's — each `agent`, `role`, `account` |
+| GET | `/projects/{projectId}/workers?member=` | The workers declared in the project, or one member's — each `agent`, `role`, `account`, and `label`, the name agency shows the agent by, its key where agency answers none |
 | POST | `/projects/{projectId}/workers` | Makes the caller a worker for the project: `role`, and `settings` the new agent is made with — 201; `edit` |
 | DELETE | `/projects/{projectId}/workers/{agent}` | Takes one off — 204; its member, or `manage` |
 
