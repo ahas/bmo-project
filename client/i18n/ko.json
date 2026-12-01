@@ -5,7 +5,8 @@
     "title_link": "항목 연결",
     "title_todo": "할 일 추가",
     "aria": {
-      "toolbar": "프로젝트 도구 모음"
+      "toolbar": "프로젝트 도구 모음",
+      "room_width": "채팅 폭"
     },
     "view": {
       "overview": "개요",

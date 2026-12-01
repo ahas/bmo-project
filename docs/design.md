@@ -268,8 +268,9 @@ room.
 - **The sidebar entry** lists the projects the reader reads: their own, those they are a member of, and those
   of their units, each group apart; archived ones under a fold.
 - **A project's screen** stands its room beside its views at a desk's width, the room on the left as the console's
-  own page of the room asked embedded (bmo-web's `docs/web.md`, 「A room embedded」), and the views on the right; on a
-  phone the room is one of the views.
+  own page of the room asked embedded (bmo-web's `docs/web.md`, 「A room embedded」), and the views on the right, the
+  edge between them dragged or moved by the arrow keys to a width the reader's browser keeps; on a phone the room is
+  one of the views.
 - **Its items view** shows its sections, called groups on the screen, with their items, each item resolved as the
   reader with its source's icon and kind in the screen's own words, its title, who added it and why, and opens the
   thing at the path its source gave.

@@ -169,6 +169,18 @@ describe.skipIf(!ready)("the project screens on a phone", () => {
       await desk.getByRole("tab", { name: say("project.view.items") }).click();
       await desk.getByText("Spec note").waitFor();
       expect((await beside.boundingBox())!.x).toBeLessThan((await desk.getByRole("tab", { name: say("project.view.items") }).boundingBox())!.x);
+      // The edge between them is dragged to widen the room, and the width stays across a reload.
+      const edge = (await desk.getByRole("separator", { name: say("project.aria.room_width") }).boundingBox())!;
+      const before = (await beside.boundingBox())!.width;
+      await desk.mouse.move(edge.x + edge.width / 2, edge.y + edge.height / 2);
+      await desk.mouse.down();
+      await desk.mouse.move(edge.x + edge.width / 2 + 120, edge.y + edge.height / 2, { steps: 6 });
+      await desk.mouse.up();
+      const widened = (await beside.boundingBox())!.width;
+      expect(widened).toBeGreaterThan(before + 100);
+      await desk.reload();
+      await beside.waitFor();
+      expect(Math.abs((await beside.boundingBox())!.width - widened)).toBeLessThan(2);
       await desk.close();
 
       const page = await phone();

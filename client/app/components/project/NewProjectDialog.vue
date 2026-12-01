@@ -10,7 +10,7 @@
       <GrowingTextarea v-model="description" class="w-full" :rows="2" :maxlength="1000" />
     </UFormField>
 
-    <UFormField :label="$t('project.label.unit')" :hint="$t('project.hint.unit')">
+    <UFormField :label="$t('project.label.unit')" :description="$t('project.hint.unit')">
       <ChoicePick v-model="unit" kind="units" :aria-label="$t('project.label.unit')" :placeholder="$t('project.placeholder.own_project')" :none="$t('project.placeholder.own_project')" />
     </UFormField>
 

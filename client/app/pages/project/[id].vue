@@ -14,11 +14,15 @@
         <p class="text-sm text-muted">{{ $t("project.message.missing") }}</p>
       </div>
 
-      <div v-else-if="project" class="flex min-h-0 flex-1">
-        <!-- At a desk's width the room stands on the left and the views on the right; on a phone the room is a view. -->
-        <section v-if="!narrow" class="flex w-2/5 max-w-xl min-w-80 shrink-0 flex-col border-e border-default" :aria-label="$t('project.view.chat')">
-          <ProjectRoom :project="project" />
-        </section>
+      <div v-else-if="project" ref="split" class="flex min-h-0 flex-1">
+        <!-- At a desk's width the room stands on the left and the views on the right, the edge between them dragged to
+             the width the reader keeps; on a phone the room is a view. -->
+        <template v-if="!narrow">
+          <section class="flex shrink-0 flex-col" :class="dragging ? 'pointer-events-none select-none' : ''" :style="{ width: `${roomWidth}px` }" :aria-label="$t('project.view.chat')">
+            <ProjectRoom :project="project" />
+          </section>
+          <RoomSplitter v-model:width="roomWidth" :min="ROOM_MIN_PX" :max="roomMax" @dragging="dragging = $event" />
+        </template>
 
         <div class="flex min-h-0 min-w-0 flex-1 flex-col">
         <div v-if="project.archivedAt" role="status" class="flex min-h-10 shrink-0 items-center gap-2 border-b border-default bg-warning/10 px-4 text-sm">
@@ -62,6 +66,7 @@ import ProjectPeople from "../../components/project/ProjectPeople.vue";
 import ProjectRoom from "../../components/project/ProjectRoom.vue";
 import ProjectSettings from "../../components/project/ProjectSettings.vue";
 import ProjectTodos from "../../components/project/ProjectTodos.vue";
+import RoomSplitter from "../../components/project/RoomSplitter.vue";
 import { SERVICE, useProject } from "../../composables/useProject";
 import { Refusal } from "../../domain/api";
 
@@ -90,6 +95,30 @@ const id = computed(() => String(route.params.id ?? ""));
 // On a phone the room is one of the views; at a desk's width it stands beside them.
 const narrow = useNarrow();
 const views = computed(() => VIEWS.filter((value) => narrow.value || value !== "chat").map((value) => ({ label: t(`project.view.${value}`), value })));
+
+// The room's width at a desk, the reader's own across visits: never narrower than a room reads at, and leaving the
+// views at least as much.
+const ROOM_MIN_PX = 320;
+const VIEWS_MIN_PX = 360;
+const ROOM_WIDTH_KEY = "project.room-width";
+const split = ref<HTMLElement | null>(null);
+const splitWidth = ref(0);
+const roomMax = computed(() => Math.max(ROOM_MIN_PX, splitWidth.value - VIEWS_MIN_PX));
+const storedWidth = ref(480);
+const roomWidth = computed({
+  get: () => Math.min(roomMax.value, Math.max(ROOM_MIN_PX, storedWidth.value)),
+  set: (width: number) => {
+    storedWidth.value = width;
+    localStorage.setItem(ROOM_WIDTH_KEY, String(width));
+  },
+});
+// Made once the page stands in a browser, and set on the split as it comes and goes with the project's read.
+let sizing: ResizeObserver | null = null;
+watch(split, (now, was) => {
+  if (was) sizing?.unobserve(was);
+  if (now) sizing?.observe(now);
+});
+const dragging = ref(false);
 
 // A desk's width leaves no room view to stand in, so the overview stands in its place.
 watch(narrow, (now) => {
@@ -129,8 +158,15 @@ function listen(): void {
 
 watch(id, load);
 onMounted(() => {
+  const kept = Number(localStorage.getItem(ROOM_WIDTH_KEY));
+  if (kept > 0) storedWidth.value = kept;
+  sizing = new ResizeObserver(([entry]) => (splitWidth.value = entry?.contentRect.width ?? 0));
+  if (split.value) sizing.observe(split.value);
   void load();
   listen();
 });
-onBeforeUnmount(() => source?.close());
+onBeforeUnmount(() => {
+  source?.close();
+  sizing?.disconnect();
+});
 </script>

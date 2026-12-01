@@ -5,7 +5,8 @@
     "title_link": "Link an item",
     "title_todo": "Add a to-do",
     "aria": {
-      "toolbar": "Project toolbar"
+      "toolbar": "Project toolbar",
+      "room_width": "Chat width"
     },
     "view": {
       "overview": "Overview",
