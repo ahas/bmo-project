@@ -143,6 +143,9 @@ export interface Worker {
   account: string;
   /** The name agency shows the agent by, its key where it answers none. */
   label?: string;
+  /** Whether its seat rests: it asks for this project's work of its own no further, and a job named for it still
+   * goes out on it. This project's own switch, another thing than taking the worker off. */
+  rest: boolean;
 }
 
 export interface Repository {

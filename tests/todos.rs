@@ -237,6 +237,63 @@ async fn a_worker_is_made_in_agency_for_the_member_who_declares_it() {
   assert_eq!(made.owner, "4");
   assert_eq!(
     made.body,
-    json!({ "role": "coder", "model": "model-c", "place": format!("project-{id}") })
+    json!({
+      "role": "coder",
+      "model": "model-c",
+      "place": format!("project-{id}"),
+      "rest": false,
+    }),
+    "the seat is placed in this project's queue alone, and declaring it is the choice to put it to work"
   );
+}
+
+/// A project's own rest switch: it rests its seat and reads it back, and a job named for a resting worker is never
+/// refused for resting (docs/api.md, 「Workers」).
+#[tokio::test]
+async fn a_project_rests_its_own_worker_and_reads_it_back() {
+  let (world, id) = setup("rest-worker").await;
+
+  let (status, worker) = answered(
+    world
+      .as_person("POST", &format!("/projects/{id}/workers"), "4")
+      .json(&json!({ "role": "coder", "settings": { "model": "model-c" } })),
+  )
+  .await;
+  assert_eq!(status, StatusCode::CREATED, "{worker}");
+  let agent = worker["agent"].as_str().expect("a name").to_owned();
+
+  let (status, _) = answered(
+    world
+      .as_person("PATCH", &format!("/projects/{id}/workers/{agent}"), "4")
+      .json(&json!({ "rest": true })),
+  )
+  .await;
+  assert_eq!(status, StatusCode::NO_CONTENT);
+  assert_eq!(
+    world.agency.calls_to("PATCH", &format!("/role-agents/{agent}"))[0].body,
+    json!({ "rest": true })
+  );
+
+  let (_, list) = answered(world.as_person("GET", &format!("/projects/{id}/workers"), "4")).await;
+  assert_eq!(list["items"][0]["rest"], json!(true), "its own screen reads its own seat's rest");
+
+  let (status, _) = answered(
+    world
+      .as_person("PATCH", &format!("/projects/{id}/workers/{agent}"), "4")
+      .json(&json!({ "rest": false })),
+  )
+  .await;
+  assert_eq!(status, StatusCode::NO_CONTENT);
+  let (_, back) = answered(world.as_person("GET", &format!("/projects/{id}/workers"), "4")).await;
+  assert_eq!(back["items"][0]["rest"], json!(false), "and lets it ask again");
+
+  // A seat the project never declared is nobody's to rest.
+  let (status, _) = answered(
+    world
+      .as_person("PATCH", &format!("/projects/{id}/workers/coder-9-else"), "4")
+      .json(&json!({ "rest": true })),
+  )
+  .await;
+
+  assert_eq!(status, StatusCode::NOT_FOUND, "one project never reaches another's seat");
 }

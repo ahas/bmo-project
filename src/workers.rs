@@ -106,32 +106,47 @@ pub async fn list(
     .into_iter()
     .filter(|worker| query.member.as_deref().is_none_or(|member| worker.account == member))
     .collect();
-  // The names agency shows the agents by; a worker stands by its key where agency answers none.
-  let labels: std::collections::HashMap<String, String> = match app.agency.get("/role-agents").await {
-    Ok(answer) => answer["items"]
-      .as_array()
-      .into_iter()
-      .flatten()
-      .filter_map(|agent| Some((agent["name"].as_str()?.to_owned(), agent["label"].as_str()?.to_owned())))
-      .collect(),
-    Err(_) => Default::default(),
-  };
+  // The names agency shows the agents by, and whether each rests; a worker stands by its key where agency answers
+  // none, and rests as its own seat does (docs/design.md, 「What a project carries」).
+  let seats: std::collections::HashMap<String, (Option<String>, bool)> =
+    match app.agency.get("/role-agents").await {
+      Ok(answer) => answer["items"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|agent| {
+          Some((
+            agent["name"].as_str()?.to_owned(),
+            (agent["label"].as_str().map(str::to_owned), agent["rest"].as_bool().unwrap_or(true)),
+          ))
+        })
+        .collect(),
+      Err(_) => Default::default(),
+    };
   let items = workers
     .into_iter()
     .map(|worker| {
-      let label = labels.get(&worker.agent).cloned().unwrap_or_else(|| worker.agent.clone());
-      ShownWorker { worker, label }
+      let (label, rest) = seats.get(&worker.agent).cloned().unwrap_or((None, true));
+      let label = label.unwrap_or_else(|| worker.agent.clone());
+
+      ShownWorker {
+        worker,
+        label,
+        rest,
+      }
     })
     .collect();
   Ok(Json(Page { items, more: false }))
 }
 
-/// A worker as the list answers it: its row and the name agency shows its agent by.
+/// A worker as the list answers it: its row, the name agency shows its agent by, and whether its seat rests — the
+/// project's own switch, which stops its asking for work of its own and nothing else.
 #[derive(Clone, Debug, Serialize)]
 pub struct ShownWorker {
   #[serde(flatten)]
   pub worker: Worker,
   pub label: String,
+  pub rest: bool,
 }
 
 #[derive(Debug, Deserialize)]
@@ -158,6 +173,9 @@ async fn make_agent(
   // The seat belongs to this project's queue alone, so its work never stands in the way of the global queue's or
   // of another project's, and only this project's items ask for it (docs/design.md, 「What a project carries」).
   body.insert("place".into(), json!(queue_of(project)));
+  // Declaring one is the choice to put it to work: unlike a bare seat stood up on the platform's own screen, it
+  // names its role and its model here, so it asks for this project's work from once it stands.
+  body.insert("rest".into(), json!(false));
   let made = app
     .agency
     .call_with_body(Method::POST, "/role-agents", &Value::Object(body), &[("Owner-Key", account)])

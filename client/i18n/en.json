@@ -133,6 +133,8 @@
       "join": "Join",
       "declare": "Add agent",
       "take_off": "Take off",
+      "rest": "Rest",
+      "rest_of": "{name} rests",
       "include": "Include",
       "leave_out": "Remove",
       "designate": "Bring my supervisor into the room",

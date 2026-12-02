@@ -133,6 +133,8 @@
       "join": "참여시키기",
       "declare": "에이전트 추가",
       "take_off": "지정 해제",
+      "rest": "휴식",
+      "rest_of": "{name} 휴식",
       "include": "추가",
       "leave_out": "제거",
       "designate": "내 감독관을 방에 들이기",

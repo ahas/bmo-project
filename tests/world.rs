@@ -216,11 +216,29 @@ impl World {
           ("POST", ["", "role-agents"]) => {
             let owner: i64 = call.owner.parse().ok()?;
             let name = format!("{}-{owner}-new", call.body["role"].as_str()?);
-            let made = json!({ "name": name, "role": call.body["role"], "ownerAccount": owner, "model": call.body["model"] });
+            let made = json!({
+              "name": name,
+              "role": call.body["role"],
+              "ownerAccount": owner,
+              "model": call.body["model"],
+              "place": call.body["place"],
+              "rest": call.body["rest"],
+            });
             agents.lock().unwrap().push(made.clone());
             Some((StatusCode::CREATED, made))
           }
-          ("PATCH", ["", "role-agents", _]) => ok(json!({})),
+          ("PATCH", ["", "role-agents", name]) => {
+            // The seat's own fields change; its rest is what the project reads back beside its name.
+            let mut held = agents.lock().unwrap();
+
+            if let Some(one) = held.iter_mut().find(|agent| agent["name"] == *name)
+              && let Some(rest) = call.body.get("rest")
+            {
+              one["rest"] = rest.clone();
+            }
+
+            ok(json!({}))
+          }
           ("DELETE", ["", "role-agents", name]) => {
             agents.lock().unwrap().retain(|agent| agent["name"] != *name);
             Some((StatusCode::NO_CONTENT, Value::Null))

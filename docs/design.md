@@ -129,11 +129,17 @@ elsewhere, and files and launches the project's work. What is the project's own 
     member, or by their supervisor, names with its `agent` label that member's worker of the item's role, set
     as the item is raised and without asking where the member has one of that role. That member's supervisor
     launches it on that worker, as agency does for any item naming its agent.
-  - **A project's worker is held for its project.** It takes the runs that name it and no other: no launch
-    naming only a model and a role, and no run naming no agent, is let in on it, so other work never fills the
-    seat the project counts on. It is made with agency's mark for this, its `place`, the project's own queue.
-  - **A member with no worker of an item's role** has the item name a model and a role as any item does, and it
-    takes a free agent from that member's shared pool, waiting behind other work as it does now.
+  - **Its seat belongs to this project alone.** It is made with agency's own mark for this, its `place`, the
+    project's queue. Its work counts against this project's seats and no other place's, so an agent of the global
+    queue at work never makes it busy, nor one project's seat another's, though they run the same model; and no
+    item outside the project asks for it. An item naming no worker of this project names a model and a role and
+    **waits, saying that its place holds no seat of them**: work of one place never reaches another place's seats,
+    whatever model they run. A run naming the worker goes out on it whatever else holds.
+  - **Its rest is this project's own switch,** read and set on the project's screen: resting the seat stops its
+    asking for this project's items of its own, and nothing else. The supervisor may still hand it one job by name,
+    and the seat rests again when that job ends with the switch untouched. It is another thing than `enabled`,
+    which archiving a project switches off, and another thing than the global place's or a second project's switch,
+    none of which reaches it.
   - **Declaring a worker asks the `edit` permission** on the project; a manager may take a member's worker off
     the project (「Who owns a project」).
 - **Its repositories.** The code repositories the project works in, any number, each a repository agency's

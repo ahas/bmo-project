@@ -65,6 +65,18 @@
             <span class="truncate text-highlighted">{{ worker.label ?? worker.agent }}</span>
             <span class="truncate text-sm text-muted">{{ worker.role }} · {{ people.nameOf(worker.account) }}</span>
           </span>
+          <!-- This project's own rest switch: resting stops the seat asking for this project's work of its own, and
+               a job named for it still goes out on it. Taking it off is another thing. -->
+          <USwitch
+            v-if="editable"
+            color="neutral"
+            :model-value="worker.rest"
+            :label="$t('project.action.rest')"
+            :loading="busy === `rest:${worker.agent}`"
+            :disabled="busy !== null"
+            :aria-label="$t('project.action.rest_of', { name: worker.label ?? worker.agent })"
+            @update:model-value="(on: boolean) => void rest(worker.agent, on)"
+          />
           <IconButton v-if="editable" :label="$t('project.action.take_off')" icon="i-material-symbols-close" @click="takeOff(worker.agent)" />
         </li>
       </ul>
@@ -184,6 +196,11 @@ async function declare(): Promise<void> {
   busy.value = null;
 }
 const takeOff = (name: string) => act(() => api.takeOffWorker(props.project.id, name), () => {});
+async function rest(name: string, on: boolean): Promise<void> {
+  busy.value = `rest:${name}`;
+  await act(() => api.restWorker(props.project.id, name, on), () => {});
+  busy.value = null;
+}
 const include = () => act(() => api.include(props.project.id, repository.value), () => (repository.value = ""));
 const leaveOut = (name: string) => act(() => api.leaveOut(props.project.id, name), () => {});
 
