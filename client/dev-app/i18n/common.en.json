@@ -1,0 +1,47 @@
+{
+  "label": {
+    "seconds": "{n}s",
+    "minutes": "{m}m",
+    "hours": "{h}h",
+    "days": "{d}d",
+    "hours_minutes": "{h}h {m}m",
+    "days_hours": "{d}d {h}h",
+    "minutes_seconds": "{m}m {s}s",
+    "properties": "Properties"
+  },
+  "action": {
+    "refresh": "Refresh",
+    "cancel": "Cancel",
+    "save": "Save",
+    "discard": "Discard",
+    "close": "Close",
+    "more": "More",
+    "previous_month": "Previous month",
+    "next_month": "Next month",
+    "previous_year": "Previous year",
+    "next_year": "Next year",
+    "previous_years": "Earlier years",
+    "next_years": "Later years"
+  },
+  "aria": {
+    "search_named": "Search {name}",
+    "column_width": "{name} width",
+    "close_named": "Close {name}",
+    "increase": "Increase",
+    "decrease": "Decrease"
+  },
+  "title": {
+    "discard_changes": "Discard unsaved changes?"
+  },
+  "status": {
+    "loading": "Loading…",
+    "no_match": "Nothing found",
+    "no_choices": "No choices"
+  },
+  "placeholder": {
+    "search": "Search"
+  },
+  "error": {
+    "choices_find_failed": "Search failed"
+  }
+}

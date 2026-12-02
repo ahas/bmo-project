@@ -1,0 +1,47 @@
+{
+  "label": {
+    "seconds": "{n}초",
+    "minutes": "{m}분",
+    "hours": "{h}시간",
+    "days": "{d}일",
+    "hours_minutes": "{h}시간 {m}분",
+    "days_hours": "{d}일 {h}시간",
+    "minutes_seconds": "{m}분 {s}초",
+    "properties": "속성"
+  },
+  "action": {
+    "refresh": "새로고침",
+    "cancel": "취소",
+    "save": "저장",
+    "discard": "버리기",
+    "close": "닫기",
+    "more": "더보기",
+    "previous_month": "이전 달",
+    "next_month": "다음 달",
+    "previous_year": "이전 연도",
+    "next_year": "다음 연도",
+    "previous_years": "이전 연도 범위",
+    "next_years": "다음 연도 범위"
+  },
+  "aria": {
+    "search_named": "{name} 검색",
+    "column_width": "{name} 너비",
+    "close_named": "{name} 닫기",
+    "increase": "증가",
+    "decrease": "감소"
+  },
+  "title": {
+    "discard_changes": "저장하지 않은 변경을 버릴까요?"
+  },
+  "status": {
+    "loading": "불러오는 중…",
+    "no_match": "찾은 항목 없음",
+    "no_choices": "항목 없음"
+  },
+  "placeholder": {
+    "search": "검색"
+  },
+  "error": {
+    "choices_find_failed": "검색하지 못했습니다"
+  }
+}
