@@ -36,6 +36,20 @@ impl Failed {
   pub fn is(&self, status: StatusCode) -> bool {
     matches!(self, Failed::Refused(given, _) if *given == status)
   }
+
+  /// Whether the unit answered the call and refused it of 4xx, which is its word on the call rather than an
+  /// absence of one.
+  pub fn refused(&self) -> bool {
+    matches!(self, Failed::Refused(status, _) if status.is_client_error())
+  }
+
+  /// The sentence the unit gave its refusal, empty where it answered none.
+  pub fn said(&self) -> String {
+    match self {
+      Failed::Refused(_, body) => body["error"].as_str().unwrap_or_default().to_owned(),
+      Failed::Unreachable(_) => String::new(),
+    }
+  }
 }
 
 impl std::fmt::Display for Failed {

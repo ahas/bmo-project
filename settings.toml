@@ -43,7 +43,9 @@ address = ""
 token_file = "job-project.token"
 
 # Each source this deployment links from, as [sources.<name>] with an address and a token_file, by the name its
-# console manifest gives it. None is named here.
+# console manifest gives it. Where no address is given, `settings` names the source's own settings file under the
+# data root's `env/` folder and its reads are asked at `/project-source` of the address that file listens at.
+# None is named here.
 [sources]
 
 [project]

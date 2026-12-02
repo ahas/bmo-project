@@ -18,6 +18,7 @@ use crate::brief::Brief;
 use crate::error::ApiError;
 use crate::items::{Item, ItemsQuery, Section};
 use crate::projects::{AccountQuery, open};
+use crate::upstream::Failed;
 
 /// An item with what its source answers of it for the reader: `state` `ok` with the source's fields, `gone`,
 /// `refused`, or `unreachable` where the source is not named or does not answer.
@@ -35,17 +36,26 @@ pub async fn resolve(app: &App, account: &str, items: Vec<Item>) -> Vec<Resolved
     by_source.entry(item.source.clone()).or_default().push(item.reference.clone());
   }
   let mut answers: BTreeMap<(String, String), Value> = BTreeMap::new();
+  // Where a source's whole read failed, the state every item of it stands as: one that answered and refused the
+  // reader is `refused`, which is the reader's standing there, and one that never answered is `unreachable`.
+  let mut fallen: BTreeMap<String, Value> = BTreeMap::new();
   for (source, refs) in by_source {
     let Some(upstream) = app.sources.get(&source) else { continue };
-    let answered = upstream
+    match upstream
       .call_with_body(Method::POST, "/resolve", &json!({ "refs": refs }), &[("Owner-Key", account)])
-      .await;
-    if let Ok(answered) = answered {
-      for entry in answered["items"].as_array().into_iter().flatten() {
-        if let Some(reference) = entry["ref"].as_str() {
-          answers.insert((source.clone(), reference.to_owned()), entry.clone());
+      .await
+    {
+      Ok(answered) => {
+        for entry in answered["items"].as_array().into_iter().flatten() {
+          if let Some(reference) = entry["ref"].as_str() {
+            answers.insert((source.clone(), reference.to_owned()), entry.clone());
+          }
         }
       }
+      Err(failed) if failed.refused() => {
+        fallen.insert(source, json!({ "state": "refused" }));
+      }
+      Err(_) => {}
     }
   }
   items
@@ -53,10 +63,40 @@ pub async fn resolve(app: &App, account: &str, items: Vec<Item>) -> Vec<Resolved
     .map(|item| {
       let resolved = answers
         .remove(&(item.source.clone(), item.reference.clone()))
+        .or_else(|| fallen.get(&item.source).cloned())
         .unwrap_or_else(|| json!({ "state": "unreachable" }));
       Resolved { item, resolved }
     })
     .collect()
+}
+
+/// A source's failure as this unit answers it. A refusal of 4xx is the source's own word on the call — the reader
+/// it acts for may not have that road, or the road may stand wrong — and is carried as this unit's refusal of the
+/// same standing with the source named; only a source that is not named, does not answer or fails is
+/// `unreachable` (`docs/design.md`, 「Sources」).
+fn carried(source: &str, failed: Failed) -> ApiError {
+  match &failed {
+    Failed::Refused(status, _) if status.is_client_error() => {
+      // A source that will not take the reader's credential refuses them as much as one that turns them away,
+      // and a 401 here would read to the console as its own login running out.
+      let code = match status.as_u16() {
+        401 | 403 => "forbidden",
+        404 => "not-found",
+        409 => "version-conflict",
+        413 => "too-large",
+        _ => "bad-request",
+      };
+      let said = failed.said();
+      ApiError::of(
+        code,
+        format!(
+          "The source {source} refused the call: {}",
+          if said.is_empty() { "it gave no sentence" } else { &said }
+        ),
+      )
+    }
+    _ => crate::access::upstream(failed),
+  }
 }
 
 /// What an agent opening a project is handed.
@@ -116,7 +156,7 @@ pub async fn text(
           .who_may("a reader the source opens it to")
           .next("Ask the thing's owner to share it with you in its own service.")
       }
-      _ => crate::access::upstream(failed),
+      _ => carried(&item.source, failed),
     }),
   }
 }
@@ -168,6 +208,6 @@ pub async fn find(
   let found = source
     .call_with(Method::GET, &path, &[("Owner-Key", &caller.account)])
     .await
-    .map_err(crate::access::upstream)?;
+    .map_err(|failed| carried(&name, failed))?;
   Ok(Json(json!({ "items": found["items"].as_array().cloned().unwrap_or_default() })))
 }

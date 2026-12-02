@@ -119,7 +119,19 @@ async fn units_named_nowhere_are_found_by_their_own_files_under_the_data_root() 
     kinds: vec!["note".to_owned()],
   };
   use bmo_project::peers;
-  assert_eq!(peers::source(&settings, &note), ("http://127.0.0.1:4005".to_owned(), "n".to_owned()));
+  // A source's own file says where the service listens; its three reads stand under the contract's path there.
+  assert_eq!(
+    peers::source(&settings, &note),
+    ("http://127.0.0.1:4005/project-source".to_owned(), "n".to_owned())
+  );
+  // A source named by an address is called at exactly the base that address gives, with its own token file.
+  std::fs::write(scratch.join("env/source.token"), "s\n").unwrap();
+  let named = bmo_project::settings::Source {
+    address: "127.0.0.1:4006".to_owned(),
+    token_file: "source.token".into(),
+    ..note.clone()
+  };
+  assert_eq!(peers::source(&settings, &named), ("http://127.0.0.1:4006".to_owned(), "s".to_owned()));
   assert_eq!(peers::web(&settings), ("http://127.0.0.1:4001".to_owned(), "w".to_owned()));
   assert_eq!(peers::receiver(&settings), ("http://127.0.0.1:4002".to_owned(), "r".to_owned()));
   assert_eq!(peers::agency(&settings), ("http://127.0.0.1:4003".to_owned(), "a".to_owned()));

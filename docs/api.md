@@ -188,8 +188,8 @@ project items it links) and `todos` (the TODO items raised from it, read from bm
 | PATCH | `/projects/{projectId}/items/{itemId}` | Changes `why`, `section` or `position` — 200; `edit` |
 | DELETE | `/projects/{projectId}/items/{itemId}` | Unlinks it — 204; `edit` |
 | GET | `/sources` | The sources this deployment links from, each `name` and the `kinds` its things are linked as, for the screen's picker |
-| GET | `/sources/{source}/find?kind=&q=&limit=` | The caller's things of `kind` matching `q`, as the source finds them for the caller (「The source contract」) |
-| GET | `/projects/{projectId}/open` | What an agent opening the project is handed: `brief` (「The turn's brief」), `sections`, and `items`, each item with `resolved`, what its source answers of it for the caller (「The source contract」), or `{state: "unreachable"}` where its source is not named or does not answer; `read` |
+| GET | `/sources/{source}/find?kind=&q=&limit=` | The caller's things of `kind` matching `q`, as the source finds them for the caller (「The source contract」); a refusal of the source's own is answered as this unit's refusal of the same standing, so a screen names the service that refused it rather than one that did not answer |
+| GET | `/projects/{projectId}/open` | What an agent opening the project is handed: `brief` (「The turn's brief」), `sections`, and `items`, each item with `resolved`, what its source answers of it for the caller (「The source contract」), `{state: "refused"}` where its source refused the read, or `{state: "unreachable"}` where its source is not named or does not answer; `read` |
 | GET | `/projects/{projectId}/items/{itemId}/text` | The item's thing as plain text, as its source reads it for the caller: `text`, `truncated`; 422 `no-text` where it has none, 403 where the source does not open it to the caller; `read` |
 | GET | `/projects/{projectId}/sections` | The sections in their order |
 | POST | `/projects/{projectId}/sections` | Adds one: `name`, `position?` — 201; `edit` |
@@ -247,7 +247,7 @@ line under it or null. Every kind is read for the caller and no one else, as the
 
 | Kind | Read from | `value` | What the caller sees |
 |---|---|---|---|
-| `people` | bmo-web's people search, as the caller | the account | the people of their company the search finds, each with their organisation and job title |
+| `people` | bmo-web's people search, as the caller | the account | the people of their company the search finds, each read by their name with their organisation and job title as the line under it; the words typed match the account as readily as the name, so a person is still found by the sign-in name |
 | `units` | bmo-web's units, walked down from the caller's company | the unit's id | every unit of the caller's company, with the units above it |
 | `roles` | agency's roles | the role's name | every role, with its description |
 | `models` | agency's agents and registry, as the caller | the model as an item's `model` label names it | every model the caller's reachable agents run, narrowed to those of `role` where it is given, and every registered model the caller reaches, each with its provider |
@@ -333,7 +333,13 @@ for — and answers only what that reader may open.
 
 A source's three reads stand under one path of its own API, its base. A deployment names each source in this unit's
 settings by a name, the address of that base and the kinds of its things a project links (「Settings」); adding a
-source is a settings change, never a change to this unit's code.
+source is a settings change, never a change to this unit's code. A source named by `address` is called at exactly
+the base it gives; one named instead by its own settings file has its base read as that file's listening address
+with the contract's path `/project-source` on it, which is where every source of the set answers the contract.
+
+A source's refusal of a read, of 4xx, is carried as this unit's own refusal of the same standing, with the
+source's sentence, and never as 502 `unreachable`: only a source that is not named, does not answer or fails is
+`unreachable`.
 
 - **The screen and the tools reach a source through this unit** — its `open`, `text`, `sources` and `find` routes
   above — and this unit asks the source with the token its settings give for it and the reader in `Owner-Key`,

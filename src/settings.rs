@@ -81,7 +81,8 @@ pub struct Source {
   #[serde(default)]
   pub token_file: PathBuf,
   /// The source's own settings file, a relative one under the data root's `env/` folder, whose `[server] listen` and
-  /// `[server] token` are read where no address is given, as the units' other callers find them.
+  /// `[server] token` are read where no address is given, as the units' other callers find them. The base is that
+  /// listening address with the source contract's path on it, since that is where a source answers the contract.
   #[serde(default)]
   pub settings: PathBuf,
   #[serde(default)]

@@ -225,10 +225,16 @@ comes from people invited one by one and from units joined whole, and every memb
   - **read**: the thing's content as plain text, for an agent that works from the project; a source whose
     things have no text answer (a file's bytes, a session's recording) says so instead.
   `docs/api.md` states the contract's routes and shapes; each source's own `docs/api.md` states how it answers.
-- **A deployment names its sources in this unit's settings,** each by its name, its address and the kinds of
-  its things a project links, so a source added later is a settings change and no change to this unit's code.
+- **A deployment names its sources in this unit's settings,** each by its name, the base its three reads stand
+  under and the kinds of its things a project links, so a source added later is a settings change and no change
+  to this unit's code. Where a source is named by its own settings file rather than by a base, its base is that
+  file's address with the contract's own path on it, `/project-source`, the road every source of the set answers
+  the contract on.
 - **A source that does not answer yet** is not offered in the picker. Its items already in a project stay and
   show as unreachable until it answers again.
+- **A source that refuses is told as refusing,** never as a service that did not answer: its item stands as one
+  the reader may not open, and the picker keeps standing, names the service that refused and lets the reader
+  choose another kind.
 
 ## Reading an item
 
@@ -278,6 +284,14 @@ room.
   source's find answering the words as they are typed, and a pick adds the item, its group and its note optional.
 - **Every name a screen asks for is chosen, never typed:** a person, a unit, a role, a model, a repository and an
   agent are picked from searchable lists of what the reader may choose (`docs/api.md`, 「Choices」).
+- **A field's own explanation stands under its control,** never between its label and the control, so two controls
+  set side by side start on one line.
+- **A pick's list shows the line under a name only where the name alone does not say what the choice is;** a role's
+  name says it, so the role list shows none. Every such list stands as wide as the field it drops from, a line
+  longer than that cut rather than widening the list.
+- **A person is drawn by their name and the organisation they belong to,** with a face beside them: their picture
+  where one is shown to the reader, the first letter of their name where none stands. An agent standing in the same
+  list is marked as an agent beside its face.
 
 ## Events
 

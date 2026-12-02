@@ -59,7 +59,11 @@ fn named(settings: &Settings, unit: &Unit) -> Option<(String, String)> {
   (!unit.address.is_empty()).then(|| (address(&unit.address), read_token(&settings.token_path(unit))))
 }
 
-/// A source: the address and token file the settings name, else its own settings file's `[server]` table.
+/// The path a source's three reads stand under on its own API (`docs/design.md`, 「Sources」).
+const CONTRACT_PATH: &str = "/project-source";
+
+/// A source: the base and token file the settings name, else the base its own settings file's `[server]` table
+/// gives with the contract's path on it. A source named by its address is called at exactly that base.
 pub fn source(settings: &Settings, source: &crate::settings::Source) -> (String, String) {
   if let Some(named) = named(settings, &source.unit()) {
     return named;
@@ -74,7 +78,9 @@ pub fn source(settings: &Settings, source: &crate::settings::Source) -> (String,
   };
   let file = toml_file(&path);
   (
-    text(&file, Some("server"), "listen").map(|listen| address(&listen)).unwrap_or_default(),
+    text(&file, Some("server"), "listen")
+      .map(|listen| format!("{}{CONTRACT_PATH}", address(&listen)))
+      .unwrap_or_default(),
     text(&file, Some("server"), "token").unwrap_or_default(),
   )
 }

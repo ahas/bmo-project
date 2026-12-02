@@ -313,3 +313,77 @@ async fn an_item_is_resolved_and_read_by_its_source_for_the_reader_alone() {
   assert_eq!(refused, StatusCode::FORBIDDEN);
   assert_eq!(world.note.calls_to("POST", "/resolve").len(), 2);
 }
+
+#[tokio::test]
+async fn a_source_named_by_its_own_settings_file_is_read_under_the_contracts_path() {
+  let world = World::start_over_own_settings("source-road").await;
+  let id = world.project("4", json!({ "name": "Road" })).await;
+  let (_, item) = call(
+    &world,
+    "POST",
+    &format!("/projects/{id}/items"),
+    "4",
+    json!({ "source": "note", "kind": "note", "ref": "n1" }),
+  )
+  .await;
+  let item_id = item["id"].as_str().unwrap();
+
+  let (found, things) = call(&world, "GET", "/sources/note/find?kind=note&q=", "4", Value::Null).await;
+  let (_, opened) = call(&world, "GET", &format!("/projects/{id}/open"), "4", Value::Null).await;
+  let (read, content) =
+    call(&world, "GET", &format!("/projects/{id}/items/{item_id}/text"), "4", Value::Null).await;
+
+  assert_eq!(found, StatusCode::OK, "{things}");
+  assert_eq!(things["items"][0]["title"], "Spec");
+  assert_eq!(opened["items"][0]["resolved"]["title"], "Spec");
+  assert_eq!(read, StatusCode::OK);
+  assert_eq!(content["text"], "The spec says ship.");
+  // Every read went where the contract stands, with the token that file keeps. The bare reads, which this source
+  // answers nowhere, were never asked: a deployment that names its sources by their own settings files reaches the
+  // contract through its path, never through the listening address alone.
+  for (method, path) in [
+    ("GET", "/project-source/find"),
+    ("POST", "/project-source/resolve"),
+    ("GET", "/project-source/read"),
+  ] {
+    let asked = world.note.calls_to(method, path);
+    assert_eq!(asked.len(), 1, "{method} {path}");
+    assert_eq!(asked[0].token, "note-token");
+  }
+  assert!(world.note.calls_to("POST", "/resolve").is_empty());
+}
+
+#[tokio::test]
+async fn a_source_that_refuses_is_not_told_as_one_that_did_not_answer() {
+  let world = World::start("source-refused").await;
+  let id = world.project("4", json!({ "name": "Refused" })).await;
+  call(
+    &world,
+    "POST",
+    &format!("/projects/{id}/items"),
+    "4",
+    json!({ "source": "note", "kind": "note", "ref": "n1" }),
+  )
+  .await;
+
+  // The source answers every read, and turns the reader away.
+  world
+    .note
+    .on(|_| Some((StatusCode::FORBIDDEN, json!({ "code": "forbidden", "error": "not for you" }))));
+  let (refused, refusal) = call(&world, "GET", "/sources/note/find?kind=note&q=", "4", Value::Null).await;
+  let (_, turned_away) = call(&world, "GET", &format!("/projects/{id}/open"), "4", Value::Null).await;
+
+  // The source answers nothing usefully: it fails.
+  world
+    .note
+    .on(|_| Some((StatusCode::INTERNAL_SERVER_ERROR, json!({ "code": "failed" }))));
+  let (failed, failure) = call(&world, "GET", "/sources/note/find?kind=note&q=", "4", Value::Null).await;
+  let (_, silent) = call(&world, "GET", &format!("/projects/{id}/open"), "4", Value::Null).await;
+
+  assert_eq!(refused, StatusCode::FORBIDDEN, "{refusal}");
+  assert_eq!(refusal["code"], "forbidden");
+  assert_eq!(turned_away["items"][0]["resolved"]["state"], "refused");
+  assert_eq!(failed, StatusCode::BAD_GATEWAY, "{failure}");
+  assert_eq!(failure["code"], "unreachable");
+  assert_eq!(silent["items"][0]["resolved"]["state"], "unreachable");
+}

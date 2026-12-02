@@ -15,6 +15,15 @@ use tokio::net::TcpListener;
 use crate::standin::{Call, Standin};
 use crate::support::{CONSOLE, Ran, Scratch, TOKEN, answered};
 
+/// How the deployment names the one source the world answers (`docs/api.md`, 「Settings」).
+#[derive(Clone, Copy)]
+pub enum Road {
+  /// By the address its three reads stand under.
+  Address,
+  /// By its own settings file, whose listening address carries the contract's path.
+  OwnSettings,
+}
+
 /// The stand-ins and the service over them.
 pub struct World {
   pub ran: Ran,
@@ -132,6 +141,16 @@ fn ok(body: Value) -> Option<(StatusCode, Value)> {
 
 impl World {
   pub async fn start(name: &str) -> Self {
+    Self::standing(name, Road::Address).await
+  }
+
+  /// As `start`, but naming the source by its own settings file, which is how a deployment names a source that
+  /// answers the contract under its own `/project-source` (`docs/design.md`, 「Sources」).
+  pub async fn start_over_own_settings(name: &str) -> Self {
+    Self::standing(name, Road::OwnSettings).await
+  }
+
+  async fn standing(name: &str, road: Road) -> Self {
     let web = Standin::start().await;
     web.on(|call| {
       let path = call.path.split('?').next().unwrap_or_default();
@@ -287,29 +306,41 @@ impl World {
       });
     }
 
+    // The source answers its three reads under its base and nowhere else: the contract's path where the
+    // deployment names it by its own settings file, the bare reads where it names the base whole.
+    let base = match road {
+      Road::Address => "",
+      Road::OwnSettings => "/project-source",
+    };
     let note = Standin::start().await;
-    note.on(|call| match (call.method.as_str(), call.path.split('?').next().unwrap_or_default()) {
-      ("POST", "/resolve") => {
-        let reader = call.owner.clone();
-        let items: Vec<Value> = call.body["refs"]
-          .as_array()
-          .unwrap()
-          .iter()
-          .map(|reference| match (reference.as_str(), reader.as_str()) {
-            (Some("n1"), "4") => {
-              json!({ "ref": "n1", "state": "ok", "title": "Spec", "path": "/note/n1", "changedAt": 1 })
-            }
-            (Some(other), _) => json!({ "ref": other, "state": "refused" }),
-            _ => json!({}),
-          })
-          .collect();
-        ok(json!({ "items": items }))
+    note.on(move |call| {
+      let path = call.path.split('?').next().unwrap_or_default();
+      match (call.method.as_str(), path.strip_prefix(base)?) {
+        ("GET", "/find") => {
+          ok(json!({ "items": [{ "ref": "n1", "title": "Spec", "summary": "What it is for" }] }))
+        }
+        ("POST", "/resolve") => {
+          let reader = call.owner.clone();
+          let items: Vec<Value> = call.body["refs"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|reference| match (reference.as_str(), reader.as_str()) {
+              (Some("n1"), "4") => {
+                json!({ "ref": "n1", "state": "ok", "title": "Spec", "path": "/note/n1", "changedAt": 1 })
+              }
+              (Some(other), _) => json!({ "ref": other, "state": "refused" }),
+              _ => json!({}),
+            })
+            .collect();
+          ok(json!({ "items": items }))
+        }
+        ("GET", "/read") if call.owner == "4" => {
+          ok(json!({ "text": "The spec says ship.", "truncated": false }))
+        }
+        ("GET", "/read") => Some((StatusCode::FORBIDDEN, json!({ "code": "forbidden" }))),
+        _ => None,
       }
-      ("GET", "/read") if call.owner == "4" => {
-        ok(json!({ "text": "The spec says ship.", "truncated": false }))
-      }
-      ("GET", "/read") => Some((StatusCode::FORBIDDEN, json!({ "code": "forbidden" }))),
-      _ => None,
     });
     let scratch = Scratch::make(name);
     let bundle = crate::support::bundle_folder(&scratch);
@@ -327,15 +358,31 @@ impl World {
        [store]\npath = \"{root}/project.db\"\n\
        [web]\naddress = \"{web}\"\n[agency]\naddress = \"{agency}\"\n\
        [receiver]\naddress = \"{receiver}\"\n[job]\naddress = \"{job}\"\n\
-       [sources.note]\naddress = \"{note}\"\ntoken_file = \"web.token\"\n\
-       [beat]\nseconds = 3600\nmembers_seconds = 3600\n",
+       {source}\n[beat]\nseconds = 3600\nmembers_seconds = 3600\n",
       root = scratch.path.display(),
+      source = match road {
+        Road::Address => format!(
+          "[sources.note]\naddress = \"{note}\"\ntoken_file = \"web.token\"\nkinds = [\"note\"]",
+          note = note.address
+        ),
+        // The source's own settings file, written as its service writes it; its token stands in it whole.
+        Road::OwnSettings => {
+          fs::write(
+            scratch.join("env/note.toml"),
+            format!(
+              "[server]\nlisten = \"{listen}\"\ntoken = \"note-token\"\n",
+              listen = note.address.trim_start_matches("http://")
+            ),
+          )
+          .unwrap();
+          "[sources.note]\nsettings = \"note.toml\"\nkinds = [\"note\"]".to_owned()
+        }
+      },
       bundle = bundle.display(),
       web = web.address,
       agency = agency.address,
       receiver = receiver.address,
       job = job.address,
-      note = note.address,
     );
     fs::write(folder.join("settings.local.toml"), toml).unwrap();
     let settings = bmo_project::settings::Settings::read(&folder, Some(HashMap::new())).unwrap();
