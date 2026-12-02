@@ -9,15 +9,15 @@
         <div class="min-w-0 flex-1 basis-48">
           <ChoicePick v-model="person" kind="people" :empty="$t('project.message.type_to_find')" :without="members.map((member) => member.account)" :placeholder="$t('project.placeholder.person')" :aria-label="$t('project.placeholder.person')" />
         </div>
-        <ChoiceSelect v-model="permission" :items="permissionItems" value-key="value" class="w-28" :aria-label="$t('project.label.permission')" />
+        <ChoiceSelect v-model="permission" :items="permissionItems" :ui="PICKER_LIST" value-key="value" class="w-28" :aria-label="$t('project.label.permission')" />
         <UButton type="submit" :label="$t('project.action.invite')" :disabled="person === ''" :loading="busy === 'invite'" />
       </form>
       <ul class="flex flex-col">
         <li v-for="member in members" :key="member.account" class="flex min-h-12 items-center gap-3 border-b border-default py-2">
-          <UIcon name="i-material-symbols-person-outline" class="size-5 shrink-0 text-muted" />
+          <UAvatar v-bind="faceOf(people.personOf(member.account).name)" class="shrink-0" />
           <span class="flex min-w-0 flex-1 flex-col">
-            <span class="truncate text-highlighted">{{ people.nameOf(member.account) }}</span>
-            <span v-if="member.via.length" class="truncate text-sm text-muted">{{ $t("project.label.via", { units: member.via.join(", ") }) }}</span>
+            <span class="truncate text-highlighted">{{ people.personOf(member.account).name }}</span>
+            <span v-if="belonging(member) !== ''" class="truncate text-sm text-muted">{{ belonging(member) }}</span>
           </span>
           <UBadge color="neutral" variant="subtle" size="sm">{{ $t(`project.permission.${member.permission}`) }}</UBadge>
           <IconButton v-if="managing && member.own !== null && member.permission !== 'owner'" :label="$t('project.action.take_out')" icon="i-material-symbols-person-remove-outline" @click="takeOut(member.account)" />
@@ -31,7 +31,7 @@
         <div class="min-w-0 flex-1 basis-48">
           <ChoicePick v-model="unit" kind="units" :without="units.map((joined) => joined.unit)" :placeholder="$t('project.placeholder.unit')" :aria-label="$t('project.placeholder.unit')" />
         </div>
-        <ChoiceSelect v-model="unitPermission" :items="permissionItems" value-key="value" class="w-28" :aria-label="$t('project.label.permission')" />
+        <ChoiceSelect v-model="unitPermission" :items="permissionItems" :ui="PICKER_LIST" value-key="value" class="w-28" :aria-label="$t('project.label.permission')" />
         <UButton type="submit" :label="$t('project.action.join')" :disabled="unit === ''" />
       </form>
       <p v-if="units.length === 0" class="text-sm text-muted">{{ $t("project.message.no_units") }}</p>
@@ -59,7 +59,8 @@
       <p v-if="workers.length === 0" class="text-sm text-muted">{{ $t("project.message.no_workers") }}</p>
       <ul class="flex flex-col">
         <li v-for="worker in workers" :key="worker.agent" class="flex min-h-12 items-center gap-3 border-b border-default py-2">
-          <UIcon name="i-material-symbols-smart-toy-outline" class="size-5 shrink-0 text-muted" />
+          <UAvatar v-bind="faceOf(worker.label ?? worker.agent, { icon: AGENT_FACE })" class="shrink-0" />
+          <UBadge color="neutral" variant="outline" size="sm">{{ $t("project.mark.agent") }}</UBadge>
           <span class="flex min-w-0 flex-1 flex-col">
             <span class="truncate text-highlighted">{{ worker.label ?? worker.agent }}</span>
             <span class="truncate text-sm text-muted">{{ worker.role }} · {{ people.nameOf(worker.account) }}</span>
@@ -101,9 +102,13 @@ import IconButton from "bmo-ui/app/components/IconButton.vue";
 
 import { usePeople } from "../../composables/usePeople";
 import { reaches, useProject } from "../../composables/useProject";
+import { faceOf, PICKER_LIST } from "../../domain/pickers";
 import ChoicePick from "./ChoicePick.vue";
 
 import type { JoinedUnit, Member, Project, Repository, Worker } from "../../../shared/types";
+
+// The face an agent wears where it keeps none of its own.
+const AGENT_FACE = "i-material-symbols-smart-toy-outline";
 
 const props = defineProps<{ project: Project }>();
 
@@ -128,6 +133,15 @@ const live = computed(() => props.project.archivedAt === null);
 const editable = computed(() => live.value && reaches(props.project.access, "edit"));
 const managing = computed(() => live.value && reaches(props.project.access, "manage"));
 const permissionItems = computed(() => (["read", "edit", "manage"] as const).map((value) => ({ label: t(`project.permission.${value}`), value })));
+
+// The line under a member: the organisation they belong to, and the units they came in through where they came in
+// through any. Empty where the directory has answered neither.
+function belonging(member: Member): string {
+  const { organization } = people.personOf(member.account);
+  const through = member.via.length > 0 ? [t("project.label.via", { units: member.via.join(", ") })] : [];
+
+  return [organization, ...through].filter((part) => part.length > 0).join(" · ");
+}
 
 async function load(): Promise<void> {
   try {

@@ -32,7 +32,7 @@
       </div>
       <template v-if="writingGoal">
         <GrowingTextarea v-model="goalStatement" class="w-full" :rows="2" :aria-label="$t('project.heading.goal')" />
-        <UFormField :label="$t('project.label.conditions')" :description="$t('project.hint.conditions')">
+        <UFormField :label="$t('project.label.conditions')" :help="$t('project.hint.conditions')">
           <GrowingTextarea v-model="goalConditions" class="w-full" :rows="3" />
         </UFormField>
         <div class="flex justify-end gap-2">

@@ -12,12 +12,12 @@
       <UFormField :label="$t('project.label.role')" required>
         <ChoicePick v-model="role" kind="roles" :aria-label="$t('project.label.role')" />
       </UFormField>
-      <UFormField :label="$t('project.label.model')" :description="$t('project.hint.model')">
+      <UFormField :label="$t('project.label.model')" :help="$t('project.hint.model')">
         <ChoicePick v-model="model" kind="models" :role="role" :aria-label="$t('project.label.model')" :empty="$t('project.message.no_models')" :none="$t('project.label.any_model')" />
       </UFormField>
     </div>
     <UFormField v-if="repositoryItems.length > 1" :label="$t('project.label.repository')">
-      <ChoiceSelect v-model="repository" :items="repositoryItems" value-key="value" class="w-full" />
+      <ChoiceSelect v-model="repository" :items="repositoryItems" :ui="PICKER_LIST" value-key="value" class="w-full" />
     </UFormField>
 
     <template #footer>
@@ -35,6 +35,7 @@ import SettingsDialog from "bmo-ui/app/components/SettingsDialog.vue";
 import { useOpenedWith } from "bmo-ui/app/domain/form-save";
 
 import { useProject } from "../../composables/useProject";
+import { PICKER_LIST } from "../../domain/pickers";
 import ChoicePick from "./ChoicePick.vue";
 
 import type { Project } from "../../../shared/types";

@@ -92,6 +92,9 @@
       "unit": "고르지 않으면 내 개인 프로젝트가 됩니다",
       "model": "고르지 않으면 역할에 맞는 에이전트가 맡습니다"
     },
+    "mark": {
+      "agent": "에이전트"
+    },
     "placeholder": {
       "short_goal": "새 단기목표",
       "section": "새 분류 이름",
@@ -155,6 +158,8 @@
       "no_short_goals": "진행 중인 단기목표가 없습니다",
       "no_items": "연결된 항목이 없습니다",
       "no_sources": "연결할 수 있는 서비스가 설정되지 않았습니다",
+      "source_refused": "{service} 서비스에서는 찾을 수 없습니다. 다른 종류를 골라 보세요.",
+      "source_unreachable": "{service} 서비스에 연결할 수 없습니다. 다른 종류를 골라 보세요.",
       "no_issues": "이슈가 없습니다",
       "no_todos": "할 일이 없습니다",
       "no_units": "참여 조직이 없습니다",
@@ -202,6 +207,13 @@
       "done": "완료",
       "dropped": "버림",
       "merged": "합쳐짐"
+    },
+    "source": {
+      "note": "노트",
+      "drive": "드라이브",
+      "calendar": "일정",
+      "artifact": "문서",
+      "theater": "작품"
     },
     "kind": {
       "note": {

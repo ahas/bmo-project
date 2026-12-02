@@ -92,6 +92,9 @@
       "unit": "Leave it empty for a project of your own",
       "model": "Leave it empty and an agent of the role takes it"
     },
+    "mark": {
+      "agent": "Agent"
+    },
     "placeholder": {
       "short_goal": "New short-term goal",
       "section": "New group name",
@@ -155,6 +158,8 @@
       "no_short_goals": "No short-term goals under way",
       "no_items": "Nothing is linked",
       "no_sources": "No service to link from is set up",
+      "source_refused": "You cannot search {service} here. Choose another kind.",
+      "source_unreachable": "{service} does not answer. Choose another kind.",
       "no_issues": "No issues",
       "no_todos": "No TODOs",
       "no_units": "No units take part",
@@ -202,6 +207,13 @@
       "done": "Done",
       "dropped": "Dropped",
       "merged": "Merged"
+    },
+    "source": {
+      "note": "Notes",
+      "drive": "Drive",
+      "calendar": "Calendar",
+      "artifact": "Documents",
+      "theater": "Titles"
     },
     "kind": {
       "note": {

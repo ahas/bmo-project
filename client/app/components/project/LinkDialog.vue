@@ -1,7 +1,9 @@
 <template>
   <!-- The picker over the deployment's sources (`docs/design.md`, 「The console surface」): what kind of thing to link,
        chosen by its own words and icon; the reader's things of that kind, found as the words are typed; and, where
-       the reader wants them, the section it stands in and a note on why. -->
+       the reader wants them, the section it stands in and a note on why. A kind whose service refuses the reader or
+       never answers is named under the kinds, in the words that tell the two apart, and the picker stands open for
+       another kind to be chosen. -->
   <SettingsDialog v-model:open="open" :title="$t('project.title_link')" :dirty="changes">
     <p v-if="sources.length === 0" class="text-sm text-muted">{{ $t("project.message.no_sources") }}</p>
 
@@ -20,6 +22,9 @@
             @click="kindKey = kind.value"
           />
         </div>
+        <p v-if="broken !== null" role="alert" class="mt-2 text-sm text-error">
+          {{ $t(broken.answered ? "project.message.source_refused" : "project.message.source_unreachable", { service: serviceName(broken.service) }) }}
+        </p>
       </UFormField>
 
       <UFormField :label="$t('project.label.thing')" required>
@@ -28,6 +33,7 @@
           v-model="pickedRef"
           :items="firstFound"
           :find="find"
+          :ui="PICKER_LIST"
           value-key="value"
           :placeholder="$t('project.placeholder.thing')"
           :aria-label="$t('project.label.thing')"
@@ -36,7 +42,7 @@
       </UFormField>
 
       <UFormField v-if="props.sections.length" :label="$t('project.label.section')">
-        <ChoiceSelect v-model="section" :items="sectionItems" value-key="value" class="w-full" />
+        <ChoiceSelect v-model="section" :items="sectionItems" :ui="PICKER_LIST" value-key="value" class="w-full" />
       </UFormField>
 
       <UFormField :label="$t('project.label.why')">
@@ -58,7 +64,9 @@ import SettingsDialog from "bmo-ui/app/components/SettingsDialog.vue";
 import { useOpenedWith } from "bmo-ui/app/domain/form-save";
 
 import { useProject } from "../../composables/useProject";
-import { kindIcon, kindLabel } from "../../domain/kinds";
+import { Refusal } from "../../domain/api";
+import { kindIcon, kindLabel, sourceLabel } from "../../domain/kinds";
+import { PICKER_LIST } from "../../domain/pickers";
 
 import type { SelectMenuItem } from "@nuxt/ui";
 import type { Project, Section, Source } from "../../../shared/types";
@@ -82,6 +90,10 @@ const firstFound = ref<SelectMenuItem[]>([]);
 const pickedRef = ref("");
 const why = ref("");
 const saving = ref(false);
+// The service whose search did not come off, and whether it answered at all: one that answered and refused the
+// reader is told apart from one that never answered (`docs/design.md`, 「Sources」). The picker stands either way,
+// naming the service under the kinds so the reader can choose another.
+const broken = ref<{ service: string; answered: boolean } | null>(null);
 const changes = useOpenedWith(() => ({ kind: kindKey.value, section: section.value, picked: pickedRef.value, why: why.value }), { open });
 
 const kinds = computed(() =>
@@ -96,11 +108,25 @@ function chosen(): [string, string] | null {
   return source && kind ? [source, kind] : null;
 }
 
+// The chosen kind's things, as its service finds them. A service that does not come off is remembered as the
+// notice under the kinds, in the words that say whether it refused the reader or never answered, and the search
+// still fails on to the list, which says it found nothing rather than showing things it was not given.
 async function find(words: string): Promise<SelectMenuItem[]> {
   const kind = chosen();
   if (kind === null) return [];
-  const found = (await api.find(kind[0], kind[1], words)).items;
-  return found.map((thing) => ({ value: thing.ref, label: thing.title, description: thing.summary }));
+  broken.value = null;
+  try {
+    const found = (await api.find(kind[0], kind[1], words)).items;
+    return found.map((thing) => ({ value: thing.ref, label: thing.title, description: thing.summary }));
+  } catch (error) {
+    broken.value = { service: kind[0], answered: !(error instanceof Refusal) || error.code !== "unreachable" };
+    throw error;
+  }
+}
+
+// The words a service is named by in that notice.
+function serviceName(source: string): string {
+  return sourceLabel(t, te, source);
 }
 
 watch(kindKey, async () => {
@@ -108,8 +134,8 @@ watch(kindKey, async () => {
   firstFound.value = [];
   try {
     firstFound.value = await find("");
-  } catch (error) {
-    failed(error);
+  } catch {
+    // The notice under the kinds names the service; the picker stands, and another kind may be chosen.
   }
 });
 
@@ -118,6 +144,7 @@ watch(open, async (now) => {
   pickedRef.value = "";
   why.value = "";
   section.value = NONE;
+  broken.value = null;
   try {
     sources.value = (await api.sources()).items;
     kindKey.value = kinds.value[0]?.value ?? "";

@@ -16,7 +16,9 @@ import type { Host } from "./host";
 // it, its title opening it and one the reader may not open saying so; and an issue raised stands in the list. A press
 // is made as a finger makes it, so a press on something another element stands over fails. A dialog closes at once
 // untouched or changed back to what it opened with, and asks before a change is thrown away, the change kept where
-// the question is turned down. Skipped where the browser build is not on the machine.
+// the question is turned down. A field's own explanation stands under its control, a role's list shows no line
+// under a name, and a service that refuses a search is named in the picker, which stands for another kind. Skipped
+// where the browser build is not on the machine.
 
 const ready = existsSync(chromium.executablePath());
 
@@ -144,12 +146,53 @@ describe.skipIf(!ready)("the project screens on a phone", () => {
       const role = dialog.getByRole("button", { name: say("project.label.role"), exact: true });
       const model = dialog.getByRole("button", { name: say("project.label.model"), exact: true });
 
+      // The model's own explanation stands under its control, never between its label and the control, so the two
+      // controls set side by side start on one line.
+      const said = await dialog.getByText(say("project.hint.model")).boundingBox();
+      const control = await model.boundingBox();
+      expect(said !== null && control !== null && said.y >= control.y + control.height).toBe(true);
+
+      // A role's name says what the role is, so its list shows no line under the name.
       await role.tap();
+      await page.getByRole("option", { name: /Coder/ }).waitFor();
+      expect(await page.getByText("Writes code").count()).toBe(0);
       await page.getByRole("option", { name: /Coder/ }).tap();
       expect(await role.textContent()).toContain("Coder");
       await model.tap();
       await page.getByRole("option", { name: /opus-x/ }).tap();
       expect(await model.textContent()).toContain("opus-x");
+      await page.close();
+    },
+    TEST_MS
+  );
+
+  test(
+    "a service that refuses a search is named, and the picker stands for another kind",
+    async () => {
+      const page = await phone();
+      await page.goto(`${host.address}/project/${FIRST.id}`);
+      await page.getByRole("tab", { name: say("project.view.items") }).tap();
+      await page.getByRole("button", { name: say("project.action.link") }).first().tap();
+      const dialog = page.getByRole("dialog", { name: say("project.title_link") });
+
+      // The drive answers and will not search for this reader. The picker says which service it is, in the words
+      // that tell a refusal from a silence, and stands open for another kind to be chosen.
+      const drive = dialog.getByRole("radio", { name: say("project.kind.drive.file") });
+      await drive.tap();
+      const refused = say("project.message.source_refused").replace("{service}", say("project.source.drive"));
+      await dialog.getByText(refused).waitFor();
+
+      // A kind whose service answers takes the notice away, and its thing is linked as any other.
+      await dialog.getByRole("radio", { name: say("project.kind.note.note") }).tap();
+      for (let waited = 0; (await dialog.getByText(refused).count()) > 0; waited += 100) {
+        if (waited > FOLLOWS_MS) throw new Error("the notice stood over the kinds");
+        await page.waitForTimeout(100);
+      }
+      await dialog.getByRole("button", { name: say("project.label.thing"), exact: true }).tap();
+      await page.getByRole("option", { name: "Shop spec" }).tap();
+      await dialog.getByRole("button", { name: say("project.action.link"), exact: true }).tap();
+      await dialog.waitFor({ state: "hidden" });
+      expect(host.linked).toContainEqual(expect.objectContaining({ source: "note", kind: "note", ref: "n1" }));
       await page.close();
     },
     TEST_MS

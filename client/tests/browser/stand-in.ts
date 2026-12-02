@@ -2,7 +2,9 @@ import type { Issue, Item, Project, Section } from "../../shared/types";
 
 // A stand-in of the project service for the browser tests: the reads the screens make and the writes they press,
 // held in memory, so a test drives the screens without the service and the units it calls. The reader owns one
-// project with a section, a resolved item and one it may not open. Every path it does not know answers 404.
+// project with a section, a resolved item and one it may not open. Of its two sources the note answers its find
+// and the drive refuses the reader, as a source that will not search for them does. Every path it does not know
+// answers 404.
 
 const AT = Date.UTC(2030, 4, 1);
 
@@ -58,11 +60,16 @@ export function standIn(): { address: string; linked: unknown[]; stop: () => voi
         ];
         return Response.json({ items: notes.filter((note) => note.title.toLowerCase().includes(q)) });
       }
+      // A source that answers the reader and turns them away, told apart from one that never answers.
+      if (path === "/sources/drive/find") {
+        return Response.json({ code: "forbidden", error: "The drive does not search for you." }, { status: 403 });
+      }
       if (path.startsWith("/sources/")) return Response.json({ items: [] });
       if (path.startsWith("/choices/")) {
         const choices: Record<string, { value: string; label: string; description: string | null }[]> = {
           roles: [{ value: "coder", label: "Coder", description: "Writes code" }],
           models: [{ value: "opus-x", label: "opus-x", description: "claude-code" }],
+          people: [{ value: "7", label: "Bo Builder", description: "Development · Engineer" }],
           units: [{ value: "10", label: "Development", description: "Company" }]
         };
         const q = (url.searchParams.get("q") ?? "").toLowerCase();

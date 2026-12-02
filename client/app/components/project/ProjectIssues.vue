@@ -4,7 +4,7 @@
   <div class="flex flex-col pb-(--bmo-create-room)">
     <form v-if="editable" class="flex flex-wrap gap-2 border-b border-default px-4 py-2" @submit.prevent="raise">
       <UInput v-model="title" class="min-w-0 flex-1" :placeholder="$t('project.placeholder.issue')" :aria-label="$t('project.placeholder.issue')" />
-      <ChoiceSelect v-model="severity" :items="severityItems" value-key="value" class="w-28" :aria-label="$t('project.label.severity')" />
+      <ChoiceSelect v-model="severity" :items="severityItems" :ui="PICKER_LIST" value-key="value" class="w-28" :aria-label="$t('project.label.severity')" />
       <UButton type="submit" icon="i-material-symbols-add" :label="$t('project.action.raise')" :disabled="title.trim().length === 0" />
     </form>
 
@@ -58,6 +58,7 @@ import { useI18n } from "vue-i18n";
 import ChoiceSelect from "bmo-ui/app/components/ChoiceSelect.vue";
 
 import { reaches, useProject } from "../../composables/useProject";
+import { PICKER_LIST } from "../../domain/pickers";
 import TodoDialog from "./TodoDialog.vue";
 
 import type { Issue, IssueState, Project, Severity } from "../../../shared/types";

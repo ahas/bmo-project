@@ -17,6 +17,13 @@ export function kindLabel(t: Composer["t"], te: Composer["te"], source: string, 
   return te(key) ? t(key) : `${source} · ${kind}`;
 }
 
+/** The words the unit a thing comes from is read by, where a sentence names the service rather than the kind of
+ * thing it holds. A deployment may name a source something the pack has no word for; such a name stands whole. */
+export function sourceLabel(t: Composer["t"], te: Composer["te"], source: string): string {
+  const key = `project.source.${source}`;
+  return te(key) ? t(key) : source;
+}
+
 /** The icon a kind stands by. */
 export function kindIcon(kind: string): string {
   return ICONS[kind] ?? "i-material-symbols-link";
