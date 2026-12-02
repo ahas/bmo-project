@@ -357,7 +357,7 @@ async fn a_source_named_by_its_own_settings_file_is_read_under_the_contracts_pat
 async fn a_source_that_refuses_is_not_told_as_one_that_did_not_answer() {
   let world = World::start("source-refused").await;
   let id = world.project("4", json!({ "name": "Refused" })).await;
-  call(
+  let (_, linked) = call(
     &world,
     "POST",
     &format!("/projects/{id}/items"),
@@ -365,6 +365,7 @@ async fn a_source_that_refuses_is_not_told_as_one_that_did_not_answer() {
     json!({ "source": "note", "kind": "note", "ref": "n1" }),
   )
   .await;
+  let item_id = linked["id"].as_str().unwrap();
 
   // The source answers every read, and turns the reader away.
   world
@@ -380,10 +381,23 @@ async fn a_source_that_refuses_is_not_told_as_one_that_did_not_answer() {
   let (failed, failure) = call(&world, "GET", "/sources/note/find?kind=note&q=", "4", Value::Null).await;
   let (_, silent) = call(&world, "GET", &format!("/projects/{id}/open"), "4", Value::Null).await;
 
+  // The source answers the whole read as a road it has not: 404 is its own word on the call, not silence.
+  world
+    .note
+    .on(|_| Some((StatusCode::NOT_FOUND, json!({ "code": "no-route", "error": "no route" }))));
+  let (missing, miss) = call(&world, "GET", "/sources/note/find?kind=note&q=", "4", Value::Null).await;
+  let (_, off_road) = call(&world, "GET", &format!("/projects/{id}/open"), "4", Value::Null).await;
+  let (off_road_text, _) =
+    call(&world, "GET", &format!("/projects/{id}/items/{item_id}/text"), "4", Value::Null).await;
+
   assert_eq!(refused, StatusCode::FORBIDDEN, "{refusal}");
   assert_eq!(refusal["code"], "forbidden");
   assert_eq!(turned_away["items"][0]["resolved"]["state"], "refused");
   assert_eq!(failed, StatusCode::BAD_GATEWAY, "{failure}");
   assert_eq!(failure["code"], "unreachable");
   assert_eq!(silent["items"][0]["resolved"]["state"], "unreachable");
+  assert_eq!(missing, StatusCode::NOT_FOUND, "{miss}");
+  assert_eq!(miss["code"], "not-found");
+  assert_eq!(off_road["items"][0]["resolved"]["state"], "refused");
+  assert_eq!(off_road_text, StatusCode::FORBIDDEN);
 }

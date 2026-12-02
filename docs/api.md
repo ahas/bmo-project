@@ -53,7 +53,7 @@ Every code the service answers, with its status:
 | `agent-unnamed` | 422 | A TODO item that would name neither a worker nor a model |
 | `no-text` | 422 | A source's thing that has no text to read |
 | `failed` | 500 | The service failed |
-| `unreachable` | 502 | A unit the call needed did not answer, or answered with a failure |
+| `unreachable` | 502 | A unit the call needed is not named, did not answer, or answered 5xx |
 | `unavailable` | 503 | The service is not ready to answer |
 
 ## Health
@@ -339,7 +339,9 @@ with the contract's path `/project-source` on it, which is where every source of
 
 A source's refusal of a read, of 4xx, is carried as this unit's own refusal of the same standing, with the
 source's sentence, and never as 502 `unreachable`: only a source that is not named, does not answer or fails is
-`unreachable`.
+`unreachable`. The one standing that moves is an item's text, where a source answering 403 or 404 is answered 403,
+because the reader's standing is the one thing either way: the source does not open the thing to them. Where a
+source refuses a whole read, every item of that source an answer carries stands `refused`.
 
 - **The screen and the tools reach a source through this unit** — its `open`, `text`, `sources` and `find` routes
   above — and this unit asks the source with the token its settings give for it and the reader in `Owner-Key`,

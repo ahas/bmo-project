@@ -230,11 +230,14 @@ comes from people invited one by one and from units joined whole, and every memb
   to this unit's code. Where a source is named by its own settings file rather than by a base, its base is that
   file's address with the contract's own path on it, `/project-source`, the road every source of the set answers
   the contract on.
-- **A source that does not answer yet** is not offered in the picker. Its items already in a project stay and
-  show as unreachable until it answers again.
-- **A source that refuses is told as refusing,** never as a service that did not answer: its item stands as one
-  the reader may not open, and the picker keeps standing, names the service that refused and lets the reader
-  choose another kind.
+- **The picker offers every source the deployment names,** with each kind its settings give it. This unit keeps no
+  word on whether a source answered last and asks one only when its things are wanted, so a source that is down is
+  found out when it is asked for. Its items already in a project stay and show as unreachable until it answers
+  again, and the picker names the service that did not answer and lets the reader choose another kind.
+- **A source that refuses is told as refusing,** never as a service that did not answer. Its item stands as one
+  the reader may not open, and a source that refuses one whole read stands every item it was asked for that way,
+  since this unit holds nothing of a thing its source will not open. The picker keeps standing, names the service
+  that refused and lets the reader choose another kind.
 
 ## Reading an item
 
