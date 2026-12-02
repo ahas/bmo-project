@@ -208,10 +208,11 @@ once a project: a second link of the same `source`, `kind` and `ref` answers the
 | GET | `/projects/{projectId}/workers?member=` | The workers declared in the project, or one member's — each `agent`, `role`, `account`, and `label`, the name agency shows the agent by, its key where agency answers none |
 | POST | `/projects/{projectId}/workers` | Makes the caller a worker for the project: `role`, and `settings` the new agent is made with — 201; `edit` |
 | DELETE | `/projects/{projectId}/workers/{agent}` | Takes one off — 204; its member, or `manage` |
+| PATCH | `/projects/{projectId}/workers/{agent}` | Sets whether the worker rests: `rest`. Resting stops its asking for this project's items of its own alone; a job named for it is still launched on it — 204; `edit` |
 
 A worker is an agent this unit makes in agency for its member and for this project alone: on agency's
 `POST /role-agents`, acting for the member — the member's account in `Owner-Key` — with the `role` and the
-`settings` the call gives (agency's own fields, such as `provider`, `model` and `effort`) and `namedOnly` true, so
+`settings` the call gives (agency's own fields, such as `provider`, `model` and `effort`) and `place` the project's own queue, so
 agency lets it in only on the runs that name it — the project's items carry its key in their `agent` label — and
 files it under
 the member's own account, judges its roads against the credentials that member may use, holds it to the policy's
@@ -225,7 +226,9 @@ and the beat removes it once the run ends. Before it is removed, every open TODO
 is labelled anew: with the member's other worker of the same role where they have one, else with its `role` and
 the `model` the worker ran, so it takes a free agent from the shared pool rather than failing at its launch.
 
-Archiving a project switches its workers off (`PATCH /role-agents/{agentName}` with `enabled` false) and a restore
+Archiving a project switches its workers off (`PATCH /role-agents/{agentName}` with `enabled` false), which is
+another thing than resting one: a seat switched off takes no run at all, while a seat at rest still takes the run
+named for it. A restore
 switches them on again.
 
 ## Repositories

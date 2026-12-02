@@ -235,5 +235,8 @@ async fn a_worker_is_made_in_agency_for_the_member_who_declares_it() {
   assert_eq!(worker["agent"], "coder-4-new");
   let made = &world.agency.calls_to("POST", "/role-agents")[0];
   assert_eq!(made.owner, "4");
-  assert_eq!(made.body, json!({ "role": "coder", "model": "model-c", "namedOnly": true }));
+  assert_eq!(
+    made.body,
+    json!({ "role": "coder", "model": "model-c", "place": format!("project-{id}") })
+  );
 }

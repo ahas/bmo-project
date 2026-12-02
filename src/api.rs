@@ -66,7 +66,10 @@ fn screens() -> Router<Arc<App>> {
       axum::routing::patch(items::change_section).delete(items::delete_section),
     )
     .route("/projects/{id}/workers", get(workers::list).post(workers::declare))
-    .route("/projects/{id}/workers/{agent}", delete(workers::take_off))
+    .route(
+      "/projects/{id}/workers/{agent}",
+      delete(workers::take_off).patch(workers::rest),
+    )
     .route("/projects/{id}/repositories", get(repositories::list))
     .route(
       "/projects/{id}/repositories/{repository}",

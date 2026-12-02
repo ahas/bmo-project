@@ -146,6 +146,7 @@ pub struct Declaring {
 async fn make_agent(
   app: &App,
   account: &str,
+  project: &str,
   role: &str,
   settings: &serde_json::Map<String, Value>,
 ) -> Answer<String> {
@@ -154,9 +155,9 @@ async fn make_agent(
     body.remove(owned);
   }
   body.insert("role".into(), json!(role));
-  // Held for the runs that name it, so the project's items alone take it (docs/design.md, 「What a project
-  // carries」).
-  body.insert("namedOnly".into(), json!(true));
+  // The seat belongs to this project's queue alone, so its work never stands in the way of the global queue's or
+  // of another project's, and only this project's items ask for it (docs/design.md, 「What a project carries」).
+  body.insert("place".into(), json!(queue_of(project)));
   let made = app
     .agency
     .call_with_body(Method::POST, "/role-agents", &Value::Object(body), &[("Owner-Key", account)])
@@ -185,7 +186,7 @@ pub async fn declare(
   let opened = open(&app, &headers, query.account.as_deref(), &id).await?;
   opened.writes(Permission::Edit)?;
   let account = opened.caller.account.clone();
-  let name = make_agent(&app, &account, &body.role, &body.settings).await?;
+  let name = make_agent(&app, &account, &id, &body.role, &body.settings).await?;
   app.store.with(|db| {
     db.execute(
       "INSERT INTO workers (project, agent, role, account, declared_at) VALUES (?1, ?2, ?3, ?4, ?5)",
@@ -219,6 +220,41 @@ pub async fn take_off(
   crate::steps::run_project(&app, &project).await;
   app.events.publish("project.workers", &id, Some(&name));
   Ok(StatusCode::NO_CONTENT)
+}
+
+/// `PATCH /projects/{projectId}/workers/{agent}`: rests the worker, or lets it ask for this project's work of its
+/// own again. Resting stops its asking alone: a job named for it is still launched on it (docs/api.md, 「Workers」).
+pub async fn rest(
+  State(app): State<Arc<App>>,
+  headers: HeaderMap,
+  Path((id, name)): Path<(String, String)>,
+  Query(query): Query<AccountQuery>,
+  Json(body): Json<Resting>,
+) -> Answer<Response> {
+  let opened = open(&app, &headers, query.account.as_deref(), &id).await?;
+  opened.writes(Permission::Edit)?;
+  let Some((project, _)) = app.store.worker(&name)? else {
+    return Err(ApiError::of("not-found", format!("No worker {name} stands in the project.")));
+  };
+
+  if project != id {
+    return Err(ApiError::of("not-found", format!("No worker {name} stands in the project.")));
+  }
+
+  app
+    .agency
+    .send(Method::PATCH, &format!("/role-agents/{name}"), &json!({ "rest": body.rest }))
+    .await
+    .map_err(upstream)?;
+  app.events.publish("project.workers", &id, Some(&name));
+
+  Ok(StatusCode::NO_CONTENT.into_response())
+}
+
+/// Whether the worker rests.
+#[derive(Debug, Deserialize)]
+pub struct Resting {
+  pub rest: bool,
 }
 
 /// Switches every worker of the project off or on in agency.
