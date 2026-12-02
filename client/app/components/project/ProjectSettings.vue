@@ -17,8 +17,8 @@
 
     <section class="flex flex-col gap-2" aria-labelledby="project-room">
       <h2 id="project-room" class="font-medium text-highlighted">{{ $t("project.heading.room") }}</h2>
-      <p class="text-sm text-muted">{{ $t("project.message.designate_explained") }}</p>
-      <p v-if="props.project.standing.room === 'pending'" class="text-sm text-muted">{{ $t("project.message.room_pending") }}</p>
+      <p class="text-sm text-muted" :class="PROSE">{{ $t("project.message.designate_explained") }}</p>
+      <p v-if="props.project.standing.room === 'pending'" class="text-sm text-muted" :class="PROSE">{{ $t("project.message.room_pending") }}</p>
       <div>
         <UButton color="neutral" variant="outline" icon="i-material-symbols-smart-toy-outline" :label="$t('project.action.designate')" :loading="busy === 'designate'" :disabled="props.project.room === null || props.project.archivedAt !== null" @click="designate" />
       </div>
@@ -53,6 +53,7 @@ import GrowingTextarea from "bmo-ui/app/components/GrowingTextarea.vue";
 import { askQuestion } from "bmo-ui/app/domain/question";
 
 import { reaches, useProject } from "../../composables/useProject";
+import { PROSE } from "../../domain/prose";
 import ChoicePick from "./ChoicePick.vue";
 
 import type { Project } from "../../../shared/types";

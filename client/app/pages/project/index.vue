@@ -17,7 +17,7 @@
 
         <div v-else-if="live.length === 0 && archived.length === 0" class="flex flex-col items-center gap-3 px-4 py-16 text-center">
           <UIcon name="i-material-symbols-folder-managed-outline" class="size-10 text-dimmed" />
-          <p class="text-sm text-muted">{{ $t("project.message.none") }}</p>
+          <p class="text-sm text-muted" :class="PROSE">{{ $t("project.message.none") }}</p>
         </div>
 
         <template v-else>
@@ -60,6 +60,7 @@ import NewProjectDialog from "../../components/project/NewProjectDialog.vue";
 import ProjectFrame from "../../components/project/ProjectFrame.vue";
 import ProjectRow from "../../components/project/ProjectRow.vue";
 import { useProject } from "../../composables/useProject";
+import { PROSE } from "../../domain/prose";
 
 import type { Project } from "../../../shared/types";
 

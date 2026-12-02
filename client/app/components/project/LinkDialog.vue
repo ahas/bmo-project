@@ -5,10 +5,10 @@
        never answers is named under the kinds, in the words that tell the two apart, and the picker stands open for
        another kind to be chosen. -->
   <SettingsDialog v-model:open="open" :title="$t('project.title_link')" :dirty="changes">
-    <p v-if="sources.length === 0" class="text-sm text-muted">{{ $t("project.message.no_sources") }}</p>
+    <p v-if="sources.length === 0" class="text-sm text-muted" :class="PROSE">{{ $t("project.message.no_sources") }}</p>
 
     <template v-else>
-      <UFormField :label="$t('project.label.source')">
+      <UFormField :label="$t('project.label.source')" :ui="FIELD_HELP">
         <div class="flex flex-wrap gap-2" role="radiogroup" :aria-label="$t('project.label.source')">
           <UButton
             v-for="kind in kinds"
@@ -22,12 +22,16 @@
             @click="kindKey = kind.value"
           />
         </div>
-        <div v-if="broken !== null" role="alert" class="flex flex-col gap-1">
-          <p class="text-sm text-error">
-            {{ $t(broken.answered ? "project.message.source_refused" : "project.message.source_unreachable", { service: sourceLabel(t, te, broken.service) }) }}
-          </p>
-          <p class="text-sm text-muted">{{ $t("project.message.pick_another") }}</p>
-        </div>
+        <!-- The notice is this field's own answer under its control, so it stands where every other dialog's
+             words under a control stand: the library's help slot, at its distance. -->
+        <template v-if="broken !== null" #help>
+          <div role="alert" class="flex flex-col gap-1 text-sm">
+            <p class="text-error">
+              {{ $t(broken.answered ? "project.message.source_refused" : "project.message.source_unreachable", { service: sourceLabel(t, te, broken.service) }) }}
+            </p>
+            <p>{{ $t("project.message.pick_another") }}</p>
+          </div>
+        </template>
       </UFormField>
 
       <UFormField :label="$t('project.label.thing')" required>
@@ -70,6 +74,7 @@ import { useProject } from "../../composables/useProject";
 import { Refusal } from "../../domain/api";
 import { kindIcon, kindLabel, sourceLabel } from "../../domain/kinds";
 import { PICKER_LIST } from "../../domain/pickers";
+import { FIELD_HELP, PROSE } from "../../domain/prose";
 
 import type { SelectMenuItem } from "@nuxt/ui";
 import type { Project, Section, Source } from "../../../shared/types";

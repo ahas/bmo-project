@@ -3,7 +3,7 @@
        context written from the version that stands, its project goal with the conditions that show it reached, and
        its short-term goals with the TODO items serving each. -->
   <div class="flex flex-col gap-6 p-4">
-    <p v-if="props.project.description" class="whitespace-pre-line text-sm text-default">{{ props.project.description }}</p>
+    <p v-if="props.project.description" class="whitespace-pre-line text-sm text-default" :class="PROSE">{{ props.project.description }}</p>
 
     <section class="flex flex-col gap-2" aria-labelledby="project-context">
       <div class="flex min-h-9 items-center gap-2">
@@ -17,8 +17,8 @@
           <UButton :label="$t('common.action.save')" :loading="saving" @click="saveContext" />
         </div>
       </template>
-      <p v-else-if="context?.text" class="whitespace-pre-line text-sm">{{ context.text }}</p>
-      <p v-else class="text-sm text-muted">{{ $t("project.message.no_context") }}</p>
+      <p v-else-if="context?.text" class="whitespace-pre-line text-sm" :class="PROSE">{{ context.text }}</p>
+      <p v-else class="text-sm text-muted" :class="PROSE">{{ $t("project.message.no_context") }}</p>
     </section>
 
     <section class="flex flex-col gap-2" aria-labelledby="project-goal">
@@ -32,7 +32,7 @@
       </div>
       <template v-if="writingGoal">
         <GrowingTextarea v-model="goalStatement" class="w-full" :rows="2" :aria-label="$t('project.heading.goal')" />
-        <UFormField :label="$t('project.label.conditions')" :help="$t('project.hint.conditions')">
+        <UFormField :label="$t('project.label.conditions')" :help="$t('project.hint.conditions')" :ui="FIELD_HELP">
           <GrowingTextarea v-model="goalConditions" class="w-full" :rows="3" />
         </UFormField>
         <div class="flex justify-end gap-2">
@@ -41,12 +41,12 @@
         </div>
       </template>
       <template v-else-if="goal?.statement">
-        <p class="whitespace-pre-line text-sm">{{ goal.statement }}</p>
-        <ul v-if="goal.conditions.length" class="list-disc ps-5 text-sm text-muted">
+        <p class="whitespace-pre-line text-sm" :class="PROSE">{{ goal.statement }}</p>
+        <ul v-if="goal.conditions.length" class="list-disc ps-5 text-sm text-muted" :class="PROSE">
           <li v-for="condition in goal.conditions" :key="condition">{{ condition }}</li>
         </ul>
       </template>
-      <p v-else class="text-sm text-muted">{{ $t("project.message.no_goal") }}</p>
+      <p v-else class="text-sm text-muted" :class="PROSE">{{ $t("project.message.no_goal") }}</p>
     </section>
 
     <section class="flex flex-col gap-2" aria-labelledby="project-short-goals">
@@ -57,7 +57,7 @@
         <UInput v-model="newShortGoal" class="min-w-0 flex-1" :placeholder="$t('project.placeholder.short_goal')" :aria-label="$t('project.placeholder.short_goal')" />
         <UButton type="submit" icon="i-material-symbols-add" :label="$t('project.action.add')" :disabled="newShortGoal.trim().length === 0" />
       </form>
-      <p v-if="shortGoals.length === 0" class="text-sm text-muted">{{ $t("project.message.no_short_goals") }}</p>
+      <p v-if="shortGoals.length === 0" class="text-sm text-muted" :class="PROSE">{{ $t("project.message.no_short_goals") }}</p>
       <ul class="flex flex-col">
         <li v-for="short in shortGoals" :key="short.id" class="flex flex-col gap-1 border-b border-default py-2">
           <div class="flex min-h-9 items-center gap-2">
@@ -65,7 +65,7 @@
             <UButton v-if="editable" size="sm" color="neutral" variant="ghost" icon="i-material-symbols-check" :label="$t('project.action.reached')" @click="setShortState(short, 'reached')" />
             <IconButton v-if="editable" :label="$t('project.action.drop')" icon="i-material-symbols-close" @click="setShortState(short, 'dropped')" />
           </div>
-          <p v-if="short.why" class="text-sm text-muted">{{ short.why }}</p>
+          <p v-if="short.why" class="text-sm text-muted" :class="PROSE">{{ short.why }}</p>
           <ul v-if="short.todos.length" class="flex flex-col gap-1 ps-4 text-sm">
             <li v-for="todo in short.todos" :key="todo.itemId" class="flex items-center gap-2">
               <UBadge color="neutral" variant="outline" size="sm">{{ $te(`project.todo_state.${todo.state}`) ? $t(`project.todo_state.${todo.state}`) : todo.state }}</UBadge>
@@ -85,6 +85,7 @@ import GrowingTextarea from "bmo-ui/app/components/GrowingTextarea.vue";
 import IconButton from "bmo-ui/app/components/IconButton.vue";
 
 import { reaches, useProject } from "../../composables/useProject";
+import { FIELD_HELP, PROSE } from "../../domain/prose";
 
 import type { Context, Goal, Project, ShortGoal } from "../../../shared/types";
 

@@ -12,7 +12,7 @@
       <UFormField :label="$t('project.label.role')" required>
         <ChoicePick v-model="role" kind="roles" :aria-label="$t('project.label.role')" />
       </UFormField>
-      <UFormField :label="$t('project.label.model')" :help="$t('project.hint.model')">
+      <UFormField :label="$t('project.label.model')" :help="$t('project.hint.model')" :ui="FIELD_HELP">
         <ChoicePick v-model="model" kind="models" :role="role" :aria-label="$t('project.label.model')" :empty="$t('project.message.no_models')" :none="$t('project.label.any_model')" />
       </UFormField>
     </div>
@@ -36,6 +36,7 @@ import { useOpenedWith } from "bmo-ui/app/domain/form-save";
 
 import { useProject } from "../../composables/useProject";
 import { PICKER_LIST } from "../../domain/pickers";
+import { FIELD_HELP } from "../../domain/prose";
 import ChoicePick from "./ChoicePick.vue";
 
 import type { Project } from "../../../shared/types";

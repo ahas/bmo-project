@@ -8,7 +8,7 @@
       <UButton type="submit" icon="i-material-symbols-add" :label="$t('project.action.raise')" :disabled="title.trim().length === 0" />
     </form>
 
-    <p v-if="read && issues.length === 0" class="px-4 py-10 text-center text-sm text-muted">{{ $t("project.message.no_issues") }}</p>
+    <p v-if="read && issues.length === 0" class="px-4 py-10 text-center text-sm text-muted" :class="PROSE">{{ $t("project.message.no_issues") }}</p>
 
     <ul class="flex flex-col">
       <li v-for="issue in issues" :key="issue.id" class="border-b border-default">
@@ -21,7 +21,7 @@
         </button>
 
         <div v-if="opened?.id === issue.id" class="flex flex-col gap-3 px-4 pb-4">
-          <p v-if="opened.body" class="whitespace-pre-line text-sm">{{ opened.body }}</p>
+          <p v-if="opened.body" class="whitespace-pre-line text-sm" :class="PROSE">{{ opened.body }}</p>
           <div v-if="editable" class="flex flex-wrap gap-2">
             <UButton v-for="state in nextStates(opened.state)" :key="state" size="sm" color="neutral" variant="outline" :label="$t(`project.issue_to.${state}`)" :loading="moving === state" @click="move(opened, state)" />
           </div>
@@ -37,7 +37,7 @@
           <ul class="flex flex-col gap-2">
             <li v-for="comment in opened.comments ?? []" :key="comment.id" class="rounded bg-elevated px-3 py-2 text-sm">
               <span class="block text-sm text-muted">{{ comment.by }}</span>
-              <span class="whitespace-pre-line">{{ comment.body }}</span>
+              <span class="whitespace-pre-line" :class="PROSE">{{ comment.body }}</span>
             </li>
           </ul>
           <form v-if="editable" class="flex gap-2" @submit.prevent="comment(opened)">
@@ -58,6 +58,7 @@ import { useI18n } from "vue-i18n";
 import ChoiceSelect from "bmo-ui/app/components/ChoiceSelect.vue";
 
 import { reaches, useProject } from "../../composables/useProject";
+import { PROSE } from "../../domain/prose";
 import { PICKER_LIST } from "../../domain/pickers";
 import TodoDialog from "./TodoDialog.vue";
 

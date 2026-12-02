@@ -7,7 +7,7 @@
       <UButton icon="i-material-symbols-add-task" :label="$t('project.action.new_todo')" @click="raising = true" />
     </div>
 
-    <p v-if="read && todos.length === 0" class="px-4 py-10 text-center text-sm text-muted">{{ $t("project.message.no_todos") }}</p>
+    <p v-if="read && todos.length === 0" class="px-4 py-10 text-center text-sm text-muted" :class="PROSE">{{ $t("project.message.no_todos") }}</p>
 
     <ul class="flex flex-col">
       <li v-for="todo in todos" :key="todo.id" class="flex min-h-14 items-center gap-3 border-b border-default px-4 py-2">
@@ -34,6 +34,7 @@ import IconButton from "bmo-ui/app/components/IconButton.vue";
 import { askQuestion } from "bmo-ui/app/domain/question";
 
 import { reaches, useProject } from "../../composables/useProject";
+import { PROSE } from "../../domain/prose";
 import TodoDialog from "./TodoDialog.vue";
 
 import type { Project, Todo } from "../../../shared/types";

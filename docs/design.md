@@ -288,7 +288,9 @@ room.
 - **Every name a screen asks for is chosen, never typed:** a person, a unit, a role, a model, a repository and an
   agent are picked from searchable lists of what the reader may choose (`docs/api.md`, 「Choices」).
 - **A field's own explanation stands under its control,** never between its label and the control, so two controls
-  set side by side start on one line.
+  set side by side start on one line. Where a picker names a failure of one option, the notice stands the same way.
+- **A running sentence of this unit's screen is read by word:** its lines turn between words, not inside one, and a
+  long string with no space — a name, an address — still breaks within its box rather than overflowing it.
 - **A pick's list shows the line under a name only where the name alone does not say what the choice is;** a role's
   name says it, so the role list shows none. Every such list stands as wide as the field it drops from, a line
   longer than that cut rather than widening the list.

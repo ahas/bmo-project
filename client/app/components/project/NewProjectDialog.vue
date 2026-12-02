@@ -10,7 +10,7 @@
       <GrowingTextarea v-model="description" class="w-full" :rows="2" :maxlength="1000" />
     </UFormField>
 
-    <UFormField :label="$t('project.label.unit')" :help="$t('project.hint.unit')">
+    <UFormField :label="$t('project.label.unit')" :help="$t('project.hint.unit')" :ui="FIELD_HELP">
       <ChoicePick v-model="unit" kind="units" :aria-label="$t('project.label.unit')" :placeholder="$t('project.placeholder.own_project')" :none="$t('project.placeholder.own_project')" />
     </UFormField>
 
@@ -27,6 +27,7 @@ import SettingsDialog from "bmo-ui/app/components/SettingsDialog.vue";
 import { useOpenedWith } from "bmo-ui/app/domain/form-save";
 
 import { useProject } from "../../composables/useProject";
+import { FIELD_HELP } from "../../domain/prose";
 import ChoicePick from "./ChoicePick.vue";
 
 import type { Project } from "../../../shared/types";

@@ -34,7 +34,7 @@
         <ChoiceSelect v-model="unitPermission" :items="permissionItems" :ui="PICKER_LIST" value-key="value" class="w-28" :aria-label="$t('project.label.permission')" />
         <UButton type="submit" :label="$t('project.action.join')" :disabled="unit === ''" />
       </form>
-      <p v-if="units.length === 0" class="text-sm text-muted">{{ $t("project.message.no_units") }}</p>
+      <p v-if="units.length === 0" class="text-sm text-muted" :class="PROSE">{{ $t("project.message.no_units") }}</p>
       <ul class="flex flex-col">
         <li v-for="joined in units" :key="joined.unit" class="flex min-h-12 items-center gap-3 border-b border-default py-2">
           <UIcon name="i-material-symbols-groups-outline" class="size-5 shrink-0 text-muted" />
@@ -56,7 +56,7 @@
         </div>
         <UButton type="submit" :label="$t('project.action.declare')" :disabled="agentRole === '' || agentModel === ''" :loading="busy === 'declare'" />
       </form>
-      <p v-if="workers.length === 0" class="text-sm text-muted">{{ $t("project.message.no_workers") }}</p>
+      <p v-if="workers.length === 0" class="text-sm text-muted" :class="PROSE">{{ $t("project.message.no_workers") }}</p>
       <ul class="flex flex-col">
         <li v-for="worker in workers" :key="worker.agent" class="flex min-h-12 items-center gap-3 border-b border-default py-2">
           <UAvatar v-bind="faceOf(worker.label ?? worker.agent, { icon: AGENT_FACE })" class="shrink-0" />
@@ -78,7 +78,7 @@
         </div>
         <UButton type="submit" :label="$t('project.action.include')" :disabled="repository === ''" />
       </form>
-      <p v-if="repositories.length === 0" class="text-sm text-muted">{{ $t("project.message.no_repositories") }}</p>
+      <p v-if="repositories.length === 0" class="text-sm text-muted" :class="PROSE">{{ $t("project.message.no_repositories") }}</p>
       <ul class="flex flex-col">
         <li v-for="included in repositories" :key="included.repository" class="flex min-h-12 items-center gap-3 border-b border-default py-2">
           <UIcon name="i-material-symbols-code" class="size-5 shrink-0 text-muted" />
@@ -102,6 +102,7 @@ import IconButton from "bmo-ui/app/components/IconButton.vue";
 
 import { usePeople } from "../../composables/usePeople";
 import { reaches, useProject } from "../../composables/useProject";
+import { PROSE } from "../../domain/prose";
 import { faceOf, PICKER_LIST } from "../../domain/pickers";
 import ChoicePick from "./ChoicePick.vue";
 

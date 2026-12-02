@@ -11,7 +11,7 @@
 
       <div v-else-if="missing" class="flex flex-col items-center gap-3 px-4 py-16 text-center">
         <UIcon name="i-material-symbols-folder-off-outline" class="size-10 text-dimmed" />
-        <p class="text-sm text-muted">{{ $t("project.message.missing") }}</p>
+        <p class="text-sm text-muted" :class="PROSE">{{ $t("project.message.missing") }}</p>
       </div>
 
       <div v-else-if="project" ref="split" class="flex min-h-0 flex-1">
@@ -27,7 +27,7 @@
         <div class="flex min-h-0 min-w-0 flex-1 flex-col">
         <div v-if="project.archivedAt" role="status" class="flex min-h-10 shrink-0 items-center gap-2 border-b border-default bg-warning/10 px-4 text-sm">
           <UIcon name="i-material-symbols-inventory-2-outline" class="size-5 shrink-0 text-warning" />
-          <span class="text-highlighted">{{ $t("project.message.archived") }}</span>
+          <span class="text-highlighted" :class="PROSE">{{ $t("project.message.archived") }}</span>
         </div>
 
         <div class="shrink-0 overflow-x-auto overflow-y-hidden border-b border-default [scrollbar-width:none]">
@@ -69,6 +69,7 @@ import ProjectTodos from "../../components/project/ProjectTodos.vue";
 import RoomSplitter from "../../components/project/RoomSplitter.vue";
 import { SERVICE, useProject } from "../../composables/useProject";
 import { Refusal } from "../../domain/api";
+import { PROSE } from "../../domain/prose";
 
 import type { Project } from "../../../shared/types";
 
