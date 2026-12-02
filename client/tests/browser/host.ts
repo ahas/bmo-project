@@ -21,6 +21,8 @@ export interface Host {
   address: string;
   /** What the stand-in was asked to link, each call's body. */
   linked: unknown[];
+  /** What the stand-in was told to rest, each call's body. */
+  rested: unknown[];
   down: () => Promise<void>;
 }
 
@@ -97,7 +99,7 @@ export async function stoodUp(): Promise<Host> {
       await Bun.sleep(ASK_EVERY_MS);
     }
 
-    return { address, linked: service.linked, down };
+    return { address, linked: service.linked, rested: service.rested, down };
   } catch (why) {
     await down();
     throw why;

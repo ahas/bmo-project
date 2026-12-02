@@ -75,6 +75,7 @@
             :loading="busy === `rest:${worker.agent}`"
             :disabled="busy !== null"
             :aria-label="$t('project.action.rest_of', { name: worker.label ?? worker.agent })"
+            data-worker-rest
             @update:model-value="(on: boolean) => void rest(worker.agent, on)"
           />
           <IconButton v-if="editable" :label="$t('project.action.take_off')" icon="i-material-symbols-close" @click="takeOff(worker.agent)" />

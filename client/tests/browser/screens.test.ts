@@ -13,7 +13,8 @@ import type { Host } from "./host";
 // The project screens worked by hand at a phone's width (`docs/design.md`, 「The console surface」), over the dev host
 // relaying to a stand-in of the service: the list opens a project; a project made from the list's create key opens at
 // once; the views' row scrolls sideways and each view is reached by pressing it; an item stands as its source answered
-// it, its title opening it and one the reader may not open saying so; and an issue raised stands in the list. A press
+// it, its title opening it and one the reader may not open saying so; a worker's own rest switch stands on its row
+// and writes this project's rest on a press; and an issue raised stands in the list. A press
 // is made as a finger makes it, so a press on something another element stands over fails. A dialog closes at once
 // untouched or changed back to what it opened with, and asks before a change is thrown away, the change kept where
 // the question is turned down. A field's own explanation stands under its control, a role's list shows no line
@@ -88,6 +89,47 @@ describe.skipIf(!ready)("the project screens on a phone", () => {
         await tab.tap();
         expect(await tab.getAttribute("aria-selected")).toBe("true");
       }
+      await page.close();
+    },
+    TEST_MS
+  );
+
+  // The people view's own rest switch (docs/design.md, 「What a project carries」): it stands on the worker's row,
+  // says what the seat does while it rests, and a finger's press writes this project's own rest onto that seat alone.
+  test(
+    "a worker's rest stands on its row, and a press switches it",
+    async () => {
+      const page = await phone();
+
+      await page.goto(`${host.address}/project/${FIRST.id}`);
+      await page.getByRole("tab", { name: say("project.view.people") }).tap();
+
+      const row = page.getByRole("listitem").filter({ hasText: "Shop hand" });
+
+      await row.waitFor();
+
+      const rest = row.getByRole("switch", { name: say("project.action.rest_of").replace("{name}", "Shop hand") });
+
+      // It stands as the service answered it: at rest.
+      expect(await rest.getAttribute("aria-checked")).toBe("true");
+
+      // The press writes this project's own rest onto the seat, and the row is read again with the answer.
+      await rest.tap();
+      await page.waitForFunction(() => document.querySelector("[data-worker-rest]")?.getAttribute("aria-checked") === "false");
+      expect(host.rested).toEqual([{ rest: false }]);
+
+      // The row's other key, taking the worker off, stands beside the switch and is reached by its own press, and
+      // the switch's own box lies inside the phone's width rather than past its edge.
+      expect(await row.getByRole("button", { name: say("project.action.take_off") }).count()).toBe(1);
+      const box = await rest.boundingBox();
+      const across = await page.evaluate(() => ({
+        scroll: (document.scrollingElement as HTMLElement | null)?.scrollWidth ?? 0,
+        view: window.innerWidth
+      }));
+
+      expect(box).not.toBeNull();
+      expect(box!.x + box!.width).toBeLessThanOrEqual(across.view + 0.5);
+      expect(across.scroll).toBeLessThanOrEqual(across.view + 0.5);
       await page.close();
     },
     TEST_MS

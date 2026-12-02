@@ -1,4 +1,4 @@
-import type { Issue, Item, Project, Section } from "../../shared/types";
+import type { Issue, Item, Project, Section, Worker } from "../../shared/types";
 
 // A stand-in of the project service for the browser tests: the reads the screens make and the writes they press,
 // held in memory, so a test drives the screens without the service and the units it calls. The reader owns one
@@ -28,15 +28,20 @@ function project(id: string, name: string): Project {
 export const FIRST = project("p1", "Shop launch");
 
 /** Starts the stand-in on a free loopback port; `stop` takes it down. */
-export function standIn(): { address: string; linked: unknown[]; stop: () => void } {
+export function standIn(): { address: string; linked: unknown[]; rested: unknown[]; stop: () => void } {
   const projects: Project[] = [FIRST];
   const sections: Section[] = [{ id: "s1", name: "Research", position: 1 }];
   const linked: unknown[] = [];
+  /** Every rest the screens wrote, each call's body. */
+  const rested: unknown[] = [];
   const items: Item[] = [
     { id: "i1", source: "note", kind: "note", ref: "n1", why: "The spec", section: "s1", position: 1, addedBy: "1", addedAt: AT, resolved: { state: "ok", title: "Spec note", path: "/note/n1", sharePath: "/note/n1/share" } },
     { id: "i2", source: "drive", kind: "file", ref: "f1", why: "", section: null, position: 2, addedBy: "2", addedAt: AT, resolved: { state: "refused" } }
   ];
   const issues: Issue[] = [];
+  // The owner's own agent, declared for the project and at rest, so the people view's agent row is driven and
+  // its own rest switch is read there and pressed.
+  const workers: Worker[] = [{ agent: "a1", role: "coder", account: "1", label: "Shop hand", rest: true }];
   const page = <T>(list: T[]) => ({ items: list, more: false });
 
   const server = Bun.serve({
@@ -119,13 +124,24 @@ export function standIn(): { address: string; linked: unknown[]; stop: () => voi
       if (tail === "/issues") return Response.json(page(issues));
       if (tail === "/todos") return Response.json(page([]));
       if (tail === "/members") return Response.json(page([{ account: "1", permission: "owner", own: "owner", via: [] }]));
-      // The owner's own agent, declared for the project, so the people view's agent row is driven too.
-      if (tail === "/workers") return Response.json(page([{ agent: "a1", role: "coder", account: "1", label: "Shop hand" }]));
+      if (tail === "/workers") return Response.json(page(workers));
+      const resting = /^\/workers\/([^/]+)$/.exec(tail);
+
+      if (resting !== null && request.method === "PATCH") {
+        const worker = workers.find((one) => one.agent === resting[1]);
+
+        if (worker === undefined) return Response.json({ code: "not-found", error: "Not found." }, { status: 404 });
+        rested.push(body);
+        worker.rest = body?.rest === true;
+
+        return Response.json(null);
+      }
+
       if (["/units", "/repositories"].includes(tail)) return Response.json(page([]));
 
       return Response.json({ code: "not-found", error: "Not found." }, { status: 404 });
     }
   });
 
-  return { address: `http://127.0.0.1:${server.port}`, linked, stop: () => void server.stop(true) };
+  return { address: `http://127.0.0.1:${server.port}`, linked, rested, stop: () => void server.stop(true) };
 }
