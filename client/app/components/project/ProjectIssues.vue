@@ -36,7 +36,7 @@
           </ul>
           <ul class="flex flex-col gap-2">
             <li v-for="comment in opened.comments ?? []" :key="comment.id" class="rounded bg-elevated px-3 py-2 text-sm">
-              <span class="block text-xs text-muted">{{ comment.by }}</span>
+              <span class="block text-sm text-muted">{{ comment.by }}</span>
               <span class="whitespace-pre-line">{{ comment.body }}</span>
             </li>
           </ul>

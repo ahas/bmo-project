@@ -2,9 +2,9 @@ import type { Issue, Item, Project, Section } from "../../shared/types";
 
 // A stand-in of the project service for the browser tests: the reads the screens make and the writes they press,
 // held in memory, so a test drives the screens without the service and the units it calls. The reader owns one
-// project with a section, a resolved item and one it may not open. Of its two sources the note answers its find
-// and the drive refuses the reader, as a source that will not search for them does. Every path it does not know
-// answers 404.
+// project with a section, a resolved item and one it may not open, and one agent declared for it. Of its two
+// sources the note answers its find and the drive refuses the reader, as a source that will not search for them
+// does. Every path it does not know answers 404.
 
 const AT = Date.UTC(2030, 4, 1);
 
@@ -70,7 +70,8 @@ export function standIn(): { address: string; linked: unknown[]; stop: () => voi
           roles: [{ value: "coder", label: "Coder", description: "Writes code" }],
           models: [{ value: "opus-x", label: "opus-x", description: "claude-code" }],
           people: [{ value: "7", label: "Bo Builder", description: "Development · Engineer" }],
-          units: [{ value: "10", label: "Development", description: "Company" }]
+          // A line longer than any picker field at any width, so a browser check sees the list cut it, not widen.
+          units: [{ value: "10", label: "Development", description: "Company · Global commerce platform rebuilding programme, infrastructure and payments division" }]
         };
         const q = (url.searchParams.get("q") ?? "").toLowerCase();
         const kind = path.slice("/choices/".length);
@@ -118,7 +119,9 @@ export function standIn(): { address: string; linked: unknown[]; stop: () => voi
       if (tail === "/issues") return Response.json(page(issues));
       if (tail === "/todos") return Response.json(page([]));
       if (tail === "/members") return Response.json(page([{ account: "1", permission: "owner", own: "owner", via: [] }]));
-      if (["/units", "/workers", "/repositories"].includes(tail)) return Response.json(page([]));
+      // The owner's own agent, declared for the project, so the people view's agent row is driven too.
+      if (tail === "/workers") return Response.json(page([{ agent: "a1", role: "coder", account: "1", label: "Shop hand" }]));
+      if (["/units", "/repositories"].includes(tail)) return Response.json(page([]));
 
       return Response.json({ code: "not-found", error: "Not found." }, { status: 404 });
     }

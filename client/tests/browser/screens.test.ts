@@ -17,7 +17,8 @@ import type { Host } from "./host";
 // is made as a finger makes it, so a press on something another element stands over fails. A dialog closes at once
 // untouched or changed back to what it opened with, and asks before a change is thrown away, the change kept where
 // the question is turned down. A field's own explanation stands under its control, a role's list shows no line
-// under a name, and a service that refuses a search is named in the picker, which stands for another kind. Skipped
+// under a name, a service that refuses a search is named in the picker, which stands for another kind, and the
+// people view draws each person by face, name and organisation with every pick list kept to its field. Skipped
 // where the browser build is not on the machine.
 
 const ready = existsSync(chromium.executablePath());
@@ -37,6 +38,28 @@ async function phone(): Promise<Page> {
   const page = await context.newPage();
   page.setDefaultTimeout(FOLLOWS_MS);
   return page;
+}
+
+// An Escape that finds a list opened by a finger may spend itself on the list's own words before it
+// closes the list, so the list is watched away rather than taken for one press to have ended it.
+async function closeLists(page: Page): Promise<void> {
+  for (let tries = 0; tries < 3 && (await page.locator('[role="listbox"]').count()) > 0; tries += 1) {
+    await page.keyboard.press("Escape");
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+}
+
+// A box read once it stands still: dialogs and lists arrive by a movement, and a box taken through
+// it says where the animation stood rather than where the control stands.
+async function settled(of: Locator): Promise<{ x: number; y: number; width: number; height: number } | null> {
+  let previous: Awaited<ReturnType<Locator["boundingBox"]>> = null;
+  for (let tries = 0; tries < 20; tries += 1) {
+    const now = await of.boundingBox();
+    if (now !== null && previous !== null && Math.abs(now.x - previous.x) < 0.5 && Math.abs(now.y - previous.y) < 0.5 && Math.abs(now.width - previous.width) < 0.5 && Math.abs(now.height - previous.height) < 0.5) return now;
+    previous = now;
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+  return previous;
 }
 
 describe.skipIf(!ready)("the project screens on a phone", () => {
@@ -148,14 +171,18 @@ describe.skipIf(!ready)("the project screens on a phone", () => {
 
       // The model's own explanation stands under its control, never between its label and the control, so the two
       // controls set side by side start on one line.
-      const said = await dialog.getByText(say("project.hint.model")).boundingBox();
-      const control = await model.boundingBox();
+      const said = await settled(dialog.getByText(say("project.hint.model")));
+      const control = await settled(model);
       expect(said !== null && control !== null && said.y >= control.y + control.height).toBe(true);
 
-      // A role's name says what the role is, so its list shows no line under the name.
+      // A role's name says what the role is, so its list shows no line under the name, and the list stands
+      // as wide as the field it drops from.
       await role.tap();
       await page.getByRole("option", { name: /Coder/ }).waitFor();
       expect(await page.getByText("Writes code").count()).toBe(0);
+      const roleBox = await settled(role);
+      const roleList = await settled(page.locator('[role="listbox"]').locator("xpath=.."));
+      expect(roleList !== null && roleBox !== null && roleList.width <= roleBox.width + 1).toBe(true);
       await page.getByRole("option", { name: /Coder/ }).tap();
       expect(await role.textContent()).toContain("Coder");
       await model.tap();
@@ -193,6 +220,46 @@ describe.skipIf(!ready)("the project screens on a phone", () => {
       await dialog.getByRole("button", { name: say("project.action.link"), exact: true }).tap();
       await dialog.waitFor({ state: "hidden" });
       expect(host.linked).toContainEqual(expect.objectContaining({ source: "note", kind: "note", ref: "n1" }));
+      await page.close();
+    },
+    TEST_MS
+  );
+
+  test(
+    "the people view draws each person by face, name and organisation, and marks its agents",
+    async () => {
+      const page = await phone();
+      await page.goto(`${host.address}/project/${FIRST.id}`);
+      await page.getByRole("tab", { name: say("project.view.people") }).tap();
+
+      // A member stands with a face, the name the console's directory answers in place of the sign-in
+      // name, and the organisation they belong to under it.
+      const member = page.locator("li", { hasText: "Mel Owner" }).first();
+      await member.waitFor();
+      expect(await member.locator('[data-slot="fallback"], [data-slot="image"]').count()).toBeGreaterThan(0);
+      expect(await member.getByText("Development").count()).toBeGreaterThan(0);
+
+      // An agent declared for the project is marked as an agent beside its face.
+      const worker = page.locator("li", { hasText: "Shop hand" }).first();
+      await worker.waitFor();
+      expect(await worker.getByText(say("project.mark.agent")).count()).toBe(1);
+
+      // The people list gives each person a face beside the name.
+      const peopleField = page.getByRole("button", { name: say("project.placeholder.person") });
+      await peopleField.tap();
+      const peopleList = page.locator('[data-slot="content"]').last();
+      await peopleList.getByText("Bo Builder").waitFor();
+      expect(await peopleList.locator('[data-slot="itemLeadingAvatar"]').count()).toBeGreaterThan(0);
+      await closeLists(page);
+
+      // A unit's long line is cut at the field's width, which the list never passes.
+      const unitField = page.getByRole("button", { name: say("project.placeholder.unit") });
+      const fieldBox = await settled(unitField);
+      await unitField.tap();
+      const unitList = page.locator('[role="listbox"]').last().locator("xpath=..");
+      await unitList.getByText("Company · Global commerce platform rebuilding programme, infrastructure and payments division").waitFor();
+      const listBox = await settled(unitList);
+      expect(listBox !== null && fieldBox !== null && listBox.width <= fieldBox.width + 1).toBe(true);
       await page.close();
     },
     TEST_MS

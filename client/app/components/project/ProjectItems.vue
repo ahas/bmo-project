@@ -16,7 +16,7 @@
 
     <section v-for="group in groups" :key="group.id ?? 'none'" :aria-label="group.name">
       <div class="flex min-h-10 items-center gap-2 px-4 pt-3">
-        <h2 class="text-xs font-medium text-muted">{{ group.name }}</h2>
+        <h2 class="text-sm font-medium text-muted">{{ group.name }}</h2>
         <IconButton v-if="editable && group.id" class="ms-auto" :label="$t('project.action.remove_section')" icon="i-material-symbols-delete-outline" @click="removeSection(group.id)" />
       </div>
       <ul class="flex flex-col">

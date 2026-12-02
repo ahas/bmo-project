@@ -22,7 +22,7 @@
 
         <template v-else>
           <section v-for="group in groups" :key="group.key" :aria-label="$t(`project.group.${group.key}`)">
-            <h2 class="px-4 pt-4 pb-1 text-xs font-medium text-muted">{{ $t(`project.group.${group.key}`) }}</h2>
+            <h2 class="px-4 pt-4 pb-1 text-sm font-medium text-muted">{{ $t(`project.group.${group.key}`) }}</h2>
             <ul class="flex flex-col">
               <li v-for="project in group.projects" :key="project.id">
                 <ProjectRow :project="project" />

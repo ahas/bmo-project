@@ -22,9 +22,12 @@
             @click="kindKey = kind.value"
           />
         </div>
-        <p v-if="broken !== null" role="alert" class="mt-2 text-sm text-error">
-          {{ $t(broken.answered ? "project.message.source_refused" : "project.message.source_unreachable", { service: serviceName(broken.service) }) }}
-        </p>
+        <div v-if="broken !== null" role="alert" class="flex flex-col gap-1">
+          <p class="text-sm text-error">
+            {{ $t(broken.answered ? "project.message.source_refused" : "project.message.source_unreachable", { service: sourceLabel(t, te, broken.service) }) }}
+          </p>
+          <p class="text-sm text-muted">{{ $t("project.message.pick_another") }}</p>
+        </div>
       </UFormField>
 
       <UFormField :label="$t('project.label.thing')" required>
@@ -122,11 +125,6 @@ async function find(words: string): Promise<SelectMenuItem[]> {
     broken.value = { service: kind[0], answered: !(error instanceof Refusal) || error.code !== "unreachable" };
     throw error;
   }
-}
-
-// The words a service is named by in that notice.
-function serviceName(source: string): string {
-  return sourceLabel(t, te, source);
 }
 
 watch(kindKey, async () => {

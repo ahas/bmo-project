@@ -5,10 +5,30 @@
 // layers show a cut line whole and name a button the library draws with its name as markup, the calendar's paging
 // buttons among them, as the console stands them.
 import { ko } from "@nuxt/ui/locale";
+import { provide } from "vue";
+
 import CutLineTip from "bmo-ui/app/components/CutLineTip.vue";
 import MarkupButtonTip from "bmo-ui/app/components/MarkupButtonTip.vue";
 import MessageIsland from "bmo-ui/app/components/MessageIsland.vue";
 import { TOOLTIP_PROVIDER } from "bmo-ui/app/domain/tooltip";
+
+import type { Person } from "../../app/composables/usePeople";
+
+// A stand-in of the console's people directory (bmo-ui's `docs/console-bundles.md`, the people directory), so
+// the screens' person rows are drawn as a console draws them: the accounts the browser tests stand as the
+// reader's company, answered by name and organisation.
+const COMPANY: Person[] = [
+  { user: "1", name: "Mel Owner", organization: "Development", jobTitle: "" },
+  { user: "7", name: "Bo Builder", organization: "Development", jobTitle: "Engineer" }
+];
+
+const findBy = (words: string): Person[] => COMPANY.filter((one) => `${one.name} ${one.organization} ${one.jobTitle}`.toLowerCase().includes(words.toLowerCase().trim()));
+
+provide("bmo-console-people", {
+  search: async (words: string): Promise<Person[]> => (words.trim() === "" ? [] : findBy(words)),
+  person: async (user: string): Promise<Person | null> => COMPANY.find((one) => one.user === user) ?? null,
+  me: async (): Promise<Person | null> => COMPANY[0] ?? null
+});
 </script>
 
 <template>

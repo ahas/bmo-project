@@ -85,7 +85,7 @@
       "permission": "Permission",
       "via": "Through {units}",
       "thing": "Link to",
-      "any_model": "Any model"
+      "any_model": "Role agents"
     },
     "hint": {
       "conditions": "One condition a line",
@@ -158,8 +158,9 @@
       "no_short_goals": "No short-term goals under way",
       "no_items": "Nothing is linked",
       "no_sources": "No service to link from is set up",
-      "source_refused": "You cannot search {service} here. Choose another kind.",
-      "source_unreachable": "{service} does not answer. Choose another kind.",
+      "source_refused": "You cannot search {service} here.",
+      "source_unreachable": "{service} does not answer.",
+      "pick_another": "Choose another kind.",
       "no_issues": "No issues",
       "no_todos": "No TODOs",
       "no_units": "No units take part",
@@ -170,7 +171,7 @@
       "dropped_reason": "Dropped from the project screen",
       "no_models": "No model runs this role",
       "designate_explained": "Brings your own supervisor, the BMO that helps you, into this project's room, where it answers when called by name.",
-      "type_to_find": "Type a name to find them"
+      "no_people": "No people"
     },
     "question": {
       "archive": "Archive this project?",
@@ -212,8 +213,8 @@
       "note": "Notes",
       "drive": "Drive",
       "calendar": "Calendar",
-      "artifact": "Documents",
-      "theater": "Titles"
+      "artifact": "Artifact",
+      "theater": "Theater"
     },
     "kind": {
       "note": {

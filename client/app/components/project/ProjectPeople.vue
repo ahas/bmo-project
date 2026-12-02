@@ -7,7 +7,7 @@
       <h2 id="project-members" class="font-medium text-highlighted">{{ $t("project.heading.members") }}</h2>
       <form v-if="managing" class="flex flex-wrap gap-2" @submit.prevent="invite">
         <div class="min-w-0 flex-1 basis-48">
-          <ChoicePick v-model="person" kind="people" :empty="$t('project.message.type_to_find')" :without="members.map((member) => member.account)" :placeholder="$t('project.placeholder.person')" :aria-label="$t('project.placeholder.person')" />
+          <ChoicePick v-model="person" kind="people" :empty="$t('project.message.no_people')" :without="members.map((member) => member.account)" :placeholder="$t('project.placeholder.person')" :aria-label="$t('project.placeholder.person')" />
         </div>
         <ChoiceSelect v-model="permission" :items="permissionItems" :ui="PICKER_LIST" value-key="value" class="w-28" :aria-label="$t('project.label.permission')" />
         <UButton type="submit" :label="$t('project.action.invite')" :disabled="person === ''" :loading="busy === 'invite'" />
