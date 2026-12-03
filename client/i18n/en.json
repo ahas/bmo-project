@@ -150,7 +150,7 @@
       "new_goal": "Add goal",
       "remove_goal": "Delete goal",
       "move_goal": "Move to goal",
-      "unfold_done": "Open {n} done",
+      "unfold_done": "Expand {n} done",
       "fold_done": "Collapse {n} done"
     },
     "status": {

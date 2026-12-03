@@ -34,7 +34,9 @@
           <UTabs v-model="view" :items="views" :content="false" variant="link" size="sm" class="min-w-max px-2" />
         </div>
 
-        <div class="flex min-h-0 flex-1 flex-col overflow-y-auto">
+        <!-- The goals view holds two regions that each scroll on their own, so the page keeps no scroller round it;
+             the views that grow with their content scroll here. -->
+        <div class="flex min-h-0 flex-1 flex-col" :class="view === 'goals' ? 'overflow-hidden' : 'overflow-y-auto'">
           <ProjectRoom v-if="view === 'chat'" :project="project" />
           <ProjectOverview v-else-if="view === 'overview'" :key="`o-${stamp}`" :project="project" />
           <ProjectItems v-else-if="view === 'items'" :key="`i-${stamp}`" :project="project" />

@@ -35,23 +35,46 @@
     </template>
 
     <template #default="{ opener }">
-      <ContentSkeleton v-if="goals === null" :rows="4" list-class="flex flex-col gap-2 p-4" :label="$t('project.status.loading')">
-        <SkeletonLine size="lg" width="w-1/2" />
+      <!-- Shaped as the region lands: the heading row over the goal's own rows over its items, each piece at the
+           height the real one wears. The frames stand; only what was fetched is held as a bar. -->
+      <ContentSkeleton v-if="goals === null" :label="$t('project.status.loading')">
+        <div class="flex h-12 items-center border-b border-default px-4"><SkeletonLine size="lg" width="w-1/3" /></div>
+        <div class="flex flex-col gap-2 px-4 py-3">
+          <SkeletonBar class="h-8 w-28" />
+          <SkeletonLine size="base" width="w-2/3" />
+          <SkeletonBar class="h-6 w-40" />
+        </div>
+        <div class="flex h-14 items-center border-t border-default px-4"><SkeletonBar class="h-4 w-1/3" /></div>
+        <div class="flex h-14 items-center border-t border-default px-4"><SkeletonBar class="h-4 w-1/4" /></div>
+        <div class="flex h-14 items-center border-t border-default px-4"><SkeletonBar class="h-4 w-5/12" /></div>
       </ContentSkeleton>
 
       <div v-else class="flex min-h-0 flex-1 flex-col">
-        <header class="shrink-0 border-b border-default px-4 pb-3">
-          <div class="flex h-12 shrink-0 items-center gap-2">
+        <header class="shrink-0">
+          <!-- The title row is the body's heading, and its bottom line is the list head's line: at a desk's width the
+               two panes' borders land on one straight line. -->
+          <div class="flex h-12 shrink-0 items-center gap-2 border-b border-default px-4">
             <component :is="opener" />
             <h2 class="min-w-0 flex-1 truncate text-lg font-medium text-highlighted">{{ head }}</h2>
           </div>
 
-          <template v-if="goal !== null">
+          <!-- What the goal holds stands under that line, one gap between its rows. -->
+          <div v-if="goal !== null" class="flex flex-col gap-2 px-4 py-3">
             <div class="flex min-h-9 items-center gap-2">
               <UDropdownMenu :items="stateMenu">
                 <UButton size="sm" color="neutral" variant="subtle" trailing-icon="i-material-symbols-arrow-dropdown" :label="stateWord(goal.state)" />
               </UDropdownMenu>
-              <span v-if="dueWord !== ''" class="text-sm text-muted tabular-nums">{{ dueWord }}</span>
+              <!-- The day it is due is read here, so it leads to where it is changed. -->
+              <UButton
+                v-if="dueWord !== ''"
+                size="sm"
+                color="neutral"
+                variant="ghost"
+                icon="i-material-symbols-event-outline"
+                class="tabular-nums"
+                :label="dueWord"
+                @click="openEditor(goal)"
+              />
               <span class="ms-auto flex gap-1">
                 <IconButton :label="$t('project.action.edit')" icon="i-material-symbols-edit-outline" @click="openEditor(goal)" />
                 <IconButton :label="$t('project.action.remove_goal')" icon="i-material-symbols-delete-outline" @click="remove" />
@@ -73,7 +96,7 @@
               <UProgress :model-value="percent" :max="100" size="sm" class="w-32" />
               <span class="text-sm text-muted tabular-nums">{{ shown }}</span>
             </div>
-          </template>
+          </div>
         </header>
 
         <div class="flex h-9 shrink-0 items-center gap-2 border-b border-default px-4">
@@ -290,7 +313,7 @@ async function remove(): Promise<void> {
       title: t("project.question.remove_goal"),
       item: held.title,
       effect: left > 0 ? `${t("project.question.remove_goal_effect")} · ${t("project.message.goal_left", { n: countText(left) })}` : t("project.question.remove_goal_effect"),
-      confirm: t("project.action.remove_goal")
+      confirm: t("project.action.delete")
     }))
   )
     return;

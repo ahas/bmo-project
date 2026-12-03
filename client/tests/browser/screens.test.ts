@@ -419,6 +419,14 @@ describe.skipIf(!ready)("the project screens on a phone", () => {
       await page.getByText("shop", { exact: true }).waitFor();
       expect(page.url()).toContain("goal=g1");
 
+      // The due day is reached on the goal's own head at a phone's width and opens where it is changed, and the
+      // form it opens closes untouched.
+      await page.getByRole("button", { name: /일 남음/ }).tap();
+      const editor = page.getByRole("dialog", { name: say("project.action.edit") });
+      await editor.waitFor();
+      await page.keyboard.press("Escape");
+      await editor.waitFor({ state: "hidden" });
+
       // The 끝남 group stands shut until the head of the list opens it, and the list stays open while it does.
       const rows = page.locator("[data-choice-sidebar-list]:visible");
       await page.locator("[data-choice-sidebar-open]").tap();
@@ -483,6 +491,32 @@ describe.skipIf(!ready)("the project screens on a phone", () => {
       await list.getByText("Legacy shut").waitFor({ state: "hidden" });
       await page.getByRole("heading", { name: "Release 1.0" }).waitFor();
 
+      // The two panes' heads end on one line: the body's title row wears the list head's height, so at a desk's
+      // width the two borders form one straight line.
+      const listHead = await settled(page.locator("[data-choice-sidebar-list] > div").first());
+      const bodyHead = await settled(page.locator("[data-choice-sidebar-body] header > div").first());
+      expect(listHead !== null && bodyHead !== null && Math.abs(listHead.y + listHead.height - (bodyHead.y + bodyHead.height)) <= 1).toBe(true);
+      expect(listHead !== null && bodyHead !== null && Math.abs(listHead.height - 48) <= 1 && Math.abs(bodyHead.height - 48) <= 1).toBe(true);
+
+      // The state, the due day and the keys beside them share the band's centre line. The band's first button is
+      // the state and its last the removal, whatever state stands.
+      const band = page.locator("[data-choice-sidebar-body] header button");
+      const chip = await settled(band.first());
+      const edit = await settled(band.nth(2));
+      expect(chip !== null && edit !== null && Math.abs(chip.y + chip.height / 2 - (edit.y + edit.height / 2)) <= 1).toBe(true);
+
+      // A count past a thousand carries its separator.
+      const due = page.getByRole("button", { name: /일 남음/ });
+      expect((await due.innerText()).includes(",")).toBe(true);
+
+      // The due day leads where it is changed: the goal's own form, which closes untouched and asks nothing.
+      await due.click();
+      const editor = page.getByRole("dialog", { name: say("project.action.edit") });
+      await editor.getByRole("textbox", { name: say("project.label.title") }).waitFor();
+      await page.keyboard.press("Escape");
+      await editor.waitFor({ state: "hidden" });
+      await page.getByRole("heading", { name: "Release 1.0" }).waitFor();
+
       // The shut group opens from the head of the list, and its goal is then chosen by a press.
       await list.getByRole("button", { name: new RegExp(say("project.action.unfold_done").replace("{n}", "\\d+")) }).click();
       await list.locator('[data-choice-sidebar-row="g2"]').click();
@@ -503,6 +537,40 @@ describe.skipIf(!ready)("the project screens on a phone", () => {
 
       // The list's edge is the shared splitter's own handle, dividing the two panes.
       expect(await page.locator("[data-choice-sidebar] [role='separator']").count()).toBeGreaterThan(0);
+      await page.close();
+    },
+    TEST_MS
+  );
+
+  // At a phone's width the shared row and every menu opened from it are worked as a finger works them: the title
+  // keeps room beside the keys, no menu item is cut, and nothing sends the page sideways.
+  test(
+    "a phone's width keeps a row whole and its menu uncut",
+    async () => {
+      const page = await phone();
+      await page.goto(`${host.address}/project/${FIRST.id}?tab=todos`);
+
+      // An item still standing is the one whose row carries the keys.
+      const row = page.getByRole("listitem").filter({ hasText: "Checkout" });
+      await row.waitFor();
+      const box = await settled(row);
+      expect(box !== null && box.width <= PHONE.width + 1).toBe(true);
+      const title = await settled(row.locator("span.truncate"));
+      expect(title !== null && title.width >= 80).toBe(true);
+
+      // The add is reached at the screen's foot.
+      await page.getByRole("button", { name: say("project.action.new_todo") }).waitFor();
+
+      // The menu a row moves the item with shows every goal whole and stays on the screen.
+      await row.getByRole("button", { name: say("project.action.move_goal") }).tap();
+      const menu = page.getByRole("menu");
+      await menu.waitFor();
+      const menuBox = await settled(menu);
+      expect(menuBox !== null && menuBox.x >= -1 && menuBox.x + menuBox.width <= PHONE.width + 1).toBe(true);
+      const item = menu.getByRole("menuitem", { name: "Release 1.0" });
+      expect(await item.evaluate((node) => node.scrollWidth <= node.clientWidth + 1)).toBe(true);
+
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
       await page.close();
     },
     TEST_MS

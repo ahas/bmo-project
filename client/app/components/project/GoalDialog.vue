@@ -63,7 +63,8 @@ const changes = useOpenedWith(
   { open }
 );
 
-const savable = computed(() => title.value.trim().length > 0);
+// The save stands only while the form holds something the record does not already have, and a title to save with.
+const savable = computed(() => title.value.trim().length > 0 && changes.dirty.value);
 
 // The due day is kept as the moment the project's own day begins, so a goal due today reads as due today wherever
 // its members stand.
