@@ -136,6 +136,8 @@ pub async fn leave_out(
   if gone == 0 {
     return Err(ApiError::of("not-found", format!("The project includes no repository {repository}.")));
   }
+  // A repository that leaves the project leaves every goal's choice with it (docs/design.md, 「Goals」).
+  app.store.repository_leaves_goals(&id, &repository)?;
   app.store.touch(&id)?;
   app.events.publish("project.repositories", &id, Some(&repository));
   Ok(StatusCode::NO_CONTENT)

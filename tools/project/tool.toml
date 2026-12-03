@@ -59,8 +59,8 @@ capabilities = ["room.tools"]
 [[entry]]
 namespace = "bmo"
 name = "project_todo"
-title = "Raise a TODO item"
-description = "Raises a TODO item into the project's queue, on the person's worker of the role or a named model; it waits as a draft."
+title = "Raise a TODO item, or move one between goals"
+description = "Raises a TODO item into the project's queue, on the person's worker of the role or a named model; it waits as a draft. With item it changes one: goal moves it into another goal, ungoal takes it off every goal."
 manual = "manual.md"
 input = "project_todo.json"
 capabilities = ["room.tools"]
@@ -77,8 +77,8 @@ capabilities = ["room.tools"]
 [[entry]]
 namespace = "bmo"
 name = "project_goal"
-title = "Set or change a short-term goal"
-description = "Sets a short-term goal; with goal changes it, state reached marking it reached."
+title = "Read, set, change or delete a project goal"
+description = "Lists a project's goals with their state, repositories and progress; sets one; with goal changes it; with goal and delete takes it out."
 manual = "manual.md"
 input = "project_goal.json"
 capabilities = ["room.tools"]

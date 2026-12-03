@@ -26,7 +26,7 @@ the next member start from what was already done.
 ## What a project is
 
 - **A project** has an id, a name, a description of a few lines, an icon, its context (「The context」), its
-  project goal and short-term goals (「Goals」), its owner (「Who owns a project」), its members where it has them, its sections, its items, its issues (「Issues」),
+  goals (「Goals」), its owner (「Who owns a project」), its members where it has them, its sections, its items, its issues (「Issues」),
   and its creation, change and archive moments.
 - **An item is a link to one thing another service owns,** never a copy of it:
   - the **source**: the unit that owns the thing;
@@ -65,25 +65,31 @@ the next member start from what was already done.
 
 ## Goals
 
-A project holds two kinds of goal, both its own records: the one it ends at, and the ones it must reach now.
+A goal (목표) is one outcome the project works towards, and the TODO items that make it up stand inside it. A
+project holds any number of goals, in the members' order, and goals are one level deep: a goal holds items, never
+goals. What the project is for stands in its description and its context, not in a goal of its own.
 
-- **The project goal (프로젝트 목표)** is the end the whole project works towards: one statement of what is
-  true when the project is done, with the conditions that show it reached. A project holds one; it is written
-  by any member with `edit`, kept with its versions, and marked reached by the owner, who then archives the
-  project or sets it a new one.
-- **A short-term goal (단기목표)** is what must be done now: an outcome to reach soon, on the way to the
-  project goal. A project holds any number, in the members' order. Each holds a title, a line of why, a due
-  moment where it has one, its state (`active`, `reached`, `dropped`), who set it and when, and the TODO items
-  and issues that serve it.
-  - **TODO items serve a short-term goal:** an item of the project's queue names the goal it serves, and the
-    goal lists its items with their states read from bmo-job, never kept here, so it shows what is waiting,
-    under way, held and done as bmo-job holds it.
-  - **A short-term goal is reached by a member's word or an agent's,** never by its items closing alone, since
-    the items may be done while the outcome is not.
-- **The TODO queue stays the order of the work** (「What a project carries」); the goals say what the work is
-  for. An item serving an active short-term goal is shown under it on the project's screen.
-- **Every agent working on the project is handed the goals:** the project goal and the active short-term goals,
-  after the context and before anything else the project gives it.
+- **A goal holds** a title, a line of why, a due moment where it has one, its state, the project repositories it
+  concerns, its place in the members' order, who set it and when, and the issues that bear on it.
+- **Its state** is `planned` (계획 중), `active` (진행 중) or `done` (끝남), set by a member with `edit` or by an
+  agent through its tool; a new goal stands `planned`. The state is a word about the outcome, never read off the
+  items: a goal set `done` with items still standing says how many are left before it is set, and all its items
+  closing sets no state of itself.
+- **Its items are bmo-job's** (「What a project carries」). An item of the project's queue names the goal it
+  belongs to with its `goal` label, and the goal lists them with their states read from bmo-job, never kept here,
+  so it shows what is waiting, under way, held and done as bmo-job holds it. An item naming no goal, or one the
+  project no longer holds, stands under the project itself as `목표 없음` until it is moved into a goal; moving an
+  item between goals changes its label and nothing else. The project's queue stays the one queue (「What a project
+  carries」): a goal keeps no copy of an item and orders nothing of its own outside it.
+- **Its progress** is read from those states: its items done over its items that stand, with a dropped or merged
+  item counted on neither side. A goal with no items carries no progress and says it has no TODO items yet.
+- **Its repositories** are chosen from the project's own (「What a project carries」); none chosen means all of
+  them, and the choice is changed at any time. A repository that leaves the project leaves every goal's choice. An
+  item raised under a goal is worked in one of that goal's repositories.
+- **A goal no longer wanted is deleted,** and the items that named it go to `목표 없음`; they are never closed with
+  it, since an item of the queue stands or falls on its own.
+- **Every agent working on the project is handed the goals** (「The turn's brief」): the ones standing `active`,
+  after the context, and ahead of all of them the goal of the item it works, whatever that goal's state is.
 
 ## Issues
 
@@ -182,8 +188,9 @@ comes from people invited one by one and from units joined whole, and every memb
 
 - **The permissions,** from least to most:
   - `read` opens the project: its context, goals, issues, items, queue and room.
-  - `edit` adds, moves and removes items and sections; writes the context, the goals and the issues; raises and
-    orders TODO items; talks in the room; and declares the member's own workers.
+  - `edit` adds, moves and removes items and sections; writes the context; sets, orders and deletes the goals;
+    writes the issues; raises and orders TODO items; talks in the room; and declares the member's own workers.
+    Every member with `edit` reaches a goal the same way: none of them is a goal's owner.
   - `manage` invites and removes people, joins and removes units, sets each member's permission, takes a
     member's worker off the project, adds and removes repositories, and renames and archives the project.
   - The owner holds every permission and alone deletes the project or hands it to another owner.
@@ -289,6 +296,17 @@ room.
 - **Its items view** shows its sections, called groups on the screen, with their items, each item resolved as the
   reader with its source's icon and kind in the screen's own words, its title, who added it and why, and opens the
   thing at the path its source gave.
+- **Its goals view** is two panes. The list on the left holds the goals grouped by state, `진행 중` first, `계획 중`
+  next and `끝남` last and folded, each row carrying its progress, with `목표 추가` at its head and `목표 없음` at
+  its end; the pane on the right stands for the chosen goal, with its head (title, state, why, due, repositories
+  and progress) above its items in their order, where `할 일 추가` raises an item into that goal and an item's
+  repository is chosen from that goal's own. One goal stands chosen as the view opens, the first `진행 중`, and the
+  address names it, so a link and the back gesture carry the same goal. On a phone the list opens over the body
+  from a button carrying the chosen goal's name, and choosing closes it.
+- **Its TODO view** is the whole queue in bmo-job's order, which is where the work is ordered for launching: every
+  item whatever goal it names, with its state and what is done to it there. The goals view never draws the whole
+  queue: it draws one goal's items at a time. The overview holds the project's description and its context and a
+  line or two about its goals leading to the goals view, and holds no list of them.
 - **Adding** opens one picker over every source the deployment names: a kind chosen by its words and icon, the
   source's find answering the words as they are typed, and a pick adds the item, its group and its note optional.
 - **Every name a screen asks for is chosen, never typed:** a person, a unit, a role, a model, a repository and an

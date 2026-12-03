@@ -33,14 +33,13 @@ pub struct Row {
   pub company: String,
   pub made_by: String,
   pub room: Option<String>,
-  pub goal_reached_at: Option<i64>,
   pub created_at: i64,
   pub changed_at: i64,
   pub archived_at: Option<i64>,
 }
 
 const COLUMNS: &str = "id, name, description, icon, owner_account, owner_unit, company, made_by, room, \
-                       goal_reached_at, created_at, changed_at, archived_at";
+                       created_at, changed_at, archived_at";
 
 fn row_of(row: &SqlRow) -> rusqlite::Result<Row> {
   Ok(Row {
@@ -53,10 +52,9 @@ fn row_of(row: &SqlRow) -> rusqlite::Result<Row> {
     company: row.get(6)?,
     made_by: row.get(7)?,
     room: row.get(8)?,
-    goal_reached_at: row.get(9)?,
-    created_at: row.get(10)?,
-    changed_at: row.get(11)?,
-    archived_at: row.get(12)?,
+    created_at: row.get(9)?,
+    changed_at: row.get(10)?,
+    archived_at: row.get(11)?,
   })
 }
 

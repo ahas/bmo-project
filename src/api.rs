@@ -49,11 +49,11 @@ fn screens() -> Router<Arc<App>> {
     .route("/projects/{id}/room/supervisors/{supervisor}", delete(room::undesignate))
     .route("/projects/{id}/context", get(goals::context).put(goals::write_context))
     .route("/projects/{id}/context/versions", get(goals::context_versions))
-    .route("/projects/{id}/goal", get(goals::goal).put(goals::write_goal))
-    .route("/projects/{id}/goal/versions", get(goals::goal_versions))
-    .route("/projects/{id}/goal/reached", post(goals::reached))
-    .route("/projects/{id}/short-goals", get(goals::short_goals).post(goals::set_short_goal))
-    .route("/projects/{id}/short-goals/{goal}", axum::routing::patch(goals::change_short_goal))
+    .route("/projects/{id}/goals", get(goals::list).post(goals::create))
+    .route(
+      "/projects/{id}/goals/{goal}",
+      get(goals::show).patch(goals::change).delete(goals::remove),
+    )
     .route("/projects/{id}/issues", get(issues::list).post(issues::create))
     .route("/projects/{id}/issues/{issue}", get(issues::show).patch(issues::change))
     .route("/projects/{id}/issues/{issue}/comments", post(issues::comment))

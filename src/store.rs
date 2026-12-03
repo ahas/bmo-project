@@ -8,8 +8,9 @@ use rusqlite::Connection;
 
 use crate::error::ApiError;
 
-/// The schema's steps, in order; the store's version is how many of them it has taken.
-const STEPS: [&str; 1] = [
+/// The schema's steps, in order; the store's version is how many of them it has taken. A test of what a step moves
+/// brings a store up to the step before it and writes the records that step meets.
+pub const STEPS: [&str; 2] = [
   // The projects: their own words, who owns them, who else is in them, what they link and track, and the
   // keys of what stands up with them in other units.
   "CREATE TABLE projects (
@@ -174,6 +175,71 @@ const STEPS: [&str; 1] = [
      last_error TEXT,
      UNIQUE (project, step, subject)
    );",
+
+  // One kind of goal (docs/design.md, 「Goals」): the short-term goal becomes it and keeps its ids, so the TODO
+  // items that name it in bmo-job still name it here. The project goal's words go into the context it worked
+  // towards, and its own record and reached mark go with it.
+  //
+  // Renaming the goal table first lets the issue that names a goal follow it by its own name; the table is then
+  // built again for its states, and the issue links are laid back from a copy, since dropping a parent takes the
+  // links with it.
+  "ALTER TABLE short_goals RENAME TO goals;
+   CREATE TABLE issue_goal_backup AS SELECT id, goal FROM issues WHERE goal IS NOT NULL;
+
+   CREATE TABLE goals_new (
+     id TEXT PRIMARY KEY,
+     project TEXT NOT NULL REFERENCES projects (id) ON DELETE CASCADE,
+     title TEXT NOT NULL,
+     why TEXT NOT NULL DEFAULT '',
+     due_at INTEGER,
+     state TEXT NOT NULL CHECK (state IN ('planned', 'active', 'done')),
+     position REAL NOT NULL,
+     set_by TEXT NOT NULL,
+     set_at INTEGER NOT NULL,
+     changed_at INTEGER NOT NULL
+   );
+   INSERT INTO goals_new (id, project, title, why, due_at, state, position, set_by, set_at, changed_at)
+     SELECT id, project, title, why, due_at,
+            CASE state WHEN 'reached' THEN 'done' ELSE 'active' END,
+            position, set_by, set_at, changed_at
+       FROM goals WHERE state <> 'dropped';
+   DROP TABLE goals;
+   ALTER TABLE goals_new RENAME TO goals;
+   CREATE INDEX goals_project ON goals (project, position);
+
+   CREATE TABLE goal_repositories (
+     goal TEXT NOT NULL REFERENCES goals (id) ON DELETE CASCADE,
+     repository TEXT NOT NULL,
+     PRIMARY KEY (goal, repository)
+   );
+
+   UPDATE issues
+      SET goal = (SELECT b.goal FROM issue_goal_backup b WHERE b.id = issues.id)
+    WHERE EXISTS (SELECT 1 FROM issue_goal_backup b
+                    JOIN goals g ON g.id = b.goal
+                   WHERE b.id = issues.id);
+   DROP TABLE issue_goal_backup;
+
+   -- The last words of each project goal, with its conditions under them, stand at the end of the project's
+   -- context from the version this step writes.
+   INSERT INTO context_versions (project, version, text, written_by, written_at)
+     SELECT standing.project,
+            COALESCE((SELECT MAX(c.version) FROM context_versions c WHERE c.project = standing.project), 0) + 1,
+            TRIM(
+              COALESCE((SELECT c.text FROM context_versions c
+                         WHERE c.project = standing.project ORDER BY c.version DESC LIMIT 1), '')
+              || char(10, 10) || standing.statement
+              || COALESCE((SELECT char(10) || group_concat('- ' || line.value, char(10))
+                             FROM json_each(standing.conditions) AS line), ''),
+              char(10, 32)),
+            standing.written_by,
+            standing.written_at
+       FROM (SELECT project, statement, conditions, written_by, written_at
+               FROM goal_versions
+              WHERE version IN (SELECT MAX(version) FROM goal_versions GROUP BY project)) standing
+      WHERE standing.statement <> '';
+   DROP TABLE goal_versions;
+   ALTER TABLE projects DROP COLUMN goal_reached_at;",
 ];
 
 /// The open store, shared by every route.
@@ -201,6 +267,20 @@ impl Store {
   /// The schema step the store stands at.
   pub fn version(&self) -> Result<usize, String> {
     self.with(version).map_err(|failed| failed.error)
+  }
+
+  /// The position after every row of `table` in `project`, where a fresh row of it stands. `table` is one of this
+  /// store's own tables, named whole by its caller and never by a word a request brought.
+  pub fn next_position(&self, table: &str, project: &str) -> Result<f64, ApiError> {
+    self
+      .with(|db| {
+        db.query_row(
+          &format!("SELECT COALESCE(MAX(position), 0) FROM {table} WHERE project = ?1"),
+          [project],
+          |row| row.get::<_, f64>(0),
+        )
+      })
+      .map(|last| last + 1.0)
   }
 
   /// Runs `work` on the store's one connection; a failure of the store is `failed`.

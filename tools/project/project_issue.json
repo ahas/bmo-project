@@ -75,7 +75,7 @@
         "string",
         "null"
       ],
-      "description": "The short-term goal it bears on."
+      "description": "The goal it bears on."
     }
   }
 }

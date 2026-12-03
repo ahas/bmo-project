@@ -107,15 +107,16 @@ pub struct Opening {
   pub items: Vec<Resolved>,
 }
 
-/// `GET /projects/{projectId}/open`: the brief, the sections and every item resolved for the caller.
+/// `GET /projects/{projectId}/open`: the brief, the sections and every item resolved for the caller. Its `goal` is
+/// the goal of the item the caller works, held ahead of the project's other goals in the brief.
 pub async fn opening(
   State(app): State<Arc<App>>,
   headers: HeaderMap,
   Path(id): Path<String>,
-  Query(query): Query<AccountQuery>,
+  Query(query): Query<crate::brief::BriefQuery>,
 ) -> Answer<Json<Opening>> {
   let opened = open(&app, &headers, query.account.as_deref(), &id).await?;
-  let brief = crate::brief::of(&app, &opened.project).await?;
+  let brief = crate::brief::of(&app, &opened.project, query.goal.as_deref()).await?;
   let sections = app.store.sections(&id)?;
   let items = app.store.items(&id, &ItemsQuery::default())?;
   let items = resolve(&app, &opened.caller.account, items).await;

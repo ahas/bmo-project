@@ -53,6 +53,42 @@ pub async fn labelled(app: &App, project: &str, label: &str) -> Answer<Vec<Value
   )
 }
 
+/// One item of the project's queue as this unit reads it for its own grouping.
+#[derive(Clone, Debug)]
+pub struct QueueItem {
+  pub item: String,
+  pub title: String,
+  pub state: String,
+  /// The goal its `goal` label names, whether or not the project still holds one of that id.
+  pub goal: Option<String>,
+}
+
+/// How much of one queue one read takes: every item a project's goals are counted over.
+const WHOLE_QUEUE: &str = "500";
+
+/// The project's whole queue, each item with the goal its label names. Goals and their progress are read off this
+/// one answer, never one call per goal.
+pub async fn queue_items(app: &App, project: &str) -> Answer<Vec<QueueItem>> {
+  let path = format!("/items{}", query_text(&[("queueName", &queue_of(project)), ("limit", WHOLE_QUEUE)]));
+  let page = app.job.get(&path).await.map_err(upstream)?;
+  Ok(
+    page["items"]
+      .as_array()
+      .into_iter()
+      .flatten()
+      .filter_map(|item| {
+        let id = item["id"].as_str()?;
+        Some(QueueItem {
+          item: id.to_owned(),
+          title: item["title"].as_str().unwrap_or_default().to_owned(),
+          state: item["state"].as_str().unwrap_or_default().to_owned(),
+          goal: item["labels"]["goal"].as_str().filter(|goal| !goal.is_empty()).map(str::to_owned),
+        })
+      })
+      .collect(),
+  )
+}
+
 /// Pauses or opens the project's queue; a queue that does not stand yet, holding no item, needs neither.
 pub async fn queue(app: &App, project: &str, state: &str) -> Result<(), String> {
   match app
@@ -119,6 +155,17 @@ pub struct TodosQuery {
   pub limit: Option<usize>,
 }
 
+/// The `goal` a caller writes for the items that name no goal of the project (`docs/api.md`, 「The TODO queue」).
+pub const NO_GOAL: &str = "none";
+
+/// Whether the item belongs to no goal of this project: its label names none, or one this unit no longer holds.
+fn names_nothing_held(item: &Value, held: &[String]) -> bool {
+  match item["labels"]["goal"].as_str() {
+    None => true,
+    Some(goal) => !held.iter().any(|standing| standing == goal),
+  }
+}
+
 /// `GET /projects/{projectId}/todos`: the queue's items as bmo-job answers them.
 pub async fn list(
   State(app): State<Arc<App>>,
@@ -127,10 +174,11 @@ pub async fn list(
   Query(query): Query<TodosQuery>,
 ) -> Answer<Json<Value>> {
   open(&app, &headers, query.account.as_deref(), &id).await?;
+  let goalless = query.goal.as_deref() == Some(NO_GOAL);
   let label = match (&query.goal, &query.issue) {
-    (Some(goal), _) => format!("goal={goal}"),
+    (Some(goal), _) if !goalless => format!("goal={goal}"),
     (None, Some(issue)) => format!("issue={issue}"),
-    (None, None) => String::new(),
+    _ => String::new(),
   };
   let limit = crate::projects::limit_of(query.limit).to_string();
   let path = format!(
@@ -144,7 +192,23 @@ pub async fn list(
     ])
   );
   let page = app.job.get(&path).await.map_err(upstream)?;
-  Ok(Json(json!({ "items": page["items"], "more": page["more"].as_bool().unwrap_or(false) })))
+  // bmo-job filters the items of a goal that stands; the items naming none are picked out of its page here, which
+  // leaves the page as short as the queue's own order makes it.
+  let items = if goalless {
+    let held: Vec<String> = app.store.goals(&id, None)?.into_iter().map(|goal| goal.id).collect();
+    Value::Array(
+      page["items"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|item| names_nothing_held(item, &held))
+        .cloned()
+        .collect(),
+    )
+  } else {
+    page["items"].clone()
+  };
+  Ok(Json(json!({ "items": items, "more": page["more"].as_bool().unwrap_or(false) })))
 }
 
 /// A TODO item to raise.
@@ -169,6 +233,20 @@ pub async fn raise(app: &App, opened: &Opened, todo: NewTodo) -> Answer<Value> {
   let title = crate::model::line(&todo.title, "title", 1, 200)?;
   let role = crate::model::line(&todo.role, "role", 1, 64)?;
   let held = app.store.repositories_of(id)?;
+  let goal = match &todo.goal {
+    Some(goal) if app.store.goal_in(id, goal)? => Some(goal.clone()),
+    Some(goal) => {
+      return Err(ApiError::of("unknown-goal", format!("No goal {goal} stands in the project.")));
+    }
+    None => None,
+  };
+  // The goal an item belongs to works in its own repositories, which are the project's own narrowed to it. None
+  // chosen there means the project's whole set, so the check below asks the goal only where it chose.
+  let chosen = goal
+    .as_deref()
+    .map(|goal| app.store.goal_repositories(goal))
+    .transpose()?
+    .unwrap_or_default();
   for repository in todo.repository.iter().chain(&todo.repositories) {
     if !held.contains(repository) {
       return Err(
@@ -176,14 +254,15 @@ pub async fn raise(app: &App, opened: &Opened, todo: NewTodo) -> Answer<Value> {
           .next("Include it in the project first."),
       );
     }
-  }
-  if let Some(goal) = &todo.goal
-    && !app.store.short_goal_in(id, goal)?
-  {
-    return Err(ApiError::of(
-      "unknown-goal",
-      format!("No short-term goal {goal} stands in the project."),
-    ));
+    if !chosen.is_empty() && !chosen.contains(repository) {
+      return Err(
+        ApiError::of(
+          "not-in-goal",
+          format!("The goal this item belongs to does not concern the repository {repository}."),
+        )
+        .next("Choose one of the goal's repositories, or add it to the goal."),
+      );
+    }
   }
   if let Some(issue) = &todo.issue
     && !app.store.issue_in(id, issue)?
@@ -216,7 +295,7 @@ pub async fn raise(app: &App, opened: &Opened, todo: NewTodo) -> Answer<Value> {
   if !todo.repositories.is_empty() {
     labels.insert("repositories".into(), json!(todo.repositories.join(",")));
   }
-  if let Some(goal) = &todo.goal {
+  if let Some(goal) = &goal {
     labels.insert("goal".into(), json!(goal));
   }
   if let Some(issue) = &todo.issue {
@@ -225,7 +304,8 @@ pub async fn raise(app: &App, opened: &Opened, todo: NewTodo) -> Answer<Value> {
   let requester = crate::room::supervisor_of(app, account)
     .await
     .map_err(|why| ApiError::of("unreachable", why))?;
-  let project_brief = crate::brief::of(app, &opened.project).await?.text;
+  // The item's own goal stands ahead of the project's other goals in the brief it is handed (「The turn's brief」).
+  let project_brief = crate::brief::of(app, &opened.project, goal.as_deref()).await?.text;
   let brief = format!("{project_brief}\n\n---\n\n{}", todo.brief.trim());
   let mut body = json!({
     "title": title,
@@ -260,6 +340,22 @@ pub async fn raise(app: &App, opened: &Opened, todo: NewTodo) -> Answer<Value> {
   Ok(item)
 }
 
+/// Whether the item `standing` may belong to `goal`: the goal concerns none of the repositories, or holds every
+/// repository the item is filed to.
+fn item_works_in_goal(app: &App, goal: &str, standing: &Value) -> Result<bool, ApiError> {
+  let chosen = app.store.goal_repositories(goal)?;
+  if chosen.is_empty() {
+    return Ok(true);
+  }
+  let filed: Vec<&str> = standing["assigneeName"]
+    .as_str()
+    .into_iter()
+    .chain(standing["labels"]["repositories"].as_str().unwrap_or_default().split(','))
+    .filter(|repository| !repository.is_empty())
+    .collect();
+  Ok(filed.iter().all(|repository| chosen.iter().any(|chose| chose == repository)))
+}
+
 /// `POST /projects/{projectId}/todos`.
 pub async fn create(
   State(app): State<Arc<App>>,
@@ -280,7 +376,7 @@ pub struct TodoPatch {
   pub brief: Option<String>,
   pub priority: Option<i64>,
   pub position: Option<Value>,
-  /// A short-term goal's id, or null to take it off.
+  /// A goal's id, or null to take the item off every goal.
   #[serde(default)]
   pub goal: Patch<String>,
   #[serde(default)]
@@ -316,13 +412,19 @@ pub async fn change(
   }
   let mut labels = Map::new();
   if let Some(goal) = given(&patch.goal) {
-    if let Some(goal) = goal
-      && !app.store.short_goal_in(&id, goal)?
-    {
-      return Err(ApiError::of(
-        "unknown-goal",
-        format!("No short-term goal {goal} stands in the project."),
-      ));
+    if let Some(goal) = goal {
+      if !app.store.goal_in(&id, goal)? {
+        return Err(ApiError::of("unknown-goal", format!("No goal {goal} stands in the project.")));
+      }
+      if !item_works_in_goal(&app, goal, &standing)? {
+        return Err(
+          ApiError::of(
+            "not-in-goal",
+            "The goal holds none of the repositories this item is filed to.".to_owned(),
+          )
+          .next("Move the item to a goal that concerns them, or change what it is filed to."),
+        );
+      }
     }
     labels.insert("goal".into(), json!(goal));
   }

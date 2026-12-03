@@ -254,12 +254,9 @@ pub async fn raise(app: &App, opened: &Opened, body: NewIssue) -> Answer<Issue> 
     assignable(opened, app, assignee).await?;
   }
   if let Some(goal) = &body.goal
-    && !app.store.short_goal_in(id, goal)?
+    && !app.store.goal_in(id, goal)?
   {
-    return Err(ApiError::of(
-      "unknown-goal",
-      format!("No short-term goal {goal} stands in the project."),
-    ));
+    return Err(ApiError::of("unknown-goal", format!("No goal {goal} stands in the project.")));
   }
   check_items(app, id, &body.items)?;
   let issue = fresh_id();
@@ -363,12 +360,9 @@ pub async fn amend(app: &App, opened: &Opened, issue: &str, patch: IssuePatch) -
   }
   let goal = given(&patch.goal);
   if let Some(Some(goal)) = goal
-    && !app.store.short_goal_in(id, goal)?
+    && !app.store.goal_in(id, goal)?
   {
-    return Err(ApiError::of(
-      "unknown-goal",
-      format!("No short-term goal {goal} stands in the project."),
-    ));
+    return Err(ApiError::of("unknown-goal", format!("No goal {goal} stands in the project.")));
   }
   if let Some(items) = &patch.items {
     check_items(app, id, items)?;

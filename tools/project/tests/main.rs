@@ -168,18 +168,47 @@ async fn each_entry_calls_its_route_naming_the_holder() {
       "/projects/p1/issues/s1/comments",
       "",
     ),
+    ("project_goal", json!({ "project": "p1" }), "GET", "/projects/p1/goals", ""),
     (
       "project_goal",
-      json!({ "project": "p1", "title": "Ship" }),
+      json!({ "project": "p1", "state": "active" }),
+      "GET",
+      "/projects/p1/goals",
+      "state=active",
+    ),
+    (
+      "project_goal",
+      json!({ "project": "p1", "title": "Ship", "repositories": ["app"] }),
       "POST",
-      "/projects/p1/short-goals",
+      "/projects/p1/goals",
       "",
     ),
     (
       "project_goal",
-      json!({ "project": "p1", "goal": "g1", "state": "reached" }),
+      json!({ "project": "p1", "goal": "g1", "state": "done" }),
       "PATCH",
-      "/projects/p1/short-goals/g1",
+      "/projects/p1/goals/g1",
+      "",
+    ),
+    (
+      "project_goal",
+      json!({ "project": "p1", "goal": "g1", "delete": true }),
+      "DELETE",
+      "/projects/p1/goals/g1",
+      "",
+    ),
+    (
+      "project_todo",
+      json!({ "project": "p1", "item": "9", "goal": "g2" }),
+      "PATCH",
+      "/projects/p1/todos/9",
+      "",
+    ),
+    (
+      "project_todo",
+      json!({ "project": "p1", "item": "9", "ungoal": true }),
+      "PATCH",
+      "/projects/p1/todos/9",
       "",
     ),
     ("project_context", json!({ "project": "p1" }), "GET", "/projects/p1/context", ""),
@@ -198,7 +227,7 @@ async fn each_entry_calls_its_route_naming_the_holder() {
     assert_eq!((last.0.as_str(), last.1.as_str(), last.2.as_str()), (method, path, query), "{entry}");
     assert_eq!(last.4, "agent-a", "{entry}");
     if method != "GET" {
-      for name in ["project", "item", "issue", "goal", "comment", "unlink"] {
+      for name in ["project", "item", "issue", "comment", "unlink", "delete", "ungoal"] {
         assert!(last.3.get(name).is_none(), "{entry} sent {name} in its body");
       }
     }

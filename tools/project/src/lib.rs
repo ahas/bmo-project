@@ -75,7 +75,11 @@ pub const ENTRIES: [Entry; 8] = [
     name: "project_todo",
     method: "POST",
     path: "/projects/{project}/todos",
-    ways: &[],
+    ways: &[Way {
+      argument: "item",
+      method: "PATCH",
+      path: "/projects/{project}/todos/{item}",
+    }],
   },
   Entry {
     name: "project_issue",
@@ -96,13 +100,25 @@ pub const ENTRIES: [Entry; 8] = [
   },
   Entry {
     name: "project_goal",
-    method: "POST",
-    path: "/projects/{project}/short-goals",
-    ways: &[Way {
-      argument: "goal",
-      method: "PATCH",
-      path: "/projects/{project}/short-goals/{goal}",
-    }],
+    method: "GET",
+    path: "/projects/{project}/goals",
+    ways: &[
+      Way {
+        argument: "delete",
+        method: "DELETE",
+        path: "/projects/{project}/goals/{goal}",
+      },
+      Way {
+        argument: "goal",
+        method: "PATCH",
+        path: "/projects/{project}/goals/{goal}",
+      },
+      Way {
+        argument: "title",
+        method: "POST",
+        path: "/projects/{project}/goals",
+      },
+    ],
   },
   Entry {
     name: "project_context",
@@ -356,6 +372,12 @@ pub async fn answer(handed: &Handed, service: &Service) -> Answer {
     .find(|way| arguments.get(way.argument).is_some_and(|value| !matches!(value, Value::Bool(false))))
     .map_or((entry.method, entry.path), |way| (way.method, way.path));
   arguments.remove("unlink");
+  arguments.remove("delete");
+  // An argument of its own for taking an item off every goal, since a null argument is dropped above and could
+  // carry no clearing to the service.
+  if arguments.remove("ungoal").is_some_and(|held| held != Value::Bool(false)) {
+    arguments.insert("goal".into(), Value::Null);
+  }
   if let Some(comment) = arguments.remove("comment") {
     arguments.insert("body".into(), comment);
   }

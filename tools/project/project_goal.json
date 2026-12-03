@@ -14,13 +14,18 @@
         "string",
         "null"
       ],
-      "description": "A short-term goal's id; changes it."
+      "description": "A goal's id; changes it, or with delete takes it out."
+    },
+    "delete": {
+      "type": "boolean",
+      "description": "true takes the goal out. The TODO items that named it are kept and go to no goal."
     },
     "title": {
       "type": [
         "string",
         "null"
-      ]
+      ],
+      "description": "Sets a goal, whose state starts planned; with goal, its new title."
     },
     "why": {
       "type": [
@@ -33,7 +38,14 @@
         "integer",
         "null"
       ],
-      "description": "Epoch milliseconds."
+      "description": "Epoch milliseconds; null takes the due moment off."
+    },
+    "position": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "description": "Where the goal stands in the project's own order."
     },
     "state": {
       "type": [
@@ -41,11 +53,22 @@
         "null"
       ],
       "enum": [
+        "planned",
         "active",
-        "reached",
-        "dropped",
+        "done",
         null
-      ]
+      ],
+      "description": "How the goal stands. Given alone it lists the goals of that state; a goal set done with items left says how many stand."
+    },
+    "repositories": {
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "type": "string"
+      },
+      "description": "The whole new choice of the project's repositories the goal concerns; an empty list means all of them."
     }
   }
 }

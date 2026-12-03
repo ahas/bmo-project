@@ -19,9 +19,10 @@ change what they may change. A project is named by its id, which `project_list` 
 **`project_list`** — `room`, `group` (`own`, `member`, `unit`), `archived`. Answer: `items`, each project's `id`,
 `name`, `description`, `access`, `room`.
 
-**`project_open`** — `project`. Answer: `brief` (`text`, the context, the goal, the active short-term goals, the
-open issues), `sections`, and `items`, each with `source`, `kind`, `ref`, `why`, and `resolved`, what its source
-answers of it for the person (`state` `ok` with `title` and `path`, or `gone`, `refused`, `unreachable`).
+**`project_open`** — `project`, and `goal` where the work is an item of one. Answer: `brief` (`text`, the context,
+the goal of that item ahead of the goals standing active, the open issues), `sections`, and `items`, each with
+`source`, `kind`, `ref`, `why`, and `resolved`, what its source answers of it for the person (`state` `ok` with
+`title` and `path`, or `gone`, `refused`, `unreachable`).
 
 **`project_read`** — `project`, `item`. Answer: `text`, `truncated`.
 
@@ -30,14 +31,19 @@ linked answers the item standing. With `item`, any of `why`, `section` and `posi
 with `item` and `unlink` true, it is unlinked.
 
 **`project_todo`** — `project`, `title`, `brief`, `role`, and `model` where the person declared no worker of the
-role, `repository`, `repositories`, `goal`, `issue`, `priority`. The item waits as a draft for the person's
-supervisor to approve.
+role, `repository`, `repositories`, `goal`, `issue`, `priority` to raise one. The item waits as a draft for the
+person's supervisor to approve. With `item`, `goal` moves it into another goal, and `ungoal` true takes it off
+every goal; its place in the queue and its state stand as they were. An item raised under a goal that chose
+repositories of its own is filed to one of those.
 
 **`project_issue`** — `project`, `title`, `body`, `severity`, `labels`, `goal` to raise one; with `issue`, any of
 those and `state` change it; with `issue` and `comment`, a comment.
 
-**`project_goal`** — `project`, `title`, `why`, `dueAt` to set one; with `goal`, any of those and `state`
-(`reached`, `dropped`) change it.
+**`project_goal`** — `project` lists the goals with their `state`, `repositories`, `todos` and `progress`, `state`
+narrowing the list; `title`, and `why`, `dueAt`, `position` and `repositories` beside it, set one, which starts
+`planned`; with `goal`, any of those change it; with `goal` and `delete` true it is taken out, and the items that
+named it go to no goal rather than being closed with it. A goal's `repositories` are the project's own narrowed to
+it, an empty list meaning all of them.
 
 **`project_context`** — `project` reads it; `text` and `version` (the one read) write it.
 

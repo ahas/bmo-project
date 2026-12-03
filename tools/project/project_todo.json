@@ -2,15 +2,23 @@
   "type": "object",
   "additionalProperties": false,
   "required": [
-    "project",
-    "title",
-    "brief",
-    "role"
+    "project"
   ],
   "properties": {
     "project": {
       "type": "string",
       "description": "The project's id."
+    },
+    "item": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "A TODO item's id; changes it, which is how an item is moved into another goal."
+    },
+    "ungoal": {
+      "type": "boolean",
+      "description": "true takes the item off every goal; it then stands under the project as no goal."
     },
     "title": {
       "type": "string"
@@ -52,7 +60,7 @@
         "string",
         "null"
       ],
-      "description": "The short-term goal it serves."
+      "description": "The goal the item belongs to; an item raised with none stands under the project as no goal."
     },
     "issue": {
       "type": [

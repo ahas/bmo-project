@@ -38,76 +38,295 @@ async fn the_context_is_written_from_the_version_that_stands() {
   assert_eq!(versions["items"].as_array().unwrap().len(), 0);
 }
 
-#[tokio::test]
-async fn the_goal_is_reached_by_the_owner_and_short_goals_list_their_todos() {
-  let world = World::start("goals").await;
-  let id = world.project("4", json!({ "name": "Goals" })).await;
-  answered(
-    world
-      .as_person("PUT", &format!("/projects/{id}/members/2"), "4")
-      .json(&json!({ "permission": "edit" })),
-  )
-  .await;
-
-  let (written, goal) = call(
-    &world,
-    "PUT",
-    &format!("/projects/{id}/goal"),
-    "2",
-    json!({ "statement": "It ships.", "conditions": ["Users sign in"], "version": 0 }),
-  )
-  .await;
-  let (not_owner, _) =
-    call(&world, "POST", &format!("/projects/{id}/goal/reached"), "2", Value::Null).await;
-  let (reached, done) =
-    call(&world, "POST", &format!("/projects/{id}/goal/reached"), "4", Value::Null).await;
-  assert_eq!(written, StatusCode::OK);
-  assert_eq!(goal["conditions"], json!(["Users sign in"]));
-  assert_eq!(not_owner, StatusCode::FORBIDDEN);
-  assert_eq!(reached, StatusCode::OK);
-  assert!(done["reachedAt"].is_number());
-
-  let (made, short) = call(
-    &world,
-    "POST",
-    &format!("/projects/{id}/short-goals"),
-    "4",
-    json!({ "title": "Sign-in", "why": "First" }),
-  )
-  .await;
-  assert_eq!(made, StatusCode::CREATED);
-  let goal_id = short["id"].as_str().unwrap().to_owned();
+/// The project's own coder, so an item raised into its queue names a worker of the role.
+async fn coder(world: &World, project: &str) {
   call(
-    &world,
+    world,
     "POST",
-    &format!("/projects/{id}/workers"),
+    &format!("/projects/{project}/workers"),
     "4",
     json!({ "role": "coder", "settings": { "model": "model-a" } }),
   )
   .await;
-  call(
-    &world,
-    "POST",
-    &format!("/projects/{id}/todos"),
-    "4",
-    json!({ "title": "Build sign-in", "brief": "Do it", "role": "coder", "goal": goal_id }),
+}
+
+/// A TODO item raised into the project's queue by account 4, answered as bmo-job holds it.
+async fn raised(world: &World, project: &str, todo: Value) -> Value {
+  let mut body = todo.as_object().expect("a TODO item of the project's queue").clone();
+  body.entry("brief").or_insert(json!("Do it."));
+  body.entry("role").or_insert(json!("coder"));
+  let (status, item) = call(world, "POST", &format!("/projects/{project}/todos"), "4", json!(body)).await;
+  assert_eq!(status, StatusCode::CREATED, "{item}");
+  item
+}
+
+/// The id an answer carries, taken out for the calls that name the thing it stands for.
+fn key_of(answer: &Value, field: &str) -> String {
+  answer[field].as_str().expect("the answer names its key").to_owned()
+}
+
+/// bmo-job's own state for one of the project's items, as its worker or a member left it.
+fn leave_item_at(world: &World, item: &str, state: &str) {
+  let mut held = world.items.lock().unwrap();
+  let standing = held
+    .iter_mut()
+    .find(|held| held["id"].as_str() == Some(item))
+    .expect("bmo-job holds the item");
+  standing["state"] = json!(state);
+}
+
+/// The goals of a project, as its route answers them.
+async fn goals_of(world: &World, project: &str, query: &str) -> Value {
+  let (status, listed) =
+    call(world, "GET", &format!("/projects/{project}/goals{query}"), "4", Value::Null).await;
+  assert_eq!(status, StatusCode::OK);
+  listed
+}
+
+#[tokio::test]
+async fn a_goal_holds_its_items_and_counts_their_states_as_its_progress() {
+  let world = World::start("goals").await;
+  let id = world.project("4", json!({ "name": "Goals" })).await;
+  coder(&world, &id).await;
+  answered(
+    world
+      .as_person("PUT", &format!("/projects/{id}/members/3"), "4")
+      .json(&json!({ "permission": "read" })),
   )
   .await;
 
-  let (_, goals) = call(&world, "GET", &format!("/projects/{id}/short-goals"), "4", Value::Null).await;
-  assert_eq!(goals["items"][0]["todos"][0]["title"], "Build sign-in");
+  let (made, goal) = call(
+    &world,
+    "POST",
+    &format!("/projects/{id}/goals"),
+    "4",
+    json!({ "title": "Release 1.0", "why": "The first cut", "dueAt": 1_800_000_000_000_i64 }),
+  )
+  .await;
+  let goal_id = key_of(&goal, "id");
+  assert_eq!(made, StatusCode::CREATED);
+  assert_eq!(goal["state"], "planned");
+  assert_eq!(goal["dueAt"], 1_800_000_000_000_i64);
+  assert_eq!(goal["repositories"].as_array().unwrap().len(), 0);
+  assert_eq!(goal["progress"]["total"], 0);
 
-  let (_, changed) = call(
+  let (outside, _) =
+    call(&world, "POST", &format!("/projects/{id}/goals"), "3", json!({ "title": "Not yours" })).await;
+  assert_eq!(outside, StatusCode::FORBIDDEN);
+
+  let first = raised(&world, &id, json!({ "title": "Sign in", "goal": goal_id })).await;
+  let second = raised(&world, &id, json!({ "title": "Checkout", "goal": goal_id })).await;
+  leave_item_at(&world, &key_of(&first, "id"), "done");
+  leave_item_at(&world, &key_of(&second, "id"), "dropped");
+
+  let listed = goals_of(&world, &id, "").await;
+  assert_eq!(listed["items"].as_array().unwrap().len(), 1);
+  let standing = &listed["items"][0];
+  assert_eq!(standing["title"], "Release 1.0");
+  assert_eq!(standing["todos"].as_array().unwrap().len(), 2);
+  assert_eq!(standing["progress"]["done"], 1);
+  assert_eq!(standing["progress"]["total"], 1);
+
+  let (changed, _) = call(
     &world,
     "PATCH",
-    &format!("/projects/{id}/short-goals/{goal_id}"),
+    &format!("/projects/{id}/goals/{goal_id}"),
+    "4",
+    json!({ "state": "done" }),
+  )
+  .await;
+  let after = goals_of(&world, &id, "").await;
+  assert_eq!(changed, StatusCode::OK);
+  assert_eq!(after["items"][0]["state"], "done");
+  assert_eq!(after["items"][0]["progress"]["done"], 1);
+
+  assert_eq!(
+    goals_of(&world, &id, "?state=done").await["items"].as_array().unwrap().len(),
+    1,
+    "the goal set done stands among the done"
+  );
+  assert_eq!(
+    goals_of(&world, &id, "?state=planned").await["items"].as_array().unwrap().len(),
+    0,
+    "and no longer among the planned"
+  );
+
+  let (old_state, _) = call(
+    &world,
+    "PATCH",
+    &format!("/projects/{id}/goals/{goal_id}"),
     "4",
     json!({ "state": "reached" }),
   )
   .await;
-  let (_, active) = call(&world, "GET", &format!("/projects/{id}/short-goals"), "4", Value::Null).await;
-  assert_eq!(changed["state"], "reached");
-  assert_eq!(active["items"].as_array().unwrap().len(), 0);
+  assert_eq!(old_state, StatusCode::BAD_REQUEST);
+
+  let (absent, _) = call(&world, "GET", &format!("/projects/{id}/goals/nowhere"), "4", Value::Null).await;
+  assert_eq!(absent, StatusCode::NOT_FOUND);
+}
+
+#[tokio::test]
+async fn a_goal_concerns_the_project_repositories_it_chose() {
+  let world = World::start("goal-repositories").await;
+  let id = world.project("4", json!({ "name": "Repos" })).await;
+  coder(&world, &id).await;
+  for repository in ["app", "site"] {
+    call(&world, "PUT", &format!("/projects/{id}/repositories/{repository}"), "4", Value::Null).await;
+  }
+
+  let (_, goal) = call(
+    &world,
+    "POST",
+    &format!("/projects/{id}/goals"),
+    "4",
+    json!({ "title": "The shop", "repositories": ["app", "site"] }),
+  )
+  .await;
+  let goal_id = key_of(&goal, "id");
+  assert_eq!(goal["repositories"], json!(["app", "site"]));
+
+  let (outside, body) = call(
+    &world,
+    "POST",
+    &format!("/projects/{id}/goals"),
+    "4",
+    json!({ "title": "Elsewhere", "repositories": ["nowhere"] }),
+  )
+  .await;
+  assert_eq!(outside, StatusCode::UNPROCESSABLE_ENTITY);
+  assert_eq!(body["code"], "not-in-project");
+
+  // The goal narrows what an item under it is filed to; an item of the project as a whole keeps the whole set.
+  call(
+    &world,
+    "PATCH",
+    &format!("/projects/{id}/goals/{goal_id}"),
+    "4",
+    json!({ "repositories": ["app"] }),
+  )
+  .await;
+  let (narrowed, body) = call(
+    &world,
+    "POST",
+    &format!("/projects/{id}/todos"),
+    "4",
+    json!({ "title": "Ledger", "brief": "Do it.", "role": "coder", "goal": goal_id, "repository": "site" }),
+  )
+  .await;
+  assert_eq!(narrowed, StatusCode::UNPROCESSABLE_ENTITY);
+  assert_eq!(body["code"], "not-in-goal");
+  let (_, inside) = call(
+    &world,
+    "POST",
+    &format!("/projects/{id}/todos"),
+    "4",
+    json!({ "title": "Basket", "brief": "Do it.", "role": "coder", "goal": goal_id, "repository": "app" }),
+  )
+  .await;
+  assert_eq!(inside["labels"]["goal"], goal_id);
+
+  // An item already filed to a repository the goal does not concern is not moved into it.
+  let ledger = raised(&world, &id, json!({ "title": "Ledger page", "repository": "site" })).await;
+  let (moved, body) = call(
+    &world,
+    "PATCH",
+    &format!("/projects/{id}/todos/{}", key_of(&ledger, "id")),
+    "4",
+    json!({ "goal": goal_id }),
+  )
+  .await;
+  assert_eq!(moved, StatusCode::UNPROCESSABLE_ENTITY);
+  assert_eq!(body["code"], "not-in-goal");
+
+  // A repository leaving the project leaves every goal's choice with it, and a goal left with no choice of its
+  // own concerns all of the ones the project still holds.
+  answered(world.as_person("DELETE", &format!("/projects/{id}/repositories/app"), "4")).await;
+  let after = goals_of(&world, &id, "").await;
+  assert_eq!(
+    after["items"][0]["repositories"],
+    json!([]),
+    "the goal's choice lost the repository with the project"
+  );
+  let (_, wide) = call(
+    &world,
+    "POST",
+    &format!("/projects/{id}/todos"),
+    "4",
+    json!({ "title": "Stock", "brief": "Do it.", "role": "coder", "goal": goal_id, "repository": "site" }),
+  )
+  .await;
+  assert_eq!(wide["labels"]["goal"], goal_id, "and an item under it is filed to the one left");
+}
+
+#[tokio::test]
+async fn a_deleted_goal_leaves_its_items_standing_under_no_goal() {
+  let world = World::start("goal-removal").await;
+  let id = world.project("4", json!({ "name": "Moving" })).await;
+  coder(&world, &id).await;
+
+  let (_, ship) =
+    call(&world, "POST", &format!("/projects/{id}/goals"), "4", json!({ "title": "Ship" })).await;
+  let (_, next) =
+    call(&world, "POST", &format!("/projects/{id}/goals"), "4", json!({ "title": "Next" })).await;
+  let (ship_id, next_id) = (key_of(&ship, "id"), key_of(&next, "id"));
+
+  let first = raised(&world, &id, json!({ "title": "Under Ship", "goal": ship_id })).await;
+  let stray = raised(&world, &id, json!({ "title": "No goal" })).await;
+
+  let (_, listed) = call(&world, "GET", &format!("/projects/{id}/todos?goal=none"), "4", Value::Null).await;
+  let names: Vec<&str> = listed["items"]
+    .as_array()
+    .unwrap()
+    .iter()
+    .filter_map(|item| item["title"].as_str())
+    .collect();
+  assert_eq!(names, ["No goal"]);
+
+  // The item naming a goal the project no longer holds reads under no goal, which is where deleting one leaves it.
+  let (moved, _) = call(
+    &world,
+    "PATCH",
+    &format!("/projects/{id}/todos/{}", key_of(&stray, "id")),
+    "4",
+    json!({ "goal": next_id }),
+  )
+  .await;
+  assert_eq!(moved, StatusCode::OK);
+  assert_eq!(goals_of(&world, &id, "").await["items"][1]["todos"].as_array().unwrap().len(), 1);
+
+  let (unknown, body) = call(
+    &world,
+    "PATCH",
+    &format!("/projects/{id}/todos/{}", key_of(&first, "id")),
+    "4",
+    json!({ "goal": "nowhere" }),
+  )
+  .await;
+  assert_eq!(unknown, StatusCode::UNPROCESSABLE_ENTITY);
+  assert_eq!(body["code"], "unknown-goal");
+
+  let (taken, _) =
+    call(&world, "DELETE", &format!("/projects/{id}/goals/{ship_id}"), "4", Value::Null).await;
+  assert_eq!(taken, StatusCode::NO_CONTENT);
+
+  let (_, goalless) =
+    call(&world, "GET", &format!("/projects/{id}/todos?goal=none"), "4", Value::Null).await;
+  let names: Vec<&str> = goalless["items"]
+    .as_array()
+    .unwrap()
+    .iter()
+    .filter_map(|item| item["title"].as_str())
+    .collect();
+  assert_eq!(names, ["Under Ship"], "the item stands, its goal gone, under no goal");
+  assert_eq!(
+    goals_of(&world, &id, "").await["items"].as_array().unwrap().len(),
+    1,
+    "and the queue kept it while the goal went"
+  );
+
+  let (again, _) =
+    call(&world, "DELETE", &format!("/projects/{id}/goals/{ship_id}"), "4", Value::Null).await;
+  assert_eq!(again, StatusCode::NOT_FOUND);
 }
 
 #[tokio::test]
@@ -233,12 +452,28 @@ async fn the_brief_lays_out_context_goals_and_open_issues_most_severe_first() {
     json!({ "text": "We build a shop.", "version": 0 }),
   )
   .await;
-  call(
+  let (_, active) = call(
     &world,
     "POST",
-    &format!("/projects/{id}/short-goals"),
+    &format!("/projects/{id}/goals"),
     "4",
-    json!({ "title": "Checkout" }),
+    json!({ "title": "Checkout", "why": "So carts close" }),
+  )
+  .await;
+  call(
+    &world,
+    "PATCH",
+    &format!("/projects/{id}/goals/{}", active["id"].as_str().unwrap()),
+    "4",
+    json!({ "state": "active" }),
+  )
+  .await;
+  let (_, later) = call(
+    &world,
+    "POST",
+    &format!("/projects/{id}/goals"),
+    "4",
+    json!({ "title": "Planned later" }),
   )
   .await;
   call(
@@ -263,9 +498,44 @@ async fn the_brief_lays_out_context_goals_and_open_issues_most_severe_first() {
   assert_eq!(status, StatusCode::OK);
   let text = brief["text"].as_str().unwrap();
   assert!(text.contains("We build a shop."));
-  assert!(text.contains("Checkout"));
+  assert!(text.contains("So carts close"), "an active goal is handed with its why");
+  assert!(!text.contains("Planned later"), "a goal still planned is not handed to a turn at large");
   assert!(text.find("Major").unwrap() < text.find("Minor").unwrap());
   assert_eq!(brief["issues"][0]["title"], "Major");
+  assert_eq!(brief["goal"], Value::Null, "no item's goal stands ahead of the rest");
+  assert_eq!(brief["goals"].as_array().unwrap().len(), 1);
+
+  // The goal of the item an agent works goes ahead of the project's other goals, whatever its own state, and a
+  // turn reading the project again mid-work is handed it the same way.
+  let later_id = later["id"].as_str().unwrap();
+  let (_, named) =
+    call(&world, "GET", &format!("/projects/{id}/brief?goal={later_id}"), "4", Value::Null).await;
+  let held = named["text"].as_str().unwrap();
+  assert_eq!(named["goal"]["title"], "Planned later");
+  assert_eq!(
+    named["goals"].as_array().unwrap().len(),
+    1,
+    "and the active goal stays in its own place"
+  );
+  assert!(held.find("Planned later").unwrap() < held.find("Checkout").unwrap());
+  assert!(held.find("## Context").unwrap() < held.find("Planned later").unwrap());
+
+  let (other, _) =
+    call(&world, "GET", &format!("/projects/{id}/brief?goal=nowhere"), "4", Value::Null).await;
+  assert_eq!(other, StatusCode::UNPROCESSABLE_ENTITY);
+
+  // The item is raised with that brief laid ahead of the words that ordered it, its own goal first.
+  let item = raised(
+    &world,
+    &id,
+    json!({ "title": "Finish checkout", "goal": later_id, "model": "local-flash" }),
+  )
+  .await;
+  let carried = item["brief"].as_str().unwrap();
+  assert!(carried.starts_with("# Project: Briefed"));
+  assert!(carried.find("Planned later").unwrap() < carried.find("Checkout").unwrap());
+  assert!(carried.ends_with("Do it."), "the caller's own words stand last: {carried}");
+  assert!(carried.contains("\n---\n"), "the project's brief is laid ahead of them");
 }
 
 #[tokio::test]

@@ -61,6 +61,98 @@ fn the_store_takes_every_schema_step_once() {
   assert_eq!(again, first);
 }
 
+/// The store of the step before the last, with one record of every kind that step moves: a project goal with a
+/// condition, three short-term goals in their states, an issue under one of them with a comment, and the context the
+/// goal's words join.
+fn stood(name: &str) -> (Scratch, rusqlite::Connection) {
+  let scratch = Scratch::make(name);
+  let connection = rusqlite::Connection::open(scratch.join("project.db")).expect("a store opens");
+  connection.pragma_update(None, "foreign_keys", true).expect("the keys are kept");
+  connection.execute_batch(bmo_project::store::STEPS[0]).expect("the first step is taken");
+  connection
+    .pragma_update(None, "user_version", 1)
+    .expect("the store stands at the first step");
+  connection
+    .execute_batch(
+      "INSERT INTO projects (id, name, company, made_by, owner_account, goal_reached_at, created_at, changed_at)
+         VALUES ('p','Shop','c','a','a',7,1,1);
+       INSERT INTO context_versions (project, version, text, written_by, written_at) VALUES ('p',1,'We build a shop.','a',1);
+       INSERT INTO goal_versions (project, version, statement, conditions, written_by, written_at)
+         VALUES ('p',1,'It serves the town.','[\"Orders ship\"]','a',2);
+       INSERT INTO short_goals (id, project, title, why, due_at, state, position, set_by, set_at, changed_at)
+         VALUES ('g1','p','Sign in','first',100,'active',1,'a',1,1),
+                ('g2','p','Checkout','next',NULL,'reached',2,'a',1,1),
+                ('g3','p','Old plan','',NULL,'dropped',3,'a',1,1);
+       INSERT INTO issues (id, project, number, title, state, severity, raised_by, raised_at, goal, changed_at)
+         VALUES ('i1','p',1,'Slow sign-in','open','high','a',1,'g1',1);
+       INSERT INTO comments (id, issue, body, by, at) VALUES ('c1','i1','On the page.','a',1);",
+    )
+    .expect("the records of the earlier step are written");
+  (scratch, connection)
+}
+
+#[test]
+fn the_last_step_makes_one_kind_of_goal_without_losing_what_named_it() {
+  let (scratch, standing) = stood("goal-step");
+  let path = scratch.join("project.db");
+  drop(standing);
+
+  let store = Store::open(&path).expect("the store takes the last step");
+
+  let connection = rusqlite::Connection::open(&path).expect("the moved store opens");
+  let moved: Vec<(String, String, String)> = connection
+    .prepare("SELECT id, title, state FROM goals ORDER BY position")
+    .expect("the goals read")
+    .query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))
+    .expect("the goals answer")
+    .collect::<rusqlite::Result<Vec<_>>>()
+    .expect("every goal reads");
+  assert_eq!(
+    moved,
+    vec![
+      ("g1".to_owned(), "Sign in".to_owned(), "active".to_owned()),
+      ("g2".to_owned(), "Checkout".to_owned(), "done".to_owned())
+    ],
+    "the goals keep their ids, so the items naming them in bmo-job still name them"
+  );
+
+  let issue: Option<String> = connection
+    .query_row("SELECT goal FROM issues WHERE id = 'i1'", [], |row| row.get(0))
+    .expect("the issue reads");
+  assert_eq!(issue.as_deref(), Some("g1"), "and the issue still bears on its goal");
+  let comments: i64 = connection
+    .query_row("SELECT COUNT(*) FROM comments", [], |row| row.get(0))
+    .expect("the comments read");
+  assert_eq!(comments, 1, "a goal built again takes an issue's thread with it");
+
+  let context: String = connection
+    .query_row("SELECT text FROM context_versions WHERE version = 2", [], |row| row.get(0))
+    .expect("the context's new version reads");
+  assert_eq!(context, "We build a shop.\n\nIt serves the town.\n- Orders ship");
+
+  let choices: i64 = connection
+    .query_row("SELECT COUNT(*) FROM goal_repositories", [], |row| row.get(0))
+    .expect("a goal's repositories stand");
+  assert_eq!(choices, 0, "no goal has chosen a repository yet");
+  for gone in ["short_goals", "goal_versions"] {
+    let held: i64 = connection
+      .query_row("SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = ?1", [gone], |row| {
+        row.get(0)
+      })
+      .expect("the schema reads");
+    assert_eq!(held, 0, "{gone} is gone with the kind it held");
+  }
+  let columns: Vec<String> = connection
+    .prepare("SELECT name FROM pragma_table_info('projects')")
+    .expect("the projects read")
+    .query_map([], |row| row.get(0))
+    .expect("the columns answer")
+    .collect::<rusqlite::Result<Vec<_>>>()
+    .expect("every column reads");
+  assert!(!columns.iter().any(|name| name == "goal_reached_at"), "{columns:?}");
+  assert_eq!(store.version().expect("the version reads"), bmo_project::store::STEPS.len());
+}
+
 #[tokio::test]
 async fn a_stop_ends_the_open_event_streams_and_the_service_with_them() {
   let scratch = crate::support::Scratch::make("stop-streams");

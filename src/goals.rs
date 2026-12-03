@@ -1,12 +1,13 @@
-//! The project's own words that are kept with their versions (`docs/api.md`, 「The context」, 「Goals」): the context,
-//! the project goal, and the short-term goals in their members' order.
+//! The project's own words: the context, kept with its versions (`docs/api.md`, 「The context」), and its goals in
+//! their members' order, each with the repositories it concerns and the TODO items that name it (「Goals」).
 
+use std::collections::HashSet;
 use std::sync::Arc;
 
 use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Json, Response};
-use rusqlite::{OptionalExtension, params};
+use rusqlite::params;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -15,6 +16,8 @@ use crate::app::App;
 use crate::error::ApiError;
 use crate::model::{Permission, fresh_id, given, line, lines, now_ms};
 use crate::projects::{AccountQuery, Page, limit_of, open};
+use crate::todos::QueueItem;
+use bmo_app_service::Patch;
 
 /// The context as it stands.
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
@@ -27,16 +30,66 @@ pub struct Context {
   pub written_at: Option<i64>,
 }
 
-/// The project goal as it stands.
+/// The states a goal stands in, in the order a screen groups them by (`docs/design.md`, 「Goals」).
+pub const STATES: [&str; 3] = ["planned", "active", "done"];
+
+/// A goal as the routes answer it.
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct Goal {
-  pub statement: String,
-  pub conditions: Vec<String>,
-  pub reached_at: Option<i64>,
-  pub version: i64,
-  pub written_by: Option<String>,
-  pub written_at: Option<i64>,
+  pub id: String,
+  pub title: String,
+  pub why: String,
+  pub due_at: Option<i64>,
+  pub state: String,
+  pub position: f64,
+  pub set_by: String,
+  pub set_at: i64,
+  /// The project's repositories it concerns; none means all of them.
+  pub repositories: Vec<String>,
+  /// The issues that bear on it.
+  pub issues: Vec<String>,
+  /// The TODO items naming it, as bmo-job holds them.
+  pub todos: Vec<Value>,
+  pub progress: Progress,
+}
+
+/// How far a goal's items have gone, read off bmo-job's states: its items done, over the items that stand.
+#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct Progress {
+  pub done: usize,
+  pub total: usize,
+}
+
+/// Whether bmo-job still counts an item towards a goal's progress.
+pub fn stands(state: &str) -> bool {
+  state != "dropped" && state != "merged"
+}
+
+/// What every reading of a goal takes out of the goals table, in this order, its two lists as JSON arrays.
+const GOAL_COLUMNS: &str = "g.id, g.title, g.why, g.due_at, g.state, g.position, g.set_by, g.set_at, \
+   COALESCE((SELECT json_group_array(r.repository) FROM goal_repositories r WHERE r.goal = g.id), '[]'), \
+   COALESCE((SELECT json_group_array(i.id) FROM issues i WHERE i.goal = g.id), '[]')";
+
+/// One goal as `GOAL_COLUMNS` answers it, with no items read from bmo-job yet.
+fn goal_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<Goal> {
+  let repositories: String = row.get(8)?;
+  let issues: String = row.get(9)?;
+  Ok(Goal {
+    id: row.get(0)?,
+    title: row.get(1)?,
+    why: row.get(2)?,
+    due_at: row.get(3)?,
+    state: row.get(4)?,
+    position: row.get(5)?,
+    set_by: row.get(6)?,
+    set_at: row.get(7)?,
+    repositories: serde_json::from_str(&repositories).unwrap_or_default(),
+    issues: serde_json::from_str(&issues).unwrap_or_default(),
+    todos: Vec::new(),
+    progress: Progress::default(),
+  })
 }
 
 impl crate::store::Store {
@@ -73,48 +126,73 @@ impl crate::store::Store {
     }))
   }
 
-  pub fn goal_versions(
-    &self,
-    project: &str,
-    before: Option<i64>,
-    limit: usize,
-  ) -> Result<Vec<Goal>, ApiError> {
-    let reached: Option<i64> = self.with(|db| {
-      db.query_row("SELECT goal_reached_at FROM projects WHERE id = ?1", [project], |row| row.get(0))
-        .optional()
-        .map(Option::flatten)
-    })?;
+  /// The goals of `project` in their order, with no items read from bmo-job yet.
+  pub fn goals(&self, project: &str, state: Option<&str>) -> Result<Vec<Goal>, ApiError> {
+    self.read_goals(
+      "g.project = ?1 AND (?2 IS NULL OR g.state = ?2) ORDER BY g.position, g.id",
+      params![project, state],
+    )
+  }
+
+  /// The one goal of `project` by its id, or nothing where it is none of the project's.
+  pub fn goal_row_of(&self, project: &str, goal: &str) -> Result<Option<Goal>, ApiError> {
+    let mut found = self.read_goals("g.project = ?1 AND g.id = ?2", params![project, goal])?;
+    Ok(found.pop())
+  }
+
+  /// The goals `where_` picks out, in the order its tail asks for them.
+  fn read_goals(&self, where_: &str, values: &[&dyn rusqlite::ToSql]) -> Result<Vec<Goal>, ApiError> {
     self.with(|db| {
-      let mut statement = db.prepare_cached(
-        "SELECT statement, conditions, version, written_by, written_at FROM goal_versions
-         WHERE project = ?1 AND version < ?2 ORDER BY version DESC LIMIT ?3",
-      )?;
-      let rows =
-        statement.query_map(params![project, before.unwrap_or(i64::MAX), limit as i64], |row| {
-          let conditions: String = row.get(1)?;
-          Ok(Goal {
-            statement: row.get(0)?,
-            conditions: serde_json::from_str(&conditions).unwrap_or_default(),
-            reached_at: reached,
-            version: row.get(2)?,
-            written_by: row.get(3)?,
-            written_at: row.get(4)?,
-          })
-        })?;
+      let mut statement =
+        db.prepare_cached(&format!("SELECT {GOAL_COLUMNS} FROM goals g WHERE {where_}"))?;
+      let rows = statement.query_map(values, goal_row)?;
       rows.collect()
     })
   }
 
-  pub fn goal(&self, project: &str) -> Result<Goal, ApiError> {
-    let reached = self.project(project)?.and_then(|row| row.goal_reached_at);
-    Ok(self.goal_versions(project, None, 1)?.into_iter().next().unwrap_or(Goal {
-      statement: String::new(),
-      conditions: Vec::new(),
-      reached_at: reached,
-      version: 0,
-      written_by: None,
-      written_at: None,
-    }))
+  pub fn goal_in(&self, project: &str, goal: &str) -> Result<bool, ApiError> {
+    self.with(|db| {
+      db.query_row(
+        "SELECT EXISTS (SELECT 1 FROM goals WHERE project = ?1 AND id = ?2)",
+        [project, goal],
+        |row| row.get(0),
+      )
+    })
+  }
+
+  /// The repositories a goal chose, in their order; none where it concerns all of the project's.
+  pub fn goal_repositories(&self, goal: &str) -> Result<Vec<String>, ApiError> {
+    self.with(|db| {
+      let mut statement =
+        db.prepare_cached("SELECT repository FROM goal_repositories WHERE goal = ?1 ORDER BY repository")?;
+      let rows = statement.query_map([goal], |row| row.get(0))?;
+      rows.collect()
+    })
+  }
+
+  /// Lays `repositories` as the whole choice of a goal; an empty list means it concerns them all.
+  pub fn set_goal_repositories(&self, goal: &str, repositories: &[String]) -> Result<(), ApiError> {
+    self.with(|db| {
+      db.execute("DELETE FROM goal_repositories WHERE goal = ?1", [goal])?;
+      for repository in repositories {
+        db.execute(
+          "INSERT OR IGNORE INTO goal_repositories (goal, repository) VALUES (?1, ?2)",
+          params![goal, repository],
+        )?;
+      }
+      Ok(())
+    })
+  }
+
+  /// Takes `repository` out of every goal's choice, which is what its leaving the project does.
+  pub fn repository_leaves_goals(&self, project: &str, repository: &str) -> Result<usize, ApiError> {
+    self.with(|db| {
+      db.execute(
+        "DELETE FROM goal_repositories WHERE repository = ?2
+         AND goal IN (SELECT id FROM goals WHERE project = ?1)",
+        params![project, repository],
+      )
+    })
   }
 }
 
@@ -193,275 +271,175 @@ pub async fn context_versions(
   Ok(Json(Page { items, more }))
 }
 
-/// `GET /projects/{projectId}/goal`.
-pub async fn goal(
-  State(app): State<Arc<App>>,
-  headers: HeaderMap,
-  Path(id): Path<String>,
-  Query(query): Query<AccountQuery>,
-) -> Answer<Json<Goal>> {
-  open(&app, &headers, query.account.as_deref(), &id).await?;
-  Ok(Json(app.store.goal(&id)?))
-}
-
-#[derive(Debug, Deserialize)]
-pub struct GoalWrite {
-  pub statement: String,
-  #[serde(default)]
-  pub conditions: Vec<String>,
-  pub version: i64,
-}
-
-/// `PUT /projects/{projectId}/goal`.
-pub async fn write_goal(
-  State(app): State<Arc<App>>,
-  headers: HeaderMap,
-  Path(id): Path<String>,
-  Query(query): Query<AccountQuery>,
-  Json(body): Json<GoalWrite>,
-) -> Answer<Json<Goal>> {
-  let opened = open(&app, &headers, query.account.as_deref(), &id).await?;
-  opened.writes(Permission::Edit)?;
-  let statement = lines(&body.statement, "goal", 2000)?;
-  let conditions = body
-    .conditions
-    .iter()
-    .map(|condition| line(condition, "condition", 1, 500))
-    .collect::<Result<Vec<_>, _>>()?;
-  let current = app.store.goal(&id)?;
-  if body.version != current.version {
-    return Err(conflict("goal", current.version));
+/// Lays the items each goal holds over the queue this unit read once, and counts where each has got to.
+fn with_items(mut goals: Vec<Goal>, held: &[QueueItem]) -> Vec<Goal> {
+  for goal in &mut goals {
+    let own: Vec<&QueueItem> =
+      held.iter().filter(|item| item.goal.as_deref() == Some(goal.id.as_str())).collect();
+    goal.progress = Progress {
+      done: own.iter().filter(|item| item.state == "done").count(),
+      total: own.iter().filter(|item| stands(&item.state)).count(),
+    };
+    goal.todos = own
+      .iter()
+      .map(|item| serde_json::json!({ "itemId": item.item, "title": item.title, "state": item.state }))
+      .collect();
   }
-  let conditions = serde_json::to_string(&conditions).unwrap_or_else(|_| "[]".into());
-  app.store.with(|db| {
-    db.execute(
-      "INSERT INTO goal_versions (project, version, statement, conditions, written_by, written_at)
-       VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
-      params![id, current.version + 1, statement, conditions, opened.caller.actor(), now_ms()],
-    )
-  })?;
-  app
-    .store
-    .with(|db| db.execute("UPDATE projects SET goal_reached_at = NULL WHERE id = ?1", [&id]))?;
-  app.store.touch(&id)?;
-  app.events.publish("project.goals", &id, None);
-  Ok(Json(app.store.goal(&id)?))
+  goals
 }
 
-/// `GET /projects/{projectId}/goal/versions`.
-pub async fn goal_versions(
-  State(app): State<Arc<App>>,
-  headers: HeaderMap,
-  Path(id): Path<String>,
-  Query(query): Query<VersionsQuery>,
-) -> Answer<Json<Page<Goal>>> {
-  open(&app, &headers, query.account.as_deref(), &id).await?;
-  let limit = limit_of(query.limit);
-  let current = app.store.goal(&id)?.version;
-  let before = query.after.unwrap_or(current).min(current);
-  let mut items = app.store.goal_versions(&id, Some(before), limit + 1)?;
-  let more = items.len() > limit;
-  items.truncate(limit);
-  Ok(Json(Page { items, more }))
-}
-
-/// `POST /projects/{projectId}/goal/reached`: by the owner alone.
-pub async fn reached(
-  State(app): State<Arc<App>>,
-  headers: HeaderMap,
-  Path(id): Path<String>,
-  Query(query): Query<AccountQuery>,
-) -> Answer<Json<Goal>> {
-  let opened = open(&app, &headers, query.account.as_deref(), &id).await?;
-  opened.writes(Permission::Owner)?;
-  app.store.with(|db| {
-    db.execute(
-      "UPDATE projects SET goal_reached_at = COALESCE(goal_reached_at, ?2) WHERE id = ?1",
-      params![id, now_ms()],
-    )
-  })?;
-  app.store.touch(&id)?;
-  app.events.publish("project.goals", &id, None);
-  Ok(Json(app.store.goal(&id)?))
-}
-
-/// A short-term goal as the routes answer it.
-#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
-#[serde(rename_all = "camelCase")]
-pub struct ShortGoal {
-  pub id: String,
-  pub title: String,
-  pub why: String,
-  pub due_at: Option<i64>,
-  pub state: String,
-  pub position: f64,
-  pub set_by: String,
-  pub set_at: i64,
-  /// The issues that serve it.
-  pub issues: Vec<String>,
-  /// The TODO items naming it, as bmo-job holds them.
-  pub todos: Vec<Value>,
-}
-
-impl crate::store::Store {
-  pub fn short_goals(&self, project: &str, state: Option<&str>) -> Result<Vec<ShortGoal>, ApiError> {
-    self.with(|db| {
-      let mut statement = db.prepare_cached(
-        "SELECT g.id, g.title, g.why, g.due_at, g.state, g.position, g.set_by, g.set_at,
-           (SELECT json_group_array(i.id) FROM issues i WHERE i.goal = g.id)
-         FROM short_goals g WHERE g.project = ?1 AND (?2 IS NULL OR g.state = ?2) ORDER BY g.position, g.id",
-      )?;
-      let rows = statement.query_map(params![project, state], |row| {
-        let issues: String = row.get(8)?;
-        Ok(ShortGoal {
-          id: row.get(0)?,
-          title: row.get(1)?,
-          why: row.get(2)?,
-          due_at: row.get(3)?,
-          state: row.get(4)?,
-          position: row.get(5)?,
-          set_by: row.get(6)?,
-          set_at: row.get(7)?,
-          issues: serde_json::from_str(&issues).unwrap_or_default(),
-          todos: Vec::new(),
-        })
-      })?;
-      rows.collect()
-    })
-  }
-
-  pub fn short_goal_in(&self, project: &str, goal: &str) -> Result<bool, ApiError> {
-    self.with(|db| {
-      db.query_row(
-        "SELECT EXISTS (SELECT 1 FROM short_goals WHERE project = ?1 AND id = ?2)",
-        [project, goal],
-        |row| row.get(0),
-      )
-    })
-  }
-
-  fn last_position(&self, table: &str, project: &str) -> Result<f64, ApiError> {
-    self.with(|db| {
-      db.query_row(
-        &format!("SELECT COALESCE(MAX(position), 0) FROM {table} WHERE project = ?1"),
-        [project],
-        |row| row.get(0),
-      )
-    })
-  }
-
-  /// The position after every row of `table` in `project`.
-  pub fn next_position(&self, table: &str, project: &str) -> Result<f64, ApiError> {
-    Ok(self.last_position(table, project)? + 1.0)
-  }
-}
-
-/// The goal with its TODO items read from bmo-job; a bmo-job that does not answer leaves them out.
-async fn with_todos(app: &App, project: &str, mut goal: ShortGoal) -> ShortGoal {
-  goal.todos = crate::todos::labelled(app, project, &format!("goal={}", goal.id))
-    .await
-    .unwrap_or_default();
-  goal
+/// The goals, with their items and progress read from the project's queue as it stands. A bmo-job that does not
+/// answer leaves every goal standing with no items and no progress.
+async fn answered(app: &App, project: &str, goals: Vec<Goal>) -> Vec<Goal> {
+  let held = crate::todos::queue_items(app, project).await.unwrap_or_default();
+  with_items(goals, &held)
 }
 
 #[derive(Debug, Default, Deserialize)]
-pub struct ShortGoalsQuery {
+pub struct GoalsQuery {
   pub account: Option<String>,
   pub state: Option<String>,
 }
 
-/// `GET /projects/{projectId}/short-goals`: the active ones where no state is named.
-pub async fn short_goals(
+/// `GET /projects/{projectId}/goals`: every state where `state` names none.
+pub async fn list(
   State(app): State<Arc<App>>,
   headers: HeaderMap,
   Path(id): Path<String>,
-  Query(query): Query<ShortGoalsQuery>,
-) -> Answer<Json<Page<ShortGoal>>> {
+  Query(query): Query<GoalsQuery>,
+) -> Answer<Json<Page<Goal>>> {
   open(&app, &headers, query.account.as_deref(), &id).await?;
-  let state = query.state.as_deref().unwrap_or("active");
-  let mut items = Vec::new();
-  for goal in app.store.short_goals(&id, Some(state))? {
-    items.push(with_todos(&app, &id, goal).await);
-  }
+  let items = answered(&app, &id, app.store.goals(&id, query.state.as_deref())?).await;
   Ok(Json(Page { items, more: false }))
+}
+
+/// `GET /projects/{projectId}/goals/{goalId}`.
+pub async fn show(
+  State(app): State<Arc<App>>,
+  headers: HeaderMap,
+  Path((id, goal)): Path<(String, String)>,
+  Query(query): Query<AccountQuery>,
+) -> Answer<Json<Goal>> {
+  open(&app, &headers, query.account.as_deref(), &id).await?;
+  let standing = standing_of(&app, &id, &goal).await?;
+  Ok(Json(standing))
+}
+
+/// The one goal of `project`, with its items, or 404.
+async fn standing_of(app: &App, project: &str, goal: &str) -> Answer<Goal> {
+  let stored = app
+    .store
+    .goal_row_of(project, goal)?
+    .ok_or_else(|| ApiError::of("not-found", format!("No goal {goal} stands in the project.")))?;
+  Ok(answered(app, project, vec![stored]).await.remove(0))
+}
+
+/// The repositories a goal may choose: each one it names must be one of the project's.
+fn checked_choice(app: &App, project: &str, repositories: &[String]) -> Result<Vec<String>, ApiError> {
+  let held: HashSet<String> = app.store.repositories_of(project)?.into_iter().collect();
+  let mut chosen = Vec::new();
+  for repository in repositories {
+    if !held.contains(repository.as_str()) {
+      return Err(
+        ApiError::of("not-in-project", format!("The repository {repository} is not one of the project's."))
+          .next("Include it in the project first, or choose among the ones that stand."),
+      );
+    }
+    if !chosen.contains(repository) {
+      chosen.push(repository.clone());
+    }
+  }
+  Ok(chosen)
 }
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct NewShortGoal {
+pub struct NewGoal {
   pub title: String,
   #[serde(default)]
   pub why: String,
   pub due_at: Option<i64>,
   pub position: Option<f64>,
+  #[serde(default)]
+  pub repositories: Vec<String>,
 }
 
-/// `POST /projects/{projectId}/short-goals`.
-pub async fn set_short_goal(
+/// `POST /projects/{projectId}/goals`: a new goal stands `planned`.
+pub async fn create(
   State(app): State<Arc<App>>,
   headers: HeaderMap,
   Path(id): Path<String>,
   Query(query): Query<AccountQuery>,
-  Json(body): Json<NewShortGoal>,
+  Json(body): Json<NewGoal>,
 ) -> Answer<Response> {
   let opened = open(&app, &headers, query.account.as_deref(), &id).await?;
   opened.writes(Permission::Edit)?;
   let title = line(&body.title, "title", 1, 200)?;
   let why = line(&body.why, "why", 0, 1000)?;
+  let repositories = checked_choice(&app, &id, &body.repositories)?;
   let position = match body.position {
     Some(position) => position,
-    None => app.store.next_position("short_goals", &id)?,
+    None => app.store.next_position("goals", &id)?,
   };
   let goal = fresh_id();
   let now = now_ms();
   app.store.with(|db| {
     db.execute(
-      "INSERT INTO short_goals (id, project, title, why, due_at, state, position, set_by, set_at, changed_at)
-       VALUES (?1, ?2, ?3, ?4, ?5, 'active', ?6, ?7, ?8, ?8)",
+      "INSERT INTO goals (id, project, title, why, due_at, state, position, set_by, set_at, changed_at)
+       VALUES (?1, ?2, ?3, ?4, ?5, 'planned', ?6, ?7, ?8, ?8)",
       params![goal, id, title, why, body.due_at, position, opened.caller.actor(), now],
     )
   })?;
+  app.store.set_goal_repositories(&goal, &repositories)?;
   app.store.touch(&id)?;
   app.events.publish("project.goals", &id, Some(&goal));
-  let made = app.store.short_goals(&id, None)?.into_iter().find(|made| made.id == goal);
+  let made = standing_of(&app, &id, &goal).await?;
   Ok((StatusCode::CREATED, Json(made)).into_response())
 }
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct ShortGoalPatch {
+pub struct GoalPatch {
   pub title: Option<String>,
   pub why: Option<String>,
   #[serde(default)]
-  pub due_at: bmo_app_service::Patch<i64>,
+  pub due_at: Patch<i64>,
   pub position: Option<f64>,
   pub state: Option<String>,
+  /// The whole new choice; given nowhere it leaves the choice as it stands.
+  #[serde(default)]
+  pub repositories: Patch<Vec<String>>,
 }
 
-/// `PATCH /projects/{projectId}/short-goals/{goalId}`.
-pub async fn change_short_goal(
+/// `PATCH /projects/{projectId}/goals/{goalId}`.
+pub async fn change(
   State(app): State<Arc<App>>,
   headers: HeaderMap,
   Path((id, goal)): Path<(String, String)>,
   Query(query): Query<AccountQuery>,
-  Json(patch): Json<ShortGoalPatch>,
-) -> Answer<Json<ShortGoal>> {
+  Json(patch): Json<GoalPatch>,
+) -> Answer<Json<Goal>> {
   let opened = open(&app, &headers, query.account.as_deref(), &id).await?;
   opened.writes(Permission::Edit)?;
-  if !app.store.short_goal_in(&id, &goal)? {
-    return Err(ApiError::of("not-found", format!("No short-term goal {goal} stands in the project.")));
+  if !app.store.goal_in(&id, &goal)? {
+    return Err(ApiError::of("not-found", format!("No goal {goal} stands in the project.")));
   }
   let title = patch.title.as_deref().map(|title| line(title, "title", 1, 200)).transpose()?;
   let why = patch.why.as_deref().map(|why| line(why, "why", 0, 1000)).transpose()?;
   if let Some(state) = &patch.state
-    && !["active", "reached", "dropped"].contains(&state.as_str())
+    && !STATES.contains(&state.as_str())
   {
-    return Err(ApiError::of("bad-request", "A short-term goal's state is active, reached or dropped."));
+    return Err(ApiError::of("bad-request", "A goal's state is planned, active or done."));
   }
+  let repositories = match &patch.repositories {
+    Patch::Keep => None,
+    Patch::Clear => Some(Vec::new()),
+    Patch::Set(chosen) => Some(checked_choice(&app, &id, chosen)?),
+  };
   let due = given(&patch.due_at);
   app.store.with(|db| {
     db.execute(
-      "UPDATE short_goals SET title = COALESCE(?3, title), why = COALESCE(?4, why),
+      "UPDATE goals SET title = COALESCE(?3, title), why = COALESCE(?4, why),
          due_at = CASE WHEN ?5 THEN ?6 ELSE due_at END, position = COALESCE(?7, position),
          state = COALESCE(?8, state), changed_at = ?9
        WHERE project = ?1 AND id = ?2",
@@ -478,13 +456,31 @@ pub async fn change_short_goal(
       ],
     )
   })?;
+  if let Some(repositories) = repositories {
+    app.store.set_goal_repositories(&goal, &repositories)?;
+  }
   app.store.touch(&id)?;
   app.events.publish("project.goals", &id, Some(&goal));
-  let changed = app
+  let changed = standing_of(&app, &id, &goal).await?;
+  Ok(Json(changed))
+}
+
+/// `DELETE /projects/{projectId}/goals/{goalId}`: the items that named it go to no goal, and stand on their own.
+pub async fn remove(
+  State(app): State<Arc<App>>,
+  headers: HeaderMap,
+  Path((id, goal)): Path<(String, String)>,
+  Query(query): Query<AccountQuery>,
+) -> Answer<StatusCode> {
+  let opened = open(&app, &headers, query.account.as_deref(), &id).await?;
+  opened.writes(Permission::Edit)?;
+  let gone = app
     .store
-    .short_goals(&id, None)?
-    .into_iter()
-    .find(|changed| changed.id == goal)
-    .ok_or_else(|| ApiError::failed("The goal changed is gone."))?;
-  Ok(Json(with_todos(&app, &id, changed).await))
+    .with(|db| db.execute("DELETE FROM goals WHERE project = ?1 AND id = ?2", [&id, &goal]))?;
+  if gone == 0 {
+    return Err(ApiError::of("not-found", format!("No goal {goal} stands in the project.")));
+  }
+  app.store.touch(&id)?;
+  app.events.publish("project.goals", &id, Some(&goal));
+  Ok(StatusCode::NO_CONTENT)
 }

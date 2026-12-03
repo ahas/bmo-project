@@ -50,6 +50,7 @@ Every code the service answers, with its status:
 | `unknown-repository` | 422 | A repository agency does not hold |
 | `not-in-project` | 422 | A repository that is not one of the project's |
 | `unknown-goal`, `unknown-issue` | 422 | A goal or an issue that is not the project's |
+| `not-in-goal` | 422 | A repository the goal does not concern |
 | `agent-unnamed` | 422 | A TODO item that would name neither a worker nor a model |
 | `no-text` | 422 | A source's thing that has no text to read |
 | `failed` | 500 | The service failed |
@@ -149,18 +150,28 @@ The text is plain text in the line grammar, at most `[project] max_context_chars
 
 | Method | Path | Does |
 |---|---|---|
-| GET | `/projects/{projectId}/goal` | The project goal: `statement`, `conditions` (lines), `reachedAt`, `version`, `writtenBy`, `writtenAt` |
-| PUT | `/projects/{projectId}/goal` | Writes it: `statement`, `conditions`, `version` — 200; `edit`; 409 `version-conflict` as the context's |
-| GET | `/projects/{projectId}/goal/versions?after=&limit=` | Its earlier versions, newest first — `{items, more}` |
-| POST | `/projects/{projectId}/goal/reached` | Marks it reached — 200; the owner alone |
-| GET | `/projects/{projectId}/short-goals?state=` | The short-term goals in their order, `active` ones where `state` names none — `{items, more}` |
-| POST | `/projects/{projectId}/short-goals` | Sets one: `title`, `why?`, `dueAt?`, `position?` — 201; `edit` |
-| PATCH | `/projects/{projectId}/short-goals/{goalId}` | Changes `title`, `why`, `dueAt`, `position` or `state` (`active`, `reached`, `dropped`) — 200; `edit` |
+| GET | `/projects/{projectId}/goals?state=` | The goals in their order, every state where `state` names none — `{items, more}`; `read` |
+| GET | `/projects/{projectId}/goals/{goalId}` | One goal as the list answers it — 200; `read` |
+| POST | `/projects/{projectId}/goals` | Sets one: `title`, `why?`, `dueAt?`, `position?`, `repositories?` — 201; `edit` |
+| PATCH | `/projects/{projectId}/goals/{goalId}` | Changes `title`, `why`, `dueAt` (null takes it off), `position`, `state` (`planned`, `active`, `done`) or `repositories` (the whole list; an empty list means all of the project's) — 200; `edit` |
+| DELETE | `/projects/{projectId}/goals/{goalId}` | Takes the goal out — 204; `edit` |
 
-A short-term goal is `id`, `title`, `why`, `dueAt` (null for none), `state`, `position`, `setBy` (a person's account
-or an agent's name), `setAt`, `issues` (the ids of the issues that serve it) and `todos`: the TODO items naming it,
-each `itemId`, `title` and `state` as bmo-job holds them, read from it at each answer. An item names the goal it
-serves with its `goal` label (「The TODO queue」).
+A goal is `id`, `title`, `why`, `dueAt` (null for none), `state`, `position`, `setBy` (a person's account or an
+agent's name), `setAt`, `repositories` (the project repositories it concerns, empty where it concerns all of them),
+`issues` (the ids of the issues that bear on it), `todos` (the TODO items naming it, each `itemId`, `title` and
+`state` as bmo-job holds them) and `progress` (`done` and `total`, counted from those states). An item names the
+goal it belongs to with its `goal` label (「The TODO queue」).
+
+The items, their states and the counts are read from bmo-job at each answer and kept nowhere here. `total` is the
+items that stand, a dropped or merged item counted on neither side, and `done` those of them bmo-job holds `done`;
+a goal with no items answers `progress` at nought and its screen says it has no TODO items yet. `state` is a
+member's or an agent's word about the outcome and never follows from the counts: setting `done` while items stand
+answers the goal as it now is, and the screen counts what was left standing before it asks. An item whose label
+names a goal the project no longer holds reads under `목표 없음` (「The TODO queue」).
+
+Setting or changing a goal with a `repository` the project does not hold is 422 `not-in-project`, and a goal whose
+choice no longer holds one takes it out with the repository (「Repositories」). Taking a goal out 404s where it is
+not the project's, changes nothing else, and leaves every item that named it standing under `목표 없음`.
 
 ## Issues
 
@@ -175,7 +186,7 @@ serves with its `goal` label (「The TODO queue」).
 
 An issue is `id`, `number` (from 1 within its project), `title` (1 to 200 characters), `body` (line grammar),
 `state` (`open`, `in-progress`, `resolved`, `closed`), `severity` (`low`, `normal`, `high`, `critical`), `labels`,
-`raisedBy`, `raisedAt`, `assignee` (an account, or null), `goal` (a short-term goal's id, or null), `items` (the
+`raisedBy`, `raisedAt`, `assignee` (an account, or null), `goal` (a goal's id, or null), `items` (the
 project items it links) and `todos` (the TODO items raised from it, read from bmo-job as a goal's are). A comment is
 `id`, `body`, `by`, `at`. An assignee must hold `edit` (422 `not-a-member`).
 
@@ -239,6 +250,10 @@ switches them on again.
 | PUT | `/projects/{projectId}/repositories/{repository}` | Includes one — 200; `manage`; 422 `unknown-repository` where agency's store holds none of that name, with `next` naming agency's repository routes |
 | DELETE | `/projects/{projectId}/repositories/{repository}` | Leaves it out — 204; `manage` |
 
+Leaving a project out takes the repository out of every goal's choice (「Goals」) as the same request, and an item
+that named it as its own keeps standing with the name no longer one of the project's, which is bmo-job's record of
+what the work was filed to.
+
 ## Choices
 
 | Method | Path | Does |
@@ -270,7 +285,7 @@ id of one whose approval is still to be given, as the beat's step (「The beat�
 
 | Method | Path | Does |
 |---|---|---|
-| GET | `/projects/{projectId}/todos?state=&goal=&issue=&after=&limit=` | The project's TODO items in queue order, as bmo-job answers them — `{items, more}`; `read` |
+| GET | `/projects/{projectId}/todos?state=&goal=&issue=&after=&limit=` | The project's TODO items in queue order, as bmo-job answers them — `{items, more}`; `read`. A `goal` of `none` answers the items that name no goal of this project, which this unit picks out of the queue as it reads it; any other `goal` is bmo-job's own label filter |
 | POST | `/projects/{projectId}/todos` | Raises one: `title`, `brief`, `role`, `model?`, `repository?`, `repositories?`, `goal?`, `issue?`, `priority?` — 201 the item as bmo-job answers it; `edit` |
 | PATCH | `/projects/{projectId}/todos/{itemId}` | Changes `title`, `brief`, `priority`, `position`, `goal` or `issue` (null takes it off), or holds it (`held` true, with a `reason`) or releases it (`held` false) — 200; `edit` |
 | POST | `/projects/{projectId}/todos/{itemId}/close` | Closes it as dropped, with a `reason`, which is left on the item as a note — 200; `edit` |
@@ -290,9 +305,12 @@ bmo-job with the project's queue and scope and:
   their supervisors file;
 - `repository` — one of the project's repositories, written as the item's `assigneeName`, the field a launch reads
   for where the item is worked, and the `repositories` label — the project's repositories a change reaching
-  several of them is lent;
-- the `goal` and `issue` labels — the short-term goal it serves and the issue it was raised from, where given;
-- its `brief` with the project's brief laid ahead of the caller's words (「The turn's brief」).
+  several of them is lent. Where the item names a goal that concerns repositories of its own, every repository it
+  names is one of that goal's;
+- the `goal` and `issue` labels — the goal the item belongs to and the issue it was raised from, where given. An
+  item raised with no `goal` carries neither label and reads under `목표 없음` until it is moved into a goal;
+- its `brief` with the project's brief laid ahead of the caller's words, that brief holding the item's own goal
+  ahead of the project's other goals (「The turn's brief」).
 
 An item a member raises from the screen, on the console credential, opens at once: a member who may `edit` the
 project puts work into its queue on their own word, so this unit gives the item its approval right after raising
@@ -304,14 +322,23 @@ the item is raised but the approval is refused or does not arrive, the raise ans
 bmo-job holds it, and the beat gives the approval again from the item's id it keeps for that step alone. The item's orderer is notified once it opens, as
 for any item.
 
-A `repository` or a `repositories` entry that is not one of the project's is 422 `not-in-project`; a `goal` or
-`issue` not of the project is 422 `unknown-goal` or `unknown-issue`.
+A `repository` or a `repositories` entry that is not one of the project's is 422 `not-in-project`, and one the
+item's goal does not concern is 422 `not-in-goal`; a `goal` or `issue` not of the project is 422 `unknown-goal` or
+`unknown-issue`. Moving an item to another goal, or off every goal with a `goal` of null, changes its `goal` label
+and nothing else of it: its place in the queue, its state and its history stand as they were.
 
 ## The turn's brief
 
 | Method | Path | Does |
 |---|---|---|
-| GET | `/projects/{projectId}/brief?account=` | What an agent working on the project is handed, in the order it is handed: `context`, `goal`, `shortGoals` (the active ones), `issues` (the open ones, most severe first), each as its route answers it, and `text`, all of them laid out as one block of plain text |
+| GET | `/projects/{projectId}/brief?account=&goal=` | What an agent working on the project is handed, in the order it is handed: `context`, `goal` (the goal of the item it works, where `goal` names one), `goals` (the ones standing `active`, that goal left out where it is one of them), `issues` (the open ones, most severe first), each as its route answers it, and `text`, all of them laid out as one block of plain text |
+
+A `goal` names the goal of the item the agent works: its own block stands ahead of the project's other goals,
+whatever its state, and holds its title, state, why, due moment, repositories and id; one the project does not hold
+is answered 422 `unknown-goal`, since a brief that quietly left the item's own goal out would tell an agent its work
+serves nothing. The `goal` and `goals` of a brief carry no `todos` or `progress`: a brief never lays the queue out,
+and the goals route reads it. `GET /projects/{projectId}/open` takes the same `goal`, so a worker that reads the
+project again mid-work is handed its own goal first again.
 
 It reaches an agent by roads that already stand, none of them new:
 
@@ -374,9 +401,9 @@ The tool is one executable answering eight entries in the `bmo` namespace, each 
 | `project_open` | One project's brief, its sections and its items resolved as the account | `GET /projects/{projectId}/open` |
 | `project_read` | One item's thing as plain text, as its source reads it for the account | `GET /projects/{projectId}/items/{itemId}/text` |
 | `project_link` | Links a thing: `project`, `source`, `kind`, `ref`, `why`, `section?`; with `item`, moves it or writes its line, and with `unlink` true unlinks it | `POST /projects/{projectId}/items`, `PATCH` or `DELETE /projects/{projectId}/items/{itemId}` |
-| `project_todo` | Raises a TODO item | `POST /projects/{projectId}/todos` |
+| `project_todo` | Raises a TODO item; with `item`, changes one, which is how an item is moved into another goal (`goal`) or off every goal (`goal` null) | `POST /projects/{projectId}/todos`, `PATCH` on one |
 | `project_issue` | Raises an issue; with `issue`, changes it, or with `comment` comments on it | `POST /projects/{projectId}/issues`, `PATCH` or `POST .../comments` on one |
-| `project_goal` | Sets a short-term goal; with `goal`, changes it — a `state` of `reached` marks it reached | `POST /projects/{projectId}/short-goals`, `PATCH` on one |
+| `project_goal` | Lists the project's goals with their state, repositories and progress; sets one; with `goal`, changes it or, with `delete` true, takes it out, leaving its items under `목표 없음` | `GET` or `POST /projects/{projectId}/goals`, `PATCH` or `DELETE` on one |
 | `project_context` | Reads the context; with `text` and `version`, writes it | `GET` or `PUT /projects/{projectId}/context` |
 
 A filing by `project_link`, `project_todo` or `project_issue` is told in the room the agent is answering in by the agent itself, in one
