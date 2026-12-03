@@ -16,7 +16,7 @@
     @retry="load"
   >
     <template #actions>
-      <!-- The shut 끝남 group is opened and shut from the head of the list: a row of the list is a choice, and
+      <!-- The shut done group is opened and shut from the head of the list: a row of the list is a choice, and
            choosing one closes the list on a phone, which is not what opening a group should do. -->
       <IconButton
         v-if="done.length > 0"
@@ -215,7 +215,7 @@ const dueWord = computed(() => {
   return left > 0 ? t("project.due.left", { n: countText(left) }) : t("project.due.past");
 });
 
-// A goal's state is a word about the outcome, never a count of its items: setting 끝남 while items still stand says
+// A goal's state is a word about the outcome, never a count of its items: setting the goal done while items still stand says
 // how many stand, beside the act itself.
 const stateMenu = computed(() => {
   const left = (goal.value?.progress.total ?? 0) - (goal.value?.progress.done ?? 0);
@@ -227,7 +227,7 @@ const stateMenu = computed(() => {
   }));
 });
 
-// The list on the left: the goals by state with their progress, the 끝남 group shut until it is opened, and the
+// The list on the left: the goals by state with their progress, the done group shut until it is opened, and the
 // items of no goal at its end.
 const entries = computed<SideEntry[]>(() => {
   const rows: SideEntry[] = [];
@@ -277,7 +277,7 @@ async function load(): Promise<void> {
   }
 }
 
-// The view opens on a goal: the first 진행 중, else the first standing, else the items of no goal. A goal taken
+// The view opens on a goal: the first one under way, else the first standing, else the items of no goal. A goal taken
 // out from under the address lands the same way.
 async function stand(): Promise<void> {
   const held = goals.value ?? [];

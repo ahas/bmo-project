@@ -21,7 +21,7 @@ import type { Host } from "./host";
 // under a name, a service that refuses a search is named in the picker, which stands for another kind, and the
 // people view draws each person by face, name and organisation with every pick list kept to its field; and the goals
 // view opens on a goal with its progress, keeps the goal chosen in the address so the way back returns to it, shuts
-// its 끝남 group until it is opened, ends its list with the items of no goal, sets a goal's state on the goal and
+// its done group until it is opened, ends its list with the items of no goal, sets a goal's state on the goal and
 // adds one from the head of the list. Skipped where the browser build is not on the machine.
 
 const ready = existsSync(chromium.executablePath());
@@ -33,6 +33,9 @@ const PHONE = { width: 360, height: 780 };
 const DESK = { width: 1280, height: 900 };
 
 const say = (key: string): string => word(KO, key) as string;
+
+// A goal's due day is reached by the words the pack gives it, with only the figure filled in.
+const dueLeft = new RegExp(say("project.due.left").replace("{n}", "[\\d,]+"));
 
 let host: Host;
 let browser: Browser;
@@ -410,7 +413,7 @@ describe.skipIf(!ready)("the project screens on a phone", () => {
       const page = await phone();
       await page.goto(`${host.address}/project/${FIRST.id}?tab=goals`);
 
-      // The tab opens on the goal standing 진행 중, its head counting its items over the ones that stand.
+      // The tab opens on the goal standing under way, its head counting its items over the ones that stand.
       await page.getByRole("heading", { name: "Release 1.0" }).waitFor();
       await page.getByText("1/2 50%").waitFor();
       await page.getByText("Checkout").waitFor();
@@ -421,13 +424,13 @@ describe.skipIf(!ready)("the project screens on a phone", () => {
 
       // The due day is reached on the goal's own head at a phone's width and opens where it is changed, and the
       // form it opens closes untouched.
-      await page.getByRole("button", { name: /일 남음/ }).tap();
+      await page.getByRole("button", { name: dueLeft }).tap();
       const editor = page.getByRole("dialog", { name: say("project.action.edit") });
       await editor.waitFor();
       await page.keyboard.press("Escape");
       await editor.waitFor({ state: "hidden" });
 
-      // The 끝남 group stands shut until the head of the list opens it, and the list stays open while it does.
+      // The done group stands shut until the head of the list opens it, and the list stays open while it does.
       const rows = page.locator("[data-choice-sidebar-list]:visible");
       await page.locator("[data-choice-sidebar-open]").tap();
       await rows.getByText(say("project.goal_state.active")).waitFor();
@@ -465,7 +468,7 @@ describe.skipIf(!ready)("the project screens on a phone", () => {
       await page.goto(`${host.address}/project/${FIRST.id}?tab=goals&goal=g1`);
       await page.getByRole("heading", { name: "Release 1.0" }).waitFor();
 
-      // Setting 끝남 while items still stand says how many stand, beside the act itself.
+      // Setting the goal done while items still stand says how many stand, beside the act itself.
       await page.getByRole("button", { name: say("project.goal_state.active") }).tap();
       // The count beside the act follows what stands under the goal, which the tests before it moved about.
       await page.getByText(new RegExp(say("project.message.goal_left").replace("{n}", "\\d+"))).waitFor();
@@ -506,7 +509,7 @@ describe.skipIf(!ready)("the project screens on a phone", () => {
       expect(chip !== null && edit !== null && Math.abs(chip.y + chip.height / 2 - (edit.y + edit.height / 2)) <= 1).toBe(true);
 
       // A count past a thousand carries its separator.
-      const due = page.getByRole("button", { name: /일 남음/ });
+      const due = page.getByRole("button", { name: dueLeft });
       expect((await due.innerText()).includes(",")).toBe(true);
 
       // The due day leads where it is changed: the goal's own form, which closes untouched and asks nothing.

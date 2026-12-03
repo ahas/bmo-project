@@ -58,7 +58,7 @@ function stateWord(state: string): string {
 
 const ended = computed(() => ["done", "dropped", "merged"].includes(props.todo.state));
 
-// Every goal of the project it could go to, and 목표 없음 for taking it off all of them. The goal it stands under
+// Every goal of the project it could go to, and the row of no goal for taking it off all of them. The goal it stands under
 // is marked, so the menu says where the item is before it says where it would go.
 const moves = computed(() => [
   { label: t("project.label.goal"), type: "label" as const },
