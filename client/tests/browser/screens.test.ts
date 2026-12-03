@@ -575,4 +575,29 @@ describe.skipIf(!ready)("the project screens on a phone", () => {
     },
     TEST_MS
   );
+
+  // What the overview keeps of the goals is one line that leads to the goals view, and no list of them.
+  test(
+    "the overview leads to the goals view and holds no list of the goals",
+    async () => {
+      const page = await phone();
+      await page.goto(`${host.address}/project/${FIRST.id}`);
+
+      const count = new RegExp(say("project.status.goals_count").replace("{n}", "\\d+").replace("{done}", "\\d+"));
+      const line = page.getByRole("button", { name: count });
+      await line.waitFor();
+      expect(await page.getByText("Release 1.0").count()).toBe(0);
+
+      await line.tap();
+      await page.locator("[data-choice-sidebar-body] h2").waitFor();
+      expect(page.url()).toContain("tab=goals");
+      expect(page.url()).toContain("goal=");
+
+      // The way back returns to the overview, where the line stands again.
+      await page.goBack();
+      await line.waitFor();
+      await page.close();
+    },
+    TEST_MS
+  );
 });
