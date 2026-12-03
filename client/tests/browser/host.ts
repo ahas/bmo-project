@@ -23,6 +23,13 @@ export interface Host {
   linked: unknown[];
   /** What the stand-in was told to rest, each call's body. */
   rested: unknown[];
+  /** What the goals screen pressed: each goal set and taken out, each goal's new state, and each item moved or
+   * raised, with the call's body. */
+  created: unknown[];
+  removed: unknown[];
+  states: unknown[];
+  moved: unknown[];
+  raisedTodo: unknown[];
   down: () => Promise<void>;
 }
 
@@ -99,7 +106,17 @@ export async function stoodUp(): Promise<Host> {
       await Bun.sleep(ASK_EVERY_MS);
     }
 
-    return { address, linked: service.linked, rested: service.rested, down };
+    return {
+      address,
+      linked: service.linked,
+      rested: service.rested,
+      created: service.created,
+      removed: service.removed,
+      states: service.states,
+      moved: service.moved,
+      raisedTodo: service.raisedTodo,
+      down
+    };
   } catch (why) {
     await down();
     throw why;

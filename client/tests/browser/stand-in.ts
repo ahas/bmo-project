@@ -1,10 +1,10 @@
-import type { Issue, Item, Project, Section, Worker } from "../../shared/types";
+import type { Goal, Issue, Item, Project, Section, Todo, Worker } from "../../shared/types";
 
 // A stand-in of the project service for the browser tests: the reads the screens make and the writes they press,
 // held in memory, so a test drives the screens without the service and the units it calls. The reader owns one
-// project with a section, a resolved item and one it may not open, and one agent declared for it. Of its two
-// sources the note answers its find and the drive refuses the reader, as a source that will not search for them
-// does. Every path it does not know answers 404.
+// project with a section, a resolved item and one it may not open, one agent declared for it, and two goals with
+// their items. Of its two sources the note answers its find and the drive refuses the reader, as a source that will
+// not search for them does. Every path it does not know answers 404.
 
 const AT = Date.UTC(2030, 4, 1);
 
@@ -28,17 +28,54 @@ function project(id: string, name: string): Project {
 export const FIRST = project("p1", "Shop launch");
 
 /** Starts the stand-in on a free loopback port; `stop` takes it down. */
-export function standIn(): { address: string; linked: unknown[]; rested: unknown[]; stop: () => void } {
+export function standIn(): {
+  address: string;
+  linked: unknown[];
+  rested: unknown[];
+  created: unknown[];
+  states: unknown[];
+  removed: unknown[];
+  moved: unknown[];
+  raisedTodo: unknown[];
+  stop: () => void;
+} {
   const projects: Project[] = [FIRST];
   const sections: Section[] = [{ id: "s1", name: "Research", position: 1 }];
   const linked: unknown[] = [];
   /** Every rest the screens wrote, each call's body. */
   const rested: unknown[] = [];
+  /** What the goals screen pressed: each goal set, changed state, taken out, and each item moved. */
+  const created: unknown[] = [];
+  const states: unknown[] = [];
+  const removed: unknown[] = [];
+  const moved: unknown[] = [];
+  const raisedTodo: unknown[] = [];
   const items: Item[] = [
     { id: "i1", source: "note", kind: "note", ref: "n1", why: "The spec", section: "s1", position: 1, addedBy: "1", addedAt: AT, resolved: { state: "ok", title: "Spec note", path: "/note/n1", sharePath: "/note/n1/share" } },
     { id: "i2", source: "drive", kind: "file", ref: "f1", why: "", section: null, position: 2, addedBy: "2", addedAt: AT, resolved: { state: "refused" } }
   ];
   const issues: Issue[] = [];
+  // The queue's items, one under each standing goal and one under none, as bmo-job would hold them.
+  const todos: Todo[] = [
+    { id: "t1", title: "Sign in", state: "done", labels: { goal: "g1" } },
+    { id: "t2", title: "Checkout", state: "open", labels: { goal: "g1" } },
+    { id: "t3", title: "Old ledger", state: "done", labels: { goal: "g2" } },
+    { id: "t4", title: "Wishlist", state: "open", labels: {} }
+  ];
+  // The goals, in their members' order, with their states; their items and counts are read off the queue.
+  const goals: Omit<Goal, "todos" | "progress">[] = [
+    { id: "g1", title: "Release 1.0", why: "The first cut", dueAt: Date.UTC(2030, 5, 1), state: "active", position: 1, setBy: "1", setAt: AT, repositories: ["shop"], issues: [] },
+    { id: "g2", title: "Legacy shut", why: "", dueAt: null, state: "done", position: 2, setBy: "1", setAt: AT, repositories: [], issues: [] }
+  ];
+  const STANDING = (state: string) => state !== "dropped" && state !== "merged";
+  const answered = (standing: Omit<Goal, "todos" | "progress">): Goal => {
+    const own = todos.filter((one) => one.labels?.goal === standing.id);
+    return {
+      ...standing,
+      todos: own.map((one) => ({ itemId: one.id, title: one.title, state: one.state })),
+      progress: { done: own.filter((one) => one.state === "done").length, total: own.filter((one) => STANDING(one.state)).length }
+    };
+  };
   // The owner's own agent, declared for the project and at rest, so the people view's agent row is driven and
   // its own rest switch is read there and pressed.
   const workers: Worker[] = [{ agent: "a1", role: "coder", account: "1", label: "Shop hand", rest: true }];
@@ -95,8 +132,69 @@ export function standIn(): { address: string; linked: unknown[]; rested: unknown
       if (found === undefined) return Response.json({ code: "not-found", error: "Not found." }, { status: 404 });
       if (tail === "") return Response.json(found);
       if (tail === "/context") return Response.json({ text: "We build a shop.", version: 1, writtenBy: "1", writtenAt: AT });
-      if (tail === "/goal") return Response.json({ statement: "", conditions: [], reachedAt: null, version: 0, writtenBy: null, writtenAt: null });
-      if (tail === "/short-goals") return Response.json(page([]));
+      if (tail === "/goals" && request.method === "POST") {
+        const made = {
+          id: `g${goals.length + 1}`,
+          title: String(body?.title ?? ""),
+          why: String(body?.why ?? ""),
+          dueAt: typeof body?.dueAt === "number" ? body.dueAt : null,
+          state: "planned" as const,
+          position: goals.length + 1,
+          setBy: "1",
+          setAt: AT,
+          repositories: (body?.repositories as string[] | undefined) ?? [],
+          issues: []
+        };
+        goals.push(made);
+        created.push(made);
+        return Response.json(answered(made), { status: 201 });
+      }
+      if (tail === "/goals") {
+        const state = url.searchParams.get("state");
+        return Response.json(page(goals.filter((one) => state === null || one.state === state).map(answered)));
+      }
+      const oneGoal = /^\/goals\/([^/]+)$/.exec(tail);
+      if (oneGoal !== null && request.method === "PATCH") {
+        const standing = goals.find((one) => one.id === oneGoal[1]);
+        if (standing === undefined) return Response.json({ code: "not-found", error: "Not found." }, { status: 404 });
+        if (typeof body?.title === "string") standing.title = body.title;
+        if (typeof body?.why === "string") standing.why = body.why;
+        if ("dueAt" in (body ?? {})) standing.dueAt = typeof body?.dueAt === "number" ? body.dueAt : null;
+        if (Array.isArray(body?.repositories)) standing.repositories = body.repositories.map(String);
+        if (typeof body?.state === "string") {
+          standing.state = body.state as Goal["state"];
+          states.push({ id: standing.id, state: body.state });
+        }
+        return Response.json(answered(standing));
+      }
+      if (oneGoal !== null && request.method === "DELETE") {
+        const at = goals.findIndex((one) => one.id === oneGoal[1]);
+        if (at < 0) return Response.json({ code: "not-found", error: "Not found." }, { status: 404 });
+        goals.splice(at, 1);
+        // The items that named it are kept, standing under no goal as the service leaves them.
+        for (const one of todos) if (one.labels?.goal === oneGoal[1]) one.labels = { ...one.labels, goal: undefined };
+        removed.push(oneGoal[1]);
+        return Response.json(null, { status: 204 });
+      }
+      if (tail === "/todos" && request.method === "POST") {
+        const made: Todo = {
+          id: `t${todos.length + 1}`,
+          title: String(body?.title ?? ""),
+          state: "draft",
+          labels: typeof body?.goal === "string" ? { goal: body.goal } : {}
+        };
+        todos.push(made);
+        raisedTodo.push(body);
+        return Response.json(made, { status: 201 });
+      }
+      const oneTodo = /^\/todos\/([^/]+)$/.exec(tail);
+      if (oneTodo !== null && request.method === "PATCH") {
+        const standing = todos.find((one) => one.id === oneTodo[1]);
+        if (standing === undefined) return Response.json({ code: "not-found", error: "Not found." }, { status: 404 });
+        moved.push(body);
+        if ("goal" in (body ?? {})) standing.labels = { ...standing.labels, goal: typeof body?.goal === "string" ? body.goal : undefined };
+        return Response.json(standing);
+      }
       if (tail === "/open") return Response.json({ brief: { text: "" }, sections, items });
       if (tail === "/items" && request.method === "POST") {
         linked.push(body);
@@ -122,7 +220,11 @@ export function standIn(): { address: string; linked: unknown[]; rested: unknown
         return Response.json(raised, { status: 201 });
       }
       if (tail === "/issues") return Response.json(page(issues));
-      if (tail === "/todos") return Response.json(page([]));
+      if (tail === "/todos") {
+        const under = url.searchParams.get("goal");
+        const kept = under === "none" ? todos.filter((one) => one.labels?.goal === undefined) : todos;
+        return Response.json(page(kept));
+      }
       if (tail === "/members") return Response.json(page([{ account: "1", permission: "owner", own: "owner", via: [] }]));
       if (tail === "/workers") return Response.json(page(workers));
       const resting = /^\/workers\/([^/]+)$/.exec(tail);
@@ -143,5 +245,15 @@ export function standIn(): { address: string; linked: unknown[]; rested: unknown
     }
   });
 
-  return { address: `http://127.0.0.1:${server.port}`, linked, rested, stop: () => void server.stop(true) };
+  return {
+    address: `http://127.0.0.1:${server.port}`,
+    linked,
+    rested,
+    created,
+    states,
+    removed,
+    moved,
+    raisedTodo,
+    stop: () => void server.stop(true)
+  };
 }

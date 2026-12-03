@@ -18,7 +18,6 @@ import type {
   Project,
   Repository,
   Section,
-  ShortGoal,
   Source,
   Todo,
   Worker
@@ -84,14 +83,12 @@ export function createProjectApi(raw: Call) {
     open: (id: string) => call<Opening>(at(id, "/open")),
     context: (id: string) => call<Context>(at(id, "/context")),
     writeContext: (id: string, text: string, version: number) => call<Context>(at(id, "/context"), { method: "PUT", body: { text, version } }),
-    goal: (id: string) => call<Goal>(at(id, "/goal")),
-    writeGoal: (id: string, statement: string, conditions: string[], version: number) =>
-      call<Goal>(at(id, "/goal"), { method: "PUT", body: { statement, conditions, version } }),
-    reachGoal: (id: string) => call<Goal>(at(id, "/goal/reached"), { method: "POST" }),
-    shortGoals: (id: string, state = "active") => call<ListPage<ShortGoal>>(at(id, "/short-goals"), { query: { state } }),
-    setShortGoal: (id: string, body: { title: string; why?: string }) => call<ShortGoal>(at(id, "/short-goals"), { method: "POST", body }),
-    changeShortGoal: (id: string, goal: string, body: Partial<Pick<ShortGoal, "title" | "why" | "state">>) =>
-      call<ShortGoal>(at(id, `/short-goals/${seg(goal)}`), { method: "PATCH", body }),
+    goals: (id: string, state = "") => call<ListPage<Goal>>(at(id, "/goals"), { query: state ? { state } : {} }),
+    setGoal: (id: string, body: { title: string; why?: string; dueAt?: number; repositories?: string[] }) =>
+      call<Goal>(at(id, "/goals"), { method: "POST", body }),
+    changeGoal: (id: string, goal: string, body: Record<string, unknown>) =>
+      call<Goal>(at(id, `/goals/${seg(goal)}`), { method: "PATCH", body }),
+    removeGoal: (id: string, goal: string) => call<null>(at(id, `/goals/${seg(goal)}`), { method: "DELETE" }),
 
     issues: (id: string, query: Record<string, string> = {}) => call<ListPage<Issue>>(at(id, "/issues"), { query: { limit: "200", ...query } }),
     issue: (id: string, issue: string) => call<Issue>(at(id, `/issues/${seg(issue)}`)),
@@ -109,9 +106,13 @@ export function createProjectApi(raw: Call) {
     choices: (kind: ChoiceKind, q = "", role?: string) => call<ListPage<Choice>>(`/choices/${seg(kind)}`, { query: { q, ...(role ? { role } : {}) } }),
     find: (source: string, kind: string, q: string) => call<{ items: Found[] }>(`/sources/${seg(source)}/find`, { query: { kind, q } }),
 
-    todos: (id: string) => call<ListPage<Todo>>(at(id, "/todos"), { query: { limit: "200" } }),
-    raiseTodo: (id: string, body: { title: string; brief: string; role: string; model?: string; repository?: string; issue?: string }) =>
-      call<Todo>(at(id, "/todos"), { method: "POST", body }),
+    todos: (id: string, query: Record<string, string> = {}) => call<ListPage<Todo>>(at(id, "/todos"), { query: { limit: "200", ...query } }),
+    raiseTodo: (
+      id: string,
+      body: { title: string; brief: string; role: string; model?: string; repository?: string; repositories?: string[]; goal?: string; issue?: string }
+    ) => call<Todo>(at(id, "/todos"), { method: "POST", body }),
+    moveTodo: (id: string, item: string, goal: string | null) =>
+      call<Todo>(at(id, `/todos/${seg(item)}`), { method: "PATCH", body: { goal } }),
     holdTodo: (id: string, item: string, held: boolean) =>
       call<Todo>(at(id, `/todos/${seg(item)}`), { method: "PATCH", body: held ? { held, reason: "Held from the project." } : { held } }),
     closeTodo: (id: string, item: string, reason: string) => call<Todo>(at(id, `/todos/${seg(item)}/close`), { method: "POST", body: { reason } }),

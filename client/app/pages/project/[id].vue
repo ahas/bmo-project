@@ -39,6 +39,7 @@
           <ProjectOverview v-else-if="view === 'overview'" :key="`o-${stamp}`" :project="project" />
           <ProjectItems v-else-if="view === 'items'" :key="`i-${stamp}`" :project="project" />
           <ProjectIssues v-else-if="view === 'issues'" :key="`s-${stamp}`" :project="project" />
+          <ProjectGoals v-else-if="view === 'goals'" :key="`go-${stamp}`" :project="project" />
           <ProjectTodos v-else-if="view === 'todos'" :key="`t-${stamp}`" :project="project" />
           <ProjectPeople v-else-if="view === 'people'" :key="`p-${stamp}`" :project="project" />
           <ProjectSettings v-else :key="`g-${stamp}`" :project="project" @changed="load" />
@@ -52,13 +53,14 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
-import { useRoute } from "vue-router";
+import { useRoute, useRouter } from "vue-router";
 import ContentSkeleton from "bmo-ui/app/components/ContentSkeleton.vue";
 import SkeletonLine from "bmo-ui/app/components/SkeletonLine.vue";
 import { relayAddress } from "bmo-ui/app/domain/relay";
 import { useNarrow } from "bmo-ui/app/domain/screen";
 
 import ProjectFrame from "../../components/project/ProjectFrame.vue";
+import ProjectGoals from "../../components/project/ProjectGoals.vue";
 import ProjectIssues from "../../components/project/ProjectIssues.vue";
 import ProjectItems from "../../components/project/ProjectItems.vue";
 import ProjectOverview from "../../components/project/ProjectOverview.vue";
@@ -79,16 +81,32 @@ definePageMeta({ key: "project-one" });
 const EVENT_PREFIX = "project.";
 const EVENT_KINDS = ["changed", "members", "item", "issue", "goals", "context", "workers", "repositories"];
 
-const VIEWS = ["chat", "overview", "items", "issues", "todos", "people", "settings"] as const;
+const VIEWS = ["chat", "overview", "goals", "todos", "items", "issues", "people", "settings"] as const;
+
+type View = (typeof VIEWS)[number];
+
+const DEFAULT_VIEW: View = "overview";
 
 const { t } = useI18n();
 const { api, failed } = useProject();
 const route = useRoute();
+const router = useRouter();
 
 const project = ref<Project | null>(null);
 const missing = ref(false);
 const refreshing = ref(false);
-const view = ref<(typeof VIEWS)[number]>("overview");
+// The view stands in the address, so a link opens the very view a reader was on and the back gesture walks out of
+// it. The goal chosen inside the goals view is the goals view's own to keep.
+const view = computed<View>({
+  get: () => {
+    const named = String(route.query.tab ?? "");
+    return VIEWS.includes(named as View) ? (named as View) : DEFAULT_VIEW;
+  },
+  set: (value) => {
+    const { tab: _tab, goal: _goal, ...rest } = route.query;
+    void router.replace({ query: value === DEFAULT_VIEW ? rest : { ...rest, tab: value } });
+  }
+});
 // Bumped on each read, so the view standing reads its own afresh.
 const stamp = ref(0);
 

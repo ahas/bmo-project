@@ -162,7 +162,9 @@ agent's name), `setAt`, `repositories` (the project repositories it concerns, em
 `state` as bmo-job holds them) and `progress` (`done` and `total`, counted from those states). An item names the
 goal it belongs to with its `goal` label (「The TODO queue」).
 
-The items, their states and the counts are read from bmo-job at each answer and kept nowhere here. `total` is the
+The items, their states and the counts are read from bmo-job at each answer and kept nowhere here, off one
+read of the queue: its first 500 items in its own order, which is the page every goal of the project is
+counted over. A queue longer than that page is counted for what the page holds. `total` is the
 items that stand, a dropped or merged item counted on neither side, and `done` those of them bmo-job holds `done`;
 a goal with no items answers `progress` at nought and its screen says it has no TODO items yet. `state` is a
 member's or an agent's word about the outcome and never follows from the counts: setting `done` while items stand

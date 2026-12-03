@@ -19,8 +19,10 @@ import type { Host } from "./host";
 // untouched or changed back to what it opened with, and asks before a change is thrown away, the change kept where
 // the question is turned down. A field's own explanation stands under its control, a role's list shows no line
 // under a name, a service that refuses a search is named in the picker, which stands for another kind, and the
-// people view draws each person by face, name and organisation with every pick list kept to its field. Skipped
-// where the browser build is not on the machine.
+// people view draws each person by face, name and organisation with every pick list kept to its field; and the goals
+// view opens on a goal with its progress, keeps the goal chosen in the address so the way back returns to it, shuts
+// its 끝남 group until it is opened, ends its list with the items of no goal, sets a goal's state on the goal and
+// adds one from the head of the list. Skipped where the browser build is not on the machine.
 
 const ready = existsSync(chromium.executablePath());
 
@@ -28,6 +30,7 @@ const HOST_MS = 900_000;
 const TEST_MS = 120_000;
 const FOLLOWS_MS = 30_000;
 const PHONE = { width: 360, height: 780 };
+const DESK = { width: 1280, height: 900 };
 
 const say = (key: string): string => word(KO, key) as string;
 
@@ -36,6 +39,14 @@ let browser: Browser;
 
 async function phone(): Promise<Page> {
   const context = await browser.newContext({ viewport: PHONE, hasTouch: true, isMobile: true });
+  const page = await context.newPage();
+  page.setDefaultTimeout(FOLLOWS_MS);
+  return page;
+}
+
+// At a desk's width the goals list stands beside its body behind one edge, with no drawer over either.
+async function desk(): Promise<Page> {
+  const context = await browser.newContext({ viewport: DESK });
   const page = await context.newPage();
   page.setDefaultTimeout(FOLLOWS_MS);
   return page;
@@ -83,10 +94,14 @@ describe.skipIf(!ready)("the project screens on a phone", () => {
       await page.getByRole("link", { name: FIRST.name }).tap();
       await page.getByText("We build a shop.").waitFor();
 
-      for (const view of ["items", "issues", "todos", "people", "settings", "overview"]) {
+      for (const view of ["items", "issues", "todos", "goals", "people", "settings", "overview"]) {
         const tab = page.getByRole("tab", { name: say(`project.view.${view}`) });
         await tab.scrollIntoViewIfNeeded();
         await tab.tap();
+        // The view stands in the address, so the tab follows the address rather than the press.
+        for (let waited = 0; waited < FOLLOWS_MS && (await tab.getAttribute("aria-selected")) !== "true"; waited += 100) {
+          await page.waitForTimeout(100);
+        }
         expect(await tab.getAttribute("aria-selected")).toBe("true");
       }
       await page.close();
@@ -381,6 +396,113 @@ describe.skipIf(!ready)("the project screens on a phone", () => {
       }
       await name.waitFor();
       expect(await name.inputValue()).toBe("Kept");
+      await page.close();
+    },
+    TEST_MS
+  );
+
+  // The goals view (`docs/design.md`, 「Goals」, 「The console surface」) at a phone's width: the list and the body
+  // behind one splitter, the list opened over the body by the button carrying the chosen goal's name, the chosen
+  // goal kept in the address so the way back returns to it, and the items of no goal at the end of the list.
+  test(
+    "the goals view opens on a goal, and the goal chosen stands in the address",
+    async () => {
+      const page = await phone();
+      await page.goto(`${host.address}/project/${FIRST.id}?tab=goals`);
+
+      // The tab opens on the goal standing 진행 중, its head counting its items over the ones that stand.
+      await page.getByRole("heading", { name: "Release 1.0" }).waitFor();
+      await page.getByText("1/2 50%").waitFor();
+      await page.getByText("Checkout").waitFor();
+      // The head names the repositories the goal chose, beside the word that says they are its own.
+      await page.getByText(say("project.label.goal_repositories"), { exact: true }).waitFor();
+      await page.getByText("shop", { exact: true }).waitFor();
+      expect(page.url()).toContain("goal=g1");
+
+      // The 끝남 group stands shut until the head of the list opens it, and the list stays open while it does.
+      const rows = page.locator("[data-choice-sidebar-list]:visible");
+      await page.locator("[data-choice-sidebar-open]").tap();
+      await rows.getByText(say("project.goal_state.active")).waitFor();
+      expect(await rows.locator('[data-choice-sidebar-row="g2"]').count()).toBe(0);
+      await rows.getByRole("button", { name: say("project.action.unfold_done").replace("{n}", "1") }).tap();
+      await rows.locator('[data-choice-sidebar-row="g2"]').tap();
+
+      // The goal chosen is one step of the history, so the way back returns to the goal the reader came from.
+      await page.getByRole("heading", { name: "Legacy shut" }).waitFor();
+      expect(page.url()).toContain("goal=g2");
+      await page.goBack();
+      await page.getByRole("heading", { name: "Release 1.0" }).waitFor();
+      expect(page.url()).toContain("goal=g1");
+
+      // At the end of the list, the items belonging to no goal.
+      await page.locator("[data-choice-sidebar-open]").tap();
+      await rows.locator('[data-choice-sidebar-row="none"]').tap();
+      await page.getByRole("heading", { name: say("project.label.no_goal") }).waitFor();
+      await page.getByText("Wishlist").waitFor();
+
+      // The item is moved into a goal from its own row, and leaves the group it stood in.
+      await page.getByRole("listitem").filter({ hasText: "Wishlist" }).getByRole("button", { name: say("project.action.move_goal") }).tap();
+      await page.getByRole("menuitem", { name: "Release 1.0" }).tap();
+      expect(host.moved.at(-1)).toEqual({ goal: "g1" });
+      await page.getByText("Wishlist").waitFor({ state: "hidden" });
+      await page.close();
+    },
+    TEST_MS
+  );
+
+  test(
+    "a goal's state is set on the goal, and a goal added from the list's head stands planned",
+    async () => {
+      const page = await phone();
+      await page.goto(`${host.address}/project/${FIRST.id}?tab=goals&goal=g1`);
+      await page.getByRole("heading", { name: "Release 1.0" }).waitFor();
+
+      // Setting 끝남 while items still stand says how many stand, beside the act itself.
+      await page.getByRole("button", { name: say("project.goal_state.active") }).tap();
+      // The count beside the act follows what stands under the goal, which the tests before it moved about.
+      await page.getByText(new RegExp(say("project.message.goal_left").replace("{n}", "\\d+"))).waitFor();
+      await page.getByRole("menuitem", { name: say("project.goal_state.planned") }).tap();
+      await page.getByRole("button", { name: say("project.goal_state.planned") }).waitFor();
+      expect(host.states.at(-1)).toEqual({ id: "g1", state: "planned" });
+
+      await page.close();
+    },
+    TEST_MS
+  );
+
+  // At a desk's width the same view stands as two panes behind one edge: the goals on the left with their state and
+  // progress, the chosen goal and its work on the right, and the goal added from the head of the list.
+  test(
+    "at a desk's width the goals stand beside their work, and a goal added from the list starts planned",
+    async () => {
+      const page = await desk();
+      await page.goto(`${host.address}/project/${FIRST.id}?tab=goals&goal=g1`);
+
+      const list = page.locator("[data-choice-sidebar-list]");
+      await list.getByText("Release 1.0").waitFor();
+      await list.getByText("Legacy shut").waitFor({ state: "hidden" });
+      await page.getByRole("heading", { name: "Release 1.0" }).waitFor();
+
+      // The shut group opens from the head of the list, and its goal is then chosen by a press.
+      await list.getByRole("button", { name: new RegExp(say("project.action.unfold_done").replace("{n}", "\\d+")) }).click();
+      await list.locator('[data-choice-sidebar-row="g2"]').click();
+      await page.getByRole("heading", { name: "Legacy shut" }).waitFor();
+      expect(page.url()).toContain("goal=g2");
+
+      // A goal added from the head of the list stands planned, concerning every repository of the project.
+      await list.getByRole("button", { name: say("project.action.new_goal") }).click();
+      const dialog = page.getByRole("dialog", { name: say("project.action.new_goal") });
+      await dialog.getByRole("textbox", { name: say("project.label.title") }).fill("Beta");
+      await dialog.getByRole("button", { name: say("project.action.new_goal") }).click();
+      await dialog.waitFor({ state: "hidden" });
+      expect(host.created.length).toBe(1);
+      await page.getByRole("heading", { name: "Beta" }).waitFor();
+      await page.getByRole("button", { name: say("project.goal_state.planned") }).waitFor();
+      await page.getByText(say("project.label.all_repositories")).waitFor();
+      expect(page.url()).toContain(`goal=${(host.created[0] as { id: string }).id}`);
+
+      // The list's edge is the shared splitter's own handle, dividing the two panes.
+      expect(await page.locator("[data-choice-sidebar] [role='separator']").count()).toBeGreaterThan(0);
       await page.close();
     },
     TEST_MS

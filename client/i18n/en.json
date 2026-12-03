@@ -15,7 +15,8 @@
       "todos": "TODOs",
       "people": "Members",
       "settings": "Settings",
-      "chat": "Chat"
+      "chat": "Chat",
+      "goals": "Goals"
     },
     "group": {
       "own": "My projects",
@@ -55,8 +56,6 @@
     },
     "heading": {
       "context": "Context",
-      "goal": "Project goal",
-      "short_goals": "Short-term goals",
       "members": "Members",
       "units": "Units taking part",
       "workers": "Agents",
@@ -64,13 +63,13 @@
       "naming": "Name and description",
       "room": "Room",
       "keeping": "Archive and delete",
-      "handover": "Hand over"
+      "handover": "Hand over",
+      "goals": "Goals"
     },
     "label": {
       "name": "Name",
       "description": "Description",
       "unit": "Owning unit (optional)",
-      "conditions": "Conditions",
       "no_section": "No group",
       "source": "What to link",
       "section": "Group (optional)",
@@ -85,18 +84,24 @@
       "permission": "Permission",
       "via": "Through {units}",
       "thing": "Link to",
-      "any_model": "Role agents"
+      "any_model": "Role agents",
+      "goal": "Goal",
+      "no_goal": "No goal",
+      "goal_why": "Why",
+      "due": "Due",
+      "goal_repositories": "Repositories",
+      "all_repositories": "Every repository"
     },
     "hint": {
-      "conditions": "One condition a line",
       "unit": "Leave it empty for a project of your own",
-      "model": "Leave it empty and an agent of the role takes it"
+      "model": "Leave it empty and an agent of the role takes it",
+      "goal_repositories": "Left unchosen, the goal concerns every repository of the project",
+      "due": "The day the goal is to be reached"
     },
     "mark": {
       "agent": "Agent"
     },
     "placeholder": {
-      "short_goal": "New short-term goal",
       "section": "New group name",
       "issue": "New issue title",
       "comment": "Comment",
@@ -115,8 +120,6 @@
       "make": "Make",
       "edit": "Edit",
       "add": "Add",
-      "reach_goal": "Mark reached",
-      "reached": "Reached",
       "drop": "Drop",
       "link": "Link",
       "add_section": "Add a group",
@@ -143,11 +146,16 @@
       "delete": "Delete",
       "share": "Share",
       "handover": "Hand over",
-      "todo_from_issue": "Add a to-do"
+      "todo_from_issue": "Add a to-do",
+      "new_goal": "Add goal",
+      "remove_goal": "Delete goal",
+      "move_goal": "Move to goal",
+      "unfold_done": "Open {n} done",
+      "fold_done": "Collapse {n} done"
     },
     "status": {
       "loading": "Loading projects…",
-      "reached": "Reached"
+      "goals_count": "{n} goals · {done} done"
     },
     "message": {
       "none": "No projects yet",
@@ -156,8 +164,6 @@
       "failed": "The request did not go through",
       "saved": "Saved",
       "no_context": "No context yet",
-      "no_goal": "No project goal yet",
-      "no_short_goals": "No short-term goals under way",
       "no_items": "Nothing is linked",
       "no_sources": "No service to link from is set up",
       "source_refused": "You cannot search {service} here.",
@@ -173,7 +179,13 @@
       "dropped_reason": "Dropped from the project screen",
       "no_models": "No model runs this role",
       "designate_explained": "Brings your own supervisor, the BMO that helps you, into this project's room, where it answers when called by name.",
-      "no_people": "No people"
+      "no_people": "No people",
+      "no_goals": "No goals yet",
+      "no_goal_todos": "This goal has no TODO items yet",
+      "goal_removed": "The goal was deleted",
+      "goal_left": "{n} items left standing",
+      "todo_moved": "The item was moved",
+      "item_count": "{n} items"
     },
     "question": {
       "archive": "Archive this project?",
@@ -184,7 +196,9 @@
       "remove_section_effect": "Its items move to no group",
       "unlink": "Unlink this item?",
       "drop_todo": "Drop this TODO?",
-      "handover": "Hand the project to this account?"
+      "handover": "Hand the project to this account?",
+      "remove_goal": "Delete this goal?",
+      "remove_goal_effect": "Its TODO items are kept and move to no goal"
     },
     "code": {
       "not-found": "Not found",
@@ -200,7 +214,8 @@
       "unknown-repository": "Agency holds no such repository",
       "not-in-project": "The repository is not one of the project's",
       "agent-unnamed": "You have no worker of the role. Name a model or declare a worker",
-      "unreachable": "A service it needs does not answer"
+      "unreachable": "A service it needs does not answer",
+      "not-in-goal": "The goal does not concern this repository"
     },
     "todo_state": {
       "draft": "Draft",
@@ -234,6 +249,16 @@
       "theater": {
         "title": "Title"
       }
+    },
+    "goal_state": {
+      "planned": "Planned",
+      "active": "Under way",
+      "done": "Done"
+    },
+    "due": {
+      "left": "{n} days left",
+      "today": "Due today",
+      "past": "Past due"
     }
   }
 }

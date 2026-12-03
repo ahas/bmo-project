@@ -30,12 +30,27 @@ export interface Context {
 }
 
 export interface Goal {
-  statement: string;
-  conditions: string[];
-  reachedAt: number | null;
-  version: number;
-  writtenBy: string | null;
-  writtenAt: number | null;
+  id: string;
+  title: string;
+  why: string;
+  dueAt: number | null;
+  state: GoalState;
+  position: number;
+  setBy: string;
+  setAt: number;
+  /** The project's repositories the goal concerns; none means all of them. */
+  repositories: string[];
+  issues: string[];
+  todos: TodoRef[];
+  progress: GoalProgress;
+}
+
+export type GoalState = "planned" | "active" | "done";
+
+/** A goal's items read off bmo-job: how many are done, over how many stand. */
+export interface GoalProgress {
+  done: number;
+  total: number;
 }
 
 export interface Todo {
@@ -49,19 +64,6 @@ export interface TodoRef {
   itemId: string;
   title: string;
   state: string;
-}
-
-export interface ShortGoal {
-  id: string;
-  title: string;
-  why: string;
-  dueAt: number | null;
-  state: "active" | "reached" | "dropped";
-  position: number;
-  setBy: string;
-  setAt: number;
-  issues: string[];
-  todos: TodoRef[];
 }
 
 export type IssueState = "open" | "in-progress" | "resolved" | "closed";
