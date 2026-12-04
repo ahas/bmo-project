@@ -23,7 +23,9 @@ import type { Host } from "./host";
 // view opens on a goal with its progress, keeps the goal chosen in the address so the way back returns to it, shuts
 // its done group until it is opened, ends its list with the items of no goal, sets a goal's state on the goal and
 // adds one from the head of the list. The people view stands the room's supervisors above its agents, brings any
-// supervisor in from its list and takes one out on its row, and the settings hold no room section of their own.
+// supervisor in from its list and takes one out on its row, and the settings hold no room section of their own. At a
+// desk's width and a phone's alike the people view scrolls nothing sideways, keeps its supervisors' add at the right
+// end of a row the list stretches across, stands a supervisor's name and owner whole and centres an empty list's line.
 // Skipped where the browser build is not on the machine.
 
 const ready = existsSync(chromium.executablePath());
@@ -670,4 +672,75 @@ describe.skipIf(!ready)("the project screens on a phone", () => {
     },
     TEST_MS
   );
+
+  // The people view as it is laid out at a desk's width and at a phone's: nothing scrolls the page sideways, the
+  // supervisors' list stretches across its row with its add at the right end, a supervisor's name and owner stand
+  // whole, a list holding nothing says so in one line centred under its heading, and at a desk the row's take-out
+  // key answers a hover with a colour of its own and its name in a tooltip.
+  for (const [width, open] of [["desk", desk], ["phone", phone]] as const) {
+    test(
+      `the people view holds its rows and its add at a ${width}'s width`,
+      async () => {
+        const page = await open();
+        // The room's supervisors are held back until the skeleton standing for them has been measured.
+        let release = (): void => {};
+        const held = new Promise<void>((resolve) => (release = resolve));
+        await page.route(/\/room\/supervisors$/, async (route) => {
+          if (route.request().method() === "GET") await held;
+          await route.continue();
+        });
+        await page.goto(`${host.address}/project/${FIRST.id}`);
+        await page.getByRole("tab", { name: say("project.view.people") }).click();
+
+        const heading = page.getByRole("heading", { name: say("project.heading.supervisors"), exact: true });
+        const section = page.locator("section", { has: heading });
+        const waiting = section.getByRole("status");
+        await waiting.waitFor();
+        const standIn = (await waiting.boundingBox())!.height;
+        release();
+        const row = section.getByRole("listitem").filter({ hasText: "Mel's helper" });
+        await row.waitFor();
+        expect(await waiting.count()).toBe(0);
+        // The skeleton stood exactly as tall as the row that took its place.
+        expect(standIn).toBe((await row.boundingBox())!.height);
+
+        const sideways = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+        expect(sideways).toBe(0);
+
+        const field = (await section.locator("form > div").first().boundingBox())!;
+        const add = (await section.getByRole("button", { name: say("project.action.bring_supervisor"), exact: true }).boundingBox())!;
+        const whole = (await section.boundingBox())!;
+        expect(add.y).toBe(field.y);
+        expect(field.x).toBe(whole.x);
+        expect(Math.round(add.x + add.width)).toBe(Math.round(whole.x + whole.width));
+        expect(add.x - (field.x + field.width)).toBe(8);
+
+        const cut = await row.locator(".truncate").evaluateAll((lines) => lines.filter((line) => line.scrollWidth > line.clientWidth).length);
+        expect(cut).toBe(0);
+
+        const units = page.locator("section", { has: page.getByRole("heading", { name: say("project.heading.units"), exact: true }) });
+        const empty = units.getByText(say("project.message.no_units"), { exact: true });
+        await empty.waitFor();
+        const centred = await empty.evaluate((line) => {
+          const text = document.createRange();
+          text.selectNodeContents(line);
+          const words = text.getBoundingClientRect();
+          const list = line.getBoundingClientRect();
+          return Math.abs(words.left + words.width / 2 - (list.left + list.width / 2));
+        });
+        expect(centred).toBeLessThan(1);
+
+        if (width === "desk") {
+          const key = row.getByRole("button", { name: say("project.action.take_out") });
+          const colour = () => key.evaluate((element) => getComputedStyle(element).backgroundColor);
+          const rest = await colour();
+          await key.hover();
+          await page.getByRole("tooltip", { name: say("project.action.take_out") }).waitFor();
+          expect(await colour()).not.toBe(rest);
+        }
+        await page.context().close();
+      },
+      TEST_MS
+    );
+  }
 });

@@ -136,7 +136,7 @@
       "invite": "추가",
       "take_out": "제거",
       "join": "참여시키기",
-      "declare": "에이전트 추가",
+      "declare": "추가",
       "take_off": "지정 해제",
       "rest": "휴식",
       "rest_of": "{name} 휴식",
@@ -153,10 +153,11 @@
       "move_goal": "목표로 옮기기",
       "unfold_done": "끝남 {n}건 펼치기",
       "fold_done": "끝남 {n}건 접기",
-      "bring_supervisor": "감독관 추가"
+      "bring_supervisor": "추가"
     },
     "status": {
       "loading": "프로젝트를 불러오는 중…",
+      "reading": "불러오는 중…",
       "goals_count": "{n}건 · 끝남 {done}건"
     },
     "message": {
@@ -173,9 +174,9 @@
       "pick_another": "다른 종류를 선택해 주세요.",
       "no_issues": "이슈가 없습니다",
       "no_todos": "할 일이 없습니다",
-      "no_units": "참여 조직이 없습니다",
-      "no_workers": "지정된 에이전트가 없습니다",
-      "no_repositories": "추가된 저장소가 없습니다",
+      "no_units": "참여 조직 없음",
+      "no_workers": "에이전트 없음",
+      "no_repositories": "저장소 없음",
       "room_pending": "방을 만드는 중입니다",
       "dropped_reason": "프로젝트 화면에서 버림",
       "no_models": "이 역할로 쓸 수 있는 모델이 없습니다",
@@ -186,7 +187,7 @@
       "goal_left": "남은 할 일 {n}건",
       "todo_moved": "할 일을 옮겼습니다",
       "item_count": "할 일 {n}건",
-      "no_supervisors": "방에 감독관이 없습니다"
+      "no_supervisors": "감독관 없음"
     },
     "question": {
       "archive": "이 프로젝트를 보관할까요?",

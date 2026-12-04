@@ -136,7 +136,7 @@
       "invite": "Add",
       "take_out": "Remove",
       "join": "Join",
-      "declare": "Add agent",
+      "declare": "Add",
       "take_off": "Take off",
       "rest": "Rest",
       "rest_of": "{name} rests",
@@ -153,10 +153,11 @@
       "move_goal": "Move to goal",
       "unfold_done": "Expand {n} done",
       "fold_done": "Collapse {n} done",
-      "bring_supervisor": "Add supervisor"
+      "bring_supervisor": "Add"
     },
     "status": {
       "loading": "Loading projects…",
+      "reading": "Loading…",
       "goals_count": "{n} goals · {done} done"
     },
     "message": {
@@ -173,9 +174,9 @@
       "pick_another": "Choose another kind.",
       "no_issues": "No issues",
       "no_todos": "No TODOs",
-      "no_units": "No units take part",
-      "no_workers": "No agents declared",
-      "no_repositories": "No repositories included",
+      "no_units": "No units",
+      "no_workers": "No agents",
+      "no_repositories": "No repositories",
       "room_pending": "The room is being made",
       "dropped_reason": "Dropped from the project screen",
       "no_models": "No model runs this role",
@@ -186,7 +187,7 @@
       "goal_left": "{n} items left standing",
       "todo_moved": "The item was moved",
       "item_count": "{n} items",
-      "no_supervisors": "No supervisor is in the room"
+      "no_supervisors": "No supervisors"
     },
     "question": {
       "archive": "Archive this project?",
