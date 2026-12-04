@@ -1,10 +1,11 @@
-import type { Goal, Issue, Item, Project, Section, Todo, Worker } from "../../shared/types";
+import type { Goal, Issue, Item, Project, Section, StandingSupervisor, Supervisor, Todo, Worker } from "../../shared/types";
 
 // A stand-in of the project service for the browser tests: the reads the screens make and the writes they press,
 // held in memory, so a test drives the screens without the service and the units it calls. The reader owns one
 // project with a section, a resolved item and one it may not open, one agent declared for it, and two goals with
 // their items. Of its two sources the note answers its find and the drive refuses the reader, as a source that will
-// not search for them does. Every path it does not know answers 404.
+// not search for them does. The project's room holds the owner's own supervisor, and three more are offered: another
+// person's and a unit's. Every path it does not know answers 404.
 
 const AT = Date.UTC(2030, 4, 1);
 
@@ -37,6 +38,7 @@ export function standIn(): {
   removed: unknown[];
   moved: unknown[];
   raisedTodo: unknown[];
+  supervisorCalls: unknown[];
   stop: () => void;
 } {
   const projects: Project[] = [FIRST];
@@ -80,6 +82,15 @@ export function standIn(): {
   // its own rest switch is read there and pressed.
   const workers: Worker[] = [{ agent: "a1", role: "coder", account: "1", label: "Shop hand", rest: true }];
   const page = <T>(list: T[]) => ({ items: list, more: false });
+  // Every supervisor agency holds, and those standing in the room, the owner's own first.
+  const everySupervisor: Supervisor[] = [
+    { name: "u1", label: "Mel's helper", icon: "i-material-symbols-face-outline", owner: { kind: "person", account: "1" } },
+    { name: "u7", label: "Bo's helper", icon: null, owner: { kind: "person", account: "7" } },
+    { name: "team10", label: "Team helper", icon: null, owner: { kind: "unit", unit: "10", name: "Development" } }
+  ];
+  const inRoom: StandingSupervisor[] = [{ ...everySupervisor[0]!, removable: true }];
+  /** Every supervisor the people view brought in or took out, as `{ brought }` or `{ takenOut }`. */
+  const supervisorCalls: unknown[] = [];
 
   const server = Bun.serve({
     hostname: "127.0.0.1",
@@ -227,6 +238,23 @@ export function standIn(): {
       }
       if (tail === "/members") return Response.json(page([{ account: "1", permission: "owner", own: "owner", via: [] }]));
       if (tail === "/workers") return Response.json(page(workers));
+      if (tail === "/room/supervisor-choices") return Response.json(page(everySupervisor));
+      if (tail === "/room/supervisors" && request.method === "POST") {
+        const chosen = everySupervisor.find((one) => one.name === body?.supervisor);
+        if (chosen === undefined) return Response.json({ code: "unknown-supervisor", error: "No such supervisor." }, { status: 404 });
+        supervisorCalls.push({ brought: chosen.name });
+        inRoom.push({ ...chosen, removable: true });
+        return Response.json({ supervisors: inRoom.map((one) => one.name) });
+      }
+      if (tail === "/room/supervisors") return Response.json(page(inRoom));
+      const leaving = /^\/room\/supervisors\/([^/]+)$/.exec(tail);
+      if (leaving !== null && request.method === "DELETE") {
+        const at = inRoom.findIndex((one) => one.name === decodeURIComponent(leaving[1]!));
+        if (at < 0) return Response.json({ code: "not-found", error: "Not found." }, { status: 404 });
+        supervisorCalls.push({ takenOut: inRoom[at]!.name });
+        inRoom.splice(at, 1);
+        return Response.json({ supervisors: inRoom.map((one) => one.name) });
+      }
       const resting = /^\/workers\/([^/]+)$/.exec(tail);
 
       if (resting !== null && request.method === "PATCH") {
@@ -254,6 +282,7 @@ export function standIn(): {
     removed,
     moved,
     raisedTodo,
+    supervisorCalls,
     stop: () => void server.stop(true)
   };
 }

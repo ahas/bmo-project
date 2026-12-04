@@ -356,13 +356,16 @@ async fn the_administrator_reads_every_project_and_changes_none_of_anothers() {
   };
 
   let (read, body) = answered(admin("GET", &format!("/projects/{id}"))).await;
-  let (designate, _) = answered(admin("POST", &format!("/projects/{id}/room/supervisors"))).await;
+  let (brought, _) = answered(
+    admin("POST", &format!("/projects/{id}/room/supervisors")).json(&json!({ "supervisor": "u9" })),
+  )
+  .await;
   let (rename, _) =
     answered(admin("PATCH", &format!("/projects/{id}")).json(&json!({ "name": "Mine now" }))).await;
 
   assert_eq!(read, StatusCode::OK);
   assert_eq!(body["access"], "read");
-  assert_eq!(designate, StatusCode::FORBIDDEN);
+  assert_eq!(brought, StatusCode::FORBIDDEN);
   assert_eq!(rename, StatusCode::FORBIDDEN);
   assert!(world.receiver.calls_to("POST", "/rooms/77/supervisors").is_empty());
 }

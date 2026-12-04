@@ -251,6 +251,7 @@ pub async fn write_context(
   })?;
   app.store.touch(&id)?;
   app.events.publish("project.context", &id, None);
+  crate::room::hand_brief(&app, &id).await;
   Ok(Json(app.store.context(&id)?))
 }
 
@@ -393,6 +394,7 @@ pub async fn create(
   app.store.set_goal_repositories(&goal, &repositories)?;
   app.store.touch(&id)?;
   app.events.publish("project.goals", &id, Some(&goal));
+  crate::room::hand_brief(&app, &id).await;
   let made = standing_of(&app, &id, &goal).await?;
   Ok((StatusCode::CREATED, Json(made)).into_response())
 }
@@ -461,6 +463,7 @@ pub async fn change(
   }
   app.store.touch(&id)?;
   app.events.publish("project.goals", &id, Some(&goal));
+  crate::room::hand_brief(&app, &id).await;
   let changed = standing_of(&app, &id, &goal).await?;
   Ok(Json(changed))
 }
@@ -482,5 +485,6 @@ pub async fn remove(
   }
   app.store.touch(&id)?;
   app.events.publish("project.goals", &id, Some(&goal));
+  crate::room::hand_brief(&app, &id).await;
   Ok(StatusCode::NO_CONTENT)
 }

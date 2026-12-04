@@ -61,10 +61,10 @@
       "workers": "Agents",
       "repositories": "Repositories",
       "naming": "Name and description",
-      "room": "Room",
       "keeping": "Archive and delete",
       "handover": "Hand over",
-      "goals": "Goals"
+      "goals": "Goals",
+      "supervisors": "Supervisors"
     },
     "label": {
       "name": "Name",
@@ -99,7 +99,8 @@
       "due": "The day the goal is to be reached"
     },
     "mark": {
-      "agent": "Agent"
+      "agent": "Agent",
+      "supervisor": "Supervisor"
     },
     "placeholder": {
       "section": "New group name",
@@ -112,7 +113,8 @@
       "person": "Find a person",
       "thing": "Find by name",
       "why": "Why it is linked",
-      "own_project": "My own project"
+      "own_project": "My own project",
+      "supervisor": "Find a supervisor"
     },
     "action": {
       "back": "Back",
@@ -140,7 +142,6 @@
       "rest_of": "{name} rests",
       "include": "Include",
       "leave_out": "Remove",
-      "designate": "Bring my supervisor into the room",
       "archive": "Archive",
       "restore": "Restore",
       "delete": "Delete",
@@ -151,7 +152,8 @@
       "remove_goal": "Delete goal",
       "move_goal": "Move to goal",
       "unfold_done": "Expand {n} done",
-      "fold_done": "Collapse {n} done"
+      "fold_done": "Collapse {n} done",
+      "bring_supervisor": "Add supervisor"
     },
     "status": {
       "loading": "Loading projects…",
@@ -175,17 +177,16 @@
       "no_workers": "No agents declared",
       "no_repositories": "No repositories included",
       "room_pending": "The room is being made",
-      "designated": "Your supervisor is in the room",
       "dropped_reason": "Dropped from the project screen",
       "no_models": "No model runs this role",
-      "designate_explained": "Brings your own supervisor, the BMO that helps you, into this project's room, where it answers when called by name.",
       "no_people": "No people",
       "no_goals": "No goals yet",
       "no_goal_todos": "This goal has no TODO items yet",
       "goal_removed": "The goal was deleted",
       "goal_left": "{n} items left standing",
       "todo_moved": "The item was moved",
-      "item_count": "{n} items"
+      "item_count": "{n} items",
+      "no_supervisors": "No supervisor is in the room"
     },
     "question": {
       "archive": "Archive this project?",

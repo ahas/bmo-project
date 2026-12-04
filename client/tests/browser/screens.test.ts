@@ -7,7 +7,7 @@ import { stoodUp } from "./host";
 import { KO, word } from "../words";
 import { FIRST } from "./stand-in";
 
-import type { Browser, Page } from "playwright-core";
+import type { Browser, Locator, Page } from "playwright-core";
 import type { Host } from "./host";
 
 // The project screens worked by hand at a phone's width (`docs/design.md`, 「The console surface」), over the dev host
@@ -22,7 +22,9 @@ import type { Host } from "./host";
 // people view draws each person by face, name and organisation with every pick list kept to its field; and the goals
 // view opens on a goal with its progress, keeps the goal chosen in the address so the way back returns to it, shuts
 // its done group until it is opened, ends its list with the items of no goal, sets a goal's state on the goal and
-// adds one from the head of the list. Skipped where the browser build is not on the machine.
+// adds one from the head of the list. The people view stands the room's supervisors above its agents, brings any
+// supervisor in from its list and takes one out on its row, and the settings hold no room section of their own.
+// Skipped where the browser build is not on the machine.
 
 const ready = existsSync(chromium.executablePath());
 
@@ -600,6 +602,71 @@ describe.skipIf(!ready)("the project screens on a phone", () => {
       await page.goBack();
       await line.waitFor();
       await page.close();
+    },
+    TEST_MS
+  );
+
+  // The supervisors of the project's room (docs/design.md, 「The console surface」), at a phone's width: the section
+  // stands above the agents, a supervisor picked from the list of every one comes in under its owner's name, and its
+  // row's own key takes it out. Each control is reached by scrolling and pressed where nothing stands over it.
+  test(
+    "the room's supervisors stand above the agents, one is brought in from the list and taken out on its row",
+    async () => {
+      const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+      const page = await context.newPage();
+      page.setDefaultTimeout(FOLLOWS_MS);
+
+      // A control pressed as a finger presses it: scrolled into view, and the element drawn at its centre is the
+      // control itself or inside it, so no other element stands over the press.
+      const press = async (control: Locator): Promise<void> => {
+        await control.scrollIntoViewIfNeeded();
+        const box = await settled(control);
+        expect(box).not.toBeNull();
+        const atCentre = await control.evaluate((element, [x, y]) => {
+          const hit = document.elementFromPoint(x!, y!);
+          return hit !== null && (element === hit || element.contains(hit));
+        }, [box!.x + box!.width / 2, box!.y + box!.height / 2]);
+        expect(atCentre).toBe(true);
+        await control.tap();
+      };
+
+      await page.goto(`${host.address}/project/${FIRST.id}`);
+      await page.getByRole("tab", { name: say("project.view.people") }).tap();
+
+      const heading = page.getByRole("heading", { name: say("project.heading.supervisors"), exact: true });
+      const agents = page.getByRole("heading", { name: say("project.heading.workers"), exact: true });
+      await heading.waitFor();
+      const top = (of: Locator) => of.evaluate((element) => element.getBoundingClientRect().top);
+      expect(await top(heading)).toBeLessThan(await top(agents));
+
+      const section = page.locator("section", { has: heading });
+      await section.getByRole("listitem").filter({ hasText: "Mel's helper" }).waitFor();
+
+      await press(section.getByRole("button", { name: say("project.placeholder.supervisor") }));
+      const option = page.getByRole("option", { name: /Team helper/ });
+      await option.waitFor();
+      // The supervisor already in the room is not offered again; every other one is, whoever's it is.
+      expect(await page.getByRole("option", { name: /Mel's helper/ }).count()).toBe(0);
+      expect(await page.getByRole("option", { name: /Bo's helper/ }).count()).toBe(1);
+      await option.tap();
+      await press(section.getByRole("button", { name: say("project.action.bring_supervisor"), exact: true }));
+
+      const brought = section.getByRole("listitem").filter({ hasText: "Team helper" });
+      await brought.waitFor();
+      expect(await brought.getByText("Development").count()).toBe(1);
+      expect(host.supervisorCalls).toEqual([{ brought: "team10" }]);
+
+      await press(brought.getByRole("button", { name: say("project.action.take_out") }));
+      await brought.waitFor({ state: "detached" });
+      expect(host.supervisorCalls).toEqual([{ brought: "team10" }, { takenOut: "team10" }]);
+
+      // The settings carry no room section of their own any more.
+      const settings = page.getByRole("tab", { name: say("project.view.settings") });
+      await settings.scrollIntoViewIfNeeded();
+      await settings.tap();
+      await page.getByRole("heading", { name: say("project.heading.keeping"), exact: true }).waitFor();
+      expect(await page.locator("#project-room").count()).toBe(0);
+      await context.close();
     },
     TEST_MS
   );
