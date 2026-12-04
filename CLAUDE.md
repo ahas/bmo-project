@@ -7,7 +7,8 @@ boundary contract.
 
 ## Rules
 
-- **`docs/` is canonical.** A change that would make a document wrong repairs the document first.
+- **A document is optional.** Where one is written, it states concise structural facts and goals only, as
+  "feature A works through B"; an existing one that says far more may be cut down to that.
 - **A project holds links, never copies.** What a linked thing is stays in the unit that keeps it, read through
   the source contract (`docs/api.md`, 「The source contract」); nothing of a TODO item is kept here.
 - **This unit judges a project's permissions and nothing else's.** A link grants nothing: whether a reader may
