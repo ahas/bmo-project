@@ -297,8 +297,9 @@ room.
   of their units, each group apart; archived ones under a fold.
 - **A project's screen** stands its room beside its views at a desk's width, the room on the left as the console's
   own page of the room asked embedded (bmo-web's `docs/web.md`, 「A room embedded」), and the views on the right, the
-  edge between them dragged or moved by the arrow keys to a width the reader's browser keeps; on a phone the room is
-  one of the views.
+  edge between them the shared splitter handle (bmo-ui's `docs/components.md`, 「Parting two regions」), dragged over
+  the room's frame as over the page or moved by the arrow keys to a width the reader's browser keeps; on a phone the
+  room is one of the views.
 - **Its people view** shows its members, its joined units, the supervisors standing in its room, its workers and its
   repositories, in that order. Each supervisor stands with its icon, its name and whose it is; one who may edit
   brings another in from a list of every supervisor, and one who may take a supervisor out does it on its row.

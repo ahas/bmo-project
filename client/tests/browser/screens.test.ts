@@ -343,6 +343,17 @@ describe.skipIf(!ready)("the project screens on a phone", () => {
       await desk.getByRole("tab", { name: say("project.view.items") }).click();
       await desk.getByText("Spec note").waitFor();
       expect((await beside.boundingBox())!.x).toBeLessThan((await desk.getByRole("tab", { name: say("project.view.items") }).boundingBox())!.x);
+      // The edge is the shared splitter's one line in the border colour.
+      const line = await desk.getByRole("separator", { name: say("project.aria.room_width") }).evaluate((element) => {
+        const probe = document.createElement("div");
+        probe.style.backgroundColor = "var(--ui-border)";
+        document.body.append(probe);
+        const border = getComputedStyle(probe).backgroundColor;
+        probe.remove();
+        return { width: element.getBoundingClientRect().width, line: getComputedStyle(element, "::before").backgroundColor, border };
+      });
+      expect(line.width).toBe(1);
+      expect(line.line).toBe(line.border);
       // The edge between them is dragged to widen the room, and the width stays across a reload.
       const edge = (await desk.getByRole("separator", { name: say("project.aria.room_width") }).boundingBox())!;
       const before = (await beside.boundingBox())!.width;
@@ -350,8 +361,18 @@ describe.skipIf(!ready)("the project screens on a phone", () => {
       await desk.mouse.down();
       await desk.mouse.move(edge.x + edge.width / 2 + 120, edge.y + edge.height / 2, { steps: 6 });
       await desk.mouse.up();
+      expect((await beside.boundingBox())!.width).toBeGreaterThan(before + 100);
+      // It follows the pointer over the room's frame, the drag ending where the button is let go there.
+      const moved = (await desk.getByRole("separator", { name: say("project.aria.room_width") }).boundingBox())!;
+      const across = (await beside.boundingBox())!.width;
+      await desk.mouse.move(moved.x + 0.5, moved.y + moved.height / 2);
+      await desk.mouse.down();
+      for (let step = 1; step <= 4; step += 1) await desk.mouse.move(moved.x + 0.5 - step * 20, moved.y + moved.height / 2);
+      expect(Math.abs((await beside.boundingBox())!.width - (across - 80))).toBeLessThan(2);
+      await desk.mouse.up();
+      await desk.mouse.move(moved.x - 200, moved.y + moved.height / 2, { steps: 4 });
       const widened = (await beside.boundingBox())!.width;
-      expect(widened).toBeGreaterThan(before + 100);
+      expect(Math.abs(widened - (across - 80))).toBeLessThan(2);
       await desk.reload();
       await beside.waitFor();
       expect(Math.abs((await beside.boundingBox())!.width - widened)).toBeLessThan(2);
