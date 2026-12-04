@@ -12,7 +12,11 @@
         <ChoiceSelect v-model="permission" :items="permissionItems" :ui="PICKER_LIST" value-key="value" class="w-28" :aria-label="$t('project.label.permission')" />
         <UButton type="submit" :label="$t('project.action.invite')" :disabled="person === ''" :loading="busy === 'invite'" />
       </form>
-      <ul class="flex flex-col">
+      <p v-if="read === 'failed'" :class="[EMPTY, PROSE]">{{ $t("project.message.failed") }}</p>
+      <ContentSkeleton v-else-if="read === 'waiting'" list-class="flex flex-col" :label="$t('project.status.reading')">
+        <div class="flex min-h-12 items-center gap-3 border-b border-default py-2"><SkeletonBar class="size-8 shrink-0 rounded-full" /><span class="flex min-w-0 flex-1 flex-col"><SkeletonLine size="base" width="w-40" /><SkeletonLine width="w-24" /></span></div>
+      </ContentSkeleton>
+      <ul v-else class="flex flex-col">
         <li v-for="member in members" :key="member.account" class="flex min-h-12 items-center gap-3 border-b border-default py-2">
           <UAvatar v-bind="faceOf(people.personOf(member.account).name)" class="shrink-0" />
           <span class="flex min-w-0 flex-1 flex-col">
@@ -34,7 +38,11 @@
         <ChoiceSelect v-model="unitPermission" :items="permissionItems" :ui="PICKER_LIST" value-key="value" class="w-28" :aria-label="$t('project.label.permission')" />
         <UButton type="submit" :label="$t('project.action.join')" :disabled="unit === ''" />
       </form>
-      <p v-if="units.length === 0" class="text-sm text-muted" :class="PROSE">{{ $t("project.message.no_units") }}</p>
+      <p v-if="read === 'failed'" :class="[EMPTY, PROSE]">{{ $t("project.message.failed") }}</p>
+      <ContentSkeleton v-else-if="read === 'waiting'" list-class="flex flex-col" :label="$t('project.status.reading')">
+        <div class="flex min-h-12 items-center gap-3 border-b border-default py-2"><SkeletonBar class="size-5 shrink-0 rounded" /><SkeletonLine size="base" width="w-32" /></div>
+      </ContentSkeleton>
+      <p v-else-if="units.length === 0" :class="[EMPTY, PROSE]">{{ $t("project.message.no_units") }}</p>
       <ul class="flex flex-col">
         <li v-for="joined in units" :key="joined.unit" class="flex min-h-12 items-center gap-3 border-b border-default py-2">
           <UIcon name="i-material-symbols-groups-outline" class="size-5 shrink-0 text-muted" />
@@ -65,8 +73,12 @@
         </div>
         <UButton type="submit" :label="$t('project.action.bring_supervisor')" :disabled="supervisor === '' || props.project.room === null" :loading="busy === 'bring'" />
       </form>
-      <p v-if="props.project.room === null" class="text-sm text-muted" :class="PROSE">{{ $t("project.message.room_pending") }}</p>
-      <p v-else-if="supervisorsRead && supervisors.length === 0" class="text-sm text-muted" :class="PROSE">{{ $t("project.message.no_supervisors") }}</p>
+      <p v-if="props.project.room === null" :class="[EMPTY, PROSE]">{{ $t("project.message.room_pending") }}</p>
+      <p v-else-if="supervisorsRead === 'failed'" :class="[EMPTY, PROSE]">{{ $t("project.message.failed") }}</p>
+      <ContentSkeleton v-else-if="supervisorsRead === 'waiting'" list-class="flex flex-col" :label="$t('project.status.reading')">
+        <div class="flex min-h-12 items-center gap-3 border-b border-default py-2"><SkeletonBar class="size-8 shrink-0 rounded-full" /><SkeletonBar class="h-5 w-12 shrink-0 rounded" /><span class="flex min-w-0 flex-1 flex-col"><SkeletonLine size="base" width="w-40" /><SkeletonLine width="w-24" /></span></div>
+      </ContentSkeleton>
+      <p v-else-if="supervisors.length === 0" :class="[EMPTY, PROSE]">{{ $t("project.message.no_supervisors") }}</p>
       <ul class="flex flex-col">
         <li v-for="standing in supervisors" :key="standing.name" class="flex min-h-12 items-center gap-3 border-b border-default py-2">
           <UAvatar v-bind="supervisorFace(standing)" class="shrink-0" />
@@ -91,7 +103,11 @@
         </div>
         <UButton type="submit" :label="$t('project.action.declare')" :disabled="agentRole === '' || agentModel === ''" :loading="busy === 'declare'" />
       </form>
-      <p v-if="workers.length === 0" class="text-sm text-muted" :class="PROSE">{{ $t("project.message.no_workers") }}</p>
+      <p v-if="read === 'failed'" :class="[EMPTY, PROSE]">{{ $t("project.message.failed") }}</p>
+      <ContentSkeleton v-else-if="read === 'waiting'" list-class="flex flex-col" :label="$t('project.status.reading')">
+        <div class="flex min-h-12 items-center gap-3 border-b border-default py-2"><SkeletonBar class="size-8 shrink-0 rounded-full" /><SkeletonBar class="h-5 w-16 shrink-0 rounded" /><span class="flex min-w-0 flex-1 flex-col"><SkeletonLine size="base" width="w-40" /><SkeletonLine width="w-24" /></span></div>
+      </ContentSkeleton>
+      <p v-else-if="workers.length === 0" :class="[EMPTY, PROSE]">{{ $t("project.message.no_workers") }}</p>
       <ul class="flex flex-col">
         <li v-for="worker in workers" :key="worker.agent" class="flex min-h-12 items-center gap-3 border-b border-default py-2">
           <UAvatar v-bind="faceOf(worker.label ?? worker.agent, { icon: AGENT_FACE })" class="shrink-0" />
@@ -126,7 +142,11 @@
         </div>
         <UButton type="submit" :label="$t('project.action.include')" :disabled="repository === ''" />
       </form>
-      <p v-if="repositories.length === 0" class="text-sm text-muted" :class="PROSE">{{ $t("project.message.no_repositories") }}</p>
+      <p v-if="read === 'failed'" :class="[EMPTY, PROSE]">{{ $t("project.message.failed") }}</p>
+      <ContentSkeleton v-else-if="read === 'waiting'" list-class="flex flex-col" :label="$t('project.status.reading')">
+        <div class="flex min-h-12 items-center gap-3 border-b border-default py-2"><SkeletonBar class="size-5 shrink-0 rounded" /><SkeletonLine size="base" width="w-32" /></div>
+      </ContentSkeleton>
+      <p v-else-if="repositories.length === 0" :class="[EMPTY, PROSE]">{{ $t("project.message.no_repositories") }}</p>
       <ul class="flex flex-col">
         <li v-for="included in repositories" :key="included.repository" class="flex min-h-12 items-center gap-3 border-b border-default py-2">
           <UIcon name="i-material-symbols-code" class="size-5 shrink-0 text-muted" />
@@ -146,7 +166,10 @@
 import { computed, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import ChoiceSelect from "bmo-ui/app/components/ChoiceSelect.vue";
+import ContentSkeleton from "bmo-ui/app/components/ContentSkeleton.vue";
 import IconButton from "bmo-ui/app/components/IconButton.vue";
+import SkeletonBar from "bmo-ui/app/components/SkeletonBar.vue";
+import SkeletonLine from "bmo-ui/app/components/SkeletonLine.vue";
 
 import { usePeople } from "../../composables/usePeople";
 import { reaches, useProject } from "../../composables/useProject";
@@ -159,6 +182,8 @@ import type { JoinedUnit, Member, Project, Repository, StandingSupervisor, Super
 
 // The face an agent wears where it keeps none of its own.
 const AGENT_FACE = "i-material-symbols-smart-toy-outline";
+// The one line a list that holds nothing says, centred where its rows would stand.
+const EMPTY = "py-2 text-center text-sm text-muted";
 
 const props = defineProps<{ project: Project }>();
 
@@ -171,7 +196,10 @@ const workers = ref<Worker[]>([]);
 const supervisors = ref<StandingSupervisor[]>([]);
 const supervisorChoices = ref<Supervisor[]>([]);
 const supervisor = ref("");
-const supervisorsRead = ref(false);
+// Where the room's own read stands: its list waits behind a skeleton, and a read that failed says so in its place.
+const supervisorsRead = ref<"waiting" | "read" | "failed">("waiting");
+// Whether the view's other lists have had their first read; until then each stands as a skeleton.
+const read = ref<"waiting" | "read" | "failed">("waiting");
 const repositories = ref<Repository[]>([]);
 const people = usePeople();
 const person = ref("");
@@ -223,7 +251,9 @@ async function load(): Promise<void> {
     units.value = u.items;
     workers.value = w.items;
     repositories.value = r.items;
+    read.value = "read";
   } catch (error) {
+    if (read.value === "waiting") read.value = "failed";
     failed(error);
   }
 }
@@ -261,8 +291,9 @@ const takeOutSupervisor = (name: string) => act(() => api.takeOutSupervisor(prop
 async function loadSupervisors(): Promise<void> {
   try {
     supervisors.value = (await api.supervisors(props.project.id)).items;
-    supervisorsRead.value = true;
+    supervisorsRead.value = "read";
   } catch (error) {
+    if (supervisorsRead.value === "waiting") supervisorsRead.value = "failed";
     failed(error);
   }
 }
