@@ -18,10 +18,10 @@
         <!-- At a desk's width the room stands on the left and the views on the right, the edge between them dragged to
              the width the reader keeps; on a phone the room is a view. -->
         <template v-if="!narrow">
-          <section class="flex shrink-0 flex-col" :class="dragging ? 'pointer-events-none select-none' : ''" :style="{ width: `${roomWidth}px` }" :aria-label="$t('project.view.chat')">
+          <section class="flex shrink-0 flex-col" :style="{ width: `${roomWidth}px` }" :aria-label="$t('project.view.chat')">
             <ProjectRoom :project="project" />
           </section>
-          <RoomSplitter v-model:width="roomWidth" :min="ROOM_MIN_PX" :max="roomMax" @dragging="dragging = $event" />
+          <SplitHandle v-model:size="roomWidth" :label="$t('project.aria.room_width')" :min="ROOM_MIN_PX" :max="roomMax" />
         </template>
 
         <div class="flex min-h-0 min-w-0 flex-1 flex-col">
@@ -58,6 +58,7 @@ import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
 import ContentSkeleton from "bmo-ui/app/components/ContentSkeleton.vue";
 import SkeletonLine from "bmo-ui/app/components/SkeletonLine.vue";
+import SplitHandle from "bmo-ui/app/components/SplitHandle.vue";
 import { relayAddress } from "bmo-ui/app/domain/relay";
 import { useNarrow } from "bmo-ui/app/domain/screen";
 
@@ -70,7 +71,6 @@ import ProjectPeople from "../../components/project/ProjectPeople.vue";
 import ProjectRoom from "../../components/project/ProjectRoom.vue";
 import ProjectSettings from "../../components/project/ProjectSettings.vue";
 import ProjectTodos from "../../components/project/ProjectTodos.vue";
-import RoomSplitter from "../../components/project/RoomSplitter.vue";
 import { SERVICE, useProject } from "../../composables/useProject";
 import { Refusal } from "../../domain/api";
 import { PROSE } from "../../domain/prose";
@@ -139,7 +139,6 @@ watch(split, (now, was) => {
   if (was) sizing?.unobserve(was);
   if (now) sizing?.observe(now);
 });
-const dragging = ref(false);
 
 // A desk's width leaves no room view to stand in, so the overview stands in its place.
 watch(narrow, (now) => {
