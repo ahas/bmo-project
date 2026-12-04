@@ -111,8 +111,27 @@ administrator's.
 
 | Method | Path | Does |
 |---|---|---|
-| POST | `/projects/{projectId}/room/supervisors` | Designates the caller's own supervisor in the room — 200 the room's `supervisors`; `read` |
+| GET | `/projects/{projectId}/room/supervisors` | The supervisors standing in the room, each a supervisor with `removable`, whether the caller may take it out — `{items, more}`, empty while the room is being made; `read` |
+| GET | `/projects/{projectId}/room/supervisor-choices` | Every supervisor agency holds, whoever's it is, to bring into the room — `{items, more}`; `edit` |
+| POST | `/projects/{projectId}/room/supervisors` | Brings a supervisor into the room: `supervisor`, its name — 200 the room's `supervisors`; `edit` |
 | DELETE | `/projects/{projectId}/room/supervisors/{supervisorName}` | Takes a supervisor out of the room — 200 the room's `supervisors`; its owner, or `manage` |
+
+A supervisor is `name`, `label` (its name where agency gives none), `icon` (agency's icon name, or null) and
+`owner`, whose it is: `{kind: "person", account}`, `{kind: "unit", unit, name}` with the unit's name as bmo-web
+gives it, or null where agency answers no owner or no such supervisor. The room's own list is the receiver's, and
+each name in it is read against agency's every supervisor, on the deployment's own call, which reaches every row;
+the choices are that same list. A supervisor's owner is the person it is filed under, or a head of the unit it is
+filed under or of a unit above it. A name the receiver does not know is 404 `not-found`. Where agency does not
+answer, the room's list stands each supervisor by its name alone, and where bmo-web cannot tell whether the reader
+heads a supervisor's unit, that supervisor is not `removable` to them.
+
+The room keeps a program of its own, so its turns run in sessions apart from the ones its supervisors answer their
+other rooms in: the room is set to it as it is made and again whenever a supervisor is brought in, which covers a
+room made before. The room is handed the project's brief, its `text` as 「The turn's brief」 lays it out, as it is
+made, whenever a supervisor is brought in, and whenever the brief changes: the project's name or description, its
+context, a goal set, changed or deleted, an issue raised or changed. Neither call fails the request it follows: one
+the receiver does not take is logged, and the room goes on on the shared program, or on the brief it was last
+handed.
 
 ## Members and units
 
@@ -342,10 +361,12 @@ serves nothing. The `goal` and `goals` of a brief carry no `todos` or `progress`
 and the goals route reads it. `GET /projects/{projectId}/open` takes the same `goal`, so a worker that reads the
 project again mid-work is handed its own goal first again.
 
-It reaches an agent by roads that already stand, none of them new:
+It reaches an agent by these roads:
 
 - **A job** is handed it in its item's brief: raising a TODO item lays the project's brief, as it stands then,
   ahead of the caller's words. A worker reads the brief as it stands now with the `project_open` tool.
+- **The project's room** is handed its text through the receiver whenever it changes (「What stands up with a
+  project」).
 - **A turn in the project's room** opens it with the `project_open` tool, told to by the one standing line this unit
   keeps in every agent's brain as its holder (its manifest's holder line, which the gate hands every turn): in a
   room the `project_list` tool answers as a project's, open that project before answering. A holder's rows reach
@@ -435,9 +456,10 @@ The service publishes each change on its stream, `GET /events`, as server-sent e
 | bmo-web | `GET /users/{user}/unit`, `GET /users/{user}/person`, `GET /units/{unit}` | A person's company and home unit with its path, and their posts; a unit's path, company, heads, members, post holders and children, walked down for everyone a joined unit reaches |
 | receiver | `POST /rooms` (no `provider`, with `title`, `supervisors`, `openedBy`) | The project's room |
 | receiver | `POST /rooms/{roomId}/accounts`, `DELETE /rooms/{roomId}/accounts/{account}`, `PUT /rooms/{roomId}/title`, `PUT /rooms/{roomId}/archive`, each with `by`, the archive's in its query | Keeping the room's members, title and archive with the project's |
-| receiver | `POST /rooms/{roomId}/supervisors`, `DELETE /rooms/{roomId}/supervisors/{supervisorName}` | Designating members' supervisors in the room |
+| receiver | `GET /rooms/{roomId}`, `POST /rooms/{roomId}/supervisors`, `DELETE /rooms/{roomId}/supervisors/{supervisorName}` | Reading the supervisors standing in the room, bringing one in and taking one out |
+| receiver | `PUT /rooms/{roomId}/own-program` (with `ownProgram` true), `PUT /rooms/{roomId}/brief` (with `brief`) | The room's program of its own, and the project's brief handed to it |
 | agency | `GET /role-agents`, `POST /role-agents` (with `Owner-Key`), `PATCH /role-agents/{agentName}`, `DELETE /role-agents/{agentName}` | Making a member's worker, checking a declared one, switching it off and on, removing it |
-| agency | `GET /supervisors`, `GET /supervisors/{supervisorName}` | A member's supervisor, by its owner account; the account a tool's holder acts for |
+| agency | `GET /supervisors`, `GET /supervisors/{supervisorName}` | A member's supervisor, by its owner account; every supervisor, for the room's list and its choices; a supervisor's owner; the account a tool's holder acts for |
 | agency | `GET /repositories/{repositoryName}` | Whether a repository is held |
 | bmo-job | `POST /items`, `GET /items`, `PATCH /items/{itemId}`, `POST /items/{itemId}/notes` | Raising, approving, reading and changing the project's TODO items, as the caller `project` its settings name an approver |
 | bmo-job | `PATCH /queues/{queueName}` | Pausing the queue at archiving, opening it at a restore |

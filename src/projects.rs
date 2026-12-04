@@ -534,6 +534,9 @@ pub async fn change(
     app.store.wait(&id, "room-title", "")?;
     crate::room::carry(&app, &id).await;
   }
+  if name.is_some() || description.is_some() {
+    crate::room::hand_brief(&app, &id).await;
+  }
   app.events.publish("project.changed", &id, None);
   let row = app.store.project(&id)?.ok_or_else(|| unread(&id))?;
   Ok(Json(answer(&app, &row, opened.held)?))

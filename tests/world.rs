@@ -2,7 +2,8 @@
 //! small company and its people, and the service started over them.
 //!
 //! Company 1 holds unit 10 (headed by account 2, with account 4 in it) and unit 11 under it (account 3 in it, with a
-//! post held by account 5); company 2 holds unit 20 (account 9). Each account's supervisor is `u<account>`.
+//! post held by account 5); company 2 holds unit 20 (account 9). Each account's supervisor is `u<account>`, and unit
+//! 10 holds the supervisor `team10`. The receiver holds one room, 77, and the supervisors named in it.
 
 use std::collections::HashMap;
 use std::fs;
@@ -135,6 +136,18 @@ fn query(call: &Call, key: &str) -> Option<String> {
   url.query_pairs().find(|(name, _)| name == key).map(|(_, value)| value.into_owned())
 }
 
+/// A supervisor as agency answers it: `u<account>` filed under that account, `team10` under unit 10.
+fn supervisor(name: &str) -> Value {
+  match name.strip_prefix('u') {
+    Some(owner) => {
+      json!({ "name": name, "label": format!("Helper {owner}"), "ownerAccount": owner.parse::<i64>().ok(), "ownerUnit": null, "icon": "i-material-symbols-face-outline" })
+    }
+    None => {
+      json!({ "name": name, "label": "Team helper", "ownerAccount": null, "ownerUnit": 10, "icon": null })
+    }
+  }
+}
+
 fn ok(body: Value) -> Option<(StatusCode, Value)> {
   Some((StatusCode::OK, body))
 }
@@ -190,14 +203,20 @@ impl World {
         let path = call.path.split('?').next().unwrap_or_default().to_owned();
         let parts: Vec<&str> = path.split('/').collect();
         match (call.method.as_str(), parts.as_slice()) {
-          ("GET", ["", "supervisors"]) => {
-            let owner = query(call, "ownerAccount")?;
-            ok(json!({ "items": [{ "name": format!("u{owner}"), "ownerAccount": owner.parse::<i64>().ok() }] }))
-          }
-          ("GET", ["", "supervisors", name]) => match name.strip_prefix('u') {
-            Some(owner) => ok(json!({ "name": name, "ownerAccount": owner.parse::<i64>().ok() })),
-            None => Some((StatusCode::NOT_FOUND, json!({"code": "not-found"}))),
+          ("GET", ["", "supervisors"]) => match query(call, "ownerAccount") {
+            Some(owner) => {
+              ok(json!({ "items": [{ "name": format!("u{owner}"), "ownerAccount": owner.parse::<i64>().ok() }] }))
+            }
+            // The service's own call with no owner named reaches every supervisor.
+            None if call.owner.is_empty() => {
+              let mut every: Vec<Value> = ["2", "3", "4", "9"].iter().map(|owner| supervisor(&format!("u{owner}"))).collect();
+              every.push(supervisor("team10"));
+              ok(json!({ "items": every }))
+            }
+            None => None,
           },
+          ("GET", ["", "supervisors", name]) if *name == "team10" || name.starts_with('u') => ok(supervisor(name)),
+          ("GET", ["", "supervisors", _]) => Some((StatusCode::NOT_FOUND, json!({"code": "not-found"}))),
           ("GET", ["", "role-agents"]) => {
             // An account reads its own agents; the service's own call reads every one.
             let held = agents.lock().unwrap().clone();
@@ -250,10 +269,35 @@ impl World {
       });
     }
 
+    let named: Arc<Mutex<Vec<String>>> = Arc::default();
     let receiver = Standin::start().await;
-    receiver.on(|call| match (call.method.as_str(), call.path.as_str()) {
-      ("POST", "/rooms") => Some((StatusCode::CREATED, json!({ "id": 77, "title": call.body["title"] }))),
-      _ => ok(json!({ "supervisors": [] })),
+    receiver.on(move |call| {
+      let mut named = named.lock().unwrap();
+      let path = call.path.split('?').next().unwrap_or_default();
+      match (call.method.as_str(), path) {
+        ("POST", "/rooms") => {
+          *named = call.body["supervisors"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|name| name.as_str().map(str::to_owned))
+            .collect();
+          return Some((StatusCode::CREATED, json!({ "id": 77, "title": call.body["title"] })));
+        }
+        ("GET", "/rooms/77") => return ok(json!({ "id": 77, "supervisors": *named })),
+        ("POST", "/rooms/77/supervisors") => {
+          let name = call.body["supervisor"].as_str()?.to_owned();
+          if !named.contains(&name) {
+            named.push(name);
+          }
+        }
+        ("DELETE", _) if path.starts_with("/rooms/77/supervisors/") => {
+          let name = path.trim_start_matches("/rooms/77/supervisors/");
+          named.retain(|standing| standing != name);
+        }
+        _ => {}
+      }
+      ok(json!({ "supervisors": *named }))
     });
 
     let items: Arc<Mutex<Vec<Value>>> = Arc::default();

@@ -30,6 +30,8 @@ export interface Host {
   states: unknown[];
   moved: unknown[];
   raisedTodo: unknown[];
+  /** Each supervisor the people view brought into the room or took out. */
+  supervisorCalls: unknown[];
   down: () => Promise<void>;
 }
 
@@ -115,6 +117,7 @@ export async function stoodUp(): Promise<Host> {
       states: service.states,
       moved: service.moved,
       raisedTodo: service.raisedTodo,
+      supervisorCalls: service.supervisorCalls,
       down
     };
   } catch (why) {

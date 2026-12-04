@@ -240,10 +240,21 @@ version = "0.0.0"
 dependencies = [
  "axum",
  "bmo-app-manifest",
+ "bmo-app-transport",
  "bmo-chain",
  "reqwest",
  "serde",
  "serde_json",
+ "tokio",
+]
+
+[[package]]
+name = "bmo-app-transport"
+version = "0.0.0"
+dependencies = [
+ "axum",
+ "libc",
+ "reqwest",
  "tokio",
 ]
 
@@ -274,6 +285,7 @@ version = "0.0.0"
 dependencies = [
  "axum",
  "bmo-app-service",
+ "bmo-app-transport",
  "bmo-console-face",
  "clap",
  "config",
@@ -1454,6 +1466,7 @@ name = "project-tool"
 version = "0.0.0"
 dependencies = [
  "axum",
+ "bmo-app-transport",
  "reqwest",
  "serde",
  "serde_json",

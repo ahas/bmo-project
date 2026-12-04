@@ -1,7 +1,7 @@
 <template>
   <!-- Who is in the project and what it carries (`docs/design.md`, 「Who owns a project」, 「What a project carries」):
-       the members with the permission each holds and how, the units joined whole, the workers each member declared
-       for the project, and the repositories it includes. -->
+       the members with the permission each holds and how, the units joined whole, the supervisors standing in its
+       room, the workers each member declared for the project, and the repositories it includes. -->
   <div class="flex flex-col gap-6 p-4 pb-(--bmo-create-room)">
     <section class="flex flex-col gap-2" aria-labelledby="project-members">
       <h2 id="project-members" class="font-medium text-highlighted">{{ $t("project.heading.members") }}</h2>
@@ -41,6 +41,41 @@
           <span class="min-w-0 flex-1 truncate text-highlighted">{{ joined.name || joined.unit }}</span>
           <UBadge color="neutral" variant="subtle" size="sm">{{ $t(`project.permission.${joined.permission}`) }}</UBadge>
           <IconButton v-if="managing" :label="$t('project.action.take_out')" icon="i-material-symbols-group-remove-outline" @click="leave(joined.unit)" />
+        </li>
+      </ul>
+    </section>
+
+    <!-- The supervisors standing in the project's room: any supervisor is brought in, whoever's it is, by one who may
+         edit, and taken out on its row by its owner or one who manages the project, as the service answers. -->
+    <section class="flex flex-col gap-2" aria-labelledby="project-supervisors">
+      <h2 id="project-supervisors" class="font-medium text-highlighted">{{ $t("project.heading.supervisors") }}</h2>
+      <form v-if="editable" class="flex flex-wrap gap-2" @submit.prevent="bring">
+        <div class="min-w-0 flex-1 basis-48">
+          <ChoiceSelect
+            v-model="supervisor"
+            :items="supervisorItems"
+            :ui="PICKER_LIST"
+            value-key="value"
+            label-key="label"
+            description-key="description"
+            class="w-full"
+            :placeholder="$t('project.placeholder.supervisor')"
+            :aria-label="$t('project.placeholder.supervisor')"
+          />
+        </div>
+        <UButton type="submit" :label="$t('project.action.bring_supervisor')" :disabled="supervisor === '' || props.project.room === null" :loading="busy === 'bring'" />
+      </form>
+      <p v-if="props.project.room === null" class="text-sm text-muted" :class="PROSE">{{ $t("project.message.room_pending") }}</p>
+      <p v-else-if="supervisorsRead && supervisors.length === 0" class="text-sm text-muted" :class="PROSE">{{ $t("project.message.no_supervisors") }}</p>
+      <ul class="flex flex-col">
+        <li v-for="standing in supervisors" :key="standing.name" class="flex min-h-12 items-center gap-3 border-b border-default py-2">
+          <UAvatar v-bind="supervisorFace(standing)" class="shrink-0" />
+          <UBadge color="neutral" variant="outline" size="sm">{{ $t("project.mark.supervisor") }}</UBadge>
+          <span class="flex min-w-0 flex-1 flex-col">
+            <span class="truncate text-highlighted">{{ standing.label }}</span>
+            <span v-if="ownerName(standing) !== ''" class="truncate text-sm text-muted">{{ ownerName(standing) }}</span>
+          </span>
+          <IconButton v-if="live && standing.removable" :label="$t('project.action.take_out')" icon="i-material-symbols-close" @click="takeOutSupervisor(standing.name)" />
         </li>
       </ul>
     </section>
@@ -119,7 +154,8 @@ import { PROSE } from "../../domain/prose";
 import { faceOf, PICKER_LIST } from "../../domain/pickers";
 import ChoicePick from "./ChoicePick.vue";
 
-import type { JoinedUnit, Member, Project, Repository, Worker } from "../../../shared/types";
+import type { AvatarProps } from "@nuxt/ui";
+import type { JoinedUnit, Member, Project, Repository, StandingSupervisor, Supervisor, Worker } from "../../../shared/types";
 
 // The face an agent wears where it keeps none of its own.
 const AGENT_FACE = "i-material-symbols-smart-toy-outline";
@@ -132,6 +168,10 @@ const { api, failed, attempt } = useProject();
 const members = ref<Member[]>([]);
 const units = ref<JoinedUnit[]>([]);
 const workers = ref<Worker[]>([]);
+const supervisors = ref<StandingSupervisor[]>([]);
+const supervisorChoices = ref<Supervisor[]>([]);
+const supervisor = ref("");
+const supervisorsRead = ref(false);
 const repositories = ref<Repository[]>([]);
 const people = usePeople();
 const person = ref("");
@@ -148,6 +188,24 @@ const editable = computed(() => live.value && reaches(props.project.access, "edi
 const managing = computed(() => live.value && reaches(props.project.access, "manage"));
 const permissionItems = computed(() => (["read", "edit", "manage"] as const).map((value) => ({ label: t(`project.permission.${value}`), value })));
 
+// A supervisor's face is its own icon, the mark of an agent where agency answers none.
+function supervisorFace(shown: Supervisor): AvatarProps {
+  return { icon: shown.icon ?? AGENT_FACE, alt: shown.label };
+}
+
+// Whose a supervisor is: the person's name as the console's directory answers it, or the unit's name.
+function ownerName(shown: Supervisor): string {
+  if (shown.owner === null) return "";
+  return shown.owner.kind === "person" ? people.nameOf(shown.owner.account) : shown.owner.name;
+}
+
+// Every supervisor, those already in the room left out, each with its face and whose it is under its name.
+const supervisorItems = computed(() =>
+  supervisorChoices.value
+    .filter((choice) => !supervisors.value.some((standing) => standing.name === choice.name))
+    .map((choice) => ({ value: choice.name, label: choice.label, description: ownerName(choice), avatar: supervisorFace(choice) }))
+);
+
 // The line under a member: the organisation they belong to, and the units they came in through where they came in
 // through any. Empty where the directory has answered neither.
 function belonging(member: Member): string {
@@ -160,7 +218,7 @@ function belonging(member: Member): string {
 async function load(): Promise<void> {
   try {
     const id = props.project.id;
-    const [m, u, w, r] = await Promise.all([api.members(id), api.units(id), api.workers(id), api.repositories(id)]);
+    const [m, u, w, r] = await Promise.all([api.members(id), api.units(id), api.workers(id), api.repositories(id), loadSupervisors()]);
     members.value = m.items;
     units.value = u.items;
     workers.value = w.items;
@@ -188,6 +246,37 @@ async function invite(): Promise<void> {
 const takeOut = (who: string) => act(() => api.setMember(props.project.id, who, "none"), () => {});
 const join = () => act(() => api.joinUnit(props.project.id, unit.value, unitPermission.value), () => (unit.value = ""));
 const leave = (which: string) => act(() => api.leaveUnit(props.project.id, which), () => {});
+async function bring(): Promise<void> {
+  busy.value = "bring";
+  await act(
+    () => api.bringSupervisor(props.project.id, supervisor.value),
+    () => (supervisor.value = "")
+  );
+  busy.value = null;
+}
+const takeOutSupervisor = (name: string) => act(() => api.takeOutSupervisor(props.project.id, name), () => {});
+
+// The room's supervisors are read on their own, so a receiver that does not answer leaves the rest of the view
+// standing; their empty line waits for the answer.
+async function loadSupervisors(): Promise<void> {
+  try {
+    supervisors.value = (await api.supervisors(props.project.id)).items;
+    supervisorsRead.value = true;
+  } catch (error) {
+    failed(error);
+  }
+}
+
+// The choices are read only for one who may bring a supervisor in, the one the service lets read them.
+async function loadChoices(): Promise<void> {
+  if (!editable.value) return;
+  try {
+    supervisorChoices.value = (await api.supervisorChoices(props.project.id)).items;
+  } catch (error) {
+    failed(error);
+  }
+}
+
 async function declare(): Promise<void> {
   busy.value = "declare";
   await act(
@@ -205,5 +294,8 @@ async function rest(name: string, on: boolean): Promise<void> {
 const include = () => act(() => api.include(props.project.id, repository.value), () => (repository.value = ""));
 const leaveOut = (name: string) => act(() => api.leaveOut(props.project.id, name), () => {});
 
-onMounted(load);
+onMounted(() => {
+  void load();
+  void loadChoices();
+});
 </script>

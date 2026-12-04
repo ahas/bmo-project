@@ -19,6 +19,8 @@ import type {
   Repository,
   Section,
   Source,
+  StandingSupervisor,
+  Supervisor,
   Todo,
   Worker
 } from "../../shared/types";
@@ -132,7 +134,12 @@ export function createProjectApi(raw: Call) {
     repositories: (id: string) => call<ListPage<Repository>>(at(id, "/repositories")),
     include: (id: string, repository: string) => call<Repository>(at(id, `/repositories/${seg(repository)}`), { method: "PUT" }),
     leaveOut: (id: string, repository: string) => call<null>(at(id, `/repositories/${seg(repository)}`), { method: "DELETE" }),
-    designate: (id: string) => call<{ supervisors: string[] }>(at(id, "/room/supervisors"), { method: "POST" })
+    supervisors: (id: string) => call<ListPage<StandingSupervisor>>(at(id, "/room/supervisors")),
+    supervisorChoices: (id: string) => call<ListPage<Supervisor>>(at(id, "/room/supervisor-choices")),
+    bringSupervisor: (id: string, supervisor: string) =>
+      call<{ supervisors: string[] }>(at(id, "/room/supervisors"), { method: "POST", body: { supervisor } }),
+    takeOutSupervisor: (id: string, supervisor: string) =>
+      call<{ supervisors: string[] }>(at(id, `/room/supervisors/${seg(supervisor)}`), { method: "DELETE" })
   };
 }
 

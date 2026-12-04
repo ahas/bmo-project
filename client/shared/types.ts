@@ -150,6 +150,22 @@ export interface Worker {
   rest: boolean;
 }
 
+/** Whose a supervisor is, as agency files it (`docs/api.md`, 「What stands up with a project」). */
+export type SupervisorOwner = { kind: "person"; account: string } | { kind: "unit"; unit: string; name: string };
+
+/** A supervisor: its name, the label it is shown by, its icon and whose it is. */
+export interface Supervisor {
+  name: string;
+  label: string;
+  icon: string | null;
+  owner: SupervisorOwner | null;
+}
+
+/** A supervisor standing in the project's room, and whether the reader may take it out. */
+export interface StandingSupervisor extends Supervisor {
+  removable: boolean;
+}
+
 export interface Repository {
   repository: string;
   addedBy: string;

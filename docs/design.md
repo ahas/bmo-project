@@ -113,8 +113,8 @@ Every project is made with four things of its own. Each is held by the unit that
 thing; bmo-project makes or names it, keeps only its key, and keeps its members in step with the project's
 (「Keeping them in step」). No copy of an agent, a repository, a queue or a room stands in this unit.
 
-The supervisors stay as they are: each member's own chat agent answers them, in the project's room and
-elsewhere, and files and launches the project's work. What is the project's own is who does that work.
+The supervisors stay as they are: each member's own chat agent answers them elsewhere, and in the project's room
+the supervisors brought into it answer; they file and launch the project's work. What is the project's own is who does that work.
 
 - **Its workers.** The role agents in agency that work the project's items — a coder, a researcher, any role.
   Each member declares their own workers in the project, one or more, each by its agent key, and sets them as
@@ -163,7 +163,11 @@ elsewhere, and files and launches the project's work. What is the project's own 
   through bmo-job as they do for any item, and what a job produces is filed back into the project as an item.
 - **Its room.** An agent room in the receiver, on the record alone with no chat service behind it, titled with
   the project's name, with the project's members as its members and the supervisor of the member who made the
-  project designated in it; any member designates their own supervisor beside it. A project holds this one
+  project standing in it. A member who may edit brings any supervisor into it beside that one, whoever's it is: their
+  own, an organisation's or another person's; the supervisor's owner, or a member who manages the project, takes it
+  out again. The room keeps a program of its own, so the project's talk runs in sessions apart from the ones its
+  supervisors answer their one-to-one rooms in and never slows them, and it is handed the project's brief, anew
+  whenever the brief changes. A project holds this one
   room, and what is made there is filed into the project without being asked (「Agents and projects」). Talk about the project
   happens here rather than scattered over each member's private chat.
 
@@ -189,10 +193,12 @@ comes from people invited one by one and from units joined whole, and every memb
 - **The permissions,** from least to most:
   - `read` opens the project: its context, goals, issues, items, queue and room.
   - `edit` adds, moves and removes items and sections; writes the context; sets, orders and deletes the goals;
-    writes the issues; raises and orders TODO items; talks in the room; and declares the member's own workers.
+    writes the issues; raises and orders TODO items; talks in the room and brings any supervisor into it; and
+    declares the member's own workers.
     Every member with `edit` reaches a goal the same way: none of them is a goal's owner.
   - `manage` invites and removes people, joins and removes units, sets each member's permission, takes a
-    member's worker off the project, adds and removes repositories, and renames and archives the project.
+    member's worker off the project, takes any supervisor out of the room, adds and removes repositories, and
+    renames and archives the project. A supervisor's owner takes it out of the room whatever they hold.
   - The owner holds every permission and alone deletes the project or hands it to another owner.
 - **A person's project** is made by a console account, its owner. The owner, and any member with `manage`,
   invites people of the owner's company as the console's people directory finds them; the screen draws each
@@ -293,6 +299,9 @@ room.
   own page of the room asked embedded (bmo-web's `docs/web.md`, 「A room embedded」), and the views on the right, the
   edge between them dragged or moved by the arrow keys to a width the reader's browser keeps; on a phone the room is
   one of the views.
+- **Its people view** shows its members, its joined units, the supervisors standing in its room, its workers and its
+  repositories, in that order. Each supervisor stands with its icon, its name and whose it is; one who may edit
+  brings another in from a list of every supervisor, and one who may take a supervisor out does it on its row.
 - **Its items view** shows its sections, called groups on the screen, with their items, each item resolved as the
   reader with its source's icon and kind in the screen's own words, its title, who added it and why, and opens the
   thing at the path its source gave.

@@ -61,10 +61,10 @@
       "workers": "에이전트",
       "repositories": "저장소",
       "naming": "이름과 설명",
-      "room": "방",
       "keeping": "보관과 삭제",
       "handover": "소유자 넘기기",
-      "goals": "목표"
+      "goals": "목표",
+      "supervisors": "감독관"
     },
     "label": {
       "name": "이름",
@@ -99,7 +99,8 @@
       "due": "달성할 날짜"
     },
     "mark": {
-      "agent": "에이전트"
+      "agent": "에이전트",
+      "supervisor": "감독관"
     },
     "placeholder": {
       "section": "새 구역 이름",
@@ -112,7 +113,8 @@
       "person": "사람 찾기",
       "thing": "이름으로 찾기",
       "why": "왜 연결하는지 적어 두세요",
-      "own_project": "내 개인 프로젝트"
+      "own_project": "내 개인 프로젝트",
+      "supervisor": "감독관 찾기"
     },
     "action": {
       "back": "뒤로",
@@ -140,7 +142,6 @@
       "rest_of": "{name} 휴식",
       "include": "추가",
       "leave_out": "제거",
-      "designate": "내 감독관을 방에 들이기",
       "archive": "보관",
       "restore": "복원",
       "delete": "삭제",
@@ -151,7 +152,8 @@
       "remove_goal": "목표 삭제",
       "move_goal": "목표로 옮기기",
       "unfold_done": "끝남 {n}건 펼치기",
-      "fold_done": "끝남 {n}건 접기"
+      "fold_done": "끝남 {n}건 접기",
+      "bring_supervisor": "감독관 추가"
     },
     "status": {
       "loading": "프로젝트를 불러오는 중…",
@@ -175,17 +177,16 @@
       "no_workers": "지정된 에이전트가 없습니다",
       "no_repositories": "추가된 저장소가 없습니다",
       "room_pending": "방을 만드는 중입니다",
-      "designated": "내 감독관이 방에 들어왔습니다",
       "dropped_reason": "프로젝트 화면에서 버림",
       "no_models": "이 역할로 쓸 수 있는 모델이 없습니다",
-      "designate_explained": "내 감독관(나를 돕는 BMO)을 이 프로젝트의 방에 들입니다. 들인 뒤에는 방에서 이름을 부르면 대답합니다.",
       "no_people": "사람 없음",
       "no_goals": "아직 목표가 없습니다",
       "no_goal_todos": "이 목표에 할 일이 없습니다",
       "goal_removed": "목표를 삭제했습니다",
       "goal_left": "남은 할 일 {n}건",
       "todo_moved": "할 일을 옮겼습니다",
-      "item_count": "할 일 {n}건"
+      "item_count": "할 일 {n}건",
+      "no_supervisors": "방에 감독관이 없습니다"
     },
     "question": {
       "archive": "이 프로젝트를 보관할까요?",

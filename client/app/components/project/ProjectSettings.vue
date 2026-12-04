@@ -1,6 +1,6 @@
 <template>
   <!-- The project's own settings (`docs/design.md`, 「Who owns a project」, 「Keeping them in step」): its name and
-       description, the reader's own supervisor in its room, and archiving, restoring and deleting it. -->
+       description, handing it over, and archiving, restoring and deleting it. -->
   <div class="flex flex-col gap-6 p-4 pb-(--bmo-create-room)">
     <section v-if="managing" class="flex flex-col gap-3" aria-labelledby="project-naming">
       <h2 id="project-naming" class="font-medium text-highlighted">{{ $t("project.heading.naming") }}</h2>
@@ -12,15 +12,6 @@
       </UFormField>
       <div class="flex justify-end">
         <UButton :label="$t('common.action.save')" :disabled="!changed || name.trim().length === 0" :loading="saving" @click="save" />
-      </div>
-    </section>
-
-    <section class="flex flex-col gap-2" aria-labelledby="project-room">
-      <h2 id="project-room" class="font-medium text-highlighted">{{ $t("project.heading.room") }}</h2>
-      <p class="text-sm text-muted" :class="PROSE">{{ $t("project.message.designate_explained") }}</p>
-      <p v-if="props.project.standing.room === 'pending'" class="text-sm text-muted" :class="PROSE">{{ $t("project.message.room_pending") }}</p>
-      <div>
-        <UButton color="neutral" variant="outline" icon="i-material-symbols-smart-toy-outline" :label="$t('project.action.designate')" :loading="busy === 'designate'" :disabled="props.project.room === null || props.project.archivedAt !== null" @click="designate" />
       </div>
     </section>
 
@@ -53,7 +44,6 @@ import GrowingTextarea from "bmo-ui/app/components/GrowingTextarea.vue";
 import { askQuestion } from "bmo-ui/app/domain/question";
 
 import { reaches, useProject } from "../../composables/useProject";
-import { PROSE } from "../../domain/prose";
 import ChoicePick from "./ChoicePick.vue";
 
 import type { Project } from "../../../shared/types";
@@ -96,10 +86,6 @@ async function save(): Promise<void> {
 async function handover(): Promise<void> {
   if (!(await askQuestion({ title: t("project.question.handover"), item: heir.value.trim(), confirm: t("project.action.handover") }))) return;
   if (await busied("handover", () => attempt(() => api.handover(props.project.id, heir.value.trim())))) emit("changed");
-}
-
-async function designate(): Promise<void> {
-  await busied("designate", () => attempt(() => api.designate(props.project.id), t("project.message.designated")));
 }
 
 async function archive(): Promise<void> {
