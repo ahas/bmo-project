@@ -5,7 +5,7 @@
 // layers show a cut line whole and name a button the library draws with its name as markup, the calendar's paging
 // buttons among them, as the console stands them.
 import { ko } from "@nuxt/ui/locale";
-import { provide } from "vue";
+import { computed, provide, ref, shallowRef } from "vue";
 
 import CutLineTip from "bmo-ui/app/components/CutLineTip.vue";
 import MarkupButtonTip from "bmo-ui/app/components/MarkupButtonTip.vue";
@@ -13,6 +13,7 @@ import MessageIsland from "bmo-ui/app/components/MessageIsland.vue";
 import { TOOLTIP_PROVIDER } from "bmo-ui/app/domain/tooltip";
 
 import type { Person } from "../../app/composables/usePeople";
+import type { LentSideTab, SidePanelOffer } from "../../app/composables/useSidePanel";
 
 // A stand-in of the console's people directory (bmo-ui's `docs/console-bundles.md`, the people directory), so
 // the screens' person rows are drawn as a console draws them: the accounts the browser tests stand as the
@@ -29,6 +30,27 @@ provide("bmo-console-people", {
   person: async (user: string): Promise<Person | null> => COMPANY.find((one) => one.user === user) ?? null,
   me: async (): Promise<Person | null> => COMPANY[0] ?? null
 });
+
+// A stand-in of the console's side panel (bmo-ui's `docs/console-bundles.md`, the side panel), offered only where
+// the address asks for it with `console-panel`, so a browser test drives the tabs a screen lends as a console would
+// draw them; without it the screen draws its own panel, as under a console that offers none.
+const consolePanel = new URLSearchParams(window.location.search).has("console-panel");
+const lender = shallowRef<(() => LentSideTab[]) | null>(null);
+const chosen = ref<string | null>(null);
+const lent = computed(() => lender.value?.() ?? []);
+const shown = computed(() => lent.value.find((one) => one.value === chosen.value) ?? lent.value[0] ?? null);
+
+if (consolePanel) {
+  provide<SidePanelOffer>("bmo-console-side-panel", {
+    lend: (tabs) => {
+      lender.value = tabs;
+      return () => {
+        if (lender.value === tabs) lender.value = null;
+      };
+    },
+    choose: (value) => (chosen.value = value)
+  });
+}
 </script>
 
 <template>
@@ -41,6 +63,24 @@ provide("bmo-console-people", {
 
       <div class="flex min-h-0 flex-1">
         <NuxtPage />
+        <aside v-if="consolePanel && lent.length > 0" class="flex w-96 shrink-0 flex-col border-s border-default" data-console-panel>
+          <div role="tablist" class="flex shrink-0 overflow-x-auto border-b border-default">
+            <button
+              v-for="one in lent"
+              :key="one.value"
+              role="tab"
+              type="button"
+              class="shrink-0 px-2 py-2 text-sm"
+              :aria-selected="one.value === shown?.value"
+              @click="chosen = one.value"
+            >
+              {{ one.label }}<template v-if="one.count"> {{ one.count }}</template>
+            </button>
+          </div>
+          <KeepAlive>
+            <component :is="shown.component" v-if="shown" :key="shown.value" v-bind="shown.props ?? {}" />
+          </KeepAlive>
+        </aside>
       </div>
     </div>
 

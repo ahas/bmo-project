@@ -1,8 +1,11 @@
 <template>
-  <!-- One project in the list: its name, a line of what it is for, and what the reader holds on it. -->
+  <!-- One project in the list: its name, a line of what it is for, and what the reader holds on it; the one whose
+       room stands beside the list is marked as the current one. -->
   <RouterLink
     :to="`/project/${encodeURIComponent(props.project.id)}`"
+    :aria-current="props.chosen ? 'page' : undefined"
     class="flex min-h-14 items-center gap-3 border-b border-default px-4 py-2 transition-colors hover:bg-elevated active:bg-accented focus-inset"
+    :class="props.chosen ? 'bg-elevated' : ''"
   >
     <UIcon name="i-material-symbols-folder-managed-outline" class="size-5 shrink-0 text-muted" />
     <span class="flex min-w-0 flex-1 flex-col">
@@ -18,5 +21,5 @@ import { RouterLink } from "vue-router";
 
 import type { Project } from "../../../shared/types";
 
-const props = defineProps<{ project: Project }>();
+const props = defineProps<{ project: Project; chosen?: boolean }>();
 </script>

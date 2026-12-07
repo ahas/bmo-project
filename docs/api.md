@@ -80,6 +80,7 @@ not served and the routes stand without it. `bmo-project console-reach` prints h
 |---|---|---|
 | GET | `/projects?group=&archived=&room=&after=&limit=` | The projects the caller reads, newest changed first — `{items, more}`; `group` is `own`, `member` or `unit` to read one group alone; `archived=true` answers the archived ones instead of the live; `room` answers the one whose room it is |
 | POST | `/projects` | Makes a project: `name`, `description?`, `icon?`, and `unit?`, the organisation unit that owns it, a person's project where it is left out — 201 the project, its room and its members there `pending` until made (「What stands up with a project」) |
+| GET | `/projects/last-talked` | The live project the caller reads whose room spoke last, `{project, talkedAt}`, both null where none has spoken; the receiver's `lastMessageAt` is read for the newest projects of the caller's company, a room it does not answer passed over |
 | GET | `/projects/{projectId}` | One project |
 | PATCH | `/projects/{projectId}` | Changes `name`, `description` or `icon` as a merge patch — 200 the project; `manage` |
 | POST | `/projects/{projectId}/archive` | Archives it — 200; `manage` |
@@ -296,6 +297,17 @@ line under it or null. Every kind is read for the caller and no one else, as the
 A kind this unit does not know is 404 `not-found`; a unit that does not answer is 502 `unreachable`, and the screen
 offers free entry meanwhile.
 
+## Notices
+
+What waits on the project's people, read from bmo-job as it stands; nothing of it is kept here.
+
+| Method | Path | Does |
+|---|---|---|
+| GET | `/projects/{projectId}/notices` | `{questions, checks}`; `read`. `questions` are those put to a person and still open or paused whose item stands in the project's queue, oldest first, each `id`, `itemId`, `title` (its item's), `text`, `choices`, `recommendation`, `state` and `dueAt`; `checks` are the project's items carrying the label `owner-check`, newest first, each `itemId`, `title` and `check` |
+| DELETE | `/projects/{projectId}/notices/checks/{itemId}` | Marks the check done, taking the item's `owner-check` label off and leaving its other labels — 204; `edit`; 404 where no check stands on it |
+
+Ids are answered as text.
+
 ## The TODO queue
 
 The project's TODO items are bmo-job's items in the queue `project-<projectId>`, each carrying the scope
@@ -456,12 +468,13 @@ The service publishes each change on its stream, `GET /events`, as server-sent e
 | bmo-web | `GET /users/{user}/unit`, `GET /users/{user}/person`, `GET /units/{unit}` | A person's company and home unit with its path, and their posts; a unit's path, company, heads, members, post holders and children, walked down for everyone a joined unit reaches |
 | receiver | `POST /rooms` (no `provider`, with `title`, `supervisors`, `openedBy`) | The project's room |
 | receiver | `POST /rooms/{roomId}/accounts`, `DELETE /rooms/{roomId}/accounts/{account}`, `PUT /rooms/{roomId}/title`, `PUT /rooms/{roomId}/archive`, each with `by`, the archive's in its query | Keeping the room's members, title and archive with the project's |
-| receiver | `GET /rooms/{roomId}`, `POST /rooms/{roomId}/supervisors`, `DELETE /rooms/{roomId}/supervisors/{supervisorName}` | Reading the supervisors standing in the room, bringing one in and taking one out |
+| receiver | `GET /rooms/{roomId}`, `POST /rooms/{roomId}/supervisors`, `DELETE /rooms/{roomId}/supervisors/{supervisorName}` | Reading the supervisors standing in the room and its `lastMessageAt`, bringing one in and taking one out |
 | receiver | `PUT /rooms/{roomId}/own-program` (with `ownProgram` true), `PUT /rooms/{roomId}/brief` (with `brief`) | The room's program of its own, and the project's brief handed to it |
 | agency | `GET /role-agents`, `POST /role-agents` (with `Owner-Key`), `PATCH /role-agents/{agentName}`, `DELETE /role-agents/{agentName}` | Making a member's worker, checking a declared one, switching it off and on, removing it |
 | agency | `GET /supervisors`, `GET /supervisors/{supervisorName}` | A member's supervisor, by its owner account; every supervisor, for the room's list and its choices; a supervisor's owner; the account a tool's holder acts for |
 | agency | `GET /repositories/{repositoryName}` | Whether a repository is held |
-| bmo-job | `POST /items`, `GET /items`, `PATCH /items/{itemId}`, `POST /items/{itemId}/notes` | Raising, approving, reading and changing the project's TODO items, as the caller `project` its settings name an approver |
+| bmo-job | `POST /items`, `GET /items`, `PATCH /items/{itemId}`, `POST /items/{itemId}/notes` | Raising, approving, reading and changing the project's TODO items, as the caller `project` its settings name an approver; reading the items carrying a check, and taking a check off as a merge patch of `labels` |
+| bmo-job | `GET /questions?addressee=person&state=open,paused` | The questions waiting on a person, for the notices |
 | bmo-job | `PATCH /queues/{queueName}` | Pausing the queue at archiving, opening it at a restore |
 | sources | `find`, `resolve`, `read` | The source contract, for the tools |
 

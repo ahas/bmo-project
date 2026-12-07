@@ -388,7 +388,13 @@ async fn company_read(directory: &Directory, caller: &Caller) -> Answer<Option<O
   if caller.administrator {
     return Ok(Some(None));
   }
-  Ok(directory.person(&caller.account).await.map_err(upstream)?.map(|person| Some(person.company)))
+  Ok(
+    directory
+      .person(&caller.account)
+      .await
+      .map_err(upstream)?
+      .map(|person| Some(person.company)),
+  )
 }
 
 /// The most rooms one read of the last-talked project asks the receiver about: the newest changed projects first.
@@ -419,14 +425,17 @@ pub async fn last_talked(
       readable.push((row, held, room));
     }
   }
-  let moments = futures_util::future::join_all(readable.iter().map(|(_, _, room)| talked_at(&app, room))).await;
+  let moments =
+    futures_util::future::join_all(readable.iter().map(|(_, _, room)| talked_at(&app, room))).await;
   let newest = readable
     .into_iter()
     .zip(moments)
     .filter_map(|((row, held, _), at)| at.map(|at| (row, held, at)))
     .max_by_key(|(_, _, at)| *at);
   match newest {
-    Some((row, held, at)) => Ok(Json(serde_json::json!({ "project": answer(&app, &row, held)?, "talkedAt": at }))),
+    Some((row, held, at)) => {
+      Ok(Json(serde_json::json!({ "project": answer(&app, &row, held)?, "talkedAt": at })))
+    }
     None => Ok(nothing()),
   }
 }

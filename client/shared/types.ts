@@ -121,6 +121,31 @@ export interface Item {
   resolved?: Resolved;
 }
 
+/** A question one of the project's jobs put to a person and still waits on (`docs/api.md`, 「Notices」). */
+export interface NoticeQuestion {
+  id: string;
+  itemId: string;
+  title: string;
+  text: string;
+  choices: unknown;
+  recommendation: unknown;
+  state: string;
+  dueAt: number | null;
+}
+
+/** A check a supervisor left on one of the project's items whose work is done. */
+export interface NoticeCheck {
+  itemId: string;
+  title: string;
+  check: string;
+}
+
+/** What waits on the project's people. */
+export interface Notices {
+  questions: NoticeQuestion[];
+  checks: NoticeCheck[];
+}
+
 export interface Opening {
   sections: Section[];
   items: Item[];

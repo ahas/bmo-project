@@ -1,0 +1,404 @@
+<template>
+  <!-- The projects (`docs/design.md`, 「The console surface」): the list the reader reads on the left and the chosen
+       project's room on the right, its views tabs of the right panel — the console's side panel where it lends one,
+       else the screen's own. At a desk's width the page opens on the project last talked in; on a phone the list and
+       the room each fill the screen. Below the width the panel stands beside the room at, the panel is a place of
+       the address (`?tab=`) standing where the room stood, so the back gesture closes it and the goal chosen inside
+       it is a step of the history like any other. -->
+  <ProjectFrame id="project" :heading="heading" :back="narrow && id !== '' ? '/project' : null" :refreshing="refreshing" @refresh="refresh">
+    <template #actions>
+      <IconButton
+        v-if="project !== null && !asideShown && !panelShown"
+        :label="$t('project.action.open_panel')"
+        icon="i-material-symbols-right-panel-open-outline"
+        data-panel-open
+        @click="choose(tab ?? 'overview')"
+      />
+      <CreateButton v-if="listShown" :label="$t('project.action.new')" @click="creating = true" />
+    </template>
+
+    <template #body>
+      <div class="flex min-h-0 flex-1">
+        <nav
+          v-if="listShown"
+          class="flex min-h-0 flex-col overflow-y-auto"
+          :class="narrow ? 'flex-1 pb-(--bmo-create-room)' : 'w-72 shrink-0 border-e border-default'"
+          :aria-label="$t('project.aria.list')"
+        >
+          <ContentSkeleton v-if="!listRead" :rows="3" list-class="flex flex-col" :label="$t('project.status.loading')">
+            <div class="flex min-h-14 items-center gap-3 border-b border-default px-4 py-2">
+              <SkeletonBar class="size-5 rounded" />
+              <SkeletonLine size="base" width="w-40" />
+            </div>
+          </ContentSkeleton>
+
+          <div v-else-if="live.length === 0 && archived.length === 0" class="flex flex-col items-center gap-3 px-4 py-16 text-center">
+            <UIcon name="i-material-symbols-folder-managed-outline" class="size-10 text-dimmed" />
+            <p class="text-sm text-muted" :class="PROSE">{{ $t("project.message.none") }}</p>
+          </div>
+
+          <template v-else>
+            <section v-for="group in groups" :key="group.key" :aria-label="$t(`project.group.${group.key}`)">
+              <h2 class="px-4 pt-4 pb-1 text-sm font-medium text-muted">{{ $t(`project.group.${group.key}`) }}</h2>
+              <ul class="flex flex-col">
+                <li v-for="one in group.projects" :key="one.id">
+                  <ProjectRow :project="one" :chosen="one.id === id" />
+                </li>
+              </ul>
+            </section>
+
+            <UCollapsible v-if="archived.length > 0" class="mt-2">
+              <UButton color="neutral" variant="ghost" class="w-full justify-start px-4" trailing-icon="i-material-symbols-expand-more" :label="$t('project.group.archived', { n: archived.length })" />
+              <template #content>
+                <ul class="flex flex-col">
+                  <li v-for="one in archived" :key="one.id">
+                    <ProjectRow :project="one" :chosen="one.id === id" />
+                  </li>
+                </ul>
+              </template>
+            </UCollapsible>
+          </template>
+        </nav>
+
+        <section v-if="roomShown" v-show="!panelShown" class="flex min-h-0 min-w-0 flex-1 flex-col" :aria-label="$t('project.view.chat')">
+          <div v-if="id === ''" class="flex flex-1 flex-col items-center justify-center gap-3 px-4 text-center">
+            <UIcon name="i-material-symbols-forum-outline" class="size-10 text-dimmed" />
+            <p class="text-sm text-muted" :class="PROSE">{{ $t("project.message.choose") }}</p>
+          </div>
+
+          <div v-else-if="missing" class="flex flex-col items-center gap-3 px-4 py-16 text-center">
+            <UIcon name="i-material-symbols-folder-off-outline" class="size-10 text-dimmed" />
+            <p class="text-sm text-muted" :class="PROSE">{{ $t("project.message.missing") }}</p>
+          </div>
+
+          <div v-else-if="project === null" class="p-4">
+            <ContentSkeleton :rows="4" list-class="flex flex-col gap-2" :label="$t('project.status.loading')">
+              <SkeletonLine size="base" width="w-64" />
+            </ContentSkeleton>
+          </div>
+
+          <template v-else>
+            <div v-if="project.archivedAt" role="status" class="flex min-h-10 shrink-0 items-center gap-2 border-b border-default bg-warning/10 px-4 text-sm">
+              <UIcon name="i-material-symbols-inventory-2-outline" class="size-5 shrink-0 text-warning" />
+              <span class="text-highlighted" :class="PROSE">{{ $t("project.message.archived") }}</span>
+            </div>
+            <ProjectRoom :project="project" />
+          </template>
+        </section>
+
+        <!-- Where no console lends its side panel, the screen stands its own beside the room from the width the
+             console's stands at, and in the room's place below it. -->
+        <aside
+          v-if="!lending && project !== null && asideShown"
+          class="flex shrink-0 flex-col border-s border-default"
+          :class="tabs.find((one) => one.value === tab)?.wide ? 'w-1/2' : 'w-[26rem]'"
+          :aria-label="$t('project.aria.panel')"
+          data-project-panel
+        >
+          <ProjectPanel v-model="shownTab" :tabs="tabs" />
+        </aside>
+        <div v-else-if="panelShown" role="region" class="flex min-h-0 min-w-0 flex-1 flex-col" :aria-label="$t('project.aria.panel')" data-project-panel>
+          <ProjectPanel v-model="shownTab" :tabs="tabs" closable @close="closePanel" />
+        </div>
+      </div>
+
+      <NewProjectDialog v-model:open="creating" @made="made" />
+    </template>
+  </ProjectFrame>
+</template>
+
+<script setup lang="ts">
+import { computed, markRaw, onBeforeUnmount, onMounted, ref, shallowRef, watch } from "vue";
+import { useI18n } from "vue-i18n";
+import { useRoute, useRouter } from "vue-router";
+import ContentSkeleton from "bmo-ui/app/components/ContentSkeleton.vue";
+import CreateButton from "bmo-ui/app/components/CreateButton.vue";
+import IconButton from "bmo-ui/app/components/IconButton.vue";
+import SkeletonBar from "bmo-ui/app/components/SkeletonBar.vue";
+import SkeletonLine from "bmo-ui/app/components/SkeletonLine.vue";
+import { relayAddress } from "bmo-ui/app/domain/relay";
+import { useNarrow } from "bmo-ui/app/domain/screen";
+
+import NewProjectDialog from "../../components/project/NewProjectDialog.vue";
+import ProjectFrame from "../../components/project/ProjectFrame.vue";
+import ProjectPanel from "../../components/project/ProjectPanel.vue";
+import ProjectRoom from "../../components/project/ProjectRoom.vue";
+import ProjectRow from "../../components/project/ProjectRow.vue";
+import ProjectTab from "../../components/project/ProjectTab.vue";
+import { SERVICE, useProject } from "../../composables/useProject";
+import { useSidePanel } from "../../composables/useSidePanel";
+import { Refusal } from "../../domain/api";
+import { PROSE } from "../../domain/prose";
+import { VIEWS, VIEW_ICONS } from "../../domain/views";
+
+import type { LentSideTab } from "../../composables/useSidePanel";
+import type { Notices, Project } from "../../../shared/types";
+import type { ProjectView } from "../../domain/views";
+
+definePageMeta({ key: "project" });
+
+// The service's event types a project's screen reads again on (`docs/api.md`, 「Events」), each its prefix and kind.
+const EVENT_PREFIX = "project.";
+const EVENT_KINDS = ["changed", "members", "item", "issue", "goals", "context", "workers", "repositories"];
+// How often the notices are read again while a project stands chosen: a question or a check arrives from bmo-job,
+// which tells this unit nothing of it.
+const NOTICES_EVERY_MS = 60_000;
+
+const { t } = useI18n();
+const { api, failed } = useProject();
+const route = useRoute();
+const router = useRouter();
+const offer = useSidePanel();
+
+// On a phone the list and the room each fill the screen; the right panel stands beside the page from the width the
+// console's side panel does.
+const narrow = useNarrow();
+const asideShown = useNarrow("(min-width: 1280px)");
+
+const id = computed(() => String(route.params.id ?? ""));
+const listShown = computed(() => !narrow.value || id.value === "");
+const roomShown = computed(() => !narrow.value || id.value !== "");
+
+const listRead = ref(false);
+const refreshing = ref(false);
+const creating = ref(false);
+const grouped = ref<Record<"own" | "member" | "unit", Project[]>>({ own: [], member: [], unit: [] });
+const archived = ref<Project[]>([]);
+const live = computed(() => [...grouped.value.own, ...grouped.value.member, ...grouped.value.unit]);
+const groups = computed(() =>
+  (["own", "member", "unit"] as const).map((key) => ({ key, projects: grouped.value[key] })).filter((group) => group.projects.length > 0)
+);
+
+const project = ref<Project | null>(null);
+const missing = ref(false);
+// Bumped on each read of the project, so the view standing reads its own afresh.
+const stamp = ref(0);
+const notices = ref<Notices | null>(null);
+const noticeCount = computed(() => (notices.value === null ? 0 : notices.value.questions.length + notices.value.checks.length));
+
+const heading = computed(() => (id.value !== "" && project.value !== null ? project.value.name : t("project.title")));
+
+// The tab the panel shows: held by the screen while the panel stands beside the room, and the address's `?tab=`
+// below that width, where a tab named there stands the panel open in the room's place.
+const tab = ref<string>("overview");
+const askedTab = computed(() => {
+  const asked = String(route.query.tab ?? "");
+  return (VIEWS as readonly string[]).includes(asked) ? asked : null;
+});
+const panelShown = computed(() => !asideShown.value && project.value !== null && askedTab.value !== null);
+const shownTab = computed<string>({
+  get: () => (asideShown.value ? tab.value : (askedTab.value ?? "overview")),
+  set: (view) => choose(view)
+});
+// The console's side panel holds the tabs only while it stands beside the page: below that width it is a drawer,
+// and a drawer gives a view no history of its own.
+const lending = computed(() => offer !== null && asideShown.value);
+
+// The views as tabs of the right panel, none while no project stands chosen.
+const tabs = computed<LentSideTab[]>(() => {
+  const chosen = project.value;
+  if (chosen === null) return [];
+  return VIEWS.map((view) => ({
+    value: view,
+    label: t(`project.view.${view}`),
+    icon: VIEW_ICONS[view],
+    count: view === "notices" ? noticeCount.value : undefined,
+    wide: view === "goals",
+    shares: view === "artifacts" && lending.value,
+    component: markRaw(ProjectTab),
+    props: {
+      view,
+      project: chosen,
+      stamp: stamp.value,
+      notices: notices.value,
+      shares: lending.value,
+      answer: offer?.openQuestions,
+      onChoose: choose,
+      onDone: checked,
+      onChanged: load
+    }
+  }));
+});
+
+/** Shows a view: the console's panel unfolded on it, or the screen's own beside the room; below that width the
+ *  panel opened in the room's place as a step of the history, and moved to another tab in that same step. */
+function choose(view: ProjectView | string): void {
+  if (asideShown.value) {
+    if (offer !== null) offer.choose(view);
+    else tab.value = view;
+    return;
+  }
+  const to = { query: { ...route.query, tab: view } };
+  void (askedTab.value === null ? router.push(to) : router.replace(to));
+}
+
+/** Closes the panel standing in the room's place: back the step that opened it, or to the room where the address
+ *  arrived with the panel open. */
+function closePanel(): void {
+  const rest = { ...route.query };
+  delete rest.tab;
+  const back = (window.history.state as { back?: unknown } | null)?.back;
+  if (typeof back === "string" && back === router.resolve({ query: rest }).fullPath) router.back();
+  else void router.replace({ query: rest });
+}
+
+async function loadList(): Promise<void> {
+  try {
+    const [own, member, unit, gone] = await Promise.all([
+      api.projects({ group: "own", limit: "200" }),
+      api.projects({ group: "member", limit: "200" }),
+      api.projects({ group: "unit", limit: "200" }),
+      api.projects({ archived: "true", limit: "200" })
+    ]);
+    grouped.value = { own: own.items, member: member.items, unit: unit.items };
+    archived.value = gone.items;
+  } catch (error) {
+    failed(error);
+  } finally {
+    listRead.value = true;
+  }
+}
+
+// A view the address names (`?tab=`) is shown once its project is read where the panel stands beside the room, so a
+// link opens the very view it names; below that width the address itself stands the panel open.
+let arrivedAt = "";
+
+function showAskedView(): void {
+  if (arrivedAt === id.value || !asideShown.value) return;
+  arrivedAt = id.value;
+  if (askedTab.value !== null) choose(askedTab.value);
+}
+
+async function load(): Promise<void> {
+  const asked = id.value;
+  if (asked === "") {
+    project.value = null;
+    missing.value = false;
+    return;
+  }
+  try {
+    const read = await api.project(asked);
+    if (asked !== id.value) return;
+    project.value = read;
+    missing.value = false;
+    stamp.value += 1;
+    showAskedView();
+  } catch (error) {
+    if (asked !== id.value) return;
+    if (error instanceof Refusal && error.status === 404) {
+      project.value = null;
+      missing.value = true;
+    } else failed(error);
+  }
+}
+
+async function loadNotices(): Promise<void> {
+  const asked = id.value;
+  if (asked === "" || missing.value) return;
+  try {
+    const read = await api.notices(asked);
+    if (asked === id.value) notices.value = read;
+  } catch {
+    // The notices are read again on the next round; a failed read leaves what stood.
+  }
+}
+
+// A check marked done leaves the list at once.
+function checked(item: string): void {
+  if (notices.value !== null) notices.value = { ...notices.value, checks: notices.value.checks.filter((one) => one.itemId !== item) };
+}
+
+async function refresh(): Promise<void> {
+  refreshing.value = true;
+  try {
+    await Promise.all([loadList(), load(), loadNotices()]);
+  } finally {
+    refreshing.value = false;
+  }
+}
+
+// At a desk's width the bare address opens the project last talked in, or the first the list holds where no room
+// has spoken; on a phone it stays the list.
+let picking = false;
+
+async function pickLastTalked(): Promise<void> {
+  if (picking || narrow.value || id.value !== "") return;
+  picking = true;
+  try {
+    const last = await api.lastTalked().catch(() => null);
+    if (id.value !== "" || narrow.value) return;
+    const pick = last?.project?.id ?? live.value[0]?.id ?? null;
+    if (pick !== null) await router.replace(`/project/${encodeURIComponent(pick)}`);
+  } finally {
+    picking = false;
+  }
+}
+
+function made(one: Project): void {
+  void loadList();
+  void router.push(`/project/${encodeURIComponent(one.id)}`);
+}
+
+// The project's changes as they come: a change by another member, or a step the beat finished, reads it again.
+let source: EventSource | null = null;
+const timer = shallowRef<ReturnType<typeof setInterval> | null>(null);
+
+function listen(): void {
+  source?.close();
+  source = new EventSource(relayAddress(SERVICE, "/events"));
+  const heard = (message: MessageEvent<string>): void => {
+    try {
+      const event = JSON.parse(message.data) as { projectId?: string };
+      if (event.projectId === id.value) {
+        void load();
+        void loadNotices();
+      }
+    } catch {
+      // An event that does not read is passed over.
+    }
+  };
+  for (const kind of EVENT_KINDS) source.addEventListener(`${EVENT_PREFIX}${kind}`, heard);
+}
+
+watch(id, () => {
+  project.value = null;
+  notices.value = null;
+  missing.value = false;
+  void load();
+  void loadNotices();
+  void pickLastTalked();
+});
+watch(narrow, () => void pickLastTalked());
+
+// The tabs are lent once the screen stands in a browser and the console's panel beside it, read again as they change,
+// and given back as it goes or the panel turns a drawer.
+let release: (() => void) | null = null;
+
+function lendAsWide(): void {
+  if (lending.value && release === null && offer !== null) release = offer.lend(() => tabs.value);
+  if (!lending.value && release !== null) {
+    release();
+    release = null;
+  }
+}
+
+// Grown to the width the panel stands beside the room at, the tab the address named is the one shown there.
+watch(asideShown, (wide) => {
+  lendAsWide();
+  if (wide && askedTab.value !== null) choose(askedTab.value);
+});
+
+onMounted(() => {
+  lendAsWide();
+  void loadList().then(pickLastTalked);
+  void load();
+  void loadNotices();
+  listen();
+  timer.value = setInterval(() => void loadNotices(), NOTICES_EVERY_MS);
+});
+onBeforeUnmount(() => {
+  release?.();
+  source?.close();
+  if (timer.value !== null) clearInterval(timer.value);
+});
+</script>

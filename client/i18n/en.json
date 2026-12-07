@@ -6,7 +6,9 @@
     "title_todo": "Add a to-do",
     "aria": {
       "toolbar": "Project toolbar",
-      "room_width": "Chat width"
+      "check_done": "#{id} checked",
+      "panel": "Project panel",
+      "list": "Projects"
     },
     "view": {
       "overview": "Overview",
@@ -16,7 +18,9 @@
       "people": "Members",
       "settings": "Settings",
       "chat": "Chat",
-      "goals": "Goals"
+      "goals": "Goals",
+      "notices": "Notices",
+      "artifacts": "Artifacts"
     },
     "group": {
       "own": "My projects",
@@ -64,7 +68,9 @@
       "keeping": "Archive and delete",
       "handover": "Hand over",
       "goals": "Goals",
-      "supervisors": "Supervisors"
+      "supervisors": "Supervisors",
+      "questions": "Decide",
+      "checks": "Check"
     },
     "label": {
       "name": "Name",
@@ -96,7 +102,8 @@
       "unit": "Leave it empty for a project of your own",
       "model": "Leave it empty and an agent of the role takes it",
       "goal_repositories": "Left unchosen, the goal concerns every repository of the project",
-      "due": "The day the goal is to be reached"
+      "due": "The day the goal is to be reached",
+      "artifacts": "An artifact share link pressed in the chat opens here."
     },
     "mark": {
       "agent": "Agent",
@@ -153,7 +160,11 @@
       "move_goal": "Move to goal",
       "unfold_done": "Expand {n} done",
       "fold_done": "Collapse {n} done",
-      "bring_supervisor": "Add"
+      "bring_supervisor": "Add",
+      "answer": "Answer",
+      "check_done": "Checked",
+      "close_panel": "Close panel",
+      "open_panel": "Open panel"
     },
     "status": {
       "loading": "Loading projects…",
@@ -187,7 +198,10 @@
       "goal_left": "{n} items left standing",
       "todo_moved": "The item was moved",
       "item_count": "{n} items",
-      "no_supervisors": "No supervisors"
+      "no_supervisors": "No supervisors",
+      "no_notices": "Nothing waits on you",
+      "no_artifacts": "No artifacts linked",
+      "choose": "Choose a project"
     },
     "question": {
       "archive": "Archive this project?",

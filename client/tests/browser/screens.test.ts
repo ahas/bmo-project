@@ -7,12 +7,15 @@ import { stoodUp } from "./host";
 import { KO, word } from "../words";
 import { FIRST } from "./stand-in";
 
-import type { Browser, Locator, Page } from "playwright-core";
+import type { Browser, BrowserContext, Locator, Page } from "playwright-core";
 import type { Host } from "./host";
 
 // The project screens worked by hand at a phone's width (`docs/design.md`, 「The console surface」), over the dev host
-// relaying to a stand-in of the service: the list opens a project; a project made from the list's create key opens at
-// once; the views' row scrolls sideways and each view is reached by pressing it; an item stands as its source answered
+// relaying to a stand-in of the service: the list opens a project's room, and at a desk the bare address opens the
+// project last talked in, the list left of the room and the panel right of it; a project made from the list's create
+// key opens at once; the panel's tabs, a drawer on a phone, each reach a view, a console that lends its side panel
+// drawing them instead; the notices count what waits and a check marked done leaves; the artifacts list the
+// project's documents alone; an item stands as its source answered
 // it, its title opening it and one the reader may not open saying so; a worker's own rest switch stands on its row
 // and writes this project's rest on a press; and an issue raised stands in the list. A press
 // is made as a finger makes it, so a press on something another element stands over fails. A dialog closes at once
@@ -44,8 +47,15 @@ const dueLeft = new RegExp(say("project.due.left").replace("{n}", "[\\d,]+"));
 let host: Host;
 let browser: Browser;
 
+// The room's own page is the receiver's and stands outside the dev host, so a still page stands in for it: one that
+// navigates on its own would step the shared history the goals view keeps its chosen goal in.
+async function withRoom(context: BrowserContext): Promise<BrowserContext> {
+  await context.route(/\/rooms\/\d+/, (route) => route.fulfill({ contentType: "text/html", body: "<!doctype html><title>room</title>" }));
+  return context;
+}
+
 async function phone(): Promise<Page> {
-  const context = await browser.newContext({ viewport: PHONE, hasTouch: true, isMobile: true });
+  const context = await withRoom(await browser.newContext({ viewport: PHONE, hasTouch: true, isMobile: true }));
   const page = await context.newPage();
   page.setDefaultTimeout(FOLLOWS_MS);
   return page;
@@ -53,10 +63,29 @@ async function phone(): Promise<Page> {
 
 // At a desk's width the goals list stands beside its body behind one edge, with no drawer over either.
 async function desk(): Promise<Page> {
-  const context = await browser.newContext({ viewport: DESK });
+  const context = await withRoom(await browser.newContext({ viewport: DESK }));
   const page = await context.newPage();
   page.setDefaultTimeout(FOLLOWS_MS);
   return page;
+}
+
+// A view of the project reached as a reader reaches it: its tab in the right panel, which a phone opens over the room
+// by the toolbar's panel key first. A press is a finger's on a phone and a pointer's at a desk.
+async function openView(page: Page, view: string): Promise<Locator> {
+  const finger = (page.viewportSize()?.width ?? 0) < 640;
+  const tab = page.getByRole("tab", { name: say(`project.view.${view}`) });
+  const opener = page.getByRole("button", { name: say("project.action.open_panel") });
+  await tab.or(opener).first().waitFor();
+  if (!(await tab.isVisible())) {
+    if (finger) await opener.tap();
+    else await opener.click();
+  }
+  await tab.scrollIntoViewIfNeeded();
+  if (finger) await tab.tap();
+  else await tab.click();
+  for (let waited = 0; waited < FOLLOWS_MS && (await tab.getAttribute("aria-selected")) !== "true"; waited += 100) await page.waitForTimeout(100);
+  expect(await tab.getAttribute("aria-selected")).toBe("true");
+  return tab;
 }
 
 // An Escape that finds a list opened by a finger may spend itself on the list's own words before it
@@ -93,24 +122,86 @@ describe.skipIf(!ready)("the project screens on a phone", () => {
   });
 
   test(
-    "the list opens a project and its views are each reached by a press",
+    "the list opens a project's room, and its views are each reached in the panel",
     async () => {
       const page = await phone();
       await page.goto(`${host.address}/project`);
 
-      await page.getByRole("link", { name: FIRST.name }).tap();
-      await page.getByText("We build a shop.").waitFor();
+      // A phone's bare address stays the list, and opens no project of its own.
+      const link = page.getByRole("link", { name: FIRST.name });
+      await link.waitFor();
+      expect(await page.locator("iframe").count()).toBe(0);
 
-      for (const view of ["items", "issues", "todos", "goals", "people", "settings", "overview"]) {
-        const tab = page.getByRole("tab", { name: say(`project.view.${view}`) });
-        await tab.scrollIntoViewIfNeeded();
-        await tab.tap();
-        // The view stands in the address, so the tab follows the address rather than the press.
-        for (let waited = 0; waited < FOLLOWS_MS && (await tab.getAttribute("aria-selected")) !== "true"; waited += 100) {
-          await page.waitForTimeout(100);
-        }
-        expect(await tab.getAttribute("aria-selected")).toBe("true");
-      }
+      await link.tap();
+      const room = page.locator(`iframe[title="${say("project.view.chat")}"]`);
+      await room.waitFor();
+      expect(await room.getAttribute("src")).toBe("/rooms/77?embed=1");
+      // The room fills the phone, the list gone and the way back to it in the toolbar.
+      expect(await link.count()).toBe(0);
+      expect(Math.round((await room.boundingBox())!.width)).toBe(PHONE.width);
+
+      for (const view of ["notices", "goals", "todos", "items", "issues", "artifacts", "people", "settings", "overview"]) await openView(page, view);
+      await page.getByText("We build a shop.").waitFor();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
+      // The panel stands in the room's place, the phone's width whole, and the room is kept behind it.
+      const panel = (await page.locator("[data-project-panel]").boundingBox())!;
+      expect(Math.round(panel.x)).toBe(0);
+      expect(Math.round(panel.width)).toBe(PHONE.width);
+      expect(await room.isVisible()).toBe(false);
+
+      // The back gesture closes the panel, the room standing again; the panel's own key closes it the same way.
+      await page.goBack();
+      await room.waitFor();
+      await openView(page, "items");
+      await page.getByRole("button", { name: say("project.action.close_panel") }).tap();
+      await room.waitFor();
+      expect(page.url()).not.toContain("tab=");
+      await page.getByLabel(say("project.action.back")).tap();
+      await page.waitForURL(/\/project$/);
+      await link.waitFor();
+      await page.close();
+    },
+    TEST_MS
+  );
+
+  // What waits on the project's people stands in its notices tab, counted on the tab: the question its job put to a
+  // person, and the check left on a done item, which leaves once marked done.
+  test(
+    "the notices tab counts what waits, and a check marked done leaves it",
+    async () => {
+      const page = await phone();
+      await page.goto(`${host.address}/project/${FIRST.id}`);
+      const tab = await openView(page, "notices");
+      expect(await tab.innerText()).toContain("2");
+
+      await page.getByText("Which card goes first?").waitFor();
+      const check = page.locator("[data-notice-check]").filter({ hasText: "Try the new sign-in form." });
+      await check.waitFor();
+      // No console offers the place questions are answered in here, so no answer key stands.
+      expect(await page.getByRole("button", { name: say("project.action.answer") }).count()).toBe(0);
+
+      await check.getByRole("button", { name: say("project.aria.check_done").replace("{id}", "t1") }).tap();
+      await check.waitFor({ state: "detached" });
+      expect(host.checksDone).toEqual(["t1"]);
+      for (let waited = 0; waited < FOLLOWS_MS && (await tab.innerText()).includes("2"); waited += 100) await page.waitForTimeout(100);
+      expect(await tab.innerText()).toContain("1");
+      await page.close();
+    },
+    TEST_MS
+  );
+
+  // The artifacts tab holds the documents the project links, and no other thing it links.
+  test(
+    "the artifacts tab lists the project's documents alone",
+    async () => {
+      const page = await phone();
+      await page.goto(`${host.address}/project/${FIRST.id}`);
+      await openView(page, "artifacts");
+      const memo = page.getByRole("link", { name: "Launch memo" });
+      await memo.waitFor();
+      expect(await memo.getAttribute("href")).toBe("/artifact/a1");
+      expect(await page.locator("[data-artifact]").count()).toBe(1);
+      expect(await page.getByRole("link", { name: "Spec note" }).count()).toBe(0);
       await page.close();
     },
     TEST_MS
@@ -124,7 +215,7 @@ describe.skipIf(!ready)("the project screens on a phone", () => {
       const page = await phone();
 
       await page.goto(`${host.address}/project/${FIRST.id}`);
-      await page.getByRole("tab", { name: say("project.view.people") }).tap();
+      await openView(page, "people");
 
       const row = page.getByRole("listitem").filter({ hasText: "Shop hand" });
 
@@ -162,7 +253,7 @@ describe.skipIf(!ready)("the project screens on a phone", () => {
     async () => {
       const page = await phone();
       await page.goto(`${host.address}/project/${FIRST.id}`);
-      await page.getByRole("tab", { name: say("project.view.items") }).tap();
+      await openView(page, "items");
 
       const opening = page.getByRole("link", { name: "Spec note" });
       await opening.waitFor();
@@ -179,7 +270,7 @@ describe.skipIf(!ready)("the project screens on a phone", () => {
     async () => {
       const page = await phone();
       await page.goto(`${host.address}/project/${FIRST.id}`);
-      await page.getByRole("tab", { name: say("project.view.issues") }).tap();
+      await openView(page, "issues");
       await page.getByRole("textbox", { name: say("project.placeholder.issue") }).fill("Checkout breaks");
       await page.getByRole("button", { name: say("project.action.raise") }).tap();
       await page.getByText("#1 Checkout breaks").waitFor();
@@ -200,7 +291,7 @@ describe.skipIf(!ready)("the project screens on a phone", () => {
     async () => {
       const page = await phone();
       await page.goto(`${host.address}/project/${FIRST.id}`);
-      await page.getByRole("tab", { name: say("project.view.items") }).tap();
+      await openView(page, "items");
       await page.getByRole("button", { name: say("project.action.link") }).first().tap();
       const dialog = page.getByRole("dialog", { name: say("project.title_link") });
 
@@ -226,7 +317,7 @@ describe.skipIf(!ready)("the project screens on a phone", () => {
     async () => {
       const page = await phone();
       await page.goto(`${host.address}/project/${FIRST.id}`);
-      await page.getByRole("tab", { name: say("project.view.todos") }).tap();
+      await openView(page, "todos");
       await page.getByRole("button", { name: say("project.action.new_todo") }).tap();
       const dialog = page.getByRole("dialog", { name: say("project.title_todo") });
 
@@ -262,7 +353,7 @@ describe.skipIf(!ready)("the project screens on a phone", () => {
     async () => {
       const page = await phone();
       await page.goto(`${host.address}/project/${FIRST.id}`);
-      await page.getByRole("tab", { name: say("project.view.items") }).tap();
+      await openView(page, "items");
       await page.getByRole("button", { name: say("project.action.link") }).first().tap();
       const dialog = page.getByRole("dialog", { name: say("project.title_link") });
 
@@ -294,7 +385,7 @@ describe.skipIf(!ready)("the project screens on a phone", () => {
     async () => {
       const page = await phone();
       await page.goto(`${host.address}/project/${FIRST.id}`);
-      await page.getByRole("tab", { name: say("project.view.people") }).tap();
+      await openView(page, "people");
 
       // A member stands with a face, the name the console's directory answers in place of the sign-in
       // name, and the organisation they belong to under it.
@@ -330,60 +421,47 @@ describe.skipIf(!ready)("the project screens on a phone", () => {
   );
 
   test(
-    "the room stands beside the views at a desk's width, and is a view of its own on a phone",
+    "at a desk the page opens on the project last talked in, the list left of its room and the panel right of it",
     async () => {
-      const desk = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
-      desk.setDefaultTimeout(FOLLOWS_MS);
-      await desk.goto(`${host.address}/project/${FIRST.id}`);
-      const beside = desk.locator(`iframe[title="${say("project.view.chat")}"]`);
-      await beside.waitFor();
-      expect(await beside.getAttribute("src")).toBe("/rooms/77?embed=1");
-      expect(await desk.getByRole("tab", { name: say("project.view.chat") }).count()).toBe(0);
-      // The views stand to the room's right, each reached by a press.
-      await desk.getByRole("tab", { name: say("project.view.items") }).click();
-      await desk.getByText("Spec note").waitFor();
-      expect((await beside.boundingBox())!.x).toBeLessThan((await desk.getByRole("tab", { name: say("project.view.items") }).boundingBox())!.x);
-      // The edge is the shared splitter's one line in the border colour.
-      const line = await desk.getByRole("separator", { name: say("project.aria.room_width") }).evaluate((element) => {
-        const probe = document.createElement("div");
-        probe.style.backgroundColor = "var(--ui-border)";
-        document.body.append(probe);
-        const border = getComputedStyle(probe).backgroundColor;
-        probe.remove();
-        return { width: element.getBoundingClientRect().width, line: getComputedStyle(element, "::before").backgroundColor, border };
-      });
-      expect(line.width).toBe(1);
-      expect(line.line).toBe(line.border);
-      // The edge between them is dragged to widen the room, and the width stays across a reload.
-      const edge = (await desk.getByRole("separator", { name: say("project.aria.room_width") }).boundingBox())!;
-      const before = (await beside.boundingBox())!.width;
-      await desk.mouse.move(edge.x + edge.width / 2, edge.y + edge.height / 2);
-      await desk.mouse.down();
-      await desk.mouse.move(edge.x + edge.width / 2 + 120, edge.y + edge.height / 2, { steps: 6 });
-      await desk.mouse.up();
-      expect((await beside.boundingBox())!.width).toBeGreaterThan(before + 100);
-      // It follows the pointer over the room's frame, the drag ending where the button is let go there.
-      const moved = (await desk.getByRole("separator", { name: say("project.aria.room_width") }).boundingBox())!;
-      const across = (await beside.boundingBox())!.width;
-      await desk.mouse.move(moved.x + 0.5, moved.y + moved.height / 2);
-      await desk.mouse.down();
-      for (let step = 1; step <= 4; step += 1) await desk.mouse.move(moved.x + 0.5 - step * 20, moved.y + moved.height / 2);
-      expect(Math.abs((await beside.boundingBox())!.width - (across - 80))).toBeLessThan(2);
-      await desk.mouse.up();
-      await desk.mouse.move(moved.x - 200, moved.y + moved.height / 2, { steps: 4 });
-      const widened = (await beside.boundingBox())!.width;
-      expect(Math.abs(widened - (across - 80))).toBeLessThan(2);
-      await desk.reload();
-      await beside.waitFor();
-      expect(Math.abs((await beside.boundingBox())!.width - widened)).toBeLessThan(2);
-      await desk.close();
+      const page = await desk();
+      const asked = host.lastTalkedAsked();
+      await page.goto(`${host.address}/project`);
+      await page.waitForURL(new RegExp(`/project/${FIRST.id}$`));
+      expect(host.lastTalkedAsked()).toBeGreaterThan(asked);
 
-      const page = await phone();
-      await page.goto(`${host.address}/project/${FIRST.id}`);
-      expect(await page.locator("iframe").count()).toBe(0);
-      await page.getByRole("tab", { name: say("project.view.chat") }).tap();
-      expect(await page.locator(`iframe[title="${say("project.view.chat")}"]`).getAttribute("src")).toBe("/rooms/77?embed=1");
-      await page.close();
+      const room = page.locator(`iframe[title="${say("project.view.chat")}"]`);
+      await room.waitFor();
+      expect(await room.getAttribute("src")).toBe("/rooms/77?embed=1");
+      const list = (await page.getByRole("navigation", { name: say("project.aria.list") }).boundingBox())!;
+      const panel = (await page.locator("[data-project-panel]").boundingBox())!;
+      const beside = (await room.boundingBox())!;
+      expect(list.x + list.width).toBeLessThanOrEqual(beside.x + 0.5);
+      expect(beside.x + beside.width).toBeLessThanOrEqual(panel.x + 0.5);
+      expect(await page.getByRole("link", { name: FIRST.name }).getAttribute("aria-current")).toBe("page");
+      // The panel stands open, so no key opens it, and the room is no tab of its own.
+      expect(await page.getByRole("button", { name: say("project.action.open_panel") }).count()).toBe(0);
+      expect(await page.getByRole("tab", { name: say("project.view.chat") }).count()).toBe(0);
+
+      await openView(page, "items");
+      await page.getByText("Spec note").waitFor();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+      await page.context().close();
+    },
+    TEST_MS
+  );
+
+  // A console that lends its side panel draws the project's tabs there, and the screen draws no panel of its own.
+  test(
+    "the project's tabs stand in the console's side panel where it lends one",
+    async () => {
+      const page = await desk();
+      await page.goto(`${host.address}/project/${FIRST.id}?console-panel`);
+      const lent = page.locator("[data-console-panel]");
+      await lent.getByRole("tab", { name: new RegExp(say("project.view.notices")) }).waitFor();
+      expect(await page.locator("[data-project-panel]").count()).toBe(0);
+      await lent.getByRole("tab", { name: new RegExp(say("project.view.items")) }).click();
+      await lent.getByText("Spec note").waitFor();
+      await page.context().close();
     },
     TEST_MS
   );
@@ -479,8 +557,8 @@ describe.skipIf(!ready)("the project screens on a phone", () => {
       // The item is moved into a goal from its own row, and leaves the group it stood in.
       await page.getByRole("listitem").filter({ hasText: "Wishlist" }).getByRole("button", { name: say("project.action.move_goal") }).tap();
       await page.getByRole("menuitem", { name: "Release 1.0" }).tap();
-      expect(host.moved.at(-1)).toEqual({ goal: "g1" });
       await page.getByText("Wishlist").waitFor({ state: "hidden" });
+      expect(host.moved.at(-1)).toEqual({ goal: "g1" });
       await page.close();
     },
     TEST_MS
@@ -610,6 +688,7 @@ describe.skipIf(!ready)("the project screens on a phone", () => {
     async () => {
       const page = await phone();
       await page.goto(`${host.address}/project/${FIRST.id}`);
+      await openView(page, "overview");
 
       const count = new RegExp(say("project.status.goals_count").replace("{n}", "\\d+").replace("{done}", "\\d+"));
       const line = page.getByRole("button", { name: count });
@@ -618,12 +697,8 @@ describe.skipIf(!ready)("the project screens on a phone", () => {
 
       await line.tap();
       await page.locator("[data-choice-sidebar-body] h2").waitFor();
-      expect(page.url()).toContain("tab=goals");
+      expect(await page.getByRole("tab", { name: say("project.view.goals") }).getAttribute("aria-selected")).toBe("true");
       expect(page.url()).toContain("goal=");
-
-      // The way back returns to the overview, where the line stands again.
-      await page.goBack();
-      await line.waitFor();
       await page.close();
     },
     TEST_MS
@@ -635,7 +710,7 @@ describe.skipIf(!ready)("the project screens on a phone", () => {
   test(
     "the room's supervisors stand above the agents, one is brought in from the list and taken out on its row",
     async () => {
-      const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+      const context = await withRoom(await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }));
       const page = await context.newPage();
       page.setDefaultTimeout(FOLLOWS_MS);
 
@@ -654,7 +729,7 @@ describe.skipIf(!ready)("the project screens on a phone", () => {
       };
 
       await page.goto(`${host.address}/project/${FIRST.id}`);
-      await page.getByRole("tab", { name: say("project.view.people") }).tap();
+      await openView(page, "people");
 
       const heading = page.getByRole("heading", { name: say("project.heading.supervisors"), exact: true });
       const agents = page.getByRole("heading", { name: say("project.heading.workers"), exact: true });
@@ -684,9 +759,7 @@ describe.skipIf(!ready)("the project screens on a phone", () => {
       expect(host.supervisorCalls).toEqual([{ brought: "team10" }, { takenOut: "team10" }]);
 
       // The settings carry no room section of their own any more.
-      const settings = page.getByRole("tab", { name: say("project.view.settings") });
-      await settings.scrollIntoViewIfNeeded();
-      await settings.tap();
+      await openView(page, "settings");
       await page.getByRole("heading", { name: say("project.heading.keeping"), exact: true }).waitFor();
       expect(await page.locator("#project-room").count()).toBe(0);
       await context.close();
@@ -711,7 +784,7 @@ describe.skipIf(!ready)("the project screens on a phone", () => {
           await route.continue();
         });
         await page.goto(`${host.address}/project/${FIRST.id}`);
-        await page.getByRole("tab", { name: say("project.view.people") }).click();
+        await openView(page, "people");
 
         const heading = page.getByRole("heading", { name: say("project.heading.supervisors"), exact: true });
         const section = page.locator("section", { has: heading });

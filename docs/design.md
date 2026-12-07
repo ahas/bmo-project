@@ -295,11 +295,22 @@ room.
 
 - **The sidebar entry** lists the projects the reader reads: their own, those they are a member of, and those
   of their units, each group apart; archived ones under a fold.
-- **A project's screen** stands its room beside its views at a desk's width, the room on the left as the console's
-  own page of the room asked embedded (bmo-web's `docs/web.md`, 「A room embedded」), and the views on the right, the
-  edge between them the shared splitter handle (bmo-ui's `docs/components.md`, 「Parting two regions」), dragged over
-  the room's frame as over the page or moved by the arrow keys to a width the reader's browser keeps; on a phone the
-  room is one of the views.
+- **The projects screen** stands the list on the left and the chosen project's room on the right, the room as the
+  console's own page of the room asked embedded (bmo-web's `docs/web.md`, 「A room embedded」). Opened with no
+  project named at a desk's width, it opens the project whose room spoke last (`docs/api.md`, 「Projects」), else
+  the first in the list. On a phone the list and the room each fill the screen, the toolbar's way back leading
+  from the room to the list.
+- **The project's views are tabs of the right panel:** 개요, 알림, 목표, 할 일, 항목, 이슈, 아티팩트, 멤버 and
+  설정. From 1280 pixels the panel stands beside the room: the console's side panel where it lends one (bmo-ui's
+  `docs/console-bundles.md`, 「How a bundle mounts」, the side panel), else the screen's own. Below that width the
+  screen's own panel, opened from the toolbar, stands in the room's place as a place of the address (`?tab=`), so
+  the back gesture closes it and a goal chosen in it is a step of the history; a console's drawer, which would hold
+  no such step, is lent nothing.
+- **Its notices tab** holds what waits on the project's people (`docs/api.md`, 「Notices」), its count on the tab:
+  the questions its jobs put to a person, each answered where the console answers questions, and the checks left
+  on its done items, each marked done by one who may edit.
+- **Its artifacts tab** lists the documents the project links, each opening at its source's path; a share link
+  pressed in the room opens in this tab where the console's panel holds it.
 - **Its people view** shows its members, its joined units, the supervisors standing in its room, its workers and its
   repositories, in that order. Each supervisor stands with its icon, its name and whose it is; one who may edit
   brings another in from a list of every supervisor, and one who may take a supervisor out does it on its row.

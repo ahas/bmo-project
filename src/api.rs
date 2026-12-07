@@ -13,8 +13,8 @@ use crate::app::App;
 use crate::error::ApiError;
 use crate::wire::Health;
 use crate::{
-  brief, choices, events, goals, issues, items, members, notices, projects, repositories, room, sources, todos,
-  workers,
+  brief, choices, events, goals, issues, items, members, notices, projects, repositories, room, sources,
+  todos, workers,
 };
 
 /// Every route, the unknown ones answered `no-route`: the health and the beat, the screens' routes under the

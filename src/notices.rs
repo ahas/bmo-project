@@ -24,6 +24,15 @@ pub const OWNER_CHECK: &str = "owner-check";
 /// How many checks and questions one read takes: a handful wait at a time.
 const READ_MAX: &str = "500";
 
+/// An item's or a question's number as text: bmo-job answers it as a number, and a string is read as it stands.
+fn id_text(id: &Value) -> Option<String> {
+  match id {
+    Value::String(text) => Some(text.clone()),
+    Value::Number(number) => Some(number.to_string()),
+    _ => None,
+  }
+}
+
 /// The checks left on the project's items, newest item first: each `itemId`, `title` and `check`.
 async fn checks(app: &App, project: &str) -> Answer<Vec<Value>> {
   let path = format!(
@@ -37,7 +46,7 @@ async fn checks(app: &App, project: &str) -> Answer<Vec<Value>> {
     .flatten()
     .filter_map(|item| {
       let check = item["labels"][OWNER_CHECK].as_str().map(str::trim).filter(|check| !check.is_empty())?;
-      Some(json!({ "itemId": item["id"], "title": item["title"], "check": check }))
+      Some(json!({ "itemId": id_text(&item["id"])?, "title": item["title"], "check": check }))
     })
     .collect();
   found.reverse();
@@ -52,13 +61,18 @@ async fn questions(app: &App, project: &str) -> Answer<Vec<Value>> {
     query_text(&[("addressee", "person"), ("state", "open,paused"), ("limit", READ_MAX)])
   );
   let page = app.job.get(&path).await.map_err(upstream)?;
-  let asked: Vec<&Value> = page["items"].as_array().into_iter().flatten().filter(|one| one["itemId"].is_string()).collect();
+  let asked: Vec<(String, &Value)> = page["items"]
+    .as_array()
+    .into_iter()
+    .flatten()
+    .filter_map(|one| Some((id_text(&one["itemId"])?, one)))
+    .collect();
   if asked.is_empty() {
     return Ok(Vec::new());
   }
   let ids: Vec<&str> = asked
     .iter()
-    .filter_map(|one| one["itemId"].as_str())
+    .map(|(item, _)| item.as_str())
     .collect::<HashSet<_>>()
     .into_iter()
     .collect();
@@ -67,20 +81,19 @@ async fn questions(app: &App, project: &str) -> Answer<Vec<Value>> {
     query_text(&[("queueName", &queue_of(project)), ("ids", &ids.join(",")), ("limit", READ_MAX)])
   );
   let items = app.job.get(&ours).await.map_err(upstream)?;
-  let titles: Vec<(&str, &Value)> = items["items"]
+  let titles: Vec<(String, &Value)> = items["items"]
     .as_array()
     .into_iter()
     .flatten()
-    .filter_map(|item| Some((item["id"].as_str()?, &item["title"])))
+    .filter_map(|item| Some((id_text(&item["id"])?, &item["title"])))
     .collect();
   Ok(
     asked
       .into_iter()
-      .filter_map(|one| {
-        let item = one["itemId"].as_str()?;
+      .filter_map(|(item, one)| {
         let (_, title) = titles.iter().find(|(id, _)| *id == item)?;
         Some(json!({
-          "id": one["id"],
+          "id": id_text(&one["id"])?,
           "itemId": item,
           "title": title,
           "text": one["text"],
@@ -117,13 +130,13 @@ pub async fn check_done(
   let opened = open(&app, &headers, query.account.as_deref(), &id).await?;
   opened.writes(Permission::Edit)?;
   let standing = item_of(&app, &id, &item).await?;
-  let mut labels = standing["labels"].as_object().cloned().unwrap_or_default();
-  if labels.remove(OWNER_CHECK).is_none() {
+  if standing["labels"].get(OWNER_CHECK).is_none() {
     return Err(ApiError::of("not-found", format!("No check stands on TODO item {item}.")));
   }
+  // The labels change as a merge: the check's key given null is taken off, and every other key stands.
   app
     .job
-    .send(Method::PATCH, &format!("/items/{item}"), &json!({ "labels": labels }))
+    .send(Method::PATCH, &format!("/items/{item}"), &json!({ "labels": { OWNER_CHECK: null } }))
     .await
     .map_err(upstream)?;
   Ok(StatusCode::NO_CONTENT.into_response())

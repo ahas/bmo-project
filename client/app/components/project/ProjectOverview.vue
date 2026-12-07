@@ -41,7 +41,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
-import { useRoute, useRouter } from "vue-router";
 import GrowingTextarea from "bmo-ui/app/components/GrowingTextarea.vue";
 import { countText } from "bmo-ui/app/domain/numbers";
 
@@ -51,11 +50,10 @@ import { PROSE } from "../../domain/prose";
 import type { Context, Goal, Project } from "../../../shared/types";
 
 const props = defineProps<{ project: Project }>();
+const emit = defineEmits<{ goals: [] }>();
 
 const { t } = useI18n();
 const { api, failed, attempt } = useProject();
-const route = useRoute();
-const router = useRouter();
 
 const context = ref<Context | null>(null);
 const goals = ref<Goal[]>([]);
@@ -82,8 +80,9 @@ async function load(): Promise<void> {
   }
 }
 
+// The goals are a tab of the panel the overview stands in, which shows them.
 function toGoals(): void {
-  void router.push({ query: { ...route.query, tab: "goals" } });
+  emit("goals");
 }
 
 function startContext(): void {

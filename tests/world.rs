@@ -280,40 +280,42 @@ impl World {
     {
       let talked = Arc::clone(&talked);
       receiver.on(move |call| {
-      let mut named = named.lock().unwrap();
-      let path = call.path.split('?').next().unwrap_or_default();
-      match (call.method.as_str(), path) {
-        ("POST", "/rooms") => {
-          *named = call.body["supervisors"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .filter_map(|name| name.as_str().map(str::to_owned))
-            .collect();
-          // The first room made is 77, and each after it the next number.
-          let mut count = made.lock().unwrap();
-          let id = 77 + *count;
-          *count += 1;
-          return Some((StatusCode::CREATED, json!({ "id": id, "title": call.body["title"] })));
-        }
-        ("GET", _) if path.strip_prefix("/rooms/").is_some_and(|id| id.parse::<i64>().is_ok()) => {
-          let id = path.trim_start_matches("/rooms/");
-          let at = talked.lock().unwrap().get(id).copied();
-          return ok(json!({ "id": id.parse::<i64>().unwrap(), "supervisors": *named, "lastMessageAt": at }));
-        }
-        ("POST", "/rooms/77/supervisors") => {
-          let name = call.body["supervisor"].as_str()?.to_owned();
-          if !named.contains(&name) {
-            named.push(name);
+        let mut named = named.lock().unwrap();
+        let path = call.path.split('?').next().unwrap_or_default();
+        match (call.method.as_str(), path) {
+          ("POST", "/rooms") => {
+            *named = call.body["supervisors"]
+              .as_array()
+              .into_iter()
+              .flatten()
+              .filter_map(|name| name.as_str().map(str::to_owned))
+              .collect();
+            // The first room made is 77, and each after it the next number.
+            let mut count = made.lock().unwrap();
+            let id = 77 + *count;
+            *count += 1;
+            return Some((StatusCode::CREATED, json!({ "id": id, "title": call.body["title"] })));
           }
+          ("GET", _) if path.strip_prefix("/rooms/").is_some_and(|id| id.parse::<i64>().is_ok()) => {
+            let id = path.trim_start_matches("/rooms/");
+            let at = talked.lock().unwrap().get(id).copied();
+            return ok(
+              json!({ "id": id.parse::<i64>().unwrap(), "supervisors": *named, "lastMessageAt": at }),
+            );
+          }
+          ("POST", "/rooms/77/supervisors") => {
+            let name = call.body["supervisor"].as_str()?.to_owned();
+            if !named.contains(&name) {
+              named.push(name);
+            }
+          }
+          ("DELETE", _) if path.starts_with("/rooms/77/supervisors/") => {
+            let name = path.trim_start_matches("/rooms/77/supervisors/");
+            named.retain(|standing| standing != name);
+          }
+          _ => {}
         }
-        ("DELETE", _) if path.starts_with("/rooms/77/supervisors/") => {
-          let name = path.trim_start_matches("/rooms/77/supervisors/");
-          named.retain(|standing| standing != name);
-        }
-        _ => {}
-      }
-      ok(json!({ "supervisors": *named }))
+        ok(json!({ "supervisors": *named }))
       });
     }
 
@@ -355,7 +357,11 @@ impl World {
             let listed: Vec<Value> = held
               .iter()
               .filter(|item| queue.as_deref().is_none_or(|queue| item["queueName"] == queue))
-              .filter(|item| ids.as_deref().is_none_or(|ids| ids.split(',').any(|id| item["id"] == id)))
+              .filter(|item| {
+                // bmo-job's numbers are read back as the text a query names them by.
+                let held = item["id"].as_str().map(str::to_owned).unwrap_or_else(|| item["id"].to_string());
+                ids.as_deref().is_none_or(|ids| ids.split(',').any(|id| held == id))
+              })
               .filter(|item| {
                 label.as_deref().is_none_or(|label| match label.split_once('=') {
                   Some((key, value)) => item["labels"][key].as_str() == Some(value),
@@ -376,7 +382,16 @@ impl World {
               item["state"] = json!("open");
             }
             for (key, value) in call.body.as_object().unwrap() {
-              if key != "approval" {
+              if key == "labels" {
+                // A merge patch: a label given null is taken off, every other key stands.
+                for (label, set) in value.as_object().unwrap() {
+                  if set.is_null() {
+                    item["labels"].as_object_mut().unwrap().remove(label);
+                  } else {
+                    item["labels"][label] = set.clone();
+                  }
+                }
+              } else if key != "approval" {
                 item[key] = value.clone();
               }
             }

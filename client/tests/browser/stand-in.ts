@@ -39,6 +39,8 @@ export function standIn(): {
   moved: unknown[];
   raisedTodo: unknown[];
   supervisorCalls: unknown[];
+  checksDone: string[];
+  lastTalkedAsked: () => number;
   stop: () => void;
 } {
   const projects: Project[] = [FIRST];
@@ -54,8 +56,17 @@ export function standIn(): {
   const raisedTodo: unknown[] = [];
   const items: Item[] = [
     { id: "i1", source: "note", kind: "note", ref: "n1", why: "The spec", section: "s1", position: 1, addedBy: "1", addedAt: AT, resolved: { state: "ok", title: "Spec note", path: "/note/n1", sharePath: "/note/n1/share" } },
-    { id: "i2", source: "drive", kind: "file", ref: "f1", why: "", section: null, position: 2, addedBy: "2", addedAt: AT, resolved: { state: "refused" } }
+    { id: "i2", source: "drive", kind: "file", ref: "f1", why: "", section: null, position: 2, addedBy: "2", addedAt: AT, resolved: { state: "refused" } },
+    { id: "i3", source: "artifact", kind: "artifact", ref: "a1", why: "The launch memo", section: null, position: 3, addedBy: "1", addedAt: AT, resolved: { state: "ok", title: "Launch memo", path: "/artifact/a1" } }
   ];
+  // What waits on the project's people: one question its job put to a person and one check left on a done item.
+  const questions = [
+    { id: "11", itemId: "t2", title: "Checkout", text: "Which card goes first?", choices: ["Visa", "Any"], recommendation: null, state: "open", dueAt: null }
+  ];
+  const checks = [{ itemId: "t1", title: "Sign in", check: "Try the new sign-in form." }];
+  /** Each item whose check was marked done. */
+  const checksDone: string[] = [];
+  let lastTalkedAsked = 0;
   const issues: Issue[] = [];
   // The queue's items, one under each standing goal and one under none, as bmo-job would hold them.
   const todos: Todo[] = [
@@ -135,6 +146,11 @@ export function standIn(): {
         const archived = url.searchParams.get("archived") === "true";
         return Response.json(page(archived || (group !== null && group !== "own") ? [] : projects));
       }
+      // The project whose room spoke last: the first, as the stand-in's room holds the only talk.
+      if (path === "/projects/last-talked") {
+        lastTalkedAsked += 1;
+        return Response.json({ project: FIRST, talkedAt: AT });
+      }
       if (path === "/projects" && request.method === "POST") {
         const made = project(`p${projects.length + 1}`, String(body?.name ?? ""));
         projects.unshift(made);
@@ -205,6 +221,15 @@ export function standIn(): {
         moved.push(body);
         if ("goal" in (body ?? {})) standing.labels = { ...standing.labels, goal: typeof body?.goal === "string" ? body.goal : undefined };
         return Response.json(standing);
+      }
+      if (tail === "/notices") return Response.json({ questions, checks });
+      const checkDone = /^\/notices\/checks\/([^/]+)$/.exec(tail);
+      if (checkDone !== null && request.method === "DELETE") {
+        const at = checks.findIndex((one) => one.itemId === checkDone[1]);
+        if (at < 0) return Response.json({ code: "not-found", error: "Not found." }, { status: 404 });
+        checks.splice(at, 1);
+        checksDone.push(checkDone[1]!);
+        return new Response(null, { status: 204 });
       }
       if (tail === "/open") return Response.json({ brief: { text: "" }, sections, items });
       if (tail === "/items" && request.method === "POST") {
@@ -283,6 +308,8 @@ export function standIn(): {
     moved,
     raisedTodo,
     supervisorCalls,
+    checksDone,
+    lastTalkedAsked: () => lastTalkedAsked,
     stop: () => void server.stop(true)
   };
 }

@@ -32,6 +32,10 @@ export interface Host {
   raisedTodo: unknown[];
   /** Each supervisor the people view brought into the room or took out. */
   supervisorCalls: unknown[];
+  /** Each item whose check the notices tab marked done. */
+  checksDone: string[];
+  /** How many times the screen asked which project was talked in last. */
+  lastTalkedAsked: () => number;
   down: () => Promise<void>;
 }
 
@@ -118,6 +122,8 @@ export async function stoodUp(): Promise<Host> {
       moved: service.moved,
       raisedTodo: service.raisedTodo,
       supervisorCalls: service.supervisorCalls,
+      checksDone: service.checksDone,
+      lastTalkedAsked: service.lastTalkedAsked,
       down
     };
   } catch (why) {

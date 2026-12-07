@@ -6,7 +6,9 @@
     "title_todo": "할 일 추가",
     "aria": {
       "toolbar": "프로젝트 도구 모음",
-      "room_width": "채팅 폭"
+      "check_done": "#{id} 확인 완료",
+      "panel": "프로젝트 패널",
+      "list": "프로젝트 목록"
     },
     "view": {
       "overview": "개요",
@@ -16,7 +18,9 @@
       "people": "멤버",
       "settings": "설정",
       "chat": "채팅",
-      "goals": "목표"
+      "goals": "목표",
+      "notices": "알림",
+      "artifacts": "아티팩트"
     },
     "group": {
       "own": "내 프로젝트",
@@ -64,7 +68,9 @@
       "keeping": "보관과 삭제",
       "handover": "소유자 넘기기",
       "goals": "목표",
-      "supervisors": "감독관"
+      "supervisors": "감독관",
+      "questions": "결정",
+      "checks": "확인"
     },
     "label": {
       "name": "이름",
@@ -96,7 +102,8 @@
       "unit": "선택하지 않으면 내 개인 프로젝트가 됩니다",
       "model": "선택하지 않으면 역할에 맞는 에이전트가 맡습니다",
       "goal_repositories": "선택하지 않으면 프로젝트의 저장소 전체를 다룹니다",
-      "due": "달성할 날짜"
+      "due": "달성할 날짜",
+      "artifacts": "채팅에서 아티팩트 공유 링크를 누르면 여기에 열립니다."
     },
     "mark": {
       "agent": "에이전트",
@@ -153,7 +160,11 @@
       "move_goal": "목표로 옮기기",
       "unfold_done": "끝남 {n}건 펼치기",
       "fold_done": "끝남 {n}건 접기",
-      "bring_supervisor": "추가"
+      "bring_supervisor": "추가",
+      "answer": "답하기",
+      "check_done": "확인 완료",
+      "close_panel": "패널 닫기",
+      "open_panel": "패널 열기"
     },
     "status": {
       "loading": "프로젝트를 불러오는 중…",
@@ -187,7 +198,10 @@
       "goal_left": "남은 할 일 {n}건",
       "todo_moved": "할 일을 옮겼습니다",
       "item_count": "할 일 {n}건",
-      "no_supervisors": "감독관 없음"
+      "no_supervisors": "감독관 없음",
+      "no_notices": "알림이 없습니다",
+      "no_artifacts": "연결된 아티팩트가 없습니다",
+      "choose": "프로젝트를 선택하세요"
     },
     "question": {
       "archive": "이 프로젝트를 보관할까요?",

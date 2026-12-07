@@ -30,7 +30,8 @@ export default defineEventHandler(async (event) => {
   // The event stream rides through open, as the console relays it.
   if (type.includes("text/event-stream")) return new Response(response.body, { status: response.status, headers: { "content-type": type } });
 
-  const bytes = await response.arrayBuffer();
+  // A status that carries no body is handed on with none, as a response of that status may hold nothing.
+  const bytes = response.status === 204 || response.status === 304 ? null : await response.arrayBuffer();
 
   return new Response(bytes, { status: response.status, headers: { "content-type": type } });
 });
