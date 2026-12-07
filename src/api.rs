@@ -13,7 +13,7 @@ use crate::app::App;
 use crate::error::ApiError;
 use crate::wire::Health;
 use crate::{
-  brief, choices, events, goals, issues, items, members, projects, repositories, room, sources, todos,
+  brief, choices, events, goals, issues, items, members, notices, projects, repositories, room, sources, todos,
   workers,
 };
 
@@ -37,6 +37,7 @@ fn screens() -> Router<Arc<App>> {
     .route("/choices/{kind}", get(choices::list))
     .route("/sources/{source}/find", get(sources::find))
     .route("/projects", get(projects::list).post(projects::create))
+    .route("/projects/last-talked", get(projects::last_talked))
     .route("/projects/{id}", get(projects::show).patch(projects::change).delete(projects::delete))
     .route("/projects/{id}/archive", post(projects::archive))
     .route("/projects/{id}/restore", post(projects::restore))
@@ -77,6 +78,8 @@ fn screens() -> Router<Arc<App>> {
     .route("/projects/{id}/todos/{item}", axum::routing::patch(todos::change))
     .route("/projects/{id}/todos/{item}/close", post(todos::close))
     .route("/projects/{id}/brief", get(brief::show))
+    .route("/projects/{id}/notices", get(notices::list))
+    .route("/projects/{id}/notices/checks/{item}", delete(notices::check_done))
     .route("/projects/{id}/open", get(sources::opening))
     .route("/projects/{id}/items/{item}/text", get(sources::text))
 }

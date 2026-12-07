@@ -4,6 +4,7 @@
 mod choices;
 mod console;
 mod health;
+mod notices;
 mod projects;
 mod records;
 mod road;

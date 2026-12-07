@@ -18,7 +18,7 @@ use crate::model::{Permission, given};
 use crate::projects::{AccountQuery, Opened, open, queue_of, scope_of};
 use bmo_app_service::Patch;
 
-fn query_text(pairs: &[(&str, &str)]) -> String {
+pub(crate) fn query_text(pairs: &[(&str, &str)]) -> String {
   let mut url = reqwest::Url::parse("http://query.invalid/").expect("a fixed address parses");
   url.query_pairs_mut().extend_pairs(pairs.iter().filter(|(_, value)| !value.is_empty()));
   url.query().map(|query| format!("?{query}")).unwrap_or_default()
@@ -120,7 +120,7 @@ pub async fn approve(app: &App, item: &str) -> Result<(), String> {
 }
 
 /// The item `item` where it stands in the project's queue, else 404.
-async fn item_of(app: &App, project: &str, item: &str) -> Answer<Value> {
+pub(crate) async fn item_of(app: &App, project: &str, item: &str) -> Answer<Value> {
   let refused = || ApiError::of("not-found", format!("No TODO item {item} stands in the project."));
   match app.job.get(&format!("/items/{item}")).await {
     Ok(found) if found["queueName"].as_str() == Some(queue_of(project).as_str()) => Ok(found),

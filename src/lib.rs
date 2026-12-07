@@ -15,6 +15,7 @@ pub mod issues;
 pub mod items;
 pub mod members;
 pub mod model;
+pub mod notices;
 pub mod peers;
 pub mod projects;
 pub mod repositories;

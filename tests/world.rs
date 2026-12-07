@@ -36,6 +36,10 @@ pub struct World {
   pub note: Standin,
   /// The items bmo-job holds.
   pub items: Arc<Mutex<Vec<Value>>>,
+  /// The questions bmo-job holds.
+  pub questions: Arc<Mutex<Vec<Value>>>,
+  /// The moment of each room's newest message, by the room's id, as the receiver answers it.
+  pub talked: Arc<Mutex<HashMap<String, i64>>>,
   _scratch: Scratch,
 }
 
@@ -270,8 +274,12 @@ impl World {
     }
 
     let named: Arc<Mutex<Vec<String>>> = Arc::default();
+    let talked: Arc<Mutex<HashMap<String, i64>>> = Arc::default();
+    let made = Arc::new(Mutex::new(0_i64));
     let receiver = Standin::start().await;
-    receiver.on(move |call| {
+    {
+      let talked = Arc::clone(&talked);
+      receiver.on(move |call| {
       let mut named = named.lock().unwrap();
       let path = call.path.split('?').next().unwrap_or_default();
       match (call.method.as_str(), path) {
@@ -282,9 +290,17 @@ impl World {
             .flatten()
             .filter_map(|name| name.as_str().map(str::to_owned))
             .collect();
-          return Some((StatusCode::CREATED, json!({ "id": 77, "title": call.body["title"] })));
+          // The first room made is 77, and each after it the next number.
+          let mut count = made.lock().unwrap();
+          let id = 77 + *count;
+          *count += 1;
+          return Some((StatusCode::CREATED, json!({ "id": id, "title": call.body["title"] })));
         }
-        ("GET", "/rooms/77") => return ok(json!({ "id": 77, "supervisors": *named })),
+        ("GET", _) if path.strip_prefix("/rooms/").is_some_and(|id| id.parse::<i64>().is_ok()) => {
+          let id = path.trim_start_matches("/rooms/");
+          let at = talked.lock().unwrap().get(id).copied();
+          return ok(json!({ "id": id.parse::<i64>().unwrap(), "supervisors": *named, "lastMessageAt": at }));
+        }
         ("POST", "/rooms/77/supervisors") => {
           let name = call.body["supervisor"].as_str()?.to_owned();
           if !named.contains(&name) {
@@ -298,12 +314,15 @@ impl World {
         _ => {}
       }
       ok(json!({ "supervisors": *named }))
-    });
+      });
+    }
 
     let items: Arc<Mutex<Vec<Value>>> = Arc::default();
+    let questions: Arc<Mutex<Vec<Value>>> = Arc::default();
     let job = Standin::start().await;
     {
       let items = Arc::clone(&items);
+      let questions = Arc::clone(&questions);
       job.on(move |call| {
         let path = call.path.split('?').next().unwrap_or_default().to_owned();
         let parts: Vec<&str> = path.split('/').collect();
@@ -316,16 +335,31 @@ impl World {
             held.push(item.clone());
             Some((StatusCode::CREATED, item))
           }
+          ("GET", ["", "questions"]) => {
+            let addressee = query(call, "addressee");
+            let states = query(call, "state").unwrap_or_default();
+            let listed: Vec<Value> = questions
+              .lock()
+              .unwrap()
+              .iter()
+              .filter(|one| addressee.as_deref().is_none_or(|addressee| one["addressee"] == addressee))
+              .filter(|one| states.is_empty() || states.split(',').any(|state| one["state"] == state))
+              .cloned()
+              .collect();
+            ok(json!({ "items": listed, "more": false }))
+          }
           ("GET", ["", "items"]) => {
             let queue = query(call, "queueName");
             let label = query(call, "label");
+            let ids = query(call, "ids");
             let listed: Vec<Value> = held
               .iter()
               .filter(|item| queue.as_deref().is_none_or(|queue| item["queueName"] == queue))
+              .filter(|item| ids.as_deref().is_none_or(|ids| ids.split(',').any(|id| item["id"] == id)))
               .filter(|item| {
-                label.as_deref().is_none_or(|label| {
-                  let (key, value) = label.split_once('=').unwrap_or((label, ""));
-                  item["labels"][key].as_str() == Some(value)
+                label.as_deref().is_none_or(|label| match label.split_once('=') {
+                  Some((key, value)) => item["labels"][key].as_str() == Some(value),
+                  None => item["labels"].get(label).is_some(),
                 })
               })
               .cloned()
@@ -457,6 +491,8 @@ impl World {
       job,
       note,
       items,
+      questions,
+      talked,
       _scratch: scratch,
     }
   }

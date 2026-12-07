@@ -346,18 +346,11 @@ pub async fn list(
     return Err(ApiError::of("bad-request", "The group is own, member or unit."));
   }
   let directory = app.directory();
-  let company = if caller.administrator {
-    None
-  } else {
-    match directory.person(&caller.account).await.map_err(upstream)? {
-      Some(person) => Some(person.company),
-      None => {
-        return Ok(Json(Page {
-          items: Vec::new(),
-          more: false,
-        }));
-      }
-    }
+  let Some(company) = company_read(&directory, &caller).await? else {
+    return Ok(Json(Page {
+      items: Vec::new(),
+      more: false,
+    }));
   };
   let after = query.after.as_deref().and_then(|after| {
     let (at, id) = after.split_once(':')?;
@@ -387,6 +380,62 @@ pub async fn list(
     items.push(answer(&app, &row, held)?);
   }
   Ok(Json(Page { items, more }))
+}
+
+/// The company whose projects the caller reads: `Some(None)` for the administrator, who reads every company's, and
+/// `None` for a caller the directory holds no person for, who reads none.
+async fn company_read(directory: &Directory, caller: &Caller) -> Answer<Option<Option<String>>> {
+  if caller.administrator {
+    return Ok(Some(None));
+  }
+  Ok(directory.person(&caller.account).await.map_err(upstream)?.map(|person| Some(person.company)))
+}
+
+/// The most rooms one read of the last-talked project asks the receiver about: the newest changed projects first.
+const TALKED_ROOMS_MAX: usize = PAGE_MAX;
+
+/// `GET /projects/last-talked`: the live project the caller reads whose room was talked in last, with the moment of
+/// its newest message as the receiver gives it; both null where no room of theirs holds a message.
+pub async fn last_talked(
+  State(app): State<Arc<App>>,
+  headers: HeaderMap,
+  Query(query): Query<AccountQuery>,
+) -> Answer<Json<serde_json::Value>> {
+  let nothing = || Json(serde_json::json!({ "project": null, "talkedAt": null }));
+  let caller = caller(&app, &headers, query.account.as_deref()).await?;
+  let directory = app.directory();
+  let Some(company) = company_read(&directory, &caller).await? else {
+    return Ok(nothing());
+  };
+  let mut readable = Vec::new();
+  for row in app.store.projects_in(company.as_deref(), false, None, None)? {
+    if readable.len() == TALKED_ROOMS_MAX {
+      break;
+    }
+    let Some(room) = row.room.clone() else {
+      continue;
+    };
+    if let Some(held) = permission(&app, &directory, &caller, &row).await? {
+      readable.push((row, held, room));
+    }
+  }
+  let moments = futures_util::future::join_all(readable.iter().map(|(_, _, room)| talked_at(&app, room))).await;
+  let newest = readable
+    .into_iter()
+    .zip(moments)
+    .filter_map(|((row, held, _), at)| at.map(|at| (row, held, at)))
+    .max_by_key(|(_, _, at)| *at);
+  match newest {
+    Some((row, held, at)) => Ok(Json(serde_json::json!({ "project": answer(&app, &row, held)?, "talkedAt": at }))),
+    None => Ok(nothing()),
+  }
+}
+
+/// The moment of the room's newest message, none where it holds none or the receiver does not answer: a room the
+/// receiver cannot read is passed over rather than failing the read.
+async fn talked_at(app: &App, room: &str) -> Option<i64> {
+  let held = app.receiver.get(&format!("/rooms/{room}")).await.ok()?;
+  held["lastMessageAt"].as_i64()
 }
 
 #[derive(Debug, Deserialize)]
