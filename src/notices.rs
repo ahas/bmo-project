@@ -133,11 +133,21 @@ pub async fn check_done(
   if standing["labels"].get(OWNER_CHECK).is_none() {
     return Err(ApiError::of("not-found", format!("No check stands on TODO item {item}.")));
   }
-  // The labels change as a merge: the check's key given null is taken off, and every other key stands.
-  app
+  // One item's own change replaces its labels whole, so the check is taken off through the relabelling of items,
+  // which merges: the check's key given null is taken off, and every other key stands.
+  let number: i64 = item
+    .parse()
+    .map_err(|_| ApiError::of("not-found", format!("No check stands on TODO item {item}.")))?;
+  let relabeled = app
     .job
-    .send(Method::PATCH, &format!("/items/{item}"), &json!({ "labels": { OWNER_CHECK: null } }))
+    .send(Method::PATCH, "/items", &json!({ "ids": [number], "labels": { OWNER_CHECK: null } }))
     .await
     .map_err(upstream)?;
+  if relabeled["refused"].as_array().is_some_and(|refused| !refused.is_empty()) {
+    return Err(ApiError::of(
+      "failed",
+      format!("bmo-job kept the check on TODO item {item}: {}", relabeled["refused"][0]),
+    ));
+  }
   Ok(StatusCode::NO_CONTENT.into_response())
 }

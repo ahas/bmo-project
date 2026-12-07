@@ -1,7 +1,7 @@
 <template>
   <!-- The right panel a screen draws itself where no console lends it the side panel (`docs/design.md`, 「The console
        surface」): the project's tabs in a row that scrolls sideways, each with its count, and the chosen one under
-       it, kept built behind the others. In a slideover it carries its closing button. -->
+       it, kept built behind the others. Standing in the room's place, it carries its closing button. -->
   <div class="flex h-full min-h-0 flex-col bg-default">
     <div class="flex h-12 shrink-0 items-center gap-1 border-b border-default px-2">
       <UTabs

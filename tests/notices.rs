@@ -54,8 +54,10 @@ async fn a_check_marked_done_takes_its_label_alone_off_the_item() {
     answered(world.as_person("DELETE", &format!("/projects/{id}/notices/checks/601"), "4")).await;
 
   assert_eq!(status, StatusCode::NO_CONTENT);
-  let patched = &world.job.calls_to("PATCH", "/items/601")[0].body;
-  assert_eq!(patched["labels"], json!({ "owner-check": null }));
+  // An item's own change would replace its labels whole, so the check goes through the relabelling, which merges.
+  assert!(world.job.calls_to("PATCH", "/items/601").is_empty());
+  let patched = &world.job.calls_to("PATCH", "/items")[0].body;
+  assert_eq!(patched, &json!({ "ids": [601], "labels": { "owner-check": null } }));
   let standing = world.items.lock().unwrap().iter().find(|one| one["id"] == "601").cloned().unwrap();
   assert_eq!(standing["labels"], json!({ "goal": "g1" }));
   let (again, _) =

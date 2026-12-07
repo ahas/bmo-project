@@ -13,8 +13,8 @@ import type { Host } from "./host";
 // The project screens worked by hand at a phone's width (`docs/design.md`, 「The console surface」), over the dev host
 // relaying to a stand-in of the service: the list opens a project's room, and at a desk the bare address opens the
 // project last talked in, the list left of the room and the panel right of it; a project made from the list's create
-// key opens at once; the panel's tabs, a drawer on a phone, each reach a view, a console that lends its side panel
-// drawing them instead; the notices count what waits and a check marked done leaves; the artifacts list the
+// key opens at once; the panel's tabs, standing in the room's place on a phone, each reach a view, a console that
+// lends its side panel beside the page drawing them instead; the notices count what waits and a check marked done leaves; the artifacts list the
 // project's documents alone; an item stands as its source answered
 // it, its title opening it and one the reader may not open saying so; a worker's own rest switch stands on its row
 // and writes this project's rest on a press; and an issue raised stands in the list. A press
@@ -70,9 +70,10 @@ async function desk(): Promise<Page> {
 }
 
 // A view of the project reached as a reader reaches it: its tab in the right panel, which a phone opens over the room
-// by the toolbar's panel key first. A press is a finger's on a phone and a pointer's at a desk.
+// by the toolbar's panel key first. A press is a finger's where the context takes touch and a pointer's elsewhere.
 async function openView(page: Page, view: string): Promise<Locator> {
-  const finger = (page.viewportSize()?.width ?? 0) < 640;
+  // A context made for a phone takes touch; one made at a desk keeps the pointer whatever width it is narrowed to.
+  const finger = await page.evaluate(() => navigator.maxTouchPoints > 0);
   const tab = page.getByRole("tab", { name: say(`project.view.${view}`) });
   const opener = page.getByRole("button", { name: say("project.action.open_panel") });
   await tab.or(opener).first().waitFor();
@@ -461,6 +462,17 @@ describe.skipIf(!ready)("the project screens on a phone", () => {
       expect(await page.locator("[data-project-panel]").count()).toBe(0);
       await lent.getByRole("tab", { name: new RegExp(say("project.view.items")) }).click();
       await lent.getByText("Spec note").waitFor();
+
+      // Narrowed below the width the console's panel stands beside the page at, the tabs are given back and the
+      // screen's own panel opens in the room's place; widened again, they are lent again.
+      await page.setViewportSize(PHONE);
+      for (let waited = 0; waited < FOLLOWS_MS && (await lent.getByRole("tab").count()) > 0; waited += 100) await page.waitForTimeout(100);
+      expect(await lent.getByRole("tab").count()).toBe(0);
+      await openView(page, "issues");
+      expect(await page.locator("[data-project-panel]").count()).toBe(1);
+      await page.setViewportSize(DESK);
+      await lent.getByRole("tab", { name: new RegExp(say("project.view.issues")) }).waitFor();
+      expect(await page.locator("[data-project-panel]").count()).toBe(0);
       await page.context().close();
     },
     TEST_MS

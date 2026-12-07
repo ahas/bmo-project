@@ -382,16 +382,7 @@ impl World {
               item["state"] = json!("open");
             }
             for (key, value) in call.body.as_object().unwrap() {
-              if key == "labels" {
-                // A merge patch: a label given null is taken off, every other key stands.
-                for (label, set) in value.as_object().unwrap() {
-                  if set.is_null() {
-                    item["labels"].as_object_mut().unwrap().remove(label);
-                  } else {
-                    item["labels"][label] = set.clone();
-                  }
-                }
-              } else if key != "approval" {
+              if key != "approval" {
                 item[key] = value.clone();
               }
             }
@@ -399,7 +390,10 @@ impl World {
           }
           ("PATCH", ["", "items"]) => {
             let ids = call.body["ids"].as_array().cloned().unwrap_or_default();
-            for item in held.iter_mut().filter(|item| ids.contains(&item["id"])) {
+            // bmo-job names its items by number; an item standing here under its number as text is the same one.
+            let named = |id: &Value| id.as_str().map(str::to_owned).unwrap_or_else(|| id.to_string());
+            for item in held.iter_mut().filter(|item| ids.iter().any(|id| named(id) == named(&item["id"])))
+            {
               for (key, value) in call.body["labels"].as_object().unwrap() {
                 if value.is_null() {
                   item["labels"].as_object_mut().unwrap().remove(key);

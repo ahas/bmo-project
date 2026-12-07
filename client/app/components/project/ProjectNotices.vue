@@ -21,7 +21,7 @@
             <span class="truncate text-sm text-muted">#{{ question.itemId }} {{ question.title }}</span>
             <p class="text-highlighted whitespace-pre-line" :class="PROSE">{{ question.text }}</p>
             <div v-if="props.answer" class="flex justify-end">
-              <UButton color="neutral" variant="outline" size="sm" :label="$t('project.action.answer')" @click="props.answer()" />
+              <UButton color="neutral" variant="outline" :label="$t('project.action.answer')" @click="props.answer()" />
             </div>
           </li>
         </ul>
@@ -37,7 +37,6 @@
               <UButton
                 color="neutral"
                 variant="outline"
-                size="sm"
                 icon="i-material-symbols-check"
                 :label="$t('project.action.check_done')"
                 :aria-label="$t('project.aria.check_done', { id: check.itemId })"
