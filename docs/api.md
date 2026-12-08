@@ -466,7 +466,8 @@ The service publishes each change on its stream, `GET /events`, as server-sent e
 | Unit | Call | For |
 |---|---|---|
 | bmo-web | `GET /users/{user}/unit`, `GET /users/{user}/person`, `GET /units/{unit}` | A person's company and home unit with its path, and their posts; a unit's path, company, heads, members, post holders and children, walked down for everyone a joined unit reaches |
-| receiver | `POST /rooms` (no `provider`, with `title`, `supervisors`, `openedBy`) | The project's room |
+| receiver | `POST /rooms` (no `provider`, with `title`, `supervisors`, `openedBy`, and `listed` false) | The project's room |
+| receiver | `PUT /rooms/{roomId}/listed` (with `listed` false) | Keeping the project's room off the console's room list |
 | receiver | `POST /rooms/{roomId}/accounts`, `DELETE /rooms/{roomId}/accounts/{account}`, `PUT /rooms/{roomId}/title`, `PUT /rooms/{roomId}/archive`, each with `by`, the archive's in its query | Keeping the room's members, title and archive with the project's |
 | receiver | `GET /rooms/{roomId}`, `POST /rooms/{roomId}/supervisors`, `DELETE /rooms/{roomId}/supervisors/{supervisorName}` | Reading the supervisors standing in the room and its `lastMessageAt`, bringing one in and taking one out |
 | receiver | `PUT /rooms/{roomId}/own-program` (with `ownProgram` true), `PUT /rooms/{roomId}/brief` (with `brief`) | The room's program of its own, and the project's brief handed to it |
@@ -483,7 +484,8 @@ The service publishes each change on its stream, `GET /events`, as server-sent e
 
 Every `[beat] seconds` the service finishes what a request left pending: a room not yet made, members not yet
 carried to the room, a worker whose removal waited on its run, a queue to pause or release, an approval a
-screen-raised TODO item did not get. Every `[beat] members_seconds` it reads each joined unit's members anew
+screen-raised TODO item did not get, a room still to be kept off the console's room list. As the service starts it
+leaves every project's room, archived ones among them, to be kept off that list once more. Every `[beat] members_seconds` it reads each joined unit's members anew
 from bmo-web, since a person joins or leaves a unit there with no call here: the room's members follow, and a
 person no longer reached loses their workers as a member leaving does. Each step is idempotent, so a beat that
 meets a step already done changes nothing.

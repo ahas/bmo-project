@@ -170,6 +170,8 @@ the supervisors brought into it answer; they file and launch the project's work.
   whenever the brief changes. A project holds this one
   room, and what is made there is filed into the project without being asked (「Agents and projects」). Talk about the project
   happens here rather than scattered over each member's private chat.
+- **Its room is opened from the project alone.** The room is marked unlisted in the receiver, so the console's room
+  list leaves it out and nobody removes it from there taking the project's room with it.
 
 ### Keeping them in step
 

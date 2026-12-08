@@ -29,7 +29,11 @@ async fn a_person_makes_a_project_and_its_room_stands_up_with_them_in_it() {
   assert_eq!(rooms[0].body["title"], "Launch");
   assert_eq!(rooms[0].body["supervisors"], json!(["u4"]));
   assert_eq!(rooms[0].body["openedBy"], 4);
+  assert_eq!(rooms[0].body["listed"], false);
   assert_eq!(rooms[0].token, "receiver.token-value");
+  let unlisted = world.receiver.calls_to("PUT", "/rooms/77/listed");
+  assert_eq!(unlisted.len(), 1);
+  assert_eq!(unlisted[0].body, json!({ "listed": false }));
   assert!(world.web.calls().iter().all(|call| call.token == "web.token-value"));
 }
 
@@ -52,6 +56,24 @@ async fn a_room_the_receiver_does_not_make_stands_pending() {
   assert_eq!(beaten, StatusCode::NO_CONTENT);
   assert_eq!(after["room"], "77");
   assert_eq!(after["standing"]["room"], "ready");
+}
+
+#[tokio::test]
+async fn a_room_the_receiver_does_not_unlist_stands_ready_and_the_beat_unlists_it() {
+  let world = World::start("unlisted-room").await;
+  world.receiver.answer("PUT", "/rooms/77/listed", 404, json!({ "code": "no-route" }));
+
+  let (status, made) =
+    answered(world.as_person("POST", "/projects", "4").json(&json!({ "name": "Launch" }))).await;
+
+  assert_eq!(status, StatusCode::CREATED, "{made}");
+  assert_eq!(made["standing"]["room"], "ready");
+
+  world.receiver.forget_last();
+  answered(world.ran.call("POST", "/beats", crate::support::TOKEN)).await;
+  answered(world.ran.call("POST", "/beats", crate::support::TOKEN)).await;
+  let unlisted = world.receiver.calls_to("PUT", "/rooms/77/listed");
+  assert_eq!(unlisted.len(), 2, "the beat tries again until the receiver takes it, then stops");
 }
 
 #[tokio::test]

@@ -65,7 +65,7 @@ pub async fn make(app: &App, id: &str) -> Result<(), String> {
     .send(
       Method::POST,
       "/rooms",
-      &json!({ "title": row.name, "supervisors": supervisors, "openedBy": opened_by }),
+      &json!({ "title": row.name, "supervisors": supervisors, "openedBy": opened_by, "listed": false }),
     )
     .await
     .map_err(|why| why.to_string())?;
@@ -78,6 +78,7 @@ pub async fn make(app: &App, id: &str) -> Result<(), String> {
     .map_err(|failed| failed.error)?;
   app.store.add_room_member(id, &row.made_by).map_err(|failed| failed.error)?;
   app.store.wait(id, "members", "").map_err(|failed| failed.error)?;
+  app.store.wait(id, "unlist-room", "").map_err(|failed| failed.error)?;
   keep_own_program(app, &room).await;
   hand_brief(app, id).await;
   if row.archived_at.is_some() {
@@ -110,6 +111,19 @@ pub async fn title(app: &App, id: &str) -> Result<(), String> {
 
 fn by(row: &Row) -> Value {
   row.made_by.parse::<i64>().map(Value::from).unwrap_or(Value::from(row.made_by.clone()))
+}
+
+/// Keeps the room out of the console's room list: it is opened from the project's screen, where it stands beside the
+/// project, and a removal from that list would take the project's room with it.
+pub async fn unlist(app: &App, id: &str) -> Result<(), String> {
+  let row = project(app, id)?;
+  let room = room_of(&row)?;
+  app
+    .receiver
+    .send(Method::PUT, &format!("/rooms/{room}/listed"), &json!({ "listed": false }))
+    .await
+    .map(drop)
+    .map_err(|why| why.to_string())
 }
 
 /// Archives the room or brings it back, as the project stands.
