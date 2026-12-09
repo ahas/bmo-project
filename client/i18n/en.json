@@ -5,7 +5,6 @@
     "title_link": "Link an item",
     "title_todo": "Add a to-do",
     "aria": {
-      "toolbar": "Project toolbar",
       "check_done": "#{id} checked",
       "panel": "Project panel",
       "list": "Projects"

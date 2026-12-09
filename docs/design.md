@@ -297,15 +297,16 @@ room.
 
 - **The sidebar entry** lists the projects the reader reads: their own, those they are a member of, and those
   of their units, each group apart; archived ones under a fold.
-- **The projects screen** stands the list on the left and the chosen project's room on the right, the room as the
-  console's own page of the room asked embedded (bmo-web's `docs/web.md`, 「A room embedded」). Opened with no
-  project named at a desk's width, it opens the project whose room spoke last (`docs/api.md`, 「Projects」), else
-  the first in the list. On a phone the list and the room each fill the screen, the toolbar's way back leading
-  from the room to the list.
+- **The projects screen** stands the list on the left and the chosen project's room on the right, the two divided
+  by a splitter whose widths the reader draws, the room as the console's own page of the room asked embedded
+  (bmo-web's `docs/web.md`, 「A room embedded」). The list's head holds the refresh and the add above the list.
+  Opened with no project named at a desk's width, it opens the project whose room spoke last (`docs/api.md`,
+  「Projects」), else the first in the list. On a phone the list and the room each fill the screen, the room's head
+  holding the way back from the room to the list.
 - **The project's views are tabs of the right panel:** 개요, 알림, 목표, 할 일, 항목, 이슈, 아티팩트, 멤버 and
   설정. From 1280 pixels the panel stands beside the room: the console's side panel where it lends one (bmo-ui's
   `docs/console-bundles.md`, 「How a bundle mounts」, the side panel), else the screen's own. Below that width the
-  screen's own panel, opened from the toolbar, stands in the room's place as a place of the address (`?tab=`), so
+  screen's own panel, opened from the room's head, stands in the room's place as a place of the address (`?tab=`), so
   the back gesture closes it and a goal chosen in it is a step of the history; a console's drawer, which would hold
   no such step, is lent nothing.
 - **Its notices tab** holds what waits on the project's people (`docs/api.md`, 「Notices」), its count on the tab:

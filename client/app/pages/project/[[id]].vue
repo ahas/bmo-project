@@ -1,106 +1,138 @@
 <template>
   <!-- The projects (`docs/design.md`, 「The console surface」): the list the reader reads on the left and the chosen
-       project's room on the right, its views tabs of the right panel — the console's side panel where it lends one,
-       else the screen's own. At a desk's width the page opens on the project last talked in; on a phone the list and
-       the room each fill the screen. Below the width the panel stands beside the room at, the panel is a place of
-       the address (`?tab=`) standing where the room stood, so the back gesture closes it and the goal chosen inside
-       it is a step of the history like any other. -->
-  <ProjectFrame id="project" :heading="heading" :back="narrow && id !== '' ? '/project' : null" :refreshing="refreshing" @refresh="refresh">
-    <template #actions>
-      <IconButton
-        v-if="project !== null && !asideShown && !panelShown"
-        :label="$t('project.action.open_panel')"
-        icon="i-material-symbols-right-panel-open-outline"
-        data-panel-open
-        @click="choose(tab ?? 'overview')"
-      />
-      <CreateButton v-if="listShown" :label="$t('project.action.new')" @click="creating = true" />
-    </template>
-
+       project's room on the right, the two divided by a splitter whose widths the reader draws to, its views tabs of
+       the right panel — the console's side panel where it lends one, else the screen's own. The list's head holds the
+       refresh and the add above the list they act on, and on a phone the room's head holds the way back to it. At a
+       desk's width the page opens on the project last talked in; on a phone the list and the room each fill the
+       screen. Below the width the panel stands beside the room at, the panel is a place of the address (`?tab=`)
+       standing where the room stood, so the back gesture closes it and the goal chosen inside it is a step of the
+       history like any other. -->
+  <ProjectFrame id="project">
     <template #body>
-      <div class="flex min-h-0 flex-1">
-        <nav
-          v-if="listShown"
-          class="flex min-h-0 flex-col overflow-y-auto"
-          :class="narrow ? 'flex-1 pb-(--bmo-create-room)' : 'w-72 shrink-0 border-e border-default'"
-          :aria-label="$t('project.aria.list')"
-        >
-          <ContentSkeleton v-if="!listRead" :rows="3" list-class="flex flex-col" :label="$t('project.status.loading')">
-            <div class="flex min-h-14 items-center gap-3 border-b border-default px-4 py-2">
-              <SkeletonBar class="size-5 rounded" />
-              <SkeletonLine size="base" width="w-40" />
+      <USplitter
+        id="bmo-project-split"
+        auto-save-id="bmo-project-list"
+        :items="regions"
+        :ui="{ handle: SPLIT_HANDLE }"
+        class="min-h-0 flex-1"
+      >
+        <template #list>
+          <nav
+            v-if="listShown"
+            class="flex min-h-0 min-w-0 flex-1 flex-col"
+            :aria-label="$t('project.aria.list')"
+          >
+            <!-- The list's head: the refresh and the add, above the list they act on. -->
+            <div class="flex h-9 shrink-0 items-center justify-end gap-1 border-b border-default px-2">
+              <UTheme :props="{ button: { size: 'sm' } }">
+                <IconButton :label="$t('common.action.refresh')" icon="i-material-symbols-refresh" :loading="refreshing" @click="refresh" />
+                <CreateButton contained :shortcut="null" :label="$t('project.action.new')" @click="creating = true" />
+              </UTheme>
             </div>
-          </ContentSkeleton>
 
-          <div v-else-if="live.length === 0 && archived.length === 0" class="flex flex-col items-center gap-3 px-4 py-16 text-center">
-            <UIcon name="i-material-symbols-folder-managed-outline" class="size-10 text-dimmed" />
-            <p class="text-sm text-muted" :class="PROSE">{{ $t("project.message.none") }}</p>
-          </div>
+            <!-- The list itself, scrolling on its own edge. -->
+            <div class="flex min-h-0 flex-1 flex-col overflow-y-auto">
+              <ContentSkeleton v-if="!listRead" :rows="3" list-class="flex flex-col" :label="$t('project.status.loading')">
+                <div class="flex min-h-14 items-center gap-3 border-b border-default px-4 py-2">
+                  <SkeletonBar class="size-5 rounded" />
+                  <SkeletonLine size="base" width="w-40" />
+                </div>
+              </ContentSkeleton>
 
-          <template v-else>
-            <section v-for="group in groups" :key="group.key" :aria-label="$t(`project.group.${group.key}`)">
-              <h2 class="px-4 pt-4 pb-1 text-sm font-medium text-muted">{{ $t(`project.group.${group.key}`) }}</h2>
-              <ul class="flex flex-col">
-                <li v-for="one in group.projects" :key="one.id">
-                  <ProjectRow :project="one" :chosen="one.id === id" />
-                </li>
-              </ul>
+              <div v-else-if="live.length === 0 && archived.length === 0" class="flex flex-col items-center gap-3 px-4 py-16 text-center">
+                <UIcon name="i-material-symbols-folder-managed-outline" class="size-10 text-dimmed" />
+                <p class="text-sm text-muted" :class="PROSE">{{ $t("project.message.none") }}</p>
+              </div>
+
+              <template v-else>
+                <section v-for="group in groups" :key="group.key" :aria-label="$t(`project.group.${group.key}`)">
+                  <h2 class="px-4 pt-4 pb-1 text-sm font-medium text-muted">{{ $t(`project.group.${group.key}`) }}</h2>
+                  <ul class="flex flex-col">
+                    <li v-for="one in group.projects" :key="one.id">
+                      <ProjectRow :project="one" :chosen="one.id === id" />
+                    </li>
+                  </ul>
+                </section>
+
+                <UCollapsible v-if="archived.length > 0" class="mt-2">
+                  <UButton color="neutral" variant="ghost" class="w-full justify-start px-4" trailing-icon="i-material-symbols-expand-more" :label="$t('project.group.archived', { n: archived.length })" />
+                  <template #content>
+                    <ul class="flex flex-col">
+                      <li v-for="one in archived" :key="one.id">
+                        <ProjectRow :project="one" :chosen="one.id === id" />
+                      </li>
+                    </ul>
+                  </template>
+                </UCollapsible>
+              </template>
+            </div>
+          </nav>
+        </template>
+
+        <template #body>
+          <div class="flex min-h-0 min-w-0 flex-1">
+            <section v-if="roomShown" v-show="!panelShown" class="flex min-h-0 min-w-0 flex-1 flex-col" :aria-label="$t('project.view.chat')">
+              <!-- The room's head where the panel stands in the room's place rather than beside it: the panel's key
+                   that opens the views there, and on a phone — the list being gone — the way back to it and the
+                   refresh. Where the console stands the panel beside the page the room wears no head of its own. -->
+              <div v-if="!asideShown" class="flex h-9 shrink-0 items-center border-b border-default px-2">
+                <UTheme :props="{ button: { size: 'sm' } }">
+                  <IconButton v-if="narrow" :label="$t('project.action.back')" icon="i-material-symbols-arrow-back" :to="'/project'" />
+                  <div class="ms-auto flex items-center gap-1">
+                    <IconButton v-if="narrow" :label="$t('common.action.refresh')" icon="i-material-symbols-refresh" :loading="refreshing" @click="refresh" />
+                    <IconButton
+                      v-if="project !== null && !panelShown"
+                      :label="$t('project.action.open_panel')"
+                      icon="i-material-symbols-right-panel-open-outline"
+                      data-panel-open
+                      @click="choose(tab ?? 'overview')"
+                    />
+                  </div>
+                </UTheme>
+              </div>
+
+              <div v-if="id === ''" class="flex flex-1 flex-col items-center justify-center gap-3 px-4 text-center">
+                <UIcon name="i-material-symbols-forum-outline" class="size-10 text-dimmed" />
+                <p class="text-sm text-muted" :class="PROSE">{{ $t("project.message.choose") }}</p>
+              </div>
+
+              <div v-else-if="missing" class="flex flex-col items-center gap-3 px-4 py-16 text-center">
+                <UIcon name="i-material-symbols-folder-off-outline" class="size-10 text-dimmed" />
+                <p class="text-sm text-muted" :class="PROSE">{{ $t("project.message.missing") }}</p>
+              </div>
+
+              <div v-else-if="project === null" class="p-4">
+                <ContentSkeleton :rows="4" list-class="flex flex-col gap-2" :label="$t('project.status.loading')">
+                  <SkeletonLine size="base" width="w-64" />
+                </ContentSkeleton>
+              </div>
+
+              <template v-else>
+                <div v-if="project.archivedAt" role="status" class="flex min-h-10 shrink-0 items-center gap-2 border-b border-default bg-warning/10 px-4 text-sm">
+                  <UIcon name="i-material-symbols-inventory-2-outline" class="size-5 shrink-0 text-warning" />
+                  <span class="text-highlighted" :class="PROSE">{{ $t("project.message.archived") }}</span>
+                </div>
+                <ProjectRoom :project="project" />
+              </template>
             </section>
 
-            <UCollapsible v-if="archived.length > 0" class="mt-2">
-              <UButton color="neutral" variant="ghost" class="w-full justify-start px-4" trailing-icon="i-material-symbols-expand-more" :label="$t('project.group.archived', { n: archived.length })" />
-              <template #content>
-                <ul class="flex flex-col">
-                  <li v-for="one in archived" :key="one.id">
-                    <ProjectRow :project="one" :chosen="one.id === id" />
-                  </li>
-                </ul>
-              </template>
-            </UCollapsible>
-          </template>
-        </nav>
-
-        <section v-if="roomShown" v-show="!panelShown" class="flex min-h-0 min-w-0 flex-1 flex-col" :aria-label="$t('project.view.chat')">
-          <div v-if="id === ''" class="flex flex-1 flex-col items-center justify-center gap-3 px-4 text-center">
-            <UIcon name="i-material-symbols-forum-outline" class="size-10 text-dimmed" />
-            <p class="text-sm text-muted" :class="PROSE">{{ $t("project.message.choose") }}</p>
-          </div>
-
-          <div v-else-if="missing" class="flex flex-col items-center gap-3 px-4 py-16 text-center">
-            <UIcon name="i-material-symbols-folder-off-outline" class="size-10 text-dimmed" />
-            <p class="text-sm text-muted" :class="PROSE">{{ $t("project.message.missing") }}</p>
-          </div>
-
-          <div v-else-if="project === null" class="p-4">
-            <ContentSkeleton :rows="4" list-class="flex flex-col gap-2" :label="$t('project.status.loading')">
-              <SkeletonLine size="base" width="w-64" />
-            </ContentSkeleton>
-          </div>
-
-          <template v-else>
-            <div v-if="project.archivedAt" role="status" class="flex min-h-10 shrink-0 items-center gap-2 border-b border-default bg-warning/10 px-4 text-sm">
-              <UIcon name="i-material-symbols-inventory-2-outline" class="size-5 shrink-0 text-warning" />
-              <span class="text-highlighted" :class="PROSE">{{ $t("project.message.archived") }}</span>
+            <!-- Where no console lends its side panel, the screen stands its own beside the room from the width the
+                 console's stands at, and in the room's place below it. -->
+            <aside
+              v-if="!lending && project !== null && asideShown"
+              class="flex shrink-0 flex-col border-s border-default"
+              :class="tabs.find((one) => one.value === tab)?.wide ? 'w-1/2' : 'w-[26rem]'"
+              :aria-label="$t('project.aria.panel')"
+              data-project-panel
+            >
+              <ProjectPanel v-model="shownTab" :tabs="tabs" />
+            </aside>
+            <div v-else-if="panelShown" role="region" class="flex min-h-0 min-w-0 flex-1 flex-col" :aria-label="$t('project.aria.panel')" data-project-panel>
+              <ProjectPanel v-model="shownTab" :tabs="tabs" closable @close="closePanel" />
             </div>
-            <ProjectRoom :project="project" />
-          </template>
-        </section>
-
-        <!-- Where no console lends its side panel, the screen stands its own beside the room from the width the
-             console's stands at, and in the room's place below it. -->
-        <aside
-          v-if="!lending && project !== null && asideShown"
-          class="flex shrink-0 flex-col border-s border-default"
-          :class="tabs.find((one) => one.value === tab)?.wide ? 'w-1/2' : 'w-[26rem]'"
-          :aria-label="$t('project.aria.panel')"
-          data-project-panel
-        >
-          <ProjectPanel v-model="shownTab" :tabs="tabs" />
-        </aside>
-        <div v-else-if="panelShown" role="region" class="flex min-h-0 min-w-0 flex-1 flex-col" :aria-label="$t('project.aria.panel')" data-project-panel>
-          <ProjectPanel v-model="shownTab" :tabs="tabs" closable @close="closePanel" />
-        </div>
-      </div>
+          </div>
+        </template>
+      </USplitter>
 
       <NewProjectDialog v-model:open="creating" @made="made" />
     </template>
@@ -118,6 +150,7 @@ import SkeletonBar from "bmo-ui/app/components/SkeletonBar.vue";
 import SkeletonLine from "bmo-ui/app/components/SkeletonLine.vue";
 import { relayAddress } from "bmo-ui/app/domain/relay";
 import { useNarrow } from "bmo-ui/app/domain/screen";
+import { SPLIT_HANDLE, SIDE_LIST_REGION } from "bmo-ui/app/domain/side-parts";
 
 import NewProjectDialog from "../../components/project/NewProjectDialog.vue";
 import ProjectFrame from "../../components/project/ProjectFrame.vue";
@@ -131,6 +164,7 @@ import { Refusal } from "../../domain/api";
 import { PROSE } from "../../domain/prose";
 import { VIEWS, VIEW_ICONS } from "../../domain/views";
 
+import type { SplitterItem } from "@nuxt/ui";
 import type { LentSideTab } from "../../composables/useSidePanel";
 import type { Notices, Project } from "../../../shared/types";
 import type { ProjectView } from "../../domain/views";
@@ -159,6 +193,20 @@ const id = computed(() => String(route.params.id ?? ""));
 const listShown = computed(() => !narrow.value || id.value === "");
 const roomShown = computed(() => !narrow.value || id.value !== "");
 
+// The list and the room stand side by side behind one splitter at a desk's width, its widths the reader draws to and
+// the browser keeps; on a phone the one standing fills the screen, the list while no project is chosen and the room
+// once one is.
+const regions = computed<SplitterItem[]>(() =>
+  narrow.value
+    ? listShown.value
+      ? [{ id: "project-list", slot: "list", order: 1, minSize: 100, defaultSize: 100 }]
+      : [{ id: "project-body", slot: "body", order: 2, minSize: 100, defaultSize: 100 }]
+    : [
+        { id: "project-list", slot: "list", order: 1, ...SIDE_LIST_REGION },
+        { id: "project-body", slot: "body", order: 2, minSize: 100 - SIDE_LIST_REGION.maxSize }
+      ]
+);
+
 const listRead = ref(false);
 const refreshing = ref(false);
 const creating = ref(false);
@@ -175,8 +223,6 @@ const missing = ref(false);
 const stamp = ref(0);
 const notices = ref<Notices | null>(null);
 const noticeCount = computed(() => (notices.value === null ? 0 : notices.value.questions.length + notices.value.checks.length));
-
-const heading = computed(() => (id.value !== "" && project.value !== null ? project.value.name : t("project.title")));
 
 // The tab the panel shows: held by the screen while the panel stands beside the room, and the address's `?tab=`
 // below that width, where a tab named there stands the panel open in the room's place.
@@ -297,7 +343,8 @@ async function loadNotices(): Promise<void> {
   if (asked === "" || missing.value) return;
   try {
     const read = await api.notices(asked);
-    if (asked === id.value) notices.value = read;
+    if (asked !== id.value) return;
+    notices.value = read;
   } catch {
     // The notices are read again on the next round; a failed read leaves what stood.
   }

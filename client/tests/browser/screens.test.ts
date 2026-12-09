@@ -70,7 +70,7 @@ async function desk(): Promise<Page> {
 }
 
 // A view of the project reached as a reader reaches it: its tab in the right panel, which a phone opens over the room
-// by the toolbar's panel key first. A press is a finger's where the context takes touch and a pointer's elsewhere.
+// by the panel key in the room's head first. A press is a finger's where the context takes touch and a pointer's elsewhere.
 async function openView(page: Page, view: string): Promise<Locator> {
   // A context made for a phone takes touch; one made at a desk keeps the pointer whatever width it is narrowed to.
   const finger = await page.evaluate(() => navigator.maxTouchPoints > 0);
@@ -137,7 +137,7 @@ describe.skipIf(!ready)("the project screens on a phone", () => {
       const room = page.locator(`iframe[title="${say("project.view.chat")}"]`);
       await room.waitFor();
       expect(await room.getAttribute("src")).toBe("/rooms/77?embed=1");
-      // The room fills the phone, the list gone and the way back to it in the toolbar.
+      // The room fills the phone, the list gone and the way back to it in the room's head.
       expect(await link.count()).toBe(0);
       expect(Math.round((await room.boundingBox())!.width)).toBe(PHONE.width);
 
@@ -447,6 +447,34 @@ describe.skipIf(!ready)("the project screens on a phone", () => {
       await page.getByText("Spec note").waitFor();
       expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
       await page.context().close();
+    },
+    TEST_MS
+  );
+
+  // The list and the room stand side by side behind one splitter: its handle is the shared hairline between the two,
+  // and drawing it to the right widens the list and narrows the room.
+  test(
+    "the splitter between the list and the room draws the list's width",
+    async () => {
+      const page = await desk();
+      await page.goto(`${host.address}/project/${FIRST.id}`);
+      const list = page.getByRole("navigation", { name: say("project.aria.list") });
+      await list.locator("li").first().waitFor();
+      const handle = page.locator("[data-resize-handle]");
+      await handle.waitFor();
+      expect(await handle.count()).toBe(1);
+
+      const before = (await settled(list))!;
+      const box = (await settled(handle))!;
+      const midY = box.y + box.height / 2;
+      await page.mouse.move(box.x + box.width / 2, midY);
+      await page.mouse.down();
+      await page.mouse.move(box.x + box.width / 2 + 120, midY, { steps: 12 });
+      await page.mouse.up();
+
+      const after = (await settled(list))!;
+      expect(after.width).toBeGreaterThan(before.width + 40);
+      await page.close();
     },
     TEST_MS
   );
