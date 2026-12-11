@@ -36,6 +36,7 @@ export interface Host {
   checksDone: string[];
   /** How many times the screen asked which project was talked in last. */
   lastTalkedAsked: () => number;
+  refuseLastTalked: (on: boolean) => void;
   down: () => Promise<void>;
 }
 
@@ -124,6 +125,7 @@ export async function stoodUp(): Promise<Host> {
       supervisorCalls: service.supervisorCalls,
       checksDone: service.checksDone,
       lastTalkedAsked: service.lastTalkedAsked,
+      refuseLastTalked: service.refuseLastTalked,
       down
     };
   } catch (why) {

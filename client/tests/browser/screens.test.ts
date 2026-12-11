@@ -422,6 +422,23 @@ describe.skipIf(!ready)("the project screens on a phone", () => {
   );
 
   test(
+    "at a desk a refused last-talked read says why on the pill and opens no project",
+    async () => {
+      const page = await desk();
+      host.refuseLastTalked(true);
+      try {
+        await page.goto(`${host.address}/project`);
+        await page.getByText(say("project.code.not-empty")).waitFor();
+        expect(new URL(page.url()).pathname).toBe("/project");
+      } finally {
+        host.refuseLastTalked(false);
+      }
+      await page.close();
+    },
+    TEST_MS
+  );
+
+  test(
     "at a desk the page opens on the project last talked in, the list left of its room and the panel right of it",
     async () => {
       const page = await desk();

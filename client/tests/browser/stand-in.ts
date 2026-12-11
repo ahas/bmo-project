@@ -41,6 +41,8 @@ export function standIn(): {
   supervisorCalls: unknown[];
   checksDone: string[];
   lastTalkedAsked: () => number;
+  /** Whether the last-talked project is refused, as a service that broke would. */
+  refuseLastTalked: (on: boolean) => void;
   stop: () => void;
 } {
   const projects: Project[] = [FIRST];
@@ -67,6 +69,7 @@ export function standIn(): {
   /** Each item whose check was marked done. */
   const checksDone: string[] = [];
   let lastTalkedAsked = 0;
+  let lastTalkedRefused = false;
   const issues: Issue[] = [];
   // The queue's items, one under each standing goal and one under none, as bmo-job would hold them.
   const todos: Todo[] = [
@@ -149,6 +152,7 @@ export function standIn(): {
       // The project whose room spoke last: the first, as the stand-in's room holds the only talk.
       if (path === "/projects/last-talked") {
         lastTalkedAsked += 1;
+        if (lastTalkedRefused) return Response.json({ code: "not-empty", error: "Refused." }, { status: 409 });
         return Response.json({ project: FIRST, talkedAt: AT });
       }
       if (path === "/projects" && request.method === "POST") {
@@ -310,6 +314,9 @@ export function standIn(): {
     supervisorCalls,
     checksDone,
     lastTalkedAsked: () => lastTalkedAsked,
+    refuseLastTalked: (on) => {
+      lastTalkedRefused = on;
+    },
     stop: () => void server.stop(true)
   };
 }
