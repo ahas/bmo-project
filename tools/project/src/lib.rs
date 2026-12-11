@@ -206,48 +206,51 @@ pub struct Service {
   pub token: String,
 }
 
-/// The data root: the record's, else this process's, else the deployment's conventional one under the home.
-pub fn data_root(session: &Session) -> PathBuf {
-  session
-    .variables
-    .get(DATA_ROOT_VARIABLE)
-    .map(PathBuf::from)
-    .or_else(|| std::env::var(DATA_ROOT_VARIABLE).ok().map(PathBuf::from))
-    .or_else(|| std::env::var("HOME").ok().map(|home| PathBuf::from(home).join(".local/share/bmo/data")))
-    .unwrap_or_else(|| PathBuf::from("/nonexistent"))
+/// The data root: the record's, else this process's, else the deployment's conventional one under the home;
+/// why not, where none of the three is given.
+pub fn data_root(session: &Session) -> Result<PathBuf, String> {
+  if let Some(root) = session.variables.get(DATA_ROOT_VARIABLE) {
+    return Ok(PathBuf::from(root));
+  }
+  if let Ok(root) = std::env::var(DATA_ROOT_VARIABLE) {
+    return Ok(PathBuf::from(root));
+  }
+  match std::env::var_os("HOME").filter(|home| !home.is_empty()) {
+    Some(home) => Ok(PathBuf::from(home).join(".local/share/bmo/data")),
+    None => Err(format!(
+      "the data root is set nowhere: no {DATA_ROOT_VARIABLE} handed or in the environment, and no HOME"
+    )),
+  }
 }
 
-/// The env file's values: each line's key before its first `=`, its value verbatim after it, trimmed.
-fn env_file(path: &Path) -> BTreeMap<String, String> {
-  std::fs::read_to_string(path)
-    .map(|text| {
-      text
-        .lines()
-        .filter_map(|line| line.split_once('='))
-        .map(|(key, value)| (key.trim().to_owned(), value.trim().to_owned()))
-        .collect()
-    })
-    .unwrap_or_default()
+/// The env file's values: each line's key before its first `=`, its value verbatim after it, trimmed; why not,
+/// where the file cannot be read.
+fn env_file(path: &Path) -> Result<BTreeMap<String, String>, String> {
+  let text = std::fs::read_to_string(path)
+    .map_err(|why| format!("the project service's env file {} could not be read: {why}", path.display()))?;
+  Ok(
+    text
+      .lines()
+      .filter_map(|line| line.split_once('='))
+      .map(|(key, value)| (key.trim().to_owned(), value.trim().to_owned()))
+      .collect(),
+  )
 }
 
-/// The service: `PROJECT_ADDRESS` and `PROJECT_TOKEN` of the call's environment, else of the data root's
-/// `env/attendance.env`.
+/// The service: `PROJECT_ADDRESS` and `PROJECT_TOKEN` of the data root's `env/project.env`.
 pub fn service(session: &Session) -> Result<Service, String> {
-  let file = env_file(&data_root(session).join(ENV_FILE));
-  let variable = |name: &str| {
-    std::env::var(name)
-      .ok()
-      .or_else(|| file.get(name).cloned())
-      .map(|value| value.trim().to_owned())
-      .filter(|value| !value.is_empty())
-  };
+  let path = data_root(session)?.join(ENV_FILE);
+  let file = env_file(&path)?;
+  let variable =
+    |name: &str| file.get(name).map(|value| value.trim().to_owned()).filter(|value| !value.is_empty());
   match (variable("PROJECT_ADDRESS"), variable("PROJECT_TOKEN")) {
     (Some(url), Some(token)) => Ok(Service {
       url: url.trim_end_matches('/').to_owned(),
       token,
     }),
     _ => Err(format!(
-      "the project service's address or token is set nowhere: no PROJECT_ADDRESS and PROJECT_TOKEN in {ENV_FILE}"
+      "the project service's address or token is set nowhere: no PROJECT_ADDRESS and PROJECT_TOKEN in {}",
+      path.display()
     )),
   }
 }

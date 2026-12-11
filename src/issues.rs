@@ -56,8 +56,6 @@ const COLUMNS: &str = "i.id, i.number, i.title, i.body, i.state, i.severity, i.l
                        i.assignee, i.goal, (SELECT json_group_array(item) FROM issue_items WHERE issue = i.id)";
 
 fn issue_of(row: &rusqlite::Row) -> rusqlite::Result<Issue> {
-  let labels: String = row.get(6)?;
-  let items: String = row.get(11)?;
   Ok(Issue {
     id: row.get(0)?,
     number: row.get(1)?,
@@ -65,12 +63,12 @@ fn issue_of(row: &rusqlite::Row) -> rusqlite::Result<Issue> {
     body: row.get(3)?,
     state: row.get(4)?,
     severity: row.get(5)?,
-    labels: serde_json::from_str(&labels).unwrap_or_default(),
+    labels: crate::store::json_column(row, 6, "issues.labels")?,
     raised_by: row.get(7)?,
     raised_at: row.get(8)?,
     assignee: row.get(9)?,
     goal: row.get(10)?,
-    items: serde_json::from_str(&items).unwrap_or_default(),
+    items: crate::store::json_column(row, 11, "issues.items")?,
     todos: Vec::new(),
     comments: None,
   })
@@ -193,11 +191,9 @@ fn check_items(app: &App, project: &str, items: &[String]) -> Answer<()> {
   Ok(())
 }
 
-async fn with_todos(app: &App, project: &str, mut issue: Issue) -> Issue {
-  issue.todos = crate::todos::labelled(app, project, &format!("issue={}", issue.id))
-    .await
-    .unwrap_or_default();
-  issue
+async fn with_todos(app: &App, project: &str, mut issue: Issue) -> Answer<Issue> {
+  issue.todos = crate::todos::labelled(app, project, &format!("issue={}", issue.id)).await?;
+  Ok(issue)
 }
 
 /// `GET /projects/{projectId}/issues`.
@@ -220,7 +216,7 @@ pub async fn list(
   let more = all.len() > start + limit;
   let mut items = Vec::new();
   for issue in all.into_iter().skip(start).take(limit) {
-    items.push(with_todos(&app, &id, issue).await);
+    items.push(with_todos(&app, &id, issue).await?);
   }
   Ok(Json(Page { items, more }))
 }
@@ -312,7 +308,7 @@ pub async fn show(
   open(&app, &headers, query.account.as_deref(), &id).await?;
   let mut found = app.store.issue(&id, &issue)?.ok_or_else(|| missing(&issue))?;
   found.comments = Some(app.store.comments(&issue)?);
-  Ok(Json(with_todos(&app, &id, found).await))
+  Ok(Json(with_todos(&app, &id, found).await?))
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -410,7 +406,7 @@ pub async fn change(
 ) -> Answer<Json<Issue>> {
   let opened = open(&app, &headers, query.account.as_deref(), &id).await?;
   let changed = amend(&app, &opened, &issue, patch).await?;
-  Ok(Json(with_todos(&app, &id, changed).await))
+  Ok(Json(with_todos(&app, &id, changed).await?))
 }
 
 #[derive(Debug, Deserialize)]

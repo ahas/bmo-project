@@ -359,8 +359,8 @@ pub async fn standing(
     .flatten()
     .filter_map(|name| name.as_str().map(str::to_owned))
     .collect();
-  // A supervisor agency does not answer stands by its name alone, so an outage there blanks no list.
-  let every = if names.is_empty() { vec![] } else { every_supervisor(&app).await.unwrap_or_default() };
+  // A supervisor agency holds no row of stands by its name alone; agency not answering fails the read.
+  let every = if names.is_empty() { vec![] } else { every_supervisor(&app).await? };
   let manages = opened.member && opened.held >= Permission::Manage && opened.live().is_ok();
   let mut items = Vec::new();
   for name in names {

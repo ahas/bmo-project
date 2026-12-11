@@ -372,10 +372,12 @@ async function pickLastTalked(): Promise<void> {
   if (picking || narrow.value || id.value !== "") return;
   picking = true;
   try {
-    const last = await api.lastTalked().catch(() => null);
+    const last = await api.lastTalked();
     if (id.value !== "" || narrow.value) return;
-    const pick = last?.project?.id ?? live.value[0]?.id ?? null;
+    const pick = last.project?.id ?? live.value[0]?.id ?? null;
     if (pick !== null) await router.replace(`/project/${encodeURIComponent(pick)}`);
+  } catch (error) {
+    failed(error);
   } finally {
     picking = false;
   }

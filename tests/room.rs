@@ -188,3 +188,17 @@ async fn a_supervisor_is_taken_out_by_its_owner_or_a_manager_and_by_nobody_else(
   assert_eq!(managed, StatusCode::OK, "{body}");
   assert_eq!(body["supervisors"], json!(["u4"]));
 }
+
+#[tokio::test]
+async fn the_rooms_supervisors_are_not_listed_by_name_alone_where_agency_does_not_answer() {
+  let world = World::start("room-agency-down").await;
+  let id = shared(&world).await;
+  world.agency.answer("GET", "/supervisors", 503, json!({}));
+
+  let (status, body) =
+    answered(world.as_person("GET", &format!("/projects/{id}/room/supervisors"), "2")).await;
+
+  assert_eq!(status, StatusCode::BAD_GATEWAY, "{body}");
+  assert_eq!(body["code"], "unreachable");
+  assert!(body["error"].as_str().unwrap().contains("agency"), "{body}");
+}

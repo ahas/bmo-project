@@ -188,13 +188,19 @@ async fn reached_agents(app: &App, caller: &Caller, role: Option<&str>) -> Answe
     .call_with(Method::GET, &path, &as_caller(caller))
     .await
     .map_err(crate::access::upstream)?;
-  Ok(
-    listed(&answer, "items")
-      .filter(|agent| agent["enabled"].as_bool().unwrap_or(true))
-      .filter(|agent| role.is_none_or(|role| agent["role"].as_str() == Some(role)))
-      .cloned()
-      .collect(),
-  )
+  let mut reached = vec![];
+  for agent in listed(&answer, "items") {
+    let enabled = agent["enabled"].as_bool().ok_or_else(|| {
+      ApiError::of(
+        "unreachable",
+        format!("Agency answered the agent {} with no `enabled`.", text(agent, "name")),
+      )
+    })?;
+    if enabled && role.is_none_or(|role| agent["role"].as_str() == Some(role)) {
+      reached.push(agent.clone());
+    }
+  }
+  Ok(reached)
 }
 
 async fn models(app: &App, caller: &Caller, role: Option<&str>) -> Answer<Vec<Choice>> {

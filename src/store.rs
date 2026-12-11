@@ -291,6 +291,23 @@ impl Store {
   }
 }
 
+/// The JSON the column at `index` holds, read as `T`; a value that does not read fails the row, naming the column and
+/// the value.
+pub fn json_column<T: serde::de::DeserializeOwned>(
+  row: &rusqlite::Row<'_>,
+  index: usize,
+  column: &str,
+) -> rusqlite::Result<T> {
+  let text: String = row.get(index)?;
+  serde_json::from_str(&text).map_err(|why| {
+    rusqlite::Error::FromSqlConversionFailure(
+      index,
+      rusqlite::types::Type::Text,
+      format!("{column} holds {text:?}, which does not read: {why}").into(),
+    )
+  })
+}
+
 /// The schema step `connection` stands at.
 fn version(connection: &Connection) -> rusqlite::Result<usize> {
   connection.pragma_query_value(None, "user_version", |row| row.get(0))

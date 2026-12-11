@@ -297,3 +297,86 @@ async fn a_project_rests_its_own_worker_and_reads_it_back() {
 
   assert_eq!(status, StatusCode::NOT_FOUND, "one project never reaches another's seat");
 }
+
+#[tokio::test]
+async fn the_workers_are_not_listed_where_agency_does_not_answer_or_answers_a_seat_with_no_rest() {
+  let (world, id) = setup("workers-agency").await;
+  let path = format!("/projects/{id}/workers");
+  answered(
+    world
+      .as_person("POST", &path, "4")
+      .json(&json!({ "role": "coder", "settings": { "model": "model-a" } })),
+  )
+  .await;
+
+  world.agency.answer(
+    "GET",
+    "/role-agents",
+    200,
+    json!({ "items": [{ "name": "coder-4-new", "role": "coder", "enabled": true }] }),
+  );
+  let (seat, seat_body) = answered(world.as_person("GET", &path, "4")).await;
+
+  assert_eq!(seat, StatusCode::BAD_GATEWAY, "{seat_body}");
+  let said = seat_body["error"].as_str().unwrap();
+  assert!(said.contains("coder-4-new") && said.contains("rest"), "{said}");
+
+  world.agency.answer("GET", "/role-agents", 503, json!({}));
+  let (down, down_body) = answered(world.as_person("GET", &path, "4")).await;
+
+  assert_eq!(down, StatusCode::BAD_GATEWAY, "{down_body}");
+  assert_eq!(down_body["code"], "unreachable");
+  assert!(down_body["error"].as_str().unwrap().contains("agency"), "{down_body}");
+}
+
+#[tokio::test]
+async fn a_worker_agency_answers_with_no_model_field_is_not_taken_off_by_a_blank_label() {
+  let (world, id) = setup("workers-no-model").await;
+  let path = format!("/projects/{id}/workers");
+  answered(
+    world
+      .as_person("POST", &path, "4")
+      .json(&json!({ "role": "coder", "settings": { "model": "model-a" } })),
+  )
+  .await;
+  world.agency.answer(
+    "GET",
+    "/role-agents",
+    200,
+    json!({ "items": [{ "name": "coder-4-new", "role": "coder", "rest": false, "enabled": true }] }),
+  );
+
+  answered(world.as_person("DELETE", &format!("{path}/coder-4-new"), "4")).await;
+
+  assert!(
+    world.job.calls_to("PATCH", "/items").is_empty(),
+    "no item was labelled with a model made up"
+  );
+  assert!(world.agency.calls_to("DELETE", "/role-agents/coder-4-new").is_empty());
+}
+
+#[tokio::test]
+async fn the_goals_and_the_issues_are_not_read_without_the_queue_they_stand_in() {
+  let (world, id) = setup("queue-down").await;
+  answered(
+    world
+      .as_person("POST", &format!("/projects/{id}/goals"), "4")
+      .json(&json!({ "title": "Ship" })),
+  )
+  .await;
+  answered(
+    world
+      .as_person("POST", &format!("/projects/{id}/issues"), "4")
+      .json(&json!({ "title": "Bug" })),
+  )
+  .await;
+  world.job.answer("GET", "/items", 503, json!({}));
+
+  for route in ["goals", "issues"] {
+    let (status, body) = answered(world.as_person("GET", &format!("/projects/{id}/{route}"), "4")).await;
+
+    assert_eq!(status, StatusCode::BAD_GATEWAY, "{route}: {body}");
+    assert_eq!(body["code"], "unreachable", "{route}");
+    assert!(body["error"].as_str().unwrap().contains("bmo-job"), "{route}: {body}");
+  }
+}

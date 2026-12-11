@@ -262,3 +262,43 @@ async fn a_refusal_says_who_may_and_what_next() {
     "This asks the edit permission on the project. Who may: a member holding edit or more. Next: Ask a member who manages the project. (forbidden)"
   );
 }
+
+/// A data root of its own holding the env file's `text` where one is given, and a session handing it.
+fn session_with_env(name: &str, text: Option<&str>) -> (std::path::PathBuf, Session) {
+  let root = std::env::temp_dir().join(format!("project-tool-{}-{name}", std::process::id()));
+  std::fs::create_dir_all(root.join("env")).unwrap();
+  if let Some(text) = text {
+    std::fs::write(root.join(project_tool::ENV_FILE), text).unwrap();
+  }
+  let mut session = Session::default();
+  session
+    .variables
+    .insert(project_tool::DATA_ROOT_VARIABLE.to_owned(), root.display().to_string());
+  (root, session)
+}
+
+#[test]
+fn the_service_is_found_in_the_env_file_of_the_data_root() {
+  let (root, session) =
+    session_with_env("found", Some("PROJECT_ADDRESS=http://127.0.0.1:1/\nPROJECT_TOKEN=secret\n"));
+  let service = project_tool::service(&session).expect("the service is found");
+  assert_eq!(service.url, "http://127.0.0.1:1");
+  assert_eq!(service.token, "secret");
+  std::fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn an_env_file_that_cannot_be_read_is_refused_naming_the_file() {
+  let (root, session) = session_with_env("unread", None);
+  let why = project_tool::service(&session).expect_err("no env file is no service");
+  assert!(why.contains(project_tool::ENV_FILE) && why.contains("could not be read"), "{why}");
+  std::fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn an_env_file_without_the_token_is_refused_naming_the_variables_and_the_file() {
+  let (root, session) = session_with_env("untokened", Some("PROJECT_ADDRESS=http://127.0.0.1:1\n"));
+  let why = project_tool::service(&session).expect_err("no token is no service");
+  assert!(why.contains("PROJECT_TOKEN") && why.contains(project_tool::ENV_FILE), "{why}");
+  std::fs::remove_dir_all(root).unwrap();
+}

@@ -84,3 +84,21 @@ async fn roles_models_repositories_and_agents_are_offered_as_agency_answers_the_
 
   assert_eq!((status.as_u16(), refused["code"].as_str()), (404, Some("not-found")));
 }
+
+#[tokio::test]
+async fn an_agent_agency_answers_with_no_switch_is_no_offer_but_a_failure_naming_it() {
+  let world = World::start("choices-no-enabled").await;
+  world.agency.answer(
+    "GET",
+    "/role-agents",
+    200,
+    json!({ "items": [{ "name": "coder-4-old", "role": "coder", "model": "opus-x" }] }),
+  );
+
+  let (status, refused) = answered(world.as_person("GET", "/choices/agents", "4")).await;
+
+  assert_eq!(status.as_u16(), 502, "{refused}");
+  assert_eq!(refused["code"], "unreachable");
+  let said = refused["error"].as_str().unwrap();
+  assert!(said.contains("coder-4-old") && said.contains("enabled"), "{said}");
+}

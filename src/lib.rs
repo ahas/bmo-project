@@ -59,7 +59,7 @@ pub async fn serve_on(
   stop: impl Future<Output = ()> + Send + 'static,
 ) -> Result<(), String> {
   let store = Store::open(&settings.store_path())?;
-  let app = App::new(settings, store);
+  let app = App::new(settings, store)?;
   let beat = tokio::spawn(steps::run(std::sync::Arc::clone(&app)));
   let running_work = bmo_app_service::manifest!()?.running_work;
   // An empty console credential reaches nothing, so no face stands to be reached.

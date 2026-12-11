@@ -74,8 +74,6 @@ const GOAL_COLUMNS: &str = "g.id, g.title, g.why, g.due_at, g.state, g.position,
 
 /// One goal as `GOAL_COLUMNS` answers it, with no items read from bmo-job yet.
 fn goal_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<Goal> {
-  let repositories: String = row.get(8)?;
-  let issues: String = row.get(9)?;
   Ok(Goal {
     id: row.get(0)?,
     title: row.get(1)?,
@@ -85,8 +83,8 @@ fn goal_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<Goal> {
     position: row.get(5)?,
     set_by: row.get(6)?,
     set_at: row.get(7)?,
-    repositories: serde_json::from_str(&repositories).unwrap_or_default(),
-    issues: serde_json::from_str(&issues).unwrap_or_default(),
+    repositories: crate::store::json_column(row, 8, "goals.repositories")?,
+    issues: crate::store::json_column(row, 9, "goals.issues")?,
     todos: Vec::new(),
     progress: Progress::default(),
   })
@@ -289,11 +287,11 @@ fn with_items(mut goals: Vec<Goal>, held: &[QueueItem]) -> Vec<Goal> {
   goals
 }
 
-/// The goals, with their items and progress read from the project's queue as it stands. A bmo-job that does not
-/// answer leaves every goal standing with no items and no progress.
-async fn answered(app: &App, project: &str, goals: Vec<Goal>) -> Vec<Goal> {
-  let held = crate::todos::queue_items(app, project).await.unwrap_or_default();
-  with_items(goals, &held)
+/// The goals, with their items and progress read from the project's queue as it stands; a bmo-job that does not
+/// answer fails the read.
+async fn answered(app: &App, project: &str, goals: Vec<Goal>) -> Answer<Vec<Goal>> {
+  let held = crate::todos::queue_items(app, project).await?;
+  Ok(with_items(goals, &held))
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -310,7 +308,7 @@ pub async fn list(
   Query(query): Query<GoalsQuery>,
 ) -> Answer<Json<Page<Goal>>> {
   open(&app, &headers, query.account.as_deref(), &id).await?;
-  let items = answered(&app, &id, app.store.goals(&id, query.state.as_deref())?).await;
+  let items = answered(&app, &id, app.store.goals(&id, query.state.as_deref())?).await?;
   Ok(Json(Page { items, more: false }))
 }
 
@@ -332,7 +330,7 @@ async fn standing_of(app: &App, project: &str, goal: &str) -> Answer<Goal> {
     .store
     .goal_row_of(project, goal)?
     .ok_or_else(|| ApiError::of("not-found", format!("No goal {goal} stands in the project.")))?;
-  Ok(answered(app, project, vec![stored]).await.remove(0))
+  Ok(answered(app, project, vec![stored]).await?.remove(0))
 }
 
 /// The repositories a goal may choose: each one it names must be one of the project's.

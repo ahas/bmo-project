@@ -257,7 +257,8 @@ Taking a worker off, a member leaving the project, or the project being deleted 
 under the service token as the deployment's own call. Agency refuses that while the agent carries a run (409),
 and the beat removes it once the run ends. Before it is removed, every open TODO item of the project naming it
 is labelled anew: with the member's other worker of the same role where they have one, else with its `role` and
-the `model` the worker ran, so it takes a free agent from the shared pool rather than failing at its launch.
+the `model` the worker ran (none where it named no road), so it takes a free agent from the shared pool rather than
+failing at its launch.
 
 Archiving a project switches its workers off (`PATCH /role-agents/{agentName}` with `enabled` false), which is
 another thing than resting one: a seat switched off takes no run at all, while a seat at rest still takes the run
@@ -503,7 +504,10 @@ calls with, a relative token file read under the data root's `env/` folder; an e
 settings files under the data root instead, as its other callers find it — bmo-web's `env/web.toml`, the
 receiver's `env/receiver.toml` and `env/receiver.token`, agency's `env/agency.env`, bmo-job's `env/bmo-job.toml` —
 and bmo-job is always called with this unit's own caller token, `env/job-project.token`, which the install
-generates and bmo-job's settings name as the caller `project`.
+generates and bmo-job's settings name as the caller `project`. A unit whose files stand nowhere is not named, and a call to it is `unreachable`; a file
+that stands and cannot be read, holds no address or token, or a named unit whose token file is missing or empty, stops
+the service at start, naming the file and the key. Where neither `[server] data_root` nor `HOME` names a data root, or
+neither the settings folder variable nor the binary's own folder names the settings folder, the service does not start.
 
 | Key | Holds |
 |---|---|

@@ -213,7 +213,7 @@ async fn units_named_nowhere_are_found_by_their_own_files_under_the_data_root() 
   use bmo_project::peers;
   // A source's own file says where the service listens; its three reads stand under the contract's path there.
   assert_eq!(
-    peers::source(&settings, &note),
+    peers::source(&settings, &note).unwrap(),
     ("http://127.0.0.1:4005/project-source".to_owned(), "n".to_owned())
   );
   // A source named by an address is called at exactly the base that address gives, with its own token file.
@@ -223,9 +223,15 @@ async fn units_named_nowhere_are_found_by_their_own_files_under_the_data_root() 
     token_file: "source.token".into(),
     ..note.clone()
   };
-  assert_eq!(peers::source(&settings, &named), ("http://127.0.0.1:4006".to_owned(), "s".to_owned()));
-  assert_eq!(peers::web(&settings), ("http://127.0.0.1:4001".to_owned(), "w".to_owned()));
-  assert_eq!(peers::receiver(&settings), ("http://127.0.0.1:4002".to_owned(), "r".to_owned()));
-  assert_eq!(peers::agency(&settings), ("http://127.0.0.1:4003".to_owned(), "a".to_owned()));
-  assert_eq!(peers::job(&settings), ("http://127.0.0.1:4004".to_owned(), "j".to_owned()));
+  assert_eq!(
+    peers::source(&settings, &named).unwrap(),
+    ("http://127.0.0.1:4006".to_owned(), "s".to_owned())
+  );
+  assert_eq!(peers::web(&settings).unwrap(), ("http://127.0.0.1:4001".to_owned(), "w".to_owned()));
+  assert_eq!(
+    peers::receiver(&settings).unwrap(),
+    ("http://127.0.0.1:4002".to_owned(), "r".to_owned())
+  );
+  assert_eq!(peers::agency(&settings).unwrap(), ("http://127.0.0.1:4003".to_owned(), "a".to_owned()));
+  assert_eq!(peers::job(&settings).unwrap(), ("http://127.0.0.1:4004".to_owned(), "j".to_owned()));
 }

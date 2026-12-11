@@ -1,14 +1,23 @@
 // The dev relay: /proxy/<service>/<path...> forwarded to the project service on its loopback port with the
 // development credential and a fixed reader, the headers the console would set on every call. The company's members,
 // which a console answers itself under `people`, stand here as the environment names them (`BMO_DEV_MEMBERS`, a JSON
-// list of `user` and `name`), or none. Nothing of a deployment's tokens stands here; the values come from the
-// environment the host runs with.
+// list of `user` and `name`; `[]` for none). Nothing of a deployment's tokens stands here; the values come from the
+// environment the host runs with, and a host started without one of the three refuses to stand.
 
-const ADDRESS = process.env.BMO_DEV_PROJECT_ADDRESS ?? "http://127.0.0.1:13136";
-const TOKEN = process.env.BMO_DEV_PROJECT_TOKEN ?? "";
+function given(name: string): string {
+  const value = process.env[name];
+
+  if (!value) throw new Error(`${name} must be set for the dev relay`);
+
+  return value;
+}
+
+const ADDRESS = given("BMO_DEV_PROJECT_ADDRESS");
+const TOKEN = given("BMO_DEV_PROJECT_TOKEN");
+const MEMBERS = given("BMO_DEV_MEMBERS");
 
 export default defineEventHandler(async (event) => {
-  if (/^\/proxy\/people\/members(\?|$)/.test(event.path)) return { members: JSON.parse(process.env.BMO_DEV_MEMBERS ?? "[]") as unknown[] };
+  if (/^\/proxy\/people\/members(\?|$)/.test(event.path)) return { members: JSON.parse(MEMBERS) as unknown[] };
 
   const rest = event.path.replace(/^\/proxy\/[^/]+/, "");
 

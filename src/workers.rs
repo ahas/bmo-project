@@ -108,21 +108,17 @@ pub async fn list(
     .collect();
   // The names agency shows the agents by, and whether each rests; a worker stands by its key where agency answers
   // none, and rests as its own seat does (docs/design.md, 「What a project carries」).
-  let seats: std::collections::HashMap<String, (Option<String>, bool)> =
-    match app.agency.get("/role-agents").await {
-      Ok(answer) => answer["items"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .filter_map(|agent| {
-          Some((
-            agent["name"].as_str()?.to_owned(),
-            (agent["label"].as_str().map(str::to_owned), agent["rest"].as_bool().unwrap_or(true)),
-          ))
-        })
-        .collect(),
-      Err(_) => Default::default(),
+  let answer = app.agency.get("/role-agents").await.map_err(upstream)?;
+  let mut seats: std::collections::HashMap<String, (Option<String>, bool)> = Default::default();
+  for agent in answer["items"].as_array().into_iter().flatten() {
+    let Some(name) = agent["name"].as_str() else {
+      continue;
     };
+    let rest = agent["rest"].as_bool().ok_or_else(|| {
+      ApiError::of("unreachable", format!("Agency answered the agent {name} with no `rest`."))
+    })?;
+    seats.insert(name.to_owned(), (agent["label"].as_str().map(str::to_owned), rest));
+  }
   let items = workers
     .into_iter()
     .map(|worker| {
@@ -307,7 +303,15 @@ pub async fn remove(app: &App, project: &str, name: &str) -> Result<(), String> 
     let labels = match &other {
       Some(other) => json!({ "agent": other.agent }),
       None => {
-        let model = standing.as_ref().and_then(|agent| agent["model"].as_str()).unwrap_or_default();
+        // An agent that names no road holds a null model, which takes the label off; one agency answers with no
+        // `model` field is not an answer to label by.
+        let model = match &standing {
+          Some(agent) => match agent.get("model") {
+            Some(model @ (Value::String(_) | Value::Null)) => model.clone(),
+            _ => return Err(format!("Agency answered the agent {name} with no `model` field.")),
+          },
+          None => Value::Null,
+        };
         json!({ "agent": null, "role": worker.role, "model": model })
       }
     };

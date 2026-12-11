@@ -22,114 +22,159 @@ pub fn address(listen: &str) -> String {
   }
 }
 
-/// A `KEY=VALUE` file's values, each line's key before its first `=` and its value verbatim after it.
-fn env_file(path: &Path) -> BTreeMap<String, String> {
-  std::fs::read_to_string(path)
-    .map(|text| {
-      text
-        .lines()
-        .filter_map(|line| line.split_once('='))
-        .map(|(key, value)| (key.trim().to_owned(), value.trim_end_matches('\r').to_owned()))
-        .collect()
-    })
-    .unwrap_or_default()
+/// Where a peer is named by no setting and no file of its own: no address, no token, so a call to it is `unreachable`.
+fn unnamed() -> (String, String) {
+  (String::new(), String::new())
 }
 
-fn toml_file(path: &Path) -> toml::Table {
-  std::fs::read_to_string(path)
-    .ok()
-    .and_then(|text| text.parse().ok())
-    .unwrap_or_default()
+/// The file's text, or none where no file stands there; why not, where one stands and cannot be read.
+fn read_file(path: &Path) -> Result<Option<String>, String> {
+  match std::fs::read_to_string(path) {
+    Ok(text) => Ok(Some(text)),
+    Err(why) if why.kind() == std::io::ErrorKind::NotFound => Ok(None),
+    Err(why) => Err(format!("{} could not be read: {why}", path.display())),
+  }
 }
 
-fn text(table: &toml::Table, section: Option<&str>, key: &str) -> Option<String> {
+/// A `KEY=VALUE` file's values, each line's key before its first `=` and its value verbatim after it; none where no
+/// file stands there.
+fn env_file(path: &Path) -> Result<Option<BTreeMap<String, String>>, String> {
+  Ok(read_file(path)?.map(|text| {
+    text
+      .lines()
+      .filter_map(|line| line.split_once('='))
+      .map(|(key, value)| (key.trim().to_owned(), value.trim_end_matches('\r').to_owned()))
+      .collect()
+  }))
+}
+
+/// A TOML file's table; none where no file stands there.
+fn toml_file(path: &Path) -> Result<Option<toml::Table>, String> {
+  read_file(path)?
+    .map(|text| text.parse().map_err(|why| format!("{} does not read as TOML: {why}", path.display())))
+    .transpose()
+}
+
+/// The string at `key` of the file's table, or of its `section`; why not, where the file holds none or an empty one.
+fn text(table: &toml::Table, section: Option<&str>, key: &str, path: &Path) -> Result<String, String> {
+  let shown = section.map_or_else(|| key.to_owned(), |section| format!("[{section}] {key}"));
   let table = match section {
-    Some(section) => table.get(section)?.as_table()?,
-    None => table,
+    Some(section) => table.get(section).and_then(toml::Value::as_table),
+    None => Some(table),
   };
-  table.get(key)?.as_str().map(str::to_owned)
+  table
+    .and_then(|table| table.get(key))
+    .and_then(toml::Value::as_str)
+    .map(str::trim)
+    .filter(|value| !value.is_empty())
+    .map(str::to_owned)
+    .ok_or_else(|| format!("{shown} is not set in {}", path.display()))
 }
 
-fn read_token(path: &Path) -> String {
-  std::fs::read_to_string(path).map(|token| token.trim().to_owned()).unwrap_or_default()
+/// The token a file holds; why not, where it cannot be read or holds none.
+fn read_token(path: &Path) -> Result<String, String> {
+  let text = std::fs::read_to_string(path)
+    .map_err(|why| format!("the token file {} could not be read: {why}", path.display()))?;
+  match text.trim() {
+    "" => Err(format!("the token file {} is empty", path.display())),
+    token => Ok(token.to_owned()),
+  }
 }
 
-/// A unit's address and token as the settings name them; the token read from its file.
-fn named(settings: &Settings, unit: &Unit) -> Option<(String, String)> {
-  (!unit.address.is_empty()).then(|| (address(&unit.address), read_token(&settings.token_path(unit))))
+/// A unit's address and token as the settings name them; the token read from its file. None where the settings
+/// name no address.
+fn named(settings: &Settings, unit: &Unit) -> Result<Option<(String, String)>, String> {
+  if unit.address.is_empty() {
+    return Ok(None);
+  }
+  Ok(Some((address(&unit.address), read_token(&settings.token_path(unit))?)))
 }
 
 /// The path a source's three reads stand under on its own API (`docs/design.md`, 「Sources」).
 const CONTRACT_PATH: &str = "/project-source";
 
 /// A source: the base and token file the settings name, else the base its own settings file's `[server]` table
-/// gives with the contract's path on it. A source named by its address is called at exactly that base.
-pub fn source(settings: &Settings, source: &crate::settings::Source) -> (String, String) {
-  if let Some(named) = named(settings, &source.unit()) {
-    return named;
+/// gives with the contract's path on it. A source named by its address is called at exactly that base. A source
+/// named by neither is not named; one whose file holds no listening address or token is refused.
+pub fn source(settings: &Settings, source: &crate::settings::Source) -> Result<(String, String), String> {
+  if let Some(named) = named(settings, &source.unit())? {
+    return Ok(named);
   }
   if source.settings.as_os_str().is_empty() {
-    return (String::new(), String::new());
+    return Ok(unnamed());
   }
   let path = if source.settings.is_absolute() {
     source.settings.clone()
   } else {
     settings.data_root().join("env").join(&source.settings)
   };
-  let file = toml_file(&path);
-  (
-    text(&file, Some("server"), "listen")
-      .map(|listen| format!("{}{CONTRACT_PATH}", address(&listen)))
-      .unwrap_or_default(),
-    text(&file, Some("server"), "token").unwrap_or_default(),
-  )
+  let Some(file) = toml_file(&path)? else {
+    return Ok(unnamed());
+  };
+  Ok((
+    format!("{}{CONTRACT_PATH}", address(&text(&file, Some("server"), "listen", &path)?)),
+    text(&file, Some("server"), "token", &path)?,
+  ))
 }
 
 /// bmo-web: the settings', else its own `env/web.toml`.
-pub fn web(settings: &Settings) -> (String, String) {
-  named(settings, &settings.web).unwrap_or_else(|| {
-    let file = toml_file(&settings.data_root().join("env/web.toml"));
-    (
-      text(&file, Some("server"), "listen").map(|listen| address(&listen)).unwrap_or_default(),
-      text(&file, Some("server"), "token").unwrap_or_default(),
-    )
-  })
+pub fn web(settings: &Settings) -> Result<(String, String), String> {
+  if let Some(named) = named(settings, &settings.web)? {
+    return Ok(named);
+  }
+  let path = settings.data_root().join("env/web.toml");
+  let Some(file) = toml_file(&path)? else {
+    return Ok(unnamed());
+  };
+  Ok((
+    address(&text(&file, Some("server"), "listen", &path)?),
+    text(&file, Some("server"), "token", &path)?,
+  ))
 }
 
 /// The receiver: the settings', else its own `env/receiver.toml` and `env/receiver.token`.
-pub fn receiver(settings: &Settings) -> (String, String) {
-  named(settings, &settings.receiver).unwrap_or_else(|| {
-    let root = settings.data_root();
-    let file = toml_file(&root.join("env/receiver.toml"));
-    (
-      text(&file, None, "listen").map(|listen| address(&listen)).unwrap_or_default(),
-      read_token(&root.join("env/receiver.token")),
-    )
-  })
+pub fn receiver(settings: &Settings) -> Result<(String, String), String> {
+  if let Some(named) = named(settings, &settings.receiver)? {
+    return Ok(named);
+  }
+  let root = settings.data_root();
+  let path = root.join("env/receiver.toml");
+  let Some(file) = toml_file(&path)? else {
+    return Ok(unnamed());
+  };
+  Ok((
+    address(&text(&file, None, "listen", &path)?),
+    read_token(&root.join("env/receiver.token"))?,
+  ))
 }
 
 /// Agency: the settings', else its own `env/agency.env`.
-pub fn agency(settings: &Settings) -> (String, String) {
-  named(settings, &settings.agency).unwrap_or_else(|| {
-    let file = env_file(&settings.data_root().join("env/agency.env"));
-    let port = file.get("AGENCY_CONTROL_PORT").map(String::as_str).unwrap_or(AGENCY_PORT);
-    (
-      address(&format!("127.0.0.1:{port}")),
-      file.get("AGENCY_CONTROL_TOKEN").cloned().unwrap_or_default(),
-    )
-  })
+pub fn agency(settings: &Settings) -> Result<(String, String), String> {
+  if let Some(named) = named(settings, &settings.agency)? {
+    return Ok(named);
+  }
+  let path = settings.data_root().join("env/agency.env");
+  let Some(file) = env_file(&path)? else {
+    return Ok(unnamed());
+  };
+  let port = file.get("AGENCY_CONTROL_PORT").map(String::as_str).unwrap_or(AGENCY_PORT);
+  let token = file
+    .get("AGENCY_CONTROL_TOKEN")
+    .filter(|token| !token.is_empty())
+    .ok_or_else(|| format!("AGENCY_CONTROL_TOKEN is not set in {}", path.display()))?;
+  Ok((address(&format!("127.0.0.1:{port}")), token.clone()))
 }
 
 /// bmo-job: the settings' address, else the one its own `env/bmo-job.toml` listens at; the token is always this
 /// unit's own caller token, from the settings' file.
-pub fn job(settings: &Settings) -> (String, String) {
-  let token = read_token(&settings.token_path(&settings.job));
+pub fn job(settings: &Settings) -> Result<(String, String), String> {
+  let token = settings.token_path(&settings.job);
   if !settings.job.address.is_empty() {
-    return (address(&settings.job.address), token);
+    return Ok((address(&settings.job.address), read_token(&token)?));
   }
-  let file = toml_file(&settings.data_root().join("env/bmo-job.toml"));
-  (
-    text(&file, Some("server"), "listen").map(|listen| address(&listen)).unwrap_or_default(),
-    token,
-  )
+  let path = settings.data_root().join("env/bmo-job.toml");
+  let Some(file) = toml_file(&path)? else {
+    return Ok(unnamed());
+  };
+  Ok((address(&text(&file, Some("server"), "listen", &path)?), read_token(&token)?))
 }

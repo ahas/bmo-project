@@ -671,3 +671,33 @@ async fn a_source_that_refuses_is_not_told_as_one_that_did_not_answer() {
   assert_eq!(off_road["items"][0]["resolved"]["state"], "refused");
   assert_eq!(off_road_text, StatusCode::FORBIDDEN);
 }
+
+#[test]
+fn a_stored_list_that_does_not_read_fails_the_row_naming_the_column_and_its_value() {
+  let scratch = crate::support::Scratch::make("stored-labels");
+  let store = bmo_project::store::Store::open(&scratch.join("project.db")).expect("the store opens");
+  store
+    .with(|db| {
+      db.execute(
+        "INSERT INTO projects (id, name, owner_account, company, made_by, created_at, changed_at) \
+         VALUES ('p', 'P', '4', '1', '4', 1, 1)",
+        [],
+      )?;
+      db.execute(
+        "INSERT INTO issues (id, project, number, title, state, severity, labels, raised_by, raised_at, changed_at) \
+         VALUES ('i', 'p', 1, 'T', 'open', 'low', 'not json', '4', 1, 1)",
+        [],
+      )
+    })
+    .expect("the rows are written");
+
+  let failed = store
+    .issues("p", &bmo_project::issues::IssuesQuery::default())
+    .expect_err("a list that does not read is no empty list");
+
+  assert!(
+    failed.error.contains("issues.labels") && failed.error.contains("not json"),
+    "{}",
+    failed.error
+  );
+}

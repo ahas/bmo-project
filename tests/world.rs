@@ -246,6 +246,7 @@ impl World {
               "model": call.body["model"],
               "place": call.body["place"],
               "rest": call.body["rest"],
+              "enabled": true,
             });
             agents.lock().unwrap().push(made.clone());
             Some((StatusCode::CREATED, made))
@@ -254,10 +255,12 @@ impl World {
             // The seat's own fields change; its rest is what the project reads back beside its name.
             let mut held = agents.lock().unwrap();
 
-            if let Some(one) = held.iter_mut().find(|agent| agent["name"] == *name)
-              && let Some(rest) = call.body.get("rest")
-            {
-              one["rest"] = rest.clone();
+            if let Some(one) = held.iter_mut().find(|agent| agent["name"] == *name) {
+              for key in ["rest", "enabled"] {
+                if let Some(value) = call.body.get(key) {
+                  one[key] = value.clone();
+                }
+              }
             }
 
             ok(json!({}))

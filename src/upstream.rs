@@ -9,8 +9,6 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
-use crate::settings::{Settings, Unit};
-
 /// How long one call may take before it counts as unanswered.
 const CALL_TIMEOUT: Duration = Duration::from_secs(10);
 
@@ -74,28 +72,19 @@ pub struct Upstream {
 }
 
 impl Upstream {
-  /// The unit `name` as the settings give it; its token is read from its file now, and an unreadable one leaves
-  /// it called with none, which the unit refuses.
-  pub fn of(name: &'static str, settings: &Settings, unit: &Unit) -> Self {
-    let token = std::fs::read_to_string(settings.token_path(unit))
-      .map(|read| read.trim().to_owned())
-      .unwrap_or_default();
-    Self::at(name, &unit.address, &token)
-  }
-
   /// The unit `name` at `address`, called with `token`. The call travels the road the base gives that
   /// address: the unit's socket beside its port where one answers on this machine, its address everywhere
   /// else, so one client stands per unit and the URL the calls carry does not change.
-  pub fn at(name: &'static str, address: &str, token: &str) -> Self {
+  pub fn at(name: &'static str, address: &str, token: &str) -> Result<Self, String> {
     let client = bmo_app_transport::apply(Client::builder().no_proxy().timeout(CALL_TIMEOUT), address)
       .build()
-      .unwrap_or_default();
-    Self {
+      .map_err(|why| format!("no HTTP client for {name}: {why}"))?;
+    Ok(Self {
       name,
       address: address.trim_end_matches('/').to_owned(),
       token: token.to_owned(),
       client,
-    }
+    })
   }
 
   /// Whether the settings name the unit at all.
@@ -132,22 +121,26 @@ impl Upstream {
       .send()
       .await
       .map_err(|why| Failed::Unreachable(format!("{} did not answer: {why}", self.name)))?;
+    self.answered(path, response).await
+  }
+
+  /// The reply as the call's end: its JSON (null for none) where it succeeded, the failure where it did not. A
+  /// success whose body is not JSON is a failure, never an empty answer; a failure's own body is read where it
+  /// reads, for the caller to see.
+  async fn answered(&self, path: &str, response: reqwest::Response) -> Result<Value, Failed> {
     let status = response.status();
     let bytes = response
       .bytes()
       .await
       .map_err(|why| Failed::Unreachable(format!("{}'s answer could not be read: {why}", self.name)))?;
-    let value = if bytes.is_empty() {
-      Value::Null
-    } else {
-      serde_json::from_slice(&bytes).unwrap_or(Value::Null)
-    };
+    let value = if bytes.is_empty() { Ok(Value::Null) } else { serde_json::from_slice(&bytes) };
     if status.is_success() {
-      Ok(value)
+      value
+        .map_err(|why| Failed::Unreachable(format!("{}'s answer to {path} is not JSON: {why}", self.name)))
     } else if status.is_server_error() {
       Err(Failed::Unreachable(format!("{} failed with {status}", self.name)))
     } else {
-      Err(Failed::Refused(status, value))
+      Err(Failed::Refused(status, value.unwrap_or(Value::Null)))
     }
   }
 
@@ -184,15 +177,7 @@ impl Upstream {
       .send()
       .await
       .map_err(|why| Failed::Unreachable(format!("{} did not answer: {why}", self.name)))?;
-    let status = response.status();
-    let value = response.json::<Value>().await.unwrap_or(Value::Null);
-    if status.is_success() {
-      Ok(value)
-    } else if status.is_server_error() {
-      Err(Failed::Unreachable(format!("{} failed with {status}", self.name)))
-    } else {
-      Err(Failed::Refused(status, value))
-    }
+    self.answered(path, response).await
   }
 
   pub async fn get(&self, path: &str) -> Result<Value, Failed> {

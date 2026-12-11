@@ -24,22 +24,26 @@ pub struct App {
 }
 
 impl App {
-  pub fn new(settings: Settings, store: Store) -> Arc<Self> {
-    let reached =
-      |name: &'static str, (address, token): (String, String)| Upstream::at(name, &address, &token);
-    let web = reached("bmo-web", crate::peers::web(&settings));
-    let receiver = reached("the receiver", crate::peers::receiver(&settings));
-    let agency = reached("agency", crate::peers::agency(&settings));
-    let job = reached("bmo-job", crate::peers::job(&settings));
+  /// The service over its settings and store; why not, where a unit the settings name cannot be found or called.
+  pub fn new(settings: Settings, store: Store) -> Result<Arc<Self>, String> {
+    let reached = |name: &'static str, found: Result<(String, String), String>| {
+      let (address, token) = found?;
+      Upstream::at(name, &address, &token)
+    };
+    let web = reached("bmo-web", crate::peers::web(&settings))?;
+    let receiver = reached("the receiver", crate::peers::receiver(&settings))?;
+    let agency = reached("agency", crate::peers::agency(&settings))?;
+    let job = reached("bmo-job", crate::peers::job(&settings))?;
     let sources = settings
       .sources
       .iter()
       .map(|(name, source)| {
-        let (address, token) = crate::peers::source(&settings, source);
-        (name.clone(), Upstream::at("a source", &address, &token))
+        let (address, token) =
+          crate::peers::source(&settings, source).map_err(|why| format!("the source {name}: {why}"))?;
+        Ok((name.clone(), Upstream::at("a source", &address, &token)?))
       })
-      .collect();
-    Arc::new(Self {
+      .collect::<Result<_, String>>()?;
+    Ok(Arc::new(Self {
       settings,
       store,
       events: Events::new(),
@@ -48,7 +52,7 @@ impl App {
       agency,
       job,
       sources,
-    })
+    }))
   }
 
   /// A stream of the changes published from now on.

@@ -118,7 +118,7 @@ pub struct Beat {
 impl Settings {
   /// The settings of this process: its settings folder, then its environment.
   pub fn load() -> Result<Self, String> {
-    Self::read(&folder(), None)
+    Self::read(&folder()?, None)
   }
 
   /// The settings read from `dir`, then from `environment` where it is given and from the process's own
@@ -130,24 +130,22 @@ impl Settings {
       .try_parsing(true)
       .source(environment);
 
-    Config::builder()
+    let mut settings: Self = Config::builder()
       .add_source(File::from_str(DEFAULTS, FileFormat::Toml))
       .add_source(File::from(dir.join(SETTINGS_FILE)).format(FileFormat::Toml).required(false))
       .add_source(File::from(dir.join(LOCAL_SETTINGS_FILE)).format(FileFormat::Toml).required(false))
       .add_source(environment)
       .build()
       .and_then(Config::try_deserialize)
-      .map_err(|why| format!("the settings could not be read: {why}"))
+      .map_err(|why| format!("the settings could not be read: {why}"))?;
+    settings.server.data_root = settled_data_root(&settings.server.data_root, std::env::var_os("HOME"))?;
+    Ok(settings)
   }
 
-  /// The data root: the settings', else the deployment's conventional one under the home.
+  /// The data root: the settings', else the deployment's conventional one under the home, settled as the settings
+  /// were read.
   pub fn data_root(&self) -> PathBuf {
-    if !self.server.data_root.as_os_str().is_empty() {
-      return self.server.data_root.clone();
-    }
-    std::env::var_os("HOME")
-      .map(|home| PathBuf::from(home).join(".local/share/bmo/data"))
-      .unwrap_or_else(|| PathBuf::from("data"))
+    self.server.data_root.clone()
   }
 
   /// Where the store stands: the settings' path, a relative one under the data root's `project/` folder.
@@ -178,16 +176,29 @@ impl Settings {
   }
 }
 
-/// The settings folder: the one the environment names, else the folder above the one holding the
-/// binary, a deployment's root.
-fn folder() -> PathBuf {
-  std::env::var_os(SETTINGS_FOLDER)
-    .filter(|named| !named.is_empty())
-    .map(PathBuf::from)
-    .or_else(|| {
-      let binary = std::env::current_exe().ok()?;
+/// The data root: the settings' where it names one, else the deployment's conventional one under `home`; why not,
+/// where neither is given.
+pub fn settled_data_root(configured: &Path, home: Option<std::ffi::OsString>) -> Result<PathBuf, String> {
+  if !configured.as_os_str().is_empty() {
+    return Ok(configured.to_path_buf());
+  }
+  match home.filter(|home| !home.is_empty()) {
+    Some(home) => Ok(PathBuf::from(home).join(".local/share/bmo/data")),
+    None => Err(
+      "the data root is set nowhere: [server] data_root (BMO_PROJECT_SERVER__DATA_ROOT) is empty and HOME is not set"
+        .to_owned(),
+    ),
+  }
+}
 
-      Some(binary.parent()?.parent()?.to_path_buf())
-    })
-    .unwrap_or_else(|| PathBuf::from("."))
+/// The settings folder: the one the environment names, else the folder above the one holding the
+/// binary, a deployment's root; why not, where neither is found.
+fn folder() -> Result<PathBuf, String> {
+  if let Some(named) = std::env::var_os(SETTINGS_FOLDER).filter(|named| !named.is_empty()) {
+    return Ok(PathBuf::from(named));
+  }
+  std::env::current_exe()
+    .ok()
+    .and_then(|binary| Some(binary.parent()?.parent()?.to_path_buf()))
+    .ok_or_else(|| format!("the settings folder is set nowhere: {SETTINGS_FOLDER} is not set and the binary's own folder is unknown"))
 }
