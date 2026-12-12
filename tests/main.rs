@@ -3,6 +3,7 @@
 
 mod choices;
 mod console;
+mod declared;
 mod health;
 mod jobs;
 mod notices;

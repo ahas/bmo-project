@@ -7,6 +7,7 @@ pub mod app;
 pub mod brief;
 pub mod choices;
 pub mod console;
+pub mod declared;
 pub mod directory;
 pub mod error;
 pub mod events;
@@ -34,6 +35,9 @@ pub mod upstream;
 pub mod wire;
 pub mod workers;
 
+use std::sync::Arc;
+use std::time::Duration;
+
 use tokio::net::TcpListener;
 
 use crate::api::router;
@@ -47,6 +51,9 @@ pub const VERSION: &str = match option_env!("BMO_VERSION") {
   Some(version) => version,
   None => env!("CARGO_PKG_VERSION"),
 };
+
+/// How long a declaration the account service did not take waits before it is made again.
+const DECLARE_PAUSE: Duration = Duration::from_secs(5);
 
 /// Opens the store and answers the routes on the settings' address until the process is told to stop.
 pub async fn serve(settings: Settings) -> Result<(), String> {
@@ -64,8 +71,9 @@ pub async fn serve_on(
 ) -> Result<(), String> {
   let store = Store::open(&settings.store_path())?;
   let app = App::new(settings, store)?;
-  let beat = tokio::spawn(steps::run(std::sync::Arc::clone(&app)));
-  let hooked = std::sync::Arc::clone(&app);
+  let beat = tokio::spawn(steps::run(Arc::clone(&app)));
+  let declaring = tokio::spawn(declared::keep_declared(Arc::new(app.settings.clone()), DECLARE_PAUSE));
+  let hooked = Arc::clone(&app);
   let registration = tokio::spawn(async move {
     let base = hooked.settings.base_address();
     let token = &hooked.settings.server.token;
@@ -85,7 +93,7 @@ pub async fn serve_on(
       }
     }
   };
-  let stopping = std::sync::Arc::clone(&app);
+  let stopping = Arc::clone(&app);
   let served = bmo_app_service::serve_as_until(listener, router(app, face), running_work, async move {
     stop.await;
     stopping.events.stop();
@@ -93,6 +101,7 @@ pub async fn serve_on(
   .await
   .map_err(|why| why.to_string());
   beat.abort();
+  declaring.abort();
   registration.abort();
   served
 }

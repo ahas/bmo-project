@@ -20,6 +20,8 @@ pub struct Call {
   pub token: String,
   /// The account the call names in `Owner-Key`, empty where it names none.
   pub owner: String,
+  /// The unit's key the call names in `Caller-Key`, empty where it names none.
+  pub caller_key: String,
   pub body: Value,
 }
 
@@ -122,6 +124,12 @@ async fn answer(State(held): State<Arc<Mutex<Held>>>, request: Request) -> Respo
     owner: parts
       .headers
       .get("owner-key")
+      .and_then(|value| value.to_str().ok())
+      .unwrap_or_default()
+      .to_owned(),
+    caller_key: parts
+      .headers
+      .get("caller-key")
       .and_then(|value| value.to_str().ok())
       .unwrap_or_default()
       .to_owned(),

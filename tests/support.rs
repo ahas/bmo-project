@@ -128,6 +128,14 @@ pub fn settings(scratch: &Scratch, listen: SocketAddr) -> Settings {
   Settings::read(&folder, Some(std::collections::HashMap::new())).expect("the settings read")
 }
 
+/// The key of the unit of `namespace` kept in the data root, as the deployment's identity step leaves it.
+pub fn keep_key(data_root: &Path, namespace: &str, key: &str) {
+  let identity = data_root.join("env/identity");
+
+  fs::create_dir_all(&identity).expect("the identity folder is made");
+  fs::write(identity.join(format!("{namespace}.token")), format!("{key}\n")).expect("the key is written");
+}
+
 /// The client's folder.
 const CLIENT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/client");
 
