@@ -6,7 +6,6 @@ use std::time::Duration;
 
 use reqwest::{Client, Method, StatusCode};
 use serde::Serialize;
-use serde::de::DeserializeOwned;
 use serde_json::Value;
 
 /// How long one call may take before it counts as unanswered.
@@ -182,13 +181,6 @@ impl Upstream {
 
   pub async fn get(&self, path: &str) -> Result<Value, Failed> {
     self.call::<Value>(Method::GET, path, None).await
-  }
-
-  pub async fn get_as<T: DeserializeOwned>(&self, path: &str) -> Result<T, Failed> {
-    let value = self.get(path).await?;
-    serde_json::from_value(value).map_err(|why| {
-      Failed::Unreachable(format!("{}'s answer to {path} is not the shape read: {why}", self.name))
-    })
   }
 
   pub async fn send<B: Serialize + ?Sized>(
