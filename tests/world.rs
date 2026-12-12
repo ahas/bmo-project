@@ -161,16 +161,21 @@ fn ok(body: Value) -> Option<(StatusCode, Value)> {
 
 impl World {
   pub async fn start(name: &str) -> Self {
-    Self::standing(name, Road::Address).await
+    Self::standing(Road::Address, Scratch::make(name)).await
   }
 
   /// As `start`, but naming the source by its own settings file, which is how a deployment names a source that
   /// answers the contract under its own `/project-source` (`docs/design.md`, 「Sources」).
   pub async fn start_over_own_settings(name: &str) -> Self {
-    Self::standing(name, Road::OwnSettings).await
+    Self::standing(Road::OwnSettings, Scratch::make(name)).await
   }
 
-  async fn standing(name: &str, road: Road) -> Self {
+  /// As `start`, but over a data root the test has already laid something in.
+  pub async fn start_over(scratch: Scratch) -> Self {
+    Self::standing(Road::Address, scratch).await
+  }
+
+  async fn standing(road: Road, scratch: Scratch) -> Self {
     let web = Standin::start().await;
     web.on(|call| {
       let path = call.path.split('?').next().unwrap_or_default();
@@ -479,7 +484,6 @@ impl World {
         _ => None,
       }
     });
-    let scratch = Scratch::make(name);
     let bundle = crate::support::bundle_folder(&scratch);
     fs::create_dir_all(scratch.join("env")).unwrap();
     for file in ["web.token", "receiver.token", "agency.token", "job-project.token", "brain.token"] {

@@ -1,10 +1,12 @@
-//! A unit this one calls (`docs/api.md`, 「Calls it makes」): its address and the token read from its file, and
-//! one JSON call at a time. A unit not named, a call that does not arrive and an answer of 5xx are `unreachable`;
+//! A unit this one calls (`docs/api.md`, 「Calls it makes」): its address and the token read from its file, the
+//! unit's own key sent ahead of the token, and one JSON call at a time. A unit not named, a call that does not arrive and an answer of 5xx are `unreachable`;
 //! a refusal of 4xx comes back with its status and its body for the caller to read.
 
+use std::collections::BTreeSet;
+use std::sync::Mutex;
 use std::time::Duration;
 
-use reqwest::{Client, Method, StatusCode};
+use reqwest::{Client, Method, RequestBuilder, Response, StatusCode};
 use serde::Serialize;
 use serde_json::Value;
 
@@ -67,7 +69,17 @@ pub struct Upstream {
   name: &'static str,
   address: String,
   token: String,
+  key: Option<Key>,
   client: Client,
+}
+
+/// Where the project unit's own key rides on a call.
+#[derive(Clone)]
+enum Key {
+  /// As the bearer, in the token's place.
+  Bearer(String),
+  /// In `Caller-Key` beside the token, as the account service takes it.
+  Beside(String),
 }
 
 impl Upstream {
@@ -82,8 +94,21 @@ impl Upstream {
       name,
       address: address.trim_end_matches('/').to_owned(),
       token: token.to_owned(),
+      key: None,
       client,
     })
+  }
+
+  /// The unit called under `key` first, where there is one.
+  pub fn under(mut self, key: Option<String>) -> Self {
+    self.key = key.map(Key::Bearer);
+    self
+  }
+
+  /// The account service called with `key` beside the token, where there is one.
+  pub fn beside(mut self, key: Option<String>) -> Self {
+    self.key = key.map(Key::Beside);
+    self
   }
 
   /// Whether the settings name the unit at all.
@@ -98,29 +123,58 @@ impl Upstream {
     path: &str,
     body: Option<&B>,
   ) -> Result<Value, Failed> {
-    self.call_as(method, path, body, &self.token).await
-  }
-
-  /// The same call under another bearer token, as a call made for a session reads it.
-  pub async fn call_as<B: Serialize + ?Sized>(
-    &self,
-    method: Method,
-    path: &str,
-    body: Option<&B>,
-    token: &str,
-  ) -> Result<Value, Failed> {
-    if !self.named() {
-      return Err(Failed::Unreachable(format!("no address is set for {}", self.name)));
-    }
-    let mut request = self.client.request(method, format!("{}{path}", self.address)).bearer_auth(token);
+    let mut request = self.request(method, path)?;
     if let Some(body) = body {
       request = request.json(body);
     }
-    let response = request
+    self.made(path, request).await
+  }
+
+  fn request(&self, method: Method, path: &str) -> Result<RequestBuilder, Failed> {
+    if !self.named() {
+      return Err(Failed::Unreachable(format!("no address is set for {}", self.name)));
+    }
+    Ok(self.client.request(method, format!("{}{path}", self.address)))
+  }
+
+  /// `request` sent under the unit's key where it holds one, and under the token alone where it holds none or the
+  /// unit refuses the key.
+  async fn made(&self, path: &str, request: RequestBuilder) -> Result<Value, Failed> {
+    let keyed = match &self.key {
+      Some(Key::Bearer(key)) => request.try_clone().map(|request| request.bearer_auth(key)),
+      Some(Key::Beside(key)) => request
+        .try_clone()
+        .map(|request| request.bearer_auth(&self.token).header("Caller-Key", key)),
+      None => None,
+    };
+    if let Some(keyed) = keyed {
+      let response = self.sent(keyed).await?;
+      if !matches!(response.status(), StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN) {
+        return self.answered(path, response).await;
+      }
+      self.say_refused();
+    }
+    let response = self.sent(request.bearer_auth(&self.token)).await?;
+    self.answered(path, response).await
+  }
+
+  async fn sent(&self, request: RequestBuilder) -> Result<Response, Failed> {
+    request
       .send()
       .await
-      .map_err(|why| Failed::Unreachable(format!("{} did not answer: {why}", self.name)))?;
-    self.answered(path, response).await
+      .map_err(|why| Failed::Unreachable(format!("{} did not answer: {why}", self.name)))
+  }
+
+  /// Says once for each address that it refused the unit's key.
+  fn say_refused(&self) {
+    static SAID: Mutex<BTreeSet<String>> = Mutex::new(BTreeSet::new());
+
+    if SAID.lock().is_ok_and(|mut said| said.insert(self.address.clone())) {
+      eprintln!(
+        "bmo-project: {} at {} refused the unit's key; asked under the token",
+        self.name, self.address
+      );
+    }
   }
 
   /// The reply as the call's end: its JSON (null for none) where it succeeded, the failure where it did not. A
@@ -161,22 +215,14 @@ impl Upstream {
     body: &Value,
     headers: &[(&str, &str)],
   ) -> Result<Value, Failed> {
-    if !self.named() {
-      return Err(Failed::Unreachable(format!("no address is set for {}", self.name)));
-    }
-    let mut request =
-      self.client.request(method, format!("{}{path}", self.address)).bearer_auth(&self.token);
+    let mut request = self.request(method, path)?;
     for (name, value) in headers {
       request = request.header(*name, *value);
     }
     if !body.is_null() {
       request = request.json(body);
     }
-    let response = request
-      .send()
-      .await
-      .map_err(|why| Failed::Unreachable(format!("{} did not answer: {why}", self.name)))?;
-    self.answered(path, response).await
+    self.made(path, request).await
   }
 
   pub async fn get(&self, path: &str) -> Result<Value, Failed> {

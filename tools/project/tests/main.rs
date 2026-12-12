@@ -20,6 +20,8 @@ type Asked = (String, String, String, Value, String);
 #[derive(Clone, Default)]
 struct Stand {
   asked: Arc<Mutex<Vec<Asked>>>,
+  /// The `Authorization` of every request, those refused included.
+  bearers: Arc<Mutex<Vec<String>>>,
 }
 
 async fn record(
@@ -30,6 +32,12 @@ async fn record(
   RawQuery(query): RawQuery,
   body: Bytes,
 ) -> Response {
+  let bearer = headers.get("authorization").and_then(|value| value.to_str().ok()).unwrap_or_default();
+  stand.bearers.lock().unwrap().push(bearer.to_owned());
+  if bearer == "Bearer unknown-key" {
+    return (StatusCode::UNAUTHORIZED, Json(json!({ "code": "unauthorized", "error": "no" })))
+      .into_response();
+  }
   let body: Value = serde_json::from_slice(&body).unwrap_or(Value::Null);
   let holder = headers
     .get("holder-name")
@@ -66,6 +74,7 @@ async fn stand() -> (Stand, Service) {
     Service {
       url,
       token: "token".into(),
+      key: None,
     },
   )
 }
@@ -308,5 +317,32 @@ fn an_env_file_without_the_token_is_refused_naming_the_variables_and_the_file() 
   let (root, session) = session_with_env("untokened", Some("PROJECT_ADDRESS=http://127.0.0.1:1\n"));
   let why = project_tool::service(&session).expect_err("no token is no service");
   assert!(why.contains("PROJECT_TOKEN") && why.contains(project_tool::ENV_FILE), "{why}");
+  std::fs::remove_dir_all(root).unwrap();
+}
+
+#[tokio::test]
+async fn a_call_goes_under_the_tool_hosts_key_first_and_under_the_token_where_it_is_refused() {
+  for (key, sent) in [("agency-key", vec!["agency-key"]), ("unknown-key", vec!["unknown-key", "token"])] {
+    let (stand, mut service) = stand().await;
+    service.key = Some(key.to_owned());
+
+    let answer = answer(&handed("project_list", json!({})), &service).await;
+
+    assert!(!answer.is_error, "{}", answer.text());
+    let sent: Vec<String> = sent.iter().map(|bearer| format!("Bearer {bearer}")).collect();
+    assert_eq!(*stand.bearers.lock().unwrap(), sent);
+    assert_eq!(asked(&stand), 1);
+  }
+}
+
+#[test]
+fn the_tool_hosts_key_is_read_from_the_data_root_where_one_stands() {
+  let (root, session) =
+    session_with_env("keyed", Some("PROJECT_ADDRESS=http://127.0.0.1:1\nPROJECT_TOKEN=secret\n"));
+  assert_eq!(project_tool::service(&session).expect("the service is found").key, None);
+  std::fs::create_dir_all(root.join("env/identity")).unwrap();
+  std::fs::write(root.join(project_tool::IDENTITY_FILE), "agency-key\n").unwrap();
+  let service = project_tool::service(&session).expect("the service is found");
+  assert_eq!(service.key.as_deref(), Some("agency-key"));
   std::fs::remove_dir_all(root).unwrap();
 }

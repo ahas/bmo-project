@@ -10,6 +10,7 @@ mod keys;
 mod notices;
 mod projects;
 mod records;
+mod retry;
 mod road;
 mod room;
 mod room_queue;

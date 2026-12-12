@@ -31,10 +31,11 @@ impl App {
       let (address, token) = found?;
       Upstream::at(name, &address, &token)
     };
-    let web = reached("bmo-web", crate::peers::web(&settings))?;
-    let receiver = reached("the receiver", crate::peers::receiver(&settings))?;
-    let agency = reached("agency", crate::peers::agency(&settings))?;
-    let job = reached("bmo-job", crate::peers::job(&settings))?;
+    let key = crate::declared::own_key(&settings).ok();
+    let web = reached("bmo-web", crate::peers::web(&settings))?.beside(key.clone());
+    let receiver = reached("the receiver", crate::peers::receiver(&settings))?.under(key.clone());
+    let agency = reached("agency", crate::peers::agency(&settings))?.under(key.clone());
+    let job = reached("bmo-job", crate::peers::job(&settings))?.under(key.clone());
     let brain = reached("the brain", crate::peers::brain(&settings))?;
     let sources = settings
       .sources
@@ -42,7 +43,7 @@ impl App {
       .map(|(name, source)| {
         let (address, token) =
           crate::peers::source(&settings, source).map_err(|why| format!("the source {name}: {why}"))?;
-        Ok((name.clone(), Upstream::at("a source", &address, &token)?))
+        Ok((name.clone(), Upstream::at("a source", &address, &token)?.under(key.clone())))
       })
       .collect::<Result<_, String>>()?;
     Ok(Arc::new(Self {

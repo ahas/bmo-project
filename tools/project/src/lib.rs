@@ -1,7 +1,8 @@
 //! The project tool (`docs/api.md`, 「Tools」): what the tool host hands a call and what it answers (bmo-pocket's
-//! `docs/mcp-host.md`, 「A call」), and each entry as one call of a project route, made with the service token the
-//! deployment writes into the data root's `env/project.env` and the session's holder, which the service answers as
-//! the account agency files the holder under.
+//! `docs/mcp-host.md`, 「A call」), and each entry as one call of a project route, made under the tool host's key
+//! (the data root's `env/identity/agency.token`), else with the service token the deployment writes into
+//! `env/project.env`, and the session's holder, which the service answers as the account agency files the holder
+//! under.
 
 use std::collections::BTreeMap;
 use std::io::{Read, Write};
@@ -17,6 +18,8 @@ pub const PROTOCOL: u32 = 1;
 pub const DATA_ROOT_VARIABLE: &str = "BMO_DATA_DIR";
 /// The env file under the data root the service's address and token are read from.
 pub const ENV_FILE: &str = "env/project.env";
+/// The tool host's key under the data root, one for every agency process.
+pub const IDENTITY_FILE: &str = "env/identity/agency.token";
 
 /// Another route an entry calls where its argument is given (and not false); the first such way of an entry wins.
 pub struct Way {
@@ -214,6 +217,8 @@ impl Answer {
 pub struct Service {
   pub url: String,
   pub token: String,
+  /// The tool host's key, sent ahead of the token where the deployment made one.
+  pub key: Option<String>,
 }
 
 /// The data root: the record's, else this process's, else the deployment's conventional one under the home;
@@ -249,14 +254,20 @@ fn env_file(path: &Path) -> Result<BTreeMap<String, String>, String> {
 
 /// The service: `PROJECT_ADDRESS` and `PROJECT_TOKEN` of the data root's `env/project.env`.
 pub fn service(session: &Session) -> Result<Service, String> {
-  let path = data_root(session)?.join(ENV_FILE);
+  let root = data_root(session)?;
+  let path = root.join(ENV_FILE);
   let file = env_file(&path)?;
+  let key = std::fs::read_to_string(root.join(IDENTITY_FILE))
+    .ok()
+    .map(|key| key.trim().to_owned())
+    .filter(|key| !key.is_empty());
   let variable =
     |name: &str| file.get(name).map(|value| value.trim().to_owned()).filter(|value| !value.is_empty());
   match (variable("PROJECT_ADDRESS"), variable("PROJECT_TOKEN")) {
     (Some(url), Some(token)) => Ok(Service {
       url: url.trim_end_matches('/').to_owned(),
       token,
+      key,
     }),
     _ => Err(format!(
       "the project service's address or token is set nowhere: no PROJECT_ADDRESS and PROJECT_TOKEN in {}",
@@ -319,25 +330,28 @@ async fn call(
   let method = reqwest::Method::from_bytes(method.as_bytes()).map_err(|why| why.to_string())?;
   // The road is the base's: the service's socket beside its port where one answers on this machine,
   // its address everywhere else. The URL the call carries does not change.
-  let mut request = bmo_app_transport::apply(reqwest::Client::builder().no_proxy(), &service.url)
+  let client = bmo_app_transport::apply(reqwest::Client::builder().no_proxy(), &service.url)
     .build()
-    .map_err(|why| format!("no HTTP client: {why}"))?
-    .request(method.clone(), route_url(service, segments)?)
-    .bearer_auth(&service.token)
-    .header("holder-name", holder);
-  if method == reqwest::Method::GET {
-    let query: Vec<(String, String)> = arguments
-      .iter()
-      .filter_map(|(name, value)| query_value(value).map(|value| (name.clone(), value)))
-      .collect();
-    request = request.query(&query);
-  } else {
-    request = request.json(&Value::Object(arguments));
+    .map_err(|why| format!("no HTTP client: {why}"))?;
+  let url = route_url(service, segments)?;
+  let query: Vec<(String, String)> = arguments
+    .iter()
+    .filter_map(|(name, value)| query_value(value).map(|value| (name.clone(), value)))
+    .collect();
+  let body = Value::Object(arguments);
+  let send = |bearer: &str| {
+    let request = client
+      .request(method.clone(), url.clone())
+      .bearer_auth(bearer)
+      .header("holder-name", holder);
+    let request = if method == reqwest::Method::GET { request.query(&query) } else { request.json(&body) };
+    request.send()
+  };
+  let unreached = |why: reqwest::Error| format!("the project service could not be reached: {why}");
+  let mut response = send(service.key.as_deref().unwrap_or(&service.token)).await.map_err(unreached)?;
+  if service.key.is_some() && matches!(response.status().as_u16(), 401 | 403) {
+    response = send(&service.token).await.map_err(unreached)?;
   }
-  let response = request
-    .send()
-    .await
-    .map_err(|why| format!("the project service could not be reached: {why}"))?;
   let status = response.status();
   let text = response
     .text()

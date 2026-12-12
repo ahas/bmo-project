@@ -10,7 +10,7 @@ whose body is `code` (kebab-case), `error` (one English sentence) and, where the
 ## The control port
 
 The service listens on the loopback at the address `env/project.toml` names (`[server] listen`), under
-`Authorization: Bearer <token>`, one of two, read with the headers beside it:
+`Authorization: Bearer <…>`: one of two tokens, read with the headers beside it, or a unit's own key (「Who calls」):
 
 - **The console credential** (`[console] token`), with `Owner-Key`, the reader's account, and `Owner-Role`,
   `administrator` or `member`, the headers the console sets on every call it relays. A key longer than 200
@@ -24,10 +24,31 @@ The service listens on the loopback at the address `env/project.toml` names (`[s
   call acting for that account. With neither it acts for no person and reaches only `GET /health`,
   `POST /beats` and `POST /hooks/room-queue`.
 
-A call with no credential or a wrong one is 401 `unauthorized`. A call the account's permission does not reach is
+A call with no credential is 401 `unauthorized`, and so is a wrong one where bmo-web is not named. A call the account's permission does not reach is
 403 `forbidden`, naming the permission it needs in `whoMay`; a project the account does not read is 404
 `not-found`, as bmo-work answers a work its reader does not read, so a project's existence is not told to one
 outside it.
+
+## Who calls
+
+A bearer that is neither token is a unit's key, and bmo-web answers for it (`POST /callers/check`) with what the
+unit's design (`relations.toml`, declared at each start under the project unit's own key) gives that key's unit:
+
+| Routes | The key's unit holds | The person |
+|---|---|---|
+| `GET /health` | `viewer` on `project/health:root` | none |
+| the console face | `editor` on `project/console:root` | the face's own reading of the call |
+| `POST /beats` | nothing: a key is 403 | none |
+| every other route | on `project/screen:*`, `viewer` to read and `editor` to change | the account in `Owner-Key`, else the holder's in `Holder-Name`, else the `account` query |
+
+- **A key naming a person is asked twice,** and both must hold: the unit's own line on the object, and the
+  person's right, which bmo-web judges with whether the unit acts for them (`act_for`).
+- **A key naming no person is never the platform:** a route of a person refuses it, as it does an account that is
+  no account id. What the person holds on a project is judged as for any caller.
+- **`Owner-Role` is read only from the console's key,** the one holding `editor` on `project/console:root`; a
+  call of that key naming its reader in `Owner-Key` is the console's call.
+- **A refusal** is 403 `forbidden`, for a key bmo-web does not know or without the relation; 503
+  `access-unchecked` where bmo-web gives no answer.
 
 ## Codes
 
@@ -57,6 +78,7 @@ Every code the service answers, with its status:
 | `failed` | 500 | The service failed |
 | `unreachable` | 502 | A unit the call needed is not named, did not answer, or answered 5xx |
 | `unavailable` | 503 | The service is not ready to answer |
+| `access-unchecked` | 503 | bmo-web did not answer what a unit's key may reach |
 
 ## Health
 
@@ -72,7 +94,8 @@ one answers for itself, and the beat finishes what an unanswered call left (「T
 The service serves its console face through bmo-chat's `bmo-console-face`: the manifest the console reads (its
 name `project`, its screen path `/project`, the `member` role and the owner key), the bundle built into
 `[console] folder`, and the guard it lays over the routes the screens call, which holds a call carrying the console
-credential to the manifest's role and owner key. With no console credential set, or no bundle built, the face is
+credential, or the console's own key (「Who calls」), to the manifest's role and owner key. The face takes that key
+where bmo-web is named, and the service token is then 403 `forbidden` on the face's own routes. With no console credential set, or no bundle built, the face is
 not served and the routes stand without it. `bmo-project console-reach` prints how a console reaches the service.
 
 ## Projects
@@ -479,7 +502,8 @@ in no state the source can name is `gone`. `read` answers at most what the sourc
 The tools an agent calls stand in `tools/project/`, each declared by its manifest and served by the tool host. The
 tool reads the service's address and token from the data root's `env/project.env`, which the service's `tool-env`
 verb writes at each deployment, and calls the routes above with the session's holder in `Holder-Name`, so each
-call acts for the account agency files that holder under.
+call acts for the account agency files that holder under. It calls under the tool host's key
+(`env/identity/agency.token`) first, and under the token where there is no key or the service refuses it.
 
 The tool is one executable answering nine entries in the `bmo` namespace, each one call of a route above:
 
@@ -537,6 +561,12 @@ The service publishes each change on its stream, `GET /events`, as server-sent e
 | bmo-job | `PATCH /queues/{queueName}` | Pausing the queue at archiving, opening it at a restore |
 | brain | `POST /declarations` (`heldBy` `project-account-<account>`, `within` that account, `memories`), `DELETE /holders/{holderKey}` | An account's routing rules declared whole, and withdrawn where no project is left to name (`docs/design.md`, 「Routing rules」) |
 | sources | `find`, `resolve`, `read` | The source contract, for the tools |
+| bmo-web | `POST /callers/check`, `PUT /relations/designed` | What the unit behind a caller's key holds (「Who calls」), and this unit's own design, declared at start |
+
+The unit's own key (`<data root>/env/identity/project.token`) goes first on every call above: as the bearer to the
+receiver, agency, bmo-job and the sources, and as `Caller-Key` beside the token to bmo-web. A unit that answers 401
+or 403 is asked the same once more under the token alone, said once in the journal for each address; the
+declaration is made under the key alone.
 
 ## The beat
 
@@ -573,7 +603,7 @@ neither the settings folder variable nor the binary's own folder names the setti
 |---|---|
 | `[server] listen` | Where the service answers, as host and port |
 | `[server] token` | The service token; an empty one lets no caller in |
-| `[server] data_root` | The data root; the deployment's conventional one under the home where empty |
+| `[server] data_root` | The data root, under which the units' keys stand (`env/identity/`); the deployment's conventional one under the home where empty |
 | `[console] token` | The console credential; an empty one reaches nothing |
 | `[console] folder` | The console bundle's built folder |
 | `[store] path` | The SQLite file; a relative one is read under the data root's `project/` folder |
