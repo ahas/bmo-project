@@ -11,7 +11,7 @@ use reqwest::Method;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use crate::access::{Answer, Caller, credential, permission, short_of};
+use crate::access::{Answer, Caller, Credential, credential, permission, short_of};
 use crate::app::App;
 use crate::error::ApiError;
 use crate::model::Permission;
@@ -49,7 +49,7 @@ pub async fn ask(
   headers: HeaderMap,
   Json(posted): Json<Posted>,
 ) -> Answer<Json<Value>> {
-  if !credential(&app, &headers)? || headers.contains_key("holder-name") {
+  if credential(&app, &headers)? != Credential::Service || headers.contains_key("holder-name") {
     return Err(
       ApiError::of("forbidden", "A hook is asked on the service token alone.")
         .who_may("agency")

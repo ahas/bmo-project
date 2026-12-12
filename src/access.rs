@@ -67,15 +67,28 @@ fn bearer(headers: &HeaderMap) -> Option<&str> {
     .filter(|token| !token.is_empty())
 }
 
-/// Whether the credential is the service's (true), the console's (false), or neither (401).
-pub fn credential(app: &App, headers: &HeaderMap) -> Answer<bool> {
+/// The credential a call came in under.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Credential {
+  /// The service token.
+  Service,
+  /// The console's credential.
+  Console,
+  /// Neither token: a unit's own key, which the account service answers for.
+  Key(String),
+}
+
+/// The call's credential; 401 where it carries none, or a key no account service is named to answer for.
+pub fn credential(app: &App, headers: &HeaderMap) -> Answer<Credential> {
   let given = bearer(headers).ok_or_else(ApiError::unauthorized)?;
   let server = &app.settings.server.token;
   let console = &app.settings.console.token;
   if !server.is_empty() && given == server {
-    Ok(true)
+    Ok(Credential::Service)
   } else if !console.is_empty() && given == console {
-    Ok(false)
+    Ok(Credential::Console)
+  } else if app.web.named() {
+    Ok(Credential::Key(given.to_owned()))
   } else {
     Err(ApiError::unauthorized())
   }
@@ -87,25 +100,78 @@ fn console_refusal(error: &str) -> ApiError {
     .next("Call with the signed-in person's account in Owner-Key and their role in Owner-Role.")
 }
 
-/// Who calls: the console's reader, an agent's account through the tool, or a unit's named account.
+/// The person a unit's key names.
+pub(crate) struct Named {
+  pub account: String,
+  /// The agent whose tool session named them.
+  holder: Option<String>,
+  /// Whether `Owner-Key` named them, the console's road.
+  by_owner_key: bool,
+}
+
+/// Whom a key's call acts for: its `Owner-Key`, else its holder's account, else its `account` query. A call naming
+/// nobody, or a key that is no account's id, is refused: a unit's key alone acts for no one.
+pub(crate) async fn named(app: &App, headers: &HeaderMap, account: Option<&str>) -> Answer<Named> {
+  let (account, holder, by_owner_key) = if let Some(owner) = header(headers, "owner-key") {
+    (owner.to_owned(), None, true)
+  } else if let Some(holder) = header(headers, "holder-name") {
+    (holder_account(app, holder).await?, Some(holder.to_owned()), false)
+  } else {
+    let account = account.unwrap_or_default().to_owned();
+    (account, None, false)
+  };
+  let id =
+    account.bytes().all(|byte| byte.is_ascii_digit()) && account.parse::<i64>().is_ok_and(|id| id > 0);
+
+  if id {
+    Ok(Named {
+      account,
+      holder,
+      by_owner_key,
+    })
+  } else {
+    Err(crate::callers::refused("a route of a person with no account named"))
+  }
+}
+
+/// Who calls: the console's reader, an agent's account through the tool, or a unit's named account. A key's call
+/// was judged before its route (`callers::admit`).
 pub async fn caller(app: &App, headers: &HeaderMap, account: Option<&str>) -> Answer<Caller> {
-  if !credential(app, headers)? {
-    let key =
-      header(headers, "owner-key").ok_or_else(|| console_refusal("The call carries no Owner-Key."))?;
-    if key.chars().count() > 200 {
-      return Err(console_refusal("The Owner-Key is longer than 200 characters."));
+  match credential(app, headers)? {
+    Credential::Console => {
+      let key =
+        header(headers, "owner-key").ok_or_else(|| console_refusal("The call carries no Owner-Key."))?;
+      if key.chars().count() > 200 {
+        return Err(console_refusal("The Owner-Key is longer than 200 characters."));
+      }
+      let administrator = match header(headers, "owner-role") {
+        Some("administrator") => true,
+        Some("member") => false,
+        _ => return Err(console_refusal("The call carries no Owner-Role of administrator or member.")),
+      };
+      return Ok(Caller {
+        account: key.to_owned(),
+        administrator,
+        holder: None,
+        via: Via::Console,
+      });
     }
-    let administrator = match header(headers, "owner-role") {
-      Some("administrator") => true,
-      Some("member") => false,
-      _ => return Err(console_refusal("The call carries no Owner-Role of administrator or member.")),
-    };
-    return Ok(Caller {
-      account: key.to_owned(),
-      administrator,
-      holder: None,
-      via: Via::Console,
-    });
+    Credential::Key(key) => {
+      let named = named(app, headers, account).await?;
+      let console = named.by_owner_key && crate::callers::is_console(app, &key).await;
+      let via = match &named.holder {
+        _ if console => Via::Console,
+        Some(_) => Via::Tool,
+        None => Via::Unit,
+      };
+      return Ok(Caller {
+        account: named.account,
+        administrator: console && header(headers, "owner-role") == Some("administrator"),
+        holder: named.holder,
+        via,
+      });
+    }
+    Credential::Service => {}
   }
   if let Some(holder) = header(headers, "holder-name") {
     let account = holder_account(app, holder).await?;

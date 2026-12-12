@@ -6,6 +6,7 @@ mod console;
 mod declared;
 mod health;
 mod jobs;
+mod keys;
 mod notices;
 mod projects;
 mod records;

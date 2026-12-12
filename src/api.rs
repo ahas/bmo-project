@@ -5,15 +5,16 @@ use std::sync::Arc;
 use axum::Router;
 use axum::extract::{DefaultBodyLimit, State};
 use axum::http::HeaderMap;
+use axum::middleware;
 use axum::response::Json;
 use axum::routing::{delete, get, post, put};
 
-use crate::access::{Answer, credential};
+use crate::access::{Answer, Credential, credential};
 use crate::app::App;
 use crate::error::ApiError;
 use crate::wire::Health;
 use crate::{
-  brief, choices, events, goals, issues, items, jobs, members, notices, projects, repositories, room,
+  brief, callers, choices, events, goals, issues, items, jobs, members, notices, projects, repositories, room,
   room_queue, sources, tags, todos, workers,
 };
 
@@ -25,9 +26,16 @@ pub fn router(app: Arc<App>, face: Option<bmo_console_face::ConsoleFace>) -> Rou
     .route("/health", get(health))
     .route("/beats", post(beat))
     .route(room_queue::PATH, post(room_queue::ask));
+  let guarded = match &face {
+    Some(face) => face.guard_screens(screens),
+    None => screens,
+  };
+  let routes = routes
+    .merge(guarded)
+    .route_layer(middleware::from_fn_with_state(Arc::clone(&app), callers::admit));
   let routes = match &face {
-    Some(face) => routes.merge(face.guard_screens(screens)).merge(face.router()),
-    None => routes.merge(screens),
+    Some(face) => routes.merge(face.router()),
+    None => routes,
   };
   routes.fallback(|| async { ApiError::no_route() }).with_state(app)
 }
@@ -111,7 +119,7 @@ async fn health(State(app): State<Arc<App>>, headers: HeaderMap) -> Answer<Json<
 
 /// `POST /beats`: one beat now, for the service token alone.
 async fn beat(State(app): State<Arc<App>>, headers: HeaderMap) -> Answer<axum::http::StatusCode> {
-  if !credential(&app, &headers)? || headers.contains_key("holder-name") {
+  if credential(&app, &headers)? != Credential::Service || headers.contains_key("holder-name") {
     return Err(
       ApiError::of("forbidden", "A beat is run on the service token alone.")
         .who_may("the deployment")

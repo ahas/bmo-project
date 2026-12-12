@@ -5,6 +5,7 @@ pub mod access;
 pub mod api;
 pub mod app;
 pub mod brief;
+pub mod callers;
 pub mod choices;
 pub mod console;
 pub mod declared;
@@ -85,7 +86,7 @@ pub async fn serve_on(
     eprintln!("bmo-project: the console face is not served: no console credential is set");
     None
   } else {
-    match console::face(&app.settings.console.folder, &app.settings.console.token) {
+    match console::face(&app.settings.console.folder, &app) {
       Ok(face) => Some(face),
       Err(why) => {
         eprintln!("bmo-project: the console face is not served: {why}");

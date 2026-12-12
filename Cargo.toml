@@ -42,6 +42,8 @@ path = "src/main.rs"
 test = false
 
 [dependencies]
+# The console's own key, asked of the account service by the console face.
+async-trait = "0.1.92"
 # The routes the service answers on.
 axum.workspace = true
 # The shared service skeleton: the answer envelope, the serving loop and the health checks.
