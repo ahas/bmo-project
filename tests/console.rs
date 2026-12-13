@@ -24,9 +24,9 @@ async fn the_served_manifest_is_read_by_the_contract_on_the_vendored_release() {
   assert_eq!(read["ownerKey"], true);
   assert_eq!(read["events"], true);
 
-  // The face takes a unit's key, so the service's own token is one it knows and refuses.
+  // The face takes a unit's key, so the service's own token is a bearer it does not admit.
   let (refused, _) = answered(world.ran.call("GET", "/console-manifest", TOKEN)).await;
-  assert_eq!(refused, StatusCode::FORBIDDEN);
+  assert_eq!(refused, StatusCode::UNAUTHORIZED);
 }
 
 #[tokio::test]
