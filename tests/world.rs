@@ -471,7 +471,7 @@ impl World {
       root = scratch.path.display(),
       source = match road {
         Road::Address => format!(
-          "[sources.note]\naddress = \"{note}\"\ntoken_file = \"web.token\"\nkinds = [\"note\"]",
+          "[sources.note]\naddress = \"{note}\"\ntoken_file = \"web.token\"\nkinds = [\"note\", \"memo\"]",
           note = note.address
         ),
         // The source's own settings file, written as its service writes it; its token stands in it whole.

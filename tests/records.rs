@@ -440,9 +440,9 @@ async fn a_link_of_an_undeclared_source_or_kind_is_refused() {
 
   assert_eq!(kind, StatusCode::BAD_REQUEST);
   assert_eq!(wrong["code"], "bad-request");
-  assert!(wrong["error"].as_str().unwrap().ends_with("its kinds are: note."), "{wrong}");
+  assert!(wrong["error"].as_str().unwrap().ends_with("its kinds are: note, memo."), "{wrong}");
   assert_eq!(source, StatusCode::BAD_REQUEST);
-  assert!(unnamed["error"].as_str().unwrap().contains("note (note)"), "{unnamed}");
+  assert!(unnamed["error"].as_str().unwrap().contains("note (note, memo)"), "{unnamed}");
   assert!(none["items"].as_array().unwrap().is_empty());
   assert_eq!(held, StatusCode::CREATED);
 }
@@ -605,6 +605,21 @@ async fn an_item_is_resolved_and_read_by_its_source_for_the_reader_alone() {
   assert_eq!(text["text"], "The spec says ship.");
   assert_eq!(refused, StatusCode::FORBIDDEN);
   assert_eq!(world.note.calls_to("POST", "/resolve").len(), 2);
+}
+
+#[tokio::test]
+async fn one_ref_linked_under_two_kinds_is_resolved_for_both() {
+  let world = World::start("two-kinds").await;
+  let id = world.project("4", json!({ "name": "Twice" })).await;
+  for kind in ["note", "memo"] {
+    let link = json!({ "source": "note", "kind": kind, "ref": "n1" });
+    call(&world, "POST", &format!("/projects/{id}/items"), "4", link).await;
+  }
+
+  let (_, opened) = call(&world, "GET", &format!("/projects/{id}/open"), "4", Value::Null).await;
+
+  assert_eq!(opened["items"][0]["resolved"]["title"], "Spec");
+  assert_eq!(opened["items"][1]["resolved"]["title"], "Spec");
 }
 
 #[tokio::test]

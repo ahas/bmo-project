@@ -62,8 +62,9 @@ pub async fn resolve(app: &App, account: &str, items: Vec<Item>) -> Vec<Resolved
     .into_iter()
     .map(|item| {
       let resolved = answers
-        .remove(&(item.source.clone(), item.reference.clone()))
-        .or_else(|| fallen.get(&item.source).cloned())
+        .get(&(item.source.clone(), item.reference.clone()))
+        .or_else(|| fallen.get(&item.source))
+        .cloned()
         .unwrap_or_else(|| json!({ "state": "unreachable" }));
       Resolved { item, resolved }
     })
