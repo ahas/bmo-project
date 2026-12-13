@@ -533,6 +533,41 @@ describe.skipIf(!ready)("the project screens on a phone", () => {
   );
 
   test(
+    "the lent tabs stay, on the one chosen, while another project of the list is read",
+    async () => {
+      const page = await desk();
+      const made = await page.request.post(`${host.address}/proxy/project/projects`, { data: { name: "Second venture" } });
+      const second = (await made.json()) as { id: string };
+      await page.goto(`${host.address}/project/${FIRST.id}?console-panel`);
+      const lent = page.locator("[data-console-panel]");
+      const items = lent.getByRole("tab", { name: new RegExp(say("project.view.items")) });
+      await items.click();
+      await lent.getByText("Spec note").waitFor();
+      const tabs = await lent.getByRole("tab").count();
+
+      const release = host.holdProject(second.id);
+      try {
+        await page.getByRole("link", { name: "Second venture" }).click();
+        await page.waitForURL(new RegExp(`/project/${second.id}`));
+        await lent.locator("[data-project-loading]").waitFor();
+        expect(await lent.getByRole("tab").count()).toBe(tabs);
+        expect(await items.getAttribute("aria-selected")).toBe("true");
+      } finally {
+        release(true);
+      }
+      // A refused read says so in the tab, which stays; another project chosen is read as ever.
+      await lent.getByText(say("project.message.failed")).waitFor();
+      expect(await lent.getByRole("tab").count()).toBe(tabs);
+      await page.getByRole("link", { name: FIRST.name }).click();
+      await lent.getByText("Spec note").waitFor();
+      expect(await lent.getByText(say("project.message.failed")).count()).toBe(0);
+      expect(await lent.locator("[data-project-loading]").count()).toBe(0);
+      await page.context().close();
+    },
+    TEST_MS
+  );
+
+  test(
     "a dialog asks before a change is thrown away and only then",
     async () => {
       const page = await phone();

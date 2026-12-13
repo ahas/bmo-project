@@ -43,6 +43,8 @@ export function standIn(): {
   lastTalkedAsked: () => number;
   /** Whether the last-talked project is refused, as a service that broke would. */
   refuseLastTalked: (on: boolean) => void;
+  /** Holds the read of one project unanswered until the returned release is called, which may refuse it. */
+  holdProject: (id: string) => (refused?: boolean) => void;
   stop: () => void;
 } {
   const projects: Project[] = [FIRST];
@@ -70,6 +72,7 @@ export function standIn(): {
   const checksDone: string[] = [];
   let lastTalkedAsked = 0;
   let lastTalkedRefused = false;
+  const holds = new Map<string, Promise<boolean>>();
   const issues: Issue[] = [];
   // The queue's items, one under each standing goal and one under none, as bmo-job would hold them.
   const todos: Todo[] = [
@@ -161,7 +164,10 @@ export function standIn(): {
         return Response.json(made, { status: 201 });
       }
       if (found === undefined) return Response.json({ code: "not-found", error: "Not found." }, { status: 404 });
-      if (tail === "") return Response.json(found);
+      if (tail === "") {
+        if (await holds.get(found.id)) return Response.json({ code: "forbidden", error: "Refused." }, { status: 403 });
+        return Response.json(found);
+      }
       if (tail === "/context") return Response.json({ text: "We build a shop.", version: 1, writtenBy: "1", writtenAt: AT });
       if (tail === "/goals" && request.method === "POST") {
         const made = {
@@ -316,6 +322,14 @@ export function standIn(): {
     lastTalkedAsked: () => lastTalkedAsked,
     refuseLastTalked: (on) => {
       lastTalkedRefused = on;
+    },
+    holdProject: (id) => {
+      const held = Promise.withResolvers<boolean>();
+      holds.set(id, held.promise);
+      return (refused = false) => {
+        holds.delete(id);
+        held.resolve(refused);
+      };
     },
     stop: () => void server.stop(true)
   };

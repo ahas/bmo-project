@@ -308,7 +308,8 @@ room.
   `docs/console-bundles.md`, 「How a bundle mounts」, the side panel), else the screen's own. Below that width the
   screen's own panel, opened from the room's head, stands in the room's place as a place of the address (`?tab=`), so
   the back gesture closes it and a goal chosen in it is a step of the history; a console's drawer, which would hold
-  no such step, is lent nothing.
+  no such step, is lent nothing. The tabs stand from the moment a project is chosen, each drawing a loading outline
+  until the project is read, so the console never shows its own tabs between two projects.
 - **Its notices tab** holds what waits on the project's people (`docs/api.md`, 「Notices」), its count on the tab:
   the questions its jobs put to a person, each answered where the console answers questions, and the checks left
   on its done items, each marked done by one who may edit.

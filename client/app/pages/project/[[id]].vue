@@ -119,7 +119,7 @@
             <!-- Where no console lends its side panel, the screen stands its own beside the room from the width the
                  console's stands at, and in the room's place below it. -->
             <aside
-              v-if="!lending && project !== null && asideShown"
+              v-if="!lending && tabs.length > 0 && asideShown"
               class="flex shrink-0 flex-col border-s border-default"
               :class="tabs.find((one) => one.value === tab)?.wide ? 'w-1/2' : 'w-[26rem]'"
               :aria-label="$t('project.aria.panel')"
@@ -219,6 +219,8 @@ const groups = computed(() =>
 
 const project = ref<Project | null>(null);
 const missing = ref(false);
+// Whether the chosen project's first read failed, so its views say so rather than load on.
+const readFailed = ref(false);
 // Bumped on each read of the project, so the view standing reads its own afresh.
 const stamp = ref(0);
 const notices = ref<Notices | null>(null);
@@ -240,10 +242,11 @@ const shownTab = computed<string>({
 // and a drawer gives a view no history of its own.
 const lending = computed(() => offer !== null && asideShown.value);
 
-// The views as tabs of the right panel, none while no project stands chosen.
+// The views as tabs of the right panel, none while no project is chosen or the chosen one is missing. They stand
+// while it is read, so the console never puts its own tabs in their place between two projects.
 const tabs = computed<LentSideTab[]>(() => {
+  if (id.value === "" || missing.value) return [];
   const chosen = project.value;
-  if (chosen === null) return [];
   return VIEWS.map((view) => ({
     value: view,
     label: t(`project.view.${view}`),
@@ -255,6 +258,7 @@ const tabs = computed<LentSideTab[]>(() => {
     props: {
       view,
       project: chosen,
+      readFailed: readFailed.value,
       stamp: stamp.value,
       notices: notices.value,
       shares: lending.value,
@@ -327,6 +331,7 @@ async function load(): Promise<void> {
     if (asked !== id.value) return;
     project.value = read;
     missing.value = false;
+    readFailed.value = false;
     stamp.value += 1;
     showAskedView();
   } catch (error) {
@@ -334,7 +339,10 @@ async function load(): Promise<void> {
     if (error instanceof Refusal && error.status === 404) {
       project.value = null;
       missing.value = true;
-    } else failed(error);
+    } else {
+      readFailed.value = project.value === null;
+      failed(error);
+    }
   }
 }
 
@@ -413,6 +421,7 @@ watch(id, () => {
   project.value = null;
   notices.value = null;
   missing.value = false;
+  readFailed.value = false;
   void load();
   void loadNotices();
   void pickLastTalked();
