@@ -1,7 +1,8 @@
 <template>
   <!-- Who is in the project and what it carries (`docs/design.md`, 「Who owns a project」, 「What a project carries」):
        the members with the permission each holds and how, the units joined whole, the supervisors standing in its
-       room, the workers each member declared for the project, and the repositories it includes. -->
+       room, each role with whose agents work it for the reader and the workers members declared for it, and the
+       repositories it includes. -->
   <div class="flex flex-col gap-6 p-4 pb-(--bmo-create-room)">
     <section class="flex flex-col gap-2" aria-labelledby="project-members">
       <h2 id="project-members" class="font-medium text-highlighted">{{ $t("project.heading.members") }}</h2>
@@ -105,32 +106,38 @@
       </form>
       <p v-if="read === 'failed'" :class="[EMPTY, PROSE]">{{ $t("project.message.failed") }}</p>
       <ContentSkeleton v-else-if="read === 'waiting'" list-class="flex flex-col" :label="$t('project.status.reading')">
-        <div class="flex min-h-12 items-center gap-3 border-b border-default py-2"><SkeletonBar class="size-8 shrink-0 rounded-full" /><SkeletonBar class="h-5 w-16 shrink-0 rounded" /><span class="flex min-w-0 flex-1 flex-col"><SkeletonLine size="base" width="w-40" /><SkeletonLine width="w-24" /></span></div>
+        <div class="flex min-h-12 items-center gap-3 border-b border-default py-2"><span class="min-w-0 flex-1"><SkeletonLine size="base" width="w-24" /></span><SkeletonBar class="h-5 w-10 shrink-0 rounded" /></div>
       </ContentSkeleton>
-      <p v-else-if="workers.length === 0" :class="[EMPTY, PROSE]">{{ $t("project.message.no_workers") }}</p>
+      <p v-else-if="roleLines.length === 0" :class="[EMPTY, PROSE]">{{ $t("project.message.no_workers") }}</p>
       <ul class="flex flex-col">
-        <li v-for="worker in workers" :key="worker.agent" class="flex min-h-12 items-center gap-3 border-b border-default py-2">
-          <UAvatar v-bind="faceOf(worker.label ?? worker.agent, { icon: AGENT_FACE })" class="shrink-0" />
-          <UBadge color="neutral" variant="outline" size="sm">{{ $t("project.mark.agent") }}</UBadge>
-          <span class="flex min-w-0 flex-1 flex-col">
-            <span class="truncate text-highlighted">{{ worker.label ?? worker.agent }}</span>
-            <span class="truncate text-sm text-muted">{{ worker.role }} · {{ people.nameOf(worker.account) }}</span>
-          </span>
-          <!-- This project's own rest switch: resting stops the seat asking for this project's work of its own, and
-               a job named for it still goes out on it. Taking it off is another thing. -->
-          <USwitch
-            v-if="editable"
-            color="neutral"
-            :model-value="worker.rest"
-            :label="$t('project.action.rest')"
-            :loading="busy === `rest:${worker.agent}`"
-            :disabled="busy !== null"
-            :aria-label="$t('project.action.rest_of', { name: worker.label ?? worker.agent })"
-            data-worker-rest
-            @update:model-value="(on: boolean) => void rest(worker.agent, on)"
-          />
-          <IconButton v-if="editable" :label="$t('project.action.take_off')" icon="i-material-symbols-close" @click="takeOff(worker.agent)" />
-        </li>
+        <template v-for="line in roleLines" :key="line.role">
+          <li class="flex min-h-12 items-center gap-3 border-b border-default py-2" :data-role-line="line.role">
+            <span class="min-w-0 flex-1 truncate font-medium text-highlighted">{{ line.label }}</span>
+            <UBadge color="neutral" variant="subtle" size="sm">{{ $t(line.own ? "project.seats.own" : "project.seats.global") }}</UBadge>
+          </li>
+          <li v-for="worker in line.workers" :key="worker.agent" class="flex min-h-12 items-center gap-3 border-b border-default py-2 pl-4">
+            <UAvatar v-bind="faceOf(worker.label ?? worker.agent, { icon: AGENT_FACE })" class="shrink-0" />
+            <UBadge color="neutral" variant="outline" size="sm">{{ $t("project.mark.agent") }}</UBadge>
+            <span class="flex min-w-0 flex-1 flex-col">
+              <span class="truncate text-highlighted">{{ worker.label ?? worker.agent }}</span>
+              <span class="truncate text-sm text-muted">{{ people.nameOf(worker.account) }}</span>
+            </span>
+            <!-- This project's own rest switch: resting stops the seat asking for this project's work of its own, and
+                 a job named for it still goes out on it. Taking it off is another thing. -->
+            <USwitch
+              v-if="editable"
+              color="neutral"
+              :model-value="worker.rest"
+              :label="$t('project.action.rest')"
+              :loading="busy === `rest:${worker.agent}`"
+              :disabled="busy !== null"
+              :aria-label="$t('project.action.rest_of', { name: worker.label ?? worker.agent })"
+              data-worker-rest
+              @update:model-value="(on: boolean) => void rest(worker.agent, on)"
+            />
+            <IconButton v-if="editable" :label="$t('project.action.take_off')" icon="i-material-symbols-close" @click="takeOff(worker.agent)" />
+          </li>
+        </template>
       </ul>
     </section>
 
@@ -178,7 +185,7 @@ import { faceOf, PICKER_LIST } from "../../domain/pickers";
 import ChoicePick from "./ChoicePick.vue";
 
 import type { AvatarProps } from "@nuxt/ui";
-import type { JoinedUnit, Member, Project, Repository, StandingSupervisor, Supervisor, Worker } from "../../../shared/types";
+import type { Choice, JoinedUnit, Member, Project, Repository, StandingSupervisor, Supervisor, Worker } from "../../../shared/types";
 
 // The face an agent wears where it keeps none of its own.
 const AGENT_FACE = "i-material-symbols-smart-toy-outline";
@@ -193,6 +200,7 @@ const { api, failed, attempt } = useProject();
 const members = ref<Member[]>([]);
 const units = ref<JoinedUnit[]>([]);
 const workers = ref<Worker[]>([]);
+const roles = ref<Choice[]>([]);
 const supervisors = ref<StandingSupervisor[]>([]);
 const supervisorChoices = ref<Supervisor[]>([]);
 const supervisor = ref("");
@@ -215,6 +223,18 @@ const live = computed(() => props.project.archivedAt === null);
 const editable = computed(() => live.value && reaches(props.project.access, "edit"));
 const managing = computed(() => live.value && reaches(props.project.access, "manage"));
 const permissionItems = computed(() => (["read", "edit", "manage"] as const).map((value) => ({ label: t(`project.permission.${value}`), value })));
+
+// Every role, and any a worker still stands under that agency answers no more, each with its workers. A role is the
+// reader's own where one of its workers is theirs; their global agents work it otherwise.
+const roleLines = computed(() => {
+  const labels = new Map(roles.value.map((role) => [role.value, role.label]));
+  for (const worker of workers.value) if (!labels.has(worker.role)) labels.set(worker.role, worker.role);
+
+  return [...labels].map(([role, label]) => {
+    const under = workers.value.filter((worker) => worker.role === role);
+    return { role, label, own: under.some((worker) => worker.mine), workers: under };
+  });
+});
 
 // A supervisor's face is its own icon, the mark of an agent where agency answers none.
 function supervisorFace(shown: Supervisor): AvatarProps {
@@ -246,11 +266,12 @@ function belonging(member: Member): string {
 async function load(): Promise<void> {
   try {
     const id = props.project.id;
-    const [m, u, w, r] = await Promise.all([api.members(id), api.units(id), api.workers(id), api.repositories(id), loadSupervisors()]);
+    const [m, u, w, r, c] = await Promise.all([api.members(id), api.units(id), api.workers(id), api.repositories(id), api.choices("roles"), loadSupervisors()]);
     members.value = m.items;
     units.value = u.items;
     workers.value = w.items;
     repositories.value = r.items;
+    roles.value = c.items;
     read.value = "read";
   } catch (error) {
     if (read.value === "waiting") read.value = "failed";

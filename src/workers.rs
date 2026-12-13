@@ -99,7 +99,7 @@ pub async fn list(
   Path(id): Path<String>,
   Query(query): Query<WorkersQuery>,
 ) -> Answer<Json<Page<ShownWorker>>> {
-  open(&app, &headers, query.account.as_deref(), &id).await?;
+  let caller = open(&app, &headers, query.account.as_deref(), &id).await?.caller;
   let workers: Vec<Worker> = app
     .store
     .workers_of(&id)?
@@ -126,6 +126,7 @@ pub async fn list(
       let label = label.unwrap_or_else(|| worker.agent.clone());
 
       ShownWorker {
+        mine: worker.account == caller.account,
         worker,
         label,
         rest,
@@ -135,14 +136,16 @@ pub async fn list(
   Ok(Json(Page { items, more: false }))
 }
 
-/// A worker as the list answers it: its row, the name agency shows its agent by, and whether its seat rests — the
-/// project's own switch, which stops its asking for work of its own and nothing else.
+/// A worker as the list answers it: its row, the name agency shows its agent by, whether its seat rests — the
+/// project's own switch, which stops its asking for work of its own and nothing else — and whether it is the
+/// reader's.
 #[derive(Clone, Debug, Serialize)]
 pub struct ShownWorker {
   #[serde(flatten)]
   pub worker: Worker,
   pub label: String,
   pub rest: bool,
+  pub mine: bool,
 }
 
 #[derive(Debug, Deserialize)]

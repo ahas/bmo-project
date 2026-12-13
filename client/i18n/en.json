@@ -104,6 +104,10 @@
       "due": "The day the goal is to be reached",
       "artifacts": "An artifact share link pressed in the chat opens here."
     },
+    "seats": {
+      "global": "Global",
+      "own": "Own"
+    },
     "mark": {
       "agent": "Agent",
       "supervisor": "Supervisor"
@@ -228,7 +232,6 @@
       "not-a-member": "Only a member who edits can be assigned",
       "unknown-repository": "Agency holds no such repository",
       "not-in-project": "The repository is not one of the project's",
-      "agent-unnamed": "You have no worker of the role. Name a model or declare a worker",
       "unreachable": "A service it needs does not answer",
       "not-in-goal": "The goal does not concern this repository"
     },

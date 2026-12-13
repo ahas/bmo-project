@@ -17,7 +17,8 @@ import type { Host } from "./host";
 // lends its side panel beside the page drawing them instead; the notices count what waits and a check marked done leaves; the artifacts list the
 // project's documents alone; an item stands as its source answered
 // it, its title opening it and one the reader may not open saying so; a worker's own rest switch stands on its row
-// and writes this project's rest on a press; and an issue raised stands in the list. A press
+// and writes this project's rest on a press; each role stands as global or own and an agent added or taken off
+// switches it; and an issue raised stands in the list. A press
 // is made as a finger makes it, so a press on something another element stands over fails. A dialog closes at once
 // untouched or changed back to what it opened with, and asks before a change is thrown away, the change kept where
 // the question is turned down. A field's own explanation stands under its control, a role's list shows no line
@@ -247,6 +248,38 @@ describe.skipIf(!ready)("the project screens on a phone", () => {
       expect(box).not.toBeNull();
       expect(box!.x + box!.width).toBeLessThanOrEqual(across.view + 0.5);
       expect(across.scroll).toBeLessThanOrEqual(across.view + 0.5);
+      await page.close();
+    },
+    TEST_MS
+  );
+
+  // A project needs no agent of its own: each role says whether the reader's global agents work it here or their own,
+  // and adding an agent of a role or taking it off switches that role between the two.
+  test(
+    "each role stands as global or own, and adding or taking off an agent switches it",
+    async () => {
+      const page = await phone();
+      await page.goto(`${host.address}/project/${FIRST.id}`);
+      await openView(page, "people");
+
+      const coder = page.locator('[data-role-line="coder"]');
+      const scout = page.locator('[data-role-line="scout"]');
+      await coder.getByText(say("project.seats.own"), { exact: true }).waitFor();
+      await scout.getByText(say("project.seats.global"), { exact: true }).waitFor();
+
+      const section = page.locator("section", { has: page.getByRole("heading", { name: say("project.heading.workers"), exact: true }) });
+      await section.getByRole("button", { name: say("project.label.role"), exact: true }).tap();
+      await page.getByRole("option", { name: /Scout/ }).tap();
+      await section.getByRole("button", { name: say("project.placeholder.model"), exact: true }).tap();
+      await page.getByRole("option", { name: /opus-x/ }).tap();
+      await section.getByRole("button", { name: say("project.action.declare"), exact: true }).tap();
+      await scout.getByText(say("project.seats.own"), { exact: true }).waitFor();
+
+      const added = section.getByRole("listitem").filter({ hasText: "scout-new" });
+      await added.getByRole("button", { name: say("project.action.take_off") }).tap();
+      await added.waitFor({ state: "detached" });
+      await scout.getByText(say("project.seats.global"), { exact: true }).waitFor();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
       await page.close();
     },
     TEST_MS

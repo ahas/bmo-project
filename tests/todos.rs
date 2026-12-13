@@ -60,23 +60,34 @@ async fn an_item_an_agent_raises_stays_a_draft() {
 }
 
 #[tokio::test]
-async fn an_item_naming_no_worker_or_model_or_a_foreign_repository_is_refused() {
-  let (world, id) = setup("refused").await;
-  let path = format!("/projects/{id}/todos");
+async fn an_item_of_a_member_with_no_worker_of_the_role_names_the_role_alone() {
+  let (world, id) = setup("global").await;
 
-  let (unnamed, body) = answered(
+  let (status, item) = answered(
     world
-      .as_person("POST", &path, "4")
+      .as_person("POST", &format!("/projects/{id}/todos"), "4")
       .json(&json!({ "title": "T", "brief": "B", "role": "coder" })),
   )
   .await;
+
+  assert_eq!(status, StatusCode::CREATED, "{item}");
+  let labels = &world.job.calls_to("POST", "/items")[0].body["labels"];
+  assert_eq!(labels["role"], "coder");
+  assert_eq!(labels["account"], "4");
+  assert!(labels.get("agent").is_none(), "{labels}");
+  assert!(labels.get("model").is_none(), "{labels}");
+}
+
+#[tokio::test]
+async fn an_item_naming_a_foreign_repository_is_refused() {
+  let (world, id) = setup("refused").await;
+  let path = format!("/projects/{id}/todos");
+
   let (foreign, other) = answered(world.as_person("POST", &path, "4").json(&json!({
     "title": "T", "brief": "B", "role": "coder", "model": "m", "repository": "site"
   })))
   .await;
 
-  assert_eq!(unnamed, StatusCode::UNPROCESSABLE_ENTITY);
-  assert_eq!(body["code"], "agent-unnamed");
   assert_eq!(foreign, StatusCode::UNPROCESSABLE_ENTITY);
   assert_eq!(other["code"], "not-in-project");
   assert!(world.job.calls_to("POST", "/items").is_empty());
@@ -147,6 +158,15 @@ async fn taking_a_worker_off_relabels_its_items_and_removes_it_from_agency() {
   // The list names each worker by the label agency shows it by, its key where agency answers none.
   let (_, listed) = answered(world.as_person("GET", &path, "4")).await;
   assert_eq!(listed["items"][0]["label"], "coder-4-new");
+  assert_eq!(listed["items"][0]["mine"], true);
+  answered(
+    world
+      .as_person("PUT", &format!("/projects/{id}/members/3"), "4")
+      .json(&json!({ "permission": "read" })),
+  )
+  .await;
+  let (_, seen) = answered(world.as_person("GET", &path, "3")).await;
+  assert_eq!(seen["items"][0]["mine"], false);
 
   let (other, _) = answered(world.as_person("DELETE", &format!("{path}/coder-4-new"), "2")).await;
   let (taken, _) = answered(world.as_person("DELETE", &format!("{path}/coder-4-new"), "4")).await;

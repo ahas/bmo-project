@@ -36,7 +36,7 @@
         "string",
         "null"
       ],
-      "description": "The model to run on where the person has no worker of the role."
+      "description": "The model to run on where the person has no worker of the role; left out, any of their global agents of the role takes it."
     },
     "repository": {
       "type": [

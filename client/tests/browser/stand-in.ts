@@ -97,7 +97,7 @@ export function standIn(): {
   };
   // The owner's own agent, declared for the project and at rest, so the people view's agent row is driven and
   // its own rest switch is read there and pressed.
-  const workers: Worker[] = [{ agent: "a1", role: "coder", account: "1", label: "Shop hand", rest: true }];
+  const workers: Worker[] = [{ agent: "a1", role: "coder", account: "1", label: "Shop hand", rest: true, mine: true }];
   const page = <T>(list: T[]) => ({ items: list, more: false });
   // Every supervisor agency holds, and those standing in the room, the owner's own first.
   const everySupervisor: Supervisor[] = [
@@ -137,7 +137,10 @@ export function standIn(): {
       if (path.startsWith("/sources/")) return Response.json({ items: [] });
       if (path.startsWith("/choices/")) {
         const choices: Record<string, { value: string; label: string; description: string | null }[]> = {
-          roles: [{ value: "coder", label: "Coder", description: "Writes code" }],
+          roles: [
+            { value: "coder", label: "Coder", description: "Writes code" },
+            { value: "scout", label: "Scout", description: "Looks first" }
+          ],
           models: [{ value: "opus-x", label: "opus-x", description: "claude-code" }],
           people: [{ value: "7", label: "Bo Builder", description: "Development · Engineer" }],
           // A line longer than any picker field at any width, so a browser check sees the list cut it, not widen.
@@ -272,6 +275,12 @@ export function standIn(): {
         return Response.json(page(kept));
       }
       if (tail === "/members") return Response.json(page([{ account: "1", permission: "owner", own: "owner", via: [] }]));
+      if (tail === "/workers" && request.method === "POST") {
+        const role = String(body?.role ?? "");
+        const made: Worker = { agent: `${role}-new`, role, account: "1", label: `${role}-new`, rest: false, mine: true };
+        workers.push(made);
+        return Response.json(made, { status: 201 });
+      }
       if (tail === "/workers") return Response.json(page(workers));
       if (tail === "/room/supervisor-choices") return Response.json(page(everySupervisor));
       if (tail === "/room/supervisors" && request.method === "POST") {
@@ -291,6 +300,13 @@ export function standIn(): {
         return Response.json({ supervisors: inRoom.map((one) => one.name) });
       }
       const resting = /^\/workers\/([^/]+)$/.exec(tail);
+
+      if (resting !== null && request.method === "DELETE") {
+        const at = workers.findIndex((one) => one.agent === resting[1]);
+        if (at < 0) return Response.json({ code: "not-found", error: "Not found." }, { status: 404 });
+        workers.splice(at, 1);
+        return new Response(null, { status: 204 });
+      }
 
       if (resting !== null && request.method === "PATCH") {
         const worker = workers.find((one) => one.agent === resting[1]);

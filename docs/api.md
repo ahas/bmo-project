@@ -51,7 +51,6 @@ Every code the service answers, with its status:
 | `not-in-project` | 422 | A repository that is not one of the project's |
 | `unknown-goal`, `unknown-issue` | 422 | A goal or an issue that is not the project's |
 | `not-in-goal` | 422 | A repository the goal does not concern |
-| `agent-unnamed` | 422 | A TODO item that would name neither a worker nor a model |
 | `no-text` | 422 | A source's thing that has no text to read |
 | `failed` | 500 | The service failed |
 | `unreachable` | 502 | A unit the call needed is not named, did not answer, or answered 5xx |
@@ -238,7 +237,7 @@ once a project: a second link of the same `source`, `kind` and `ref` answers the
 
 | Method | Path | Does |
 |---|---|---|
-| GET | `/projects/{projectId}/workers?member=` | The workers declared in the project, or one member's — each `agent`, `role`, `account`, `label` (the name agency shows the agent by, its key where agency answers none) and `rest` (whether its seat rests, the project's own switch) |
+| GET | `/projects/{projectId}/workers?member=` | The workers declared in the project, or one member's — each `agent`, `role`, `account`, `label` (the name agency shows the agent by, its key where agency answers none), `rest` (whether its seat rests, the project's own switch) and `mine` (whether it is the reader's) |
 | POST | `/projects/{projectId}/workers` | Makes the caller a worker for the project: `role`, and `settings` the new agent is made with — 201; `edit`. Its seat is placed in this project's queue and starts working, resting only once a member rests it |
 | DELETE | `/projects/{projectId}/workers/{agent}` | Takes one off — 204; its member, or `manage` |
 | PATCH | `/projects/{projectId}/workers/{agent}` | Sets whether the worker rests: `rest`. Resting stops its asking for this project's items of its own alone; a job named for it is still launched on it — 204; `edit` |
@@ -246,8 +245,8 @@ once a project: a second link of the same `source`, `kind` and `ref` answers the
 A worker is an agent this unit makes in agency for its member and for this project alone: on agency's
 `POST /role-agents`, acting for the member — the member's account in `Owner-Key` — with the `role` and the
 `settings` the call gives (agency's own fields, such as `provider`, `model` and `effort`) and `place` the project's own queue, so
-agency lets it in only on the runs that name it — the project's items carry its key in their `agent` label — and
-files it under
+its seat takes this project's runs and no other's (agency `docs/role-agents.md`, 「The place a seat belongs to」) —
+the member's items of its role carry its key in their `agent` label — and files it under
 the member's own account, judges its roads against the credentials that member may use, holds it to the policy's
 number of one role's agents a person may have, and answers its refusal, which this unit carries as 400. An agent
 this unit did not make is never declared here, so nothing this unit switches off or removes is one the member keeps
@@ -257,8 +256,11 @@ Taking a worker off, a member leaving the project, or the project being deleted 
 under the service token as the deployment's own call. Agency refuses that while the agent carries a run (409),
 and the beat removes it once the run ends. Before it is removed, every open TODO item of the project naming it
 is labelled anew: with the member's other worker of the same role where they have one, else with its `role` and
-the `model` the worker ran (none where it named no road), so it takes a free agent from the shared pool rather than
+the `model` the worker ran (none where it named no road), so it takes a free agent of the global place rather than
 failing at its launch.
+
+A member's runs of a role they declare no worker of here take their global agents, agency's own rule for a queue
+that holds no seat of the role; a project needs no worker to have its items worked.
 
 Archiving a project switches its workers off (`PATCH /role-agents/{agentName}` with `enabled` false), which is
 another thing than resting one: a seat switched off takes no run at all, while a seat at rest still takes the run
@@ -331,10 +333,9 @@ bmo-job with the project's queue and scope and:
   account, so that supervisor is the item's orderer: agency tells it when the item can be taken and when its
   job ends, and it launches the job, as for any item it ordered. An item raised by an agent's tool takes the
   agent's own supervisor;
-- the `agent` label — the member's worker of `role` in the project, where they declared one; else the `role` and
-  `model` labels, the `model` the call names, since agency launches no item that names neither an agent nor a
-  model: a call with no worker of its role to take and no `model` is 422 `agent-unnamed`, its `next` saying to
-  name a model or declare a worker;
+- the `role` label, and beside it the `agent` label, the member's worker of `role` in the project, where they
+  declared one; else the `model` label where the call names a `model`. An item carrying neither an agent nor a
+  model takes a free agent of its stage's role at its launch;
 - the `account` label — the member's account, so their console reads the item as theirs, as it reads the items
   their supervisors file;
 - `repository` — one of the project's repositories, written as the item's `assigneeName`, the field a launch reads

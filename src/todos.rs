@@ -277,20 +277,11 @@ pub async fn raise(app: &App, opened: &Opened, todo: NewTodo) -> Answer<Value> {
     Some(agent) => {
       labels.insert("agent".into(), json!(agent));
     }
-    None => match todo.model.as_deref().map(str::trim).filter(|model| !model.is_empty()) {
-      Some(model) => {
+    None => {
+      if let Some(model) = todo.model.as_deref().map(str::trim).filter(|model| !model.is_empty()) {
         labels.insert("model".into(), json!(model));
       }
-      None => {
-        return Err(
-          ApiError::of(
-            "agent-unnamed",
-            format!("You have no worker of the role {role} in the project, and no model is named."),
-          )
-          .next("Name a model, or declare a worker of the role in the project."),
-        );
-      }
-    },
+    }
   }
   if !todo.repositories.is_empty() {
     labels.insert("repositories".into(), json!(todo.repositories.join(",")));

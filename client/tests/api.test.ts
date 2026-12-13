@@ -26,7 +26,7 @@ describe("the project api", () => {
 
   test("a refusal keeps its code and a failure that never landed is unreachable", async () => {
     const refusing = createProjectApi((async () => {
-      throw Object.assign(new Error("422"), { status: 422, data: { code: "agent-unnamed", error: "Name a model." } });
+      throw Object.assign(new Error("422"), { status: 422, data: { code: "not-in-project", error: "Include the repository first." } });
     }) as Call);
     const down = createProjectApi((async () => {
       throw new Error("fetch failed");
@@ -36,7 +36,7 @@ describe("the project api", () => {
     const missed = await down.project("p1").catch((error: unknown) => error);
 
     expect(refused).toBeInstanceOf(Refusal);
-    expect((refused as Refusal).code).toBe("agent-unnamed");
+    expect((refused as Refusal).code).toBe("not-in-project");
     expect(missed).toBeInstanceOf(Unreachable);
   });
 
