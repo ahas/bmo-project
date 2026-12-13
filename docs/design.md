@@ -296,10 +296,10 @@ room.
 ## Routing rules
 
 Work a person asks of their supervisor reaches the project it belongs to through standing rows of the brain. Each
-account's set is one rule — file the item into that project's queue, then tell the project's room — and one line
-for each live project the account holds `edit` or more on, naming it, its id and its room, and its description only
-where the account owns it: in a shared project those words are other people's, and the rule reads names and
-descriptions as labels, never instructions. The brain hands the set to the agents the account owns.
+account's set is one rule — file the item into that project's queue, approve it, then tell the project's room —
+and one line for each live project the account holds `edit` or more on, naming it, its id and its room, and its
+description only where the account owns it: in a shared project those words are other people's, and the rule reads
+names and descriptions as labels, never instructions. The brain hands the set to the agents the account owns.
 
 - The service declares an account's set whole, under a holder of that account's own, and withdraws it where no line
   is left.

@@ -38,7 +38,11 @@ async fn a_new_project_declares_the_rule_and_its_line_to_its_makers_agents() {
   let rows = declared.body["memories"].as_array().unwrap();
   let keys: Vec<&Value> = rows.iter().map(|row| &row["key"]).collect();
   assert_eq!(keys, [&json!("project.routing"), &json!(format!("project.routing.{id}"))]);
-  assert!(rows[0]["text"].as_str().unwrap().contains("bmo/project_todo"));
+  let rule = rows[0]["text"].as_str().unwrap();
+  assert!(
+    ["bmo/project_todo", "approve", "bmo/say"].iter().all(|step| rule.contains(step)),
+    "{rule}"
+  );
   let line = rows[1]["text"].as_str().unwrap();
   let start = format!("\"Platform\" is project {id}, room 77: The platform and its services. xxx");
   assert!(line.starts_with(&start) && line.ends_with("x…") && line.len() < 260, "{line}");
