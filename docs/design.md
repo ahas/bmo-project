@@ -58,7 +58,7 @@ the next member start from what was already done.
   carries on a project elsewhere, and every job of the project's queue open with the context ahead of anything
   else the project gives them, so a worker knows what the project is without each brief restating it. They
   reach it by roads that already stand: a job in its item's brief, laid there as the item is raised; any turn,
-  in the project's room or elsewhere, through the project's tools, which this unit's one standing line in every
+  in the project's room or elsewhere, through the project's tools, which this unit's standing line in every
   agent's brain tells a turn in a project's room to open first (`docs/api.md`, 「The turn's brief」).
 - **The context is kept short enough to hand whole.** It carries a limit in characters, the service's setting;
   what exceeds it belongs in a linked note the context names.
@@ -303,6 +303,8 @@ descriptions as labels, never instructions. The brain hands the set to the agent
 
 - The service declares an account's set whole, under a holder of that account's own, and withdraws it where no line
   is left.
+- A set holds at most 99 project lines, the projects changed last ahead of the rest, and a line cuts a description at 160
+  characters.
 - A project made, renamed, redescribed, archived, restored, handed over, deleted or changed in who is in it writes
   the sets it touches anew, those of accounts that have just lost it among them.
 - The beat writes them anew with the members, which covers a unit's people coming and going and an agent made later.

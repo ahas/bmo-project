@@ -380,11 +380,12 @@ It reaches an agent by these roads:
   ahead of the caller's words. A worker reads the brief as it stands now with the `project_open` tool.
 - **The project's room** is handed its text through the receiver whenever it changes (「What stands up with a
   project」).
-- **A turn in the project's room** opens it with the `project_open` tool, told to by the one standing line this unit
+- **A turn in the project's room** opens it with the `project_open` tool, told to by the standing line this unit
   keeps in every agent's brain as its holder (its manifest's holder line, which the gate hands every turn): in a
   room the `project_list` tool answers as a project's, open that project before answering. A holder's rows reach
-  every turn of the agents whose brains hold them, whatever room the turn is in, so no project's own words are
-  left there; the line alone stands.
+  every turn of the agents whose brains hold them, whatever room the turn is in, so no project's context, goals or
+  issues are left there. Each account's routing rules stand there beside the line (`docs/design.md`, 「Routing
+  rules」).
 - **A turn elsewhere that carries on a project** reads it with the `project_open` tool.
 
 The text is bounded by `[project] max_brief_chars`; where the issues would pass it, the least severe are left out

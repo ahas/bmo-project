@@ -101,6 +101,41 @@ async fn only_one_who_may_file_holds_a_line_and_only_the_owner_reads_the_descrip
 }
 
 #[tokio::test]
+async fn a_handover_moves_the_description_to_the_new_owners_line() {
+  let world = World::start("routing-handover").await;
+  let id = world
+    .project("4", json!({ "name": "Handed", "description": "The owner's words" }))
+    .await;
+  let member = format!("/projects/{id}/members/3");
+  done(world.as_person("PUT", &member, "4").json(&json!({ "permission": "edit" }))).await;
+
+  let handover = format!("/projects/{id}/handover");
+  done(world.as_person("POST", &handover, "4").json(&json!({ "to": "3" }))).await;
+
+  let bare = format!("\"Handed\" is project {id}, room 77");
+  assert_eq!(standing(&world, "4"), Some(vec![bare.clone()]));
+  assert_eq!(standing(&world, "3"), Some(vec![format!("{bare}: The owner's words")]));
+}
+
+#[tokio::test]
+async fn the_beat_takes_the_line_from_one_who_left_a_joined_unit() {
+  let world = World::start("routing-unit-left").await;
+  let id = world.project("4", json!({ "name": "Shared" })).await;
+  let unit = format!("/projects/{id}/units/10");
+  done(world.as_person("PUT", &unit, "4").json(&json!({ "permission": "edit" }))).await;
+  assert_eq!(standing(&world, "3").map(|lines| lines.len()), Some(1));
+
+  let emptied = json!({ "id": 11, "name": "Team", "company": { "id": 1 }, "path": [{ "id": 1 }, { "id": 10 }, { "id": 11 }],
+    "children": [], "heads": [], "members": [], "concurrent": [] });
+  world.web.answer("GET", "/units/11", 200, emptied);
+  world.web.answer("GET", "/users/3/unit", 404, json!({ "code": "not-found" }));
+  done(world.ran.call("POST", "/beats", TOKEN)).await;
+
+  assert_eq!(standing(&world, "3"), None);
+  assert_eq!(standing(&world, "4").map(|lines| lines.len()), Some(1));
+}
+
+#[tokio::test]
 async fn a_set_the_brain_does_not_take_fails_no_request_and_the_beat_writes_it() {
   let world = World::start("routing-beat").await;
   world.brain.answer("POST", "/declarations", 503, json!({}));
