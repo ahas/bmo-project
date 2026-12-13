@@ -51,3 +51,5 @@ it, an empty list meaning all of them.
 
 A refusal comes back with why, who may and the next step. `not-found` is a project or item the person does not
 read; `forbidden` asks a permission they lack; `version-conflict` asks to read the context again before writing.
+`project_link` answers `bad-request` for a source or a kind the deployment does not declare, naming the declared
+ones: link again with one of them.

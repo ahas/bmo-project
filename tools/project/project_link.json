@@ -21,7 +21,7 @@
         "string",
         "null"
       ],
-      "description": "What the thing is, in its source's word."
+      "description": "One of the kinds its source declares; a refused link answers with that list."
     },
     "ref": {
       "type": [

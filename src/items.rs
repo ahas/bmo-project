@@ -162,6 +162,29 @@ fn key(text: &str, what: &str) -> Answer<String> {
   Ok(kept.to_owned())
 }
 
+/// Refuses a source the deployment does not name, or a kind that source does not declare.
+fn declared(app: &App, source: &str, kind: &str) -> Answer<()> {
+  let sources = &app.settings.sources;
+  let refusal = match sources.get(source) {
+    Some(named) if named.kinds.iter().any(|declared| declared == kind) => return Ok(()),
+    Some(named) => format!(
+      "The source {source} declares no kind {kind}; its kinds are: {}.",
+      named.kinds.join(", ")
+    ),
+    None => {
+      let named: Vec<String> = sources
+        .iter()
+        .map(|(name, held)| format!("{name} ({})", held.kinds.join(", ")))
+        .collect();
+      format!(
+        "This deployment names no source {source}; its sources and their kinds are: {}.",
+        named.join("; ")
+      )
+    }
+  };
+  Err(ApiError::of("bad-request", refusal))
+}
+
 /// Links `body` in the project for the caller: the item and whether it was linked now (false where it stood).
 pub async fn link(app: &App, opened: &Opened, body: NewItem) -> Answer<(Item, bool)> {
   opened.writes(Permission::Edit)?;
@@ -169,6 +192,7 @@ pub async fn link(app: &App, opened: &Opened, body: NewItem) -> Answer<(Item, bo
   let source = key(&body.source, "source")?;
   let kind = key(&body.kind, "kind")?;
   let reference = key(&body.reference, "ref")?;
+  declared(app, &source, &kind)?;
   let why = line(&body.why, "why", 0, 500)?;
   if let Some(section) = &body.section
     && !app.store.section_in(id, section)?

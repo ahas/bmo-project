@@ -425,6 +425,29 @@ async fn a_thing_is_linked_once_and_sections_order_the_items() {
 }
 
 #[tokio::test]
+async fn a_link_of_an_undeclared_source_or_kind_is_refused() {
+  let world = World::start("undeclared").await;
+  let id = world.project("4", json!({ "name": "Declared" })).await;
+  let path = format!("/projects/{id}/items");
+
+  let (kind, wrong) =
+    call(&world, "POST", &path, "4", json!({ "source": "note", "kind": "record", "ref": "n1" })).await;
+  let (source, unnamed) =
+    call(&world, "POST", &path, "4", json!({ "source": "nowhere", "kind": "note", "ref": "n1" })).await;
+  let (_, none) = call(&world, "GET", &path, "4", Value::Null).await;
+  let (held, _) =
+    call(&world, "POST", &path, "4", json!({ "source": "note", "kind": "note", "ref": "n1" })).await;
+
+  assert_eq!(kind, StatusCode::BAD_REQUEST);
+  assert_eq!(wrong["code"], "bad-request");
+  assert!(wrong["error"].as_str().unwrap().ends_with("its kinds are: note."), "{wrong}");
+  assert_eq!(source, StatusCode::BAD_REQUEST);
+  assert!(unnamed["error"].as_str().unwrap().contains("note (note)"), "{unnamed}");
+  assert!(none["items"].as_array().unwrap().is_empty());
+  assert_eq!(held, StatusCode::CREATED);
+}
+
+#[tokio::test]
 async fn a_repository_agency_does_not_hold_is_refused() {
   let world = World::start("repositories").await;
   let id = world.project("4", json!({ "name": "Code" })).await;

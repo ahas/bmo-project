@@ -466,7 +466,8 @@ impl World {
        [store]\npath = \"{root}/project.db\"\n\
        [web]\naddress = \"{web}\"\n[agency]\naddress = \"{agency}\"\n\
        [receiver]\naddress = \"{receiver}\"\n[job]\naddress = \"{job}\"\n\
-       {source}\n[beat]\nseconds = 3600\nmembers_seconds = 3600\n",
+       {source}\n[sources.drive]\naddress = \"http://127.0.0.1:9\"\ntoken_file = \"web.token\"\nkinds = [\"file\"]\n\
+       [beat]\nseconds = 3600\nmembers_seconds = 3600\n",
       root = scratch.path.display(),
       source = match road {
         Road::Address => format!(

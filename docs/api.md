@@ -217,7 +217,7 @@ project items it links) and `todos` (the TODO items raised from it, read from bm
 | Method | Path | Does |
 |---|---|---|
 | GET | `/projects/{projectId}/items?section=&source=&kind=&after=&limit=` | The project's items in their sections' order and their own — `{items, more}` |
-| POST | `/projects/{projectId}/items` | Links one thing: `source`, `kind`, `ref`, `why?`, `section?` — 201, or 200 with the item as it stands where the thing is already linked; `edit` |
+| POST | `/projects/{projectId}/items` | Links one thing: `source`, `kind`, `ref`, `why?`, `section?` — 201, or 200 with the item as it stands where the thing is already linked; 400 `bad-request`, naming the declared kinds, where the deployment names no such `source` or that source declares no such `kind`; `edit` |
 | PATCH | `/projects/{projectId}/items/{itemId}` | Changes `why`, `section` or `position` — 200; `edit` |
 | DELETE | `/projects/{projectId}/items/{itemId}` | Unlinks it — 204; `edit` |
 | GET | `/sources` | The sources this deployment links from, each `name` and the `kinds` its things are linked as, for the screen's picker |
