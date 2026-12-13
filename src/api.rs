@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use axum::Router;
-use axum::extract::State;
+use axum::extract::{DefaultBodyLimit, State};
 use axum::http::HeaderMap;
 use axum::response::Json;
 use axum::routing::{delete, get, post, put};
@@ -39,6 +39,13 @@ fn screens() -> Router<Arc<App>> {
     .route("/projects", get(projects::list).post(projects::create))
     .route("/projects/last-talked", get(projects::last_talked))
     .route("/projects/{id}", get(projects::show).patch(projects::change).delete(projects::delete))
+    .route(
+      "/projects/{id}/picture",
+      get(projects::picture)
+        .put(projects::set_picture)
+        .delete(projects::drop_picture)
+        .layer(DefaultBodyLimit::max(projects::PICTURE_MAX)),
+    )
     .route("/projects/{id}/archive", post(projects::archive))
     .route("/projects/{id}/restore", post(projects::restore))
     .route("/projects/{id}/handover", post(projects::handover))

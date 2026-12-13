@@ -25,7 +25,7 @@ the next member start from what was already done.
 
 ## What a project is
 
-- **A project** has an id, a name, a description of a few lines, an icon, its context (「The context」), its
+- **A project** has an id, a name, a description of a few lines, an icon, a picture, its context (「The context」), its
   goals (「Goals」), its owner (「Who owns a project」), its members where it has them, its sections, its items, its issues (「Issues」),
   and its creation, change and archive moments.
 - **An item is a link to one thing another service owns,** never a copy of it:

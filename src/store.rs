@@ -10,7 +10,7 @@ use crate::error::ApiError;
 
 /// The schema's steps, in order; the store's version is how many of them it has taken. A test of what a step moves
 /// brings a store up to the step before it and writes the records that step meets.
-pub const STEPS: [&str; 3] = [
+pub const STEPS: [&str; 4] = [
   // The projects: their own words, who owns them, who else is in them, what they link and track, and the
   // keys of what stands up with them in other units.
   "CREATE TABLE projects (
@@ -249,6 +249,14 @@ pub const STEPS: [&str; 3] = [
      PRIMARY KEY (account, project)
    );
    CREATE INDEX routed_project ON routed (project);",
+
+  // A project's picture, apart from its row so no list reads the bytes; the row keeps when it was last put.
+  "ALTER TABLE projects ADD COLUMN picture_at INTEGER;
+   CREATE TABLE project_pictures (
+     project TEXT PRIMARY KEY REFERENCES projects (id) ON DELETE CASCADE,
+     kind TEXT NOT NULL,
+     bytes BLOB NOT NULL
+   );",
 ];
 
 /// The open store, shared by every route.

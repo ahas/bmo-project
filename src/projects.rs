@@ -1,11 +1,14 @@
 //! The projects themselves (`docs/api.md`, 「Projects」): their rows, the guard every project route opens with,
-//! and the routes that make, read, change, archive, hand over and delete them.
+//! the routes that make, read, change, archive, hand over and delete them, and those of their pictures.
 
 use std::sync::Arc;
 
+use axum::body::Bytes;
+use axum::extract::rejection::BytesRejection;
 use axum::extract::{Path, Query, State};
-use axum::http::{HeaderMap, StatusCode};
+use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Json, Response};
+use image::ImageFormat;
 use rusqlite::{OptionalExtension, Row as SqlRow, params};
 use serde::{Deserialize, Serialize};
 
@@ -20,6 +23,8 @@ use crate::store::Store;
 pub const PAGE_MAX: usize = 200;
 /// The rows a page holds where the call names no limit.
 pub const PAGE_DEFAULT: usize = 50;
+/// The most bytes a project's picture holds.
+pub const PICTURE_MAX: usize = 5 * 1024 * 1024;
 
 /// One project as the store keeps it.
 #[derive(Clone, Debug)]
@@ -36,10 +41,11 @@ pub struct Row {
   pub created_at: i64,
   pub changed_at: i64,
   pub archived_at: Option<i64>,
+  pub picture_at: Option<i64>,
 }
 
 const COLUMNS: &str = "id, name, description, icon, owner_account, owner_unit, company, made_by, room, \
-                       created_at, changed_at, archived_at";
+                       created_at, changed_at, archived_at, picture_at";
 
 fn row_of(row: &SqlRow) -> rusqlite::Result<Row> {
   Ok(Row {
@@ -55,6 +61,7 @@ fn row_of(row: &SqlRow) -> rusqlite::Result<Row> {
     created_at: row.get(9)?,
     changed_at: row.get(10)?,
     archived_at: row.get(11)?,
+    picture_at: row.get(12)?,
   })
 }
 
@@ -128,6 +135,38 @@ impl Store {
         db.execute("UPDATE projects SET changed_at = ?2 WHERE id = ?1", params![project, now_ms()])
       })
       .map(drop)
+  }
+
+  /// The media type and the bytes of the project's picture, where it has one.
+  pub fn picture(&self, project: &str) -> Result<Option<(String, Vec<u8>)>, ApiError> {
+    self.with(|db| {
+      db.query_row("SELECT kind, bytes FROM project_pictures WHERE project = ?1", [project], |row| {
+        Ok((row.get(0)?, row.get(1)?))
+      })
+      .optional()
+    })
+  }
+
+  /// Keeps `picture`, a media type and its bytes, as the project's, or takes away the one it has where none is
+  /// given; either marks the project changed now.
+  pub fn set_picture(&self, project: &str, picture: Option<(&str, &[u8])>) -> Result<(), ApiError> {
+    let now = now_ms();
+    self.with(|db| {
+      let tx = db.unchecked_transaction()?;
+      match picture {
+        Some((kind, bytes)) => tx.execute(
+          "INSERT INTO project_pictures (project, kind, bytes) VALUES (?1, ?2, ?3)
+           ON CONFLICT (project) DO UPDATE SET kind = ?2, bytes = ?3",
+          params![project, kind, bytes],
+        )?,
+        None => tx.execute("DELETE FROM project_pictures WHERE project = ?1", [project])?,
+      };
+      tx.execute(
+        "UPDATE projects SET picture_at = ?2, changed_at = ?3 WHERE id = ?1",
+        params![project, picture.map(|_| now), now],
+      )?;
+      tx.commit()
+    })
   }
 
   /// Whether the project holds anything a delete would lose: an item, an issue or a TODO item it raised.
@@ -253,6 +292,8 @@ pub struct Project {
   pub created_at: i64,
   pub changed_at: i64,
   pub archived_at: Option<i64>,
+  /// When the picture was last put, none where the project has none.
+  pub picture_at: Option<i64>,
 }
 
 /// The queue in bmo-job a project's TODO items stand in.
@@ -299,6 +340,7 @@ pub fn answer(app: &App, row: &Row, held: Permission) -> Answer<Project> {
     created_at: row.created_at,
     changed_at: row.changed_at,
     archived_at: row.archived_at,
+    picture_at: row.picture_at,
   })
 }
 
@@ -600,6 +642,81 @@ pub async fn change(
   app.events.publish("project.changed", &id, None);
   let row = app.store.project(&id)?.ok_or_else(|| unread(&id))?;
   Ok(Json(answer(&app, &row, opened.held)?))
+}
+
+/// The media type of `bytes`, refused where they do not open as a picture a project takes. SVG is none of them:
+/// it can carry script, and a picture is served on the console's own origin.
+fn picture_kind(bytes: &[u8]) -> Answer<&'static str> {
+  match image::guess_format(bytes) {
+    Ok(format @ (ImageFormat::Png | ImageFormat::Jpeg | ImageFormat::Gif | ImageFormat::WebP)) => {
+      Ok(format.to_mime_type())
+    }
+    _ => Err(ApiError::of("bad-request", "A picture is a PNG, JPEG, GIF or WebP file.")),
+  }
+}
+
+/// A picture's body that did not read: past the limit the route takes, or cut short.
+fn unread_picture(rejected: BytesRejection) -> ApiError {
+  if rejected.status() == StatusCode::PAYLOAD_TOO_LARGE {
+    ApiError::of("too-large", "A picture is at most 5 MiB.")
+  } else {
+    ApiError::of("bad-request", rejected.body_text())
+  }
+}
+
+/// `GET /projects/{projectId}/picture`: its bytes, which a browser keeps under the address that asked for them.
+pub async fn picture(
+  State(app): State<Arc<App>>,
+  headers: HeaderMap,
+  Path(id): Path<String>,
+  Query(query): Query<AccountQuery>,
+) -> Answer<Response> {
+  open(&app, &headers, query.account.as_deref(), &id).await?;
+  let (kind, bytes) = app
+    .store
+    .picture(&id)?
+    .ok_or_else(|| ApiError::of("not-found", format!("The project {id} has no picture.")))?;
+  let headers = [
+    (header::CONTENT_TYPE, kind.as_str()),
+    (header::X_CONTENT_TYPE_OPTIONS, "nosniff"),
+    (header::CACHE_CONTROL, "private, max-age=31536000, immutable"),
+  ];
+  Ok((headers, bytes).into_response())
+}
+
+/// `PUT /projects/{projectId}/picture`: the body is the image file's own bytes.
+pub async fn set_picture(
+  State(app): State<Arc<App>>,
+  headers: HeaderMap,
+  Path(id): Path<String>,
+  Query(query): Query<AccountQuery>,
+  body: Result<Bytes, BytesRejection>,
+) -> Answer<Json<Project>> {
+  let opened = open(&app, &headers, query.account.as_deref(), &id).await?;
+  opened.writes(Permission::Manage)?;
+  let bytes = body.map_err(unread_picture)?;
+  app.store.set_picture(&id, Some((picture_kind(&bytes)?, &bytes)))?;
+  repictured(&app, &id, opened.held)
+}
+
+/// `DELETE /projects/{projectId}/picture`.
+pub async fn drop_picture(
+  State(app): State<Arc<App>>,
+  headers: HeaderMap,
+  Path(id): Path<String>,
+  Query(query): Query<AccountQuery>,
+) -> Answer<Json<Project>> {
+  let opened = open(&app, &headers, query.account.as_deref(), &id).await?;
+  opened.writes(Permission::Manage)?;
+  app.store.set_picture(&id, None)?;
+  repictured(&app, &id, opened.held)
+}
+
+/// Tells of the project's new picture and answers the project as it now stands.
+fn repictured(app: &App, id: &str, held: Permission) -> Answer<Json<Project>> {
+  app.events.publish("project.changed", id, None);
+  let row = app.store.project(id)?.ok_or_else(|| unread(id))?;
+  Ok(Json(answer(app, &row, held)?))
 }
 
 /// `POST /projects/{projectId}/archive`: rests the project and what it carries.

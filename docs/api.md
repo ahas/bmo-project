@@ -41,7 +41,7 @@ Every code the service answers, with its status:
 | `not-found` | 404 | Nothing stands at the key the path names, or the caller does not read the project it is in |
 | `version-conflict` | 409 | A write made from behind the stored version |
 | `not-empty` | 409 | A delete of a project that still holds something |
-| `too-large` | 413 | A text past its limit |
+| `too-large` | 413 | A text or a picture past its limit |
 | `archived` | 422 | A write on an archived project |
 | `owner` | 422 | A lower permission for the owner of a person's project |
 | `owning-unit` | 422 | The owning unit taken out of its project |
@@ -82,6 +82,9 @@ not served and the routes stand without it. `bmo-project console-reach` prints h
 | GET | `/projects/last-talked` | The live project the caller reads whose room spoke last, `{project, talkedAt}`, both null where none has spoken; the receiver's `lastMessageAt` is read for the newest projects of the caller's company, a room it does not answer passed over |
 | GET | `/projects/{projectId}` | One project |
 | PATCH | `/projects/{projectId}` | Changes `name`, `description` or `icon` as a merge patch — 200 the project; `manage` |
+| GET | `/projects/{projectId}/picture` | The picture's bytes under their media type, with `nosniff`, kept by a browser for a year, so a screen asks with `?v=<pictureAt>`; 404 `not-found` where the project has none; `read` |
+| PUT | `/projects/{projectId}/picture` | Puts the picture: the body is the image file's own bytes, at most 5 MiB (413 `too-large`), a PNG, JPEG, GIF or WebP by its first bytes (400 otherwise; SVG can carry script) — 200 the project; `manage` |
+| DELETE | `/projects/{projectId}/picture` | Takes the picture away — 200 the project; `manage` |
 | POST | `/projects/{projectId}/archive` | Archives it — 200; `manage` |
 | POST | `/projects/{projectId}/restore` | Restores it — 200; `manage` |
 | POST | `/projects/{projectId}/handover` | Hands a person's project to another member: `to`, an account — 200; the owner alone |
@@ -91,7 +94,7 @@ A project is `id`, `name` (1 to 120 characters), `description` (at most 1,000), 
 empty for none), `owner` (`{kind: "person", account}` or `{kind: "unit", unit}`), `access` (what the caller holds:
 `owner`, `manage`, `edit` or `read`), `room` (the room's id in the receiver, null while pending), `queue` (the queue's
 name in bmo-job), `standing` (each of `room`, `queue` and `members` as `ready` or `pending`), `createdAt`,
-`changedAt` and `archivedAt` (null while live).
+`changedAt`, `archivedAt` (null while live) and `pictureAt` (when the picture was last put, null where it has none).
 
 A unit's project is made only by a member of that unit (403 otherwise); a unit outside the caller's company is 404.
 An archived project answers every write but `restore` with 422 `archived`.

@@ -412,3 +412,103 @@ async fn an_answer_of_bmo_web_it_cannot_read_takes_nobody_out() {
     "a member was taken out"
   );
 }
+
+const PNG: &[u8] = b"\x89PNG\r\n\x1a\n a picture";
+
+/// A call putting `bytes` as the picture of `id`.
+fn put_picture(world: &World, id: &str, account: &str, bytes: Vec<u8>) -> reqwest::RequestBuilder {
+  world.as_person("PUT", &format!("/projects/{id}/picture"), account).body(bytes)
+}
+
+#[tokio::test]
+async fn a_put_picture_is_answered_as_it_was_read_and_is_taken_away_again() {
+  let world = World::start("picture").await;
+  let id = world.project("4", json!({ "name": "Faced" })).await;
+  let path = format!("/projects/{id}/picture");
+
+  for (bytes, kind) in [
+    (PNG, "image/png"),
+    (b"\xff\xd8\xff\xe0 a picture".as_slice(), "image/jpeg"),
+    (b"GIF89a a picture".as_slice(), "image/gif"),
+    (b"RIFF\x10\0\0\0WEBPVP8 a picture".as_slice(), "image/webp"),
+  ] {
+    let (status, put) = answered(put_picture(&world, &id, "4", bytes.to_vec())).await;
+    assert_eq!(status, StatusCode::OK, "{put}");
+    assert!(put["pictureAt"].is_number());
+
+    let got = world.as_person("GET", &path, "4").send().await.expect("the service answered");
+    assert_eq!(got.status(), StatusCode::OK);
+    assert_eq!(got.headers()["content-type"], kind);
+    assert_eq!(got.headers()["x-content-type-options"], "nosniff");
+    assert_eq!(got.headers()["cache-control"], "private, max-age=31536000, immutable");
+    assert_eq!(got.bytes().await.expect("the picture reads"), bytes);
+  }
+
+  let (status, dropped) = answered(world.as_person("DELETE", &path, "4")).await;
+  let (gone, body) = answered(world.as_person("GET", &path, "4")).await;
+
+  assert_eq!(status, StatusCode::OK, "{dropped}");
+  assert!(dropped["pictureAt"].is_null());
+  assert_eq!(gone, StatusCode::NOT_FOUND);
+  assert_eq!(body["code"], "not-found");
+}
+
+#[tokio::test]
+async fn a_reader_sees_a_picture_and_cannot_change_it() {
+  let world = World::start("picture-reader").await;
+  let id = world.project("4", json!({ "name": "Faced" })).await;
+  let path = format!("/projects/{id}/picture");
+  answered(
+    world
+      .as_person("PUT", &format!("/projects/{id}/members/2"), "4")
+      .json(&json!({ "permission": "read" })),
+  )
+  .await;
+  answered(put_picture(&world, &id, "4", PNG.to_vec())).await;
+
+  let seen = world.as_person("GET", &path, "2").send().await.expect("the service answered");
+  let (put, body) = answered(put_picture(&world, &id, "2", PNG.to_vec())).await;
+  let (dropped, _) = answered(world.as_person("DELETE", &path, "2")).await;
+
+  assert_eq!(seen.status(), StatusCode::OK);
+  assert_eq!(put, StatusCode::FORBIDDEN);
+  assert!(body["whoMay"].as_str().unwrap().contains("manage"));
+  assert_eq!(dropped, StatusCode::FORBIDDEN);
+}
+
+#[tokio::test]
+async fn a_body_that_is_no_picture_or_is_past_the_limit_is_refused() {
+  let world = World::start("picture-refused").await;
+  let id = world.project("4", json!({ "name": "Faced" })).await;
+  let mut largest = PNG.to_vec();
+  largest.resize(5 * 1024 * 1024, 0);
+  let mut past = largest.clone();
+  past.push(0);
+
+  for bytes in [b"<svg xmlns=\"http://www.w3.org/2000/svg\"/>".to_vec(), b"words".to_vec()] {
+    let (status, body) = answered(put_picture(&world, &id, "4", bytes)).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "{body}");
+  }
+  let (over, body) = answered(put_picture(&world, &id, "4", past)).await;
+  let (_, untouched) = answered(world.as_person("GET", &format!("/projects/{id}"), "4")).await;
+  let (at_limit, _) = answered(put_picture(&world, &id, "4", largest)).await;
+
+  assert_eq!(over, StatusCode::PAYLOAD_TOO_LARGE);
+  assert_eq!(body["code"], "too-large");
+  assert!(untouched["pictureAt"].is_null());
+  assert_eq!(at_limit, StatusCode::OK);
+}
+
+#[tokio::test]
+async fn an_archived_project_keeps_its_picture_as_it_is() {
+  let world = World::start("picture-archived").await;
+  let id = world.project("4", json!({ "name": "Done" })).await;
+  answered(world.as_person("POST", &format!("/projects/{id}/archive"), "4")).await;
+
+  let (put, body) = answered(put_picture(&world, &id, "4", PNG.to_vec())).await;
+  let (dropped, _) = answered(world.as_person("DELETE", &format!("/projects/{id}/picture"), "4")).await;
+
+  assert_eq!(put, StatusCode::UNPROCESSABLE_ENTITY);
+  assert_eq!(body["code"], "archived");
+  assert_eq!(dropped, StatusCode::UNPROCESSABLE_ENTITY);
+}
