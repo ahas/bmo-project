@@ -1,5 +1,5 @@
 //! The project's TODO queue in bmo-job (`docs/api.md`, 「The TODO queue」): this unit stands in front of the queue,
-//! judges the project's permissions over it and raises, reads and changes its items under its own caller token.
+//! judges the project's permissions over it and raises, reads and changes its items under its own key, else its caller token.
 //! Nothing of an item is kept here but the id of one whose approval is still to be given.
 
 use std::sync::Arc;

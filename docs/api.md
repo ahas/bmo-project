@@ -16,8 +16,8 @@ The service listens on the loopback at the address `env/project.toml` names (`[s
   `administrator` or `member`, the headers the console sets on every call it relays. A key longer than 200
   characters, or a role of neither word, is refused 403 as one missing. The administrator reads every project and
   changes none of another's.
-- **The service token** (`[server] token`), held by the units of the deployment that call this one and by this
-  unit's tool. With `Holder-Name` it is an agent's call through the tool: the call acts for the account agency
+- **The service token** (`[server] token`), held by the units of the deployment that call this one; this unit's
+  tool sends it where the tool host's key is refused. With `Holder-Name` it is an agent's call through the tool: the call acts for the account agency
   files that holder under, a supervisor's (`GET /supervisors/{holder}`) else a role agent's
   (`GET /role-agents`, the agent of that name), its `ownerAccount`, and the holder is who it says did what it
   writes; a holder agency files under no account is refused 403. With an `account` query instead it is a unit's
@@ -309,7 +309,7 @@ this unit did not make is never declared here, so nothing this unit switches off
 for other work. The agent's settings are changed on agency's own routes by its member alone.
 
 Taking a worker off, a member leaving the project, or the project being deleted asks agency to remove the agent,
-under the service token as the deployment's own call. Agency refuses that while the agent carries a run (409),
+under this unit's key, else the service token, as the deployment's own call. Agency refuses that while the agent carries a run (409),
 and the beat removes it once the run ends. Before it is removed, every open TODO item of the project naming it
 is labelled anew: with the member's other worker of the same role where they have one, else with its `role` and
 the `model` the worker ran (none where it named no road), so it takes a free agent of the global place rather than
@@ -372,7 +372,7 @@ Ids are answered as text.
 The project's TODO items are bmo-job's items in the queue `project-<projectId>`, each carrying the scope
 `project:<projectId>`. bmo-job judges no person's reach, so the project's permissions hold over its queue only
 where this unit stands in front of it: the screen and the tools read and write the project's TODO items on the
-routes below, and this unit calls bmo-job under its own caller token. Nothing of an item is kept here but the
+routes below, and this unit calls bmo-job under its own key, else its own caller token. Nothing of an item is kept here but the
 id of one whose approval is still to be given, as the beat's step (「The beat」).
 
 | Method | Path | Does |
@@ -485,7 +485,8 @@ because the reader's standing is the one thing either way: the source does not o
 source refuses a whole read, every item of that source an answer carries stands `refused`.
 
 - **The screen and the tools reach a source through this unit** — its `open`, `text`, `sources` and `find` routes
-  above — and this unit asks the source with the token its settings give for it and the reader in `Owner-Key`,
+  above — and this unit asks the source under its own key, else the token its settings give for it, with the reader in
+  `Owner-Key`,
   only within a call made for that reader.
 
 | Method | Path under `base` | Does |
@@ -593,7 +594,7 @@ calls with, a relative token file read under the data root's `env/` folder; an e
 settings files under the data root instead, as its other callers find it — bmo-web's `env/web.toml`, the
 receiver's `env/receiver.toml` and `env/receiver.token`, agency's `env/agency.env`, the brain's `env/brain.env`,
 bmo-job's `env/bmo-job.toml` —
-and bmo-job is always called with this unit's own caller token, `env/job-project.token`, which the install
+and where this unit's key is refused bmo-job is called with this unit's own caller token, `env/job-project.token`, which the install
 generates and bmo-job's settings name as the caller `project`. A unit whose files stand nowhere is not named, and a call to it is `unreachable`; a file
 that stands and cannot be read, holds no address or token, or a named unit whose token file is missing or empty, stops
 the service at start, naming the file and the key. Where neither `[server] data_root` nor `HOME` names a data root, or

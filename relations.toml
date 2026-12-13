@@ -51,6 +51,7 @@ why = "The testbed probes the unit's health."
 
 # no relation: the operator's `health`, `console-reach` and `tool-env` commands run on this machine and use the
 #   service token of the deployment's settings.
+# no relation: the client's dev app relays to the service with `BMO_DEV_PROJECT_TOKEN` on a developer's machine.
 # no relation: the beat (`POST /beats`) is run by the operator with the service token; no unit calls it.
 # no relation: the calls of the account service, agency, the receiver, bmo-job and the sources are calls on those
 #   units' objects, which they declare and judge.

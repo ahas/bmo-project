@@ -4,8 +4,8 @@
 [server]
 # Where the service answers, as host:port.
 listen = "127.0.0.1:13136"
-# The service token every caller but the console and an agent presents. A deployment names its own; empty lets
-# no one in.
+# The service token, taken beside each unit's own key, the console's and an agent's. A deployment names its own;
+# empty lets no token in.
 token = ""
 # The data root under which the store's folder and the token files stand where their paths are relative; the
 # deployment's conventional one under the home where empty.
@@ -24,7 +24,7 @@ path = "project.db"
 
 # The units this one calls (docs/api.md, 「Calls it makes」): each one's address and the file holding the token it is
 # called with, a relative one read under the data root's env/ folder. An empty address reads the unit's own settings
-# files under the data root instead, as its peers find it; bmo-job is always called with this unit's own caller token.
+# files under the data root instead, as its peers find it; Where this unit's key is refused, bmo-job is called with this unit's own caller token.
 [web]
 address = ""
 token_file = "web.token"

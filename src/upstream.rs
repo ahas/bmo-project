@@ -197,7 +197,7 @@ impl Upstream {
     }
   }
 
-  /// A call without a body, carrying `headers` beside the token.
+  /// A call without a body, carrying `headers` beside the credential.
   pub async fn call_with(
     &self,
     method: Method,
@@ -207,7 +207,7 @@ impl Upstream {
     self.call_with_body(method, path, &Value::Null, headers).await
   }
 
-  /// A call with `body` where it is not null, carrying `headers` beside the token.
+  /// A call with `body` where it is not null, carrying `headers` beside the credential.
   pub async fn call_with_body(
     &self,
     method: Method,
