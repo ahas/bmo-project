@@ -536,6 +536,7 @@ pub async fn create(
     tx.commit()
   })?;
   app.store.wait(&id, "room", "")?;
+  app.store.wait(&id, "routing-spread", "")?;
   crate::room::stand(&app, &id).await;
   app.events.publish("project.changed", &id, None);
   let row = app.store.project(&id)?.ok_or_else(|| ApiError::failed("The project made is gone."))?;
@@ -590,9 +591,10 @@ pub async fn change(
   })?;
   if name.is_some() {
     app.store.wait(&id, "room-title", "")?;
-    crate::room::carry(&app, &id).await;
   }
   if name.is_some() || description.is_some() {
+    app.store.wait(&id, "routing-spread", "")?;
+    crate::room::carry(&app, &id).await;
     crate::room::hand_brief(&app, &id).await;
   }
   app.events.publish("project.changed", &id, None);
@@ -644,6 +646,7 @@ async fn set_archived(app: &App, id: &str, at: Option<i64>) -> Answer<()> {
   app.store.wait(id, "room-archive", "")?;
   app.store.wait(id, if resting { "queue-pause" } else { "queue-open" }, "")?;
   app.store.wait(id, if resting { "workers-off" } else { "workers-on" }, "")?;
+  app.store.wait(id, "routing-spread", "")?;
   crate::steps::run_project(app, id).await;
   app.events.publish("project.changed", id, None);
   Ok(())
@@ -704,6 +707,8 @@ pub async fn handover(
     )?;
     tx.commit()
   })?;
+  app.store.wait(&id, "routing-spread", "")?;
+  crate::steps::run_project(&app, &id).await;
   app.events.publish("project.changed", &id, None);
   let row = app.store.project(&id)?.ok_or_else(|| unread(&id))?;
   let held = if opened.caller.account == body.to { Permission::Owner } else { Permission::Manage };
@@ -730,6 +735,7 @@ pub async fn delete(
   let room = opened.project.room.clone();
   app.store.with(|db| db.execute("DELETE FROM projects WHERE id = ?1", [&id]))?;
   app.store.forget_steps(&id)?;
+  app.store.wait(&id, "routing-spread", "")?;
   if let Some(room) = room {
     app.store.wait(&id, "room-remove", &format!("{room}@{}", opened.project.made_by))?;
   }

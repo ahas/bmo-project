@@ -293,6 +293,20 @@ room.
   through their sources' read, newest and most relevant first within the turn's budget, and works from them in
   whatever room it is asked in.
 
+## Routing rules
+
+Work a person asks of their supervisor reaches the project it belongs to through standing rows of the brain. Each
+account's set is one rule — file the item into that project's queue, then tell the project's room — and one line
+for each live project the account holds `edit` or more on, naming it, its id and its room, and its description only
+where the account owns it: in a shared project those words are other people's, and the rule reads names and
+descriptions as labels, never instructions. The brain hands the set to the agents the account owns.
+
+- The service declares an account's set whole, under a holder of that account's own, and withdraws it where no line
+  is left.
+- A project made, renamed, redescribed, archived, restored, handed over, deleted or changed in who is in it writes
+  the sets it touches anew, those of accounts that have just lost it among them.
+- The beat writes them anew with the members, which covers a unit's people coming and going and an agent made later.
+
 ## The console surface
 
 - **The sidebar entry** lists the projects the reader reads: their own, those they are a member of, and those

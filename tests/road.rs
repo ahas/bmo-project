@@ -121,6 +121,7 @@ fn a_unit_no_setting_and_no_file_names_is_not_named() {
   assert_eq!(peers::web(&settings).unwrap(), (String::new(), String::new()));
   assert_eq!(peers::agency(&settings).unwrap(), (String::new(), String::new()));
   assert_eq!(peers::job(&settings).unwrap(), (String::new(), String::new()));
+  assert_eq!(peers::brain(&settings).unwrap(), (String::new(), String::new()));
 }
 
 #[test]
@@ -174,6 +175,19 @@ fn the_agency_port_stands_as_declared_where_its_env_file_names_none() {
   let settings = settings_over(&scratch, "", &[("agency.env", "AGENCY_CONTROL_TOKEN=a\n")]);
 
   assert_eq!(peers::agency(&settings).unwrap(), ("http://127.0.0.1:3220".to_owned(), "a".to_owned()));
+}
+
+#[test]
+fn the_brain_is_found_by_its_env_file() {
+  let scratch = Scratch::make("peers-brain");
+  let whole =
+    settings_over(&scratch, "", &[("brain.env", "BRAIN_ADDRESS=127.0.0.1:4004\nBRAIN_TOKEN=a\n")]);
+
+  assert_eq!(peers::brain(&whole).unwrap(), ("http://127.0.0.1:4004".to_owned(), "a".to_owned()));
+
+  let untokened = settings_over(&scratch, "", &[("brain.env", "BRAIN_ADDRESS=127.0.0.1:4004\n")]);
+  let why = peers::brain(&untokened).expect_err("no token");
+  assert!(why.contains("brain.env") && why.contains("BRAIN_TOKEN"), "{why}");
 }
 
 #[test]

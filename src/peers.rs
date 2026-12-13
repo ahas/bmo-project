@@ -165,6 +165,24 @@ pub fn agency(settings: &Settings) -> Result<(String, String), String> {
   Ok((address(&format!("127.0.0.1:{port}")), token.clone()))
 }
 
+/// The brain: the settings', else its own `env/brain.env`.
+pub fn brain(settings: &Settings) -> Result<(String, String), String> {
+  if let Some(named) = named(settings, &settings.brain)? {
+    return Ok(named);
+  }
+  let path = settings.data_root().join("env/brain.env");
+  let Some(file) = env_file(&path)? else {
+    return Ok(unnamed());
+  };
+  let value = |key: &str| {
+    file
+      .get(key)
+      .filter(|value| !value.is_empty())
+      .ok_or_else(|| format!("{key} is not set in {}", path.display()))
+  };
+  Ok((address(value("BRAIN_ADDRESS")?), value("BRAIN_TOKEN")?.clone()))
+}
+
 /// bmo-job: the settings' address, else the one its own `env/bmo-job.toml` listens at; the token is always this
 /// unit's own caller token, from the settings' file.
 pub fn job(settings: &Settings) -> Result<(String, String), String> {

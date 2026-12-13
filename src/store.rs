@@ -10,7 +10,7 @@ use crate::error::ApiError;
 
 /// The schema's steps, in order; the store's version is how many of them it has taken. A test of what a step moves
 /// brings a store up to the step before it and writes the records that step meets.
-pub const STEPS: [&str; 2] = [
+pub const STEPS: [&str; 3] = [
   // The projects: their own words, who owns them, who else is in them, what they link and track, and the
   // keys of what stands up with them in other units.
   "CREATE TABLE projects (
@@ -240,6 +240,15 @@ pub const STEPS: [&str; 2] = [
       WHERE standing.statement <> '';
    DROP TABLE goal_versions;
    ALTER TABLE projects DROP COLUMN goal_reached_at;",
+
+  // The projects each account's standing routing set names (docs/design.md, 「Routing rules」). A row outlives its
+  // project, so the set of a deleted one is still written anew.
+  "CREATE TABLE routed (
+     account TEXT NOT NULL,
+     project TEXT NOT NULL,
+     PRIMARY KEY (account, project)
+   );
+   CREATE INDEX routed_project ON routed (project);",
 ];
 
 /// The open store, shared by every route.

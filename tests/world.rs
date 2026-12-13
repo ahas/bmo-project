@@ -1,5 +1,5 @@
-//! The deployment a test runs the service in: stand-ins for bmo-web, agency, the receiver and bmo-job holding one
-//! small company and its people, and the service started over them.
+//! The deployment a test runs the service in: stand-ins for bmo-web, agency, the receiver, bmo-job and the brain,
+//! holding one small company and its people, and the service started over them.
 //!
 //! Company 1 holds unit 10 (headed by account 2, with account 4 in it) and unit 11 under it (account 3 in it, with a
 //! post held by account 5); company 2 holds unit 20 (account 9). Each account's supervisor is `u<account>`, and unit
@@ -32,6 +32,7 @@ pub struct World {
   pub agency: Standin,
   pub receiver: Standin,
   pub job: Standin,
+  pub brain: Standin,
   /// The one source, `note`.
   pub note: Standin,
   /// The items bmo-job holds.
@@ -414,6 +415,18 @@ impl World {
       });
     }
 
+    let brain = Standin::start().await;
+    brain.on(|call| {
+      let path = call.path.split('?').next().unwrap_or_default();
+      match call.method.as_str() {
+        "POST" if path == "/declarations" => ok(json!({ "heldBy": call.body["heldBy"] })),
+        "DELETE" if path.starts_with("/holders/") => {
+          ok(json!({ "closed": { "brains": 1, "memories": 1 } }))
+        }
+        _ => None,
+      }
+    });
+
     // The source answers its three reads under its base and nowhere else: the contract's path where the
     // deployment names it by its own settings file, the bare reads where it names the base whole.
     let base = match road {
@@ -453,7 +466,7 @@ impl World {
     let scratch = Scratch::make(name);
     let bundle = crate::support::bundle_folder(&scratch);
     fs::create_dir_all(scratch.join("env")).unwrap();
-    for file in ["web.token", "receiver.token", "agency.token", "job-project.token"] {
+    for file in ["web.token", "receiver.token", "agency.token", "job-project.token", "brain.token"] {
       fs::write(scratch.join("env").join(file), format!("{file}-value\n")).unwrap();
     }
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -465,7 +478,7 @@ impl World {
        [console]\ntoken = \"{CONSOLE}\"\nfolder = \"{bundle}\"\n\
        [store]\npath = \"{root}/project.db\"\n\
        [web]\naddress = \"{web}\"\n[agency]\naddress = \"{agency}\"\n\
-       [receiver]\naddress = \"{receiver}\"\n[job]\naddress = \"{job}\"\n\
+       [receiver]\naddress = \"{receiver}\"\n[job]\naddress = \"{job}\"\n[brain]\naddress = \"{brain}\"\n\
        {source}\n[sources.drive]\naddress = \"http://127.0.0.1:9\"\ntoken_file = \"web.token\"\nkinds = [\"file\"]\n\
        [beat]\nseconds = 3600\nmembers_seconds = 3600\n",
       root = scratch.path.display(),
@@ -492,6 +505,7 @@ impl World {
       agency = agency.address,
       receiver = receiver.address,
       job = job.address,
+      brain = brain.address,
     );
     fs::write(folder.join("settings.local.toml"), toml).unwrap();
     let settings = bmo_project::settings::Settings::read(&folder, Some(HashMap::new())).unwrap();
@@ -502,6 +516,7 @@ impl World {
       agency,
       receiver,
       job,
+      brain,
       note,
       items,
       questions,

@@ -278,10 +278,12 @@ pub async fn leave(
   Ok(StatusCode::NO_CONTENT)
 }
 
-/// What every change of who is in the project does after its write: the room's members carried, the change told.
+/// What every change of who is in the project does after its write: the room's members carried, the routing lines
+/// written anew, the change told.
 async fn changed(app: &App, id: &str) -> Answer<()> {
   app.store.touch(id)?;
   app.store.wait(id, "members", "")?;
+  app.store.wait(id, "routing-spread", "")?;
   crate::steps::run_project(app, id).await;
   app.events.publish("project.members", id, None);
   Ok(())

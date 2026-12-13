@@ -30,6 +30,7 @@ pub struct Settings {
   pub receiver: Unit,
   pub agency: Unit,
   pub job: Unit,
+  pub brain: Unit,
   /// The sources this deployment links from, by the name each one's console manifest gives it.
   #[serde(default)]
   pub sources: BTreeMap<String, Source>,

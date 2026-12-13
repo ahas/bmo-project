@@ -117,6 +117,8 @@ async fn take(app: &App, step: &Step) -> Result<(), String> {
     "workers-on" => crate::workers::switch(app, project, true).await,
     "worker-remove" => crate::workers::remove(app, project, subject).await,
     "approve" => crate::todos::approve(app, subject).await,
+    "routing-spread" => crate::routing::spread(app, project).await,
+    "routing" => crate::routing::write(app, subject).await,
     other => Err(format!("no step is called {other}")),
   }
 }
@@ -136,8 +138,18 @@ async fn take_all(app: &App, steps: Vec<Step>) {
   }
 }
 
-/// Takes every step `project` has waiting, whatever its next try said: what a request does after its write.
-/// A step one takes may leave others behind it, which are taken in the same run; a step is tried once a run.
+/// Takes the account steps due now, which stand under no project: what a spread left, and what failed and is due
+/// again.
+async fn take_accounts(app: &App) {
+  match app.store.due(Some(""), false) {
+    Ok(steps) => take_all(app, steps).await,
+    Err(failed) => eprintln!("bmo-project: the account steps could not be read: {}", failed.error),
+  }
+}
+
+/// Takes every step `project` has waiting, whatever its next try said, then the account steps due: what a request
+/// does after its write. A step one takes may leave others behind it, which are taken in the same run; a step is
+/// tried once a run.
 pub async fn run_project(app: &App, project: &str) {
   let mut tried: Vec<(String, String)> = Vec::new();
   loop {
@@ -153,21 +165,25 @@ pub async fn run_project(app: &App, project: &str) {
       .filter(|step| !tried.contains(&(step.step.clone(), step.subject.clone())))
       .collect();
     if fresh.is_empty() {
-      return;
+      break;
     }
     tried.extend(fresh.iter().map(|step| (step.step.clone(), step.subject.clone())));
     take_all(app, fresh).await;
   }
+  take_accounts(app).await;
 }
 
 /// One beat: every step due — every step waiting, where `every` is true — and where `members` is true, every live
-/// project's members carried anew.
+/// project's members carried and routing lines written anew.
 pub async fn beat(app: &App, members: bool, every: bool) {
   if members {
-    match app.store.live_projects_with_rooms() {
+    match app.store.projects_in(None, false, None, None) {
       Ok(projects) => {
         for project in projects {
-          let _ = app.store.wait(&project, "members", "");
+          if project.room.is_some() {
+            let _ = app.store.wait(&project.id, "members", "");
+          }
+          let _ = app.store.wait(&project.id, "routing-spread", "");
         }
       }
       Err(failed) => eprintln!("bmo-project: the projects could not be read: {}", failed.error),
@@ -177,6 +193,7 @@ pub async fn beat(app: &App, members: bool, every: bool) {
     Ok(steps) => take_all(app, steps).await,
     Err(failed) => eprintln!("bmo-project: the steps could not be read: {}", failed.error),
   }
+  take_accounts(app).await;
 }
 
 /// Leaves every project's room to be kept out of the console's room list once more, so a room made before that
@@ -215,16 +232,6 @@ impl Store {
   pub fn projects_with_rooms(&self) -> Result<Vec<String>, ApiError> {
     self.with(|db| {
       let mut statement = db.prepare_cached("SELECT id FROM projects WHERE room IS NOT NULL")?;
-      let rows = statement.query_map([], |row| row.get(0))?;
-      rows.collect()
-    })
-  }
-
-  /// The live projects that have their room.
-  pub fn live_projects_with_rooms(&self) -> Result<Vec<String>, ApiError> {
-    self.with(|db| {
-      let mut statement =
-        db.prepare_cached("SELECT id FROM projects WHERE archived_at IS NULL AND room IS NOT NULL")?;
       let rows = statement.query_map([], |row| row.get(0))?;
       rows.collect()
     })

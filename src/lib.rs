@@ -20,6 +20,7 @@ pub mod peers;
 pub mod projects;
 pub mod repositories;
 pub mod room;
+pub mod routing;
 pub mod settings;
 pub mod sources;
 pub mod steps;

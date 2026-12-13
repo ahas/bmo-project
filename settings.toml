@@ -37,6 +37,11 @@ token_file = "receiver.token"
 address = ""
 token_file = "agency.token"
 
+# The brain service, where each person's routing rules are declared; an empty address reads its own env/brain.env.
+[brain]
+address = ""
+token_file = "brain.token"
+
 # bmo-job, called as this unit's own caller there.
 [job]
 address = ""

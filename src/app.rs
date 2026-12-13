@@ -19,6 +19,7 @@ pub struct App {
   pub receiver: Upstream,
   pub agency: Upstream,
   pub job: Upstream,
+  pub brain: Upstream,
   /// The sources this deployment links from, by name.
   pub sources: BTreeMap<String, Upstream>,
 }
@@ -34,6 +35,7 @@ impl App {
     let receiver = reached("the receiver", crate::peers::receiver(&settings))?;
     let agency = reached("agency", crate::peers::agency(&settings))?;
     let job = reached("bmo-job", crate::peers::job(&settings))?;
+    let brain = reached("the brain", crate::peers::brain(&settings))?;
     let sources = settings
       .sources
       .iter()
@@ -51,6 +53,7 @@ impl App {
       receiver,
       agency,
       job,
+      brain,
       sources,
     }))
   }

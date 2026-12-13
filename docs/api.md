@@ -479,16 +479,19 @@ The service publishes each change on its stream, `GET /events`, as server-sent e
 | bmo-job | `PATCH /items` (`ids`, `labels`) | Taking a check off, the relabelling that merges: an item's own change replaces its labels whole |
 | bmo-job | `GET /questions?addressee=person&state=open,paused` | The questions waiting on a person, for the notices |
 | bmo-job | `PATCH /queues/{queueName}` | Pausing the queue at archiving, opening it at a restore |
+| brain | `POST /declarations` (`heldBy` `project-account-<account>`, `within` that account, `memories`), `DELETE /holders/{holderKey}` | An account's routing rules declared whole, and withdrawn where no project is left to name (`docs/design.md`, 「Routing rules」) |
 | sources | `find`, `resolve`, `read` | The source contract, for the tools |
 
 ## The beat
 
 Every `[beat] seconds` the service finishes what a request left pending: a room not yet made, members not yet
 carried to the room, a worker whose removal waited on its run, a queue to pause or release, an approval a
-screen-raised TODO item did not get, a room still to be kept off the console's room list. As the service starts it
+screen-raised TODO item did not get, a room still to be kept off the console's room list, an account's routing rules
+the brain did not take. As the service starts it
 leaves every project's room, archived ones among them, to be kept off that list once more. Every `[beat] members_seconds` it reads each joined unit's members anew
 from bmo-web, since a person joins or leaves a unit there with no call here: the room's members follow, and a
-person no longer reached loses their workers as a member leaving does. Each step is idempotent, so a beat that
+person no longer reached loses their workers as a member leaving does. On the same period it writes every live
+project's routing rules anew. Each step is idempotent, so a beat that
 meets a step already done changes nothing.
 
 | Method | Path | Does |
@@ -502,7 +505,8 @@ the data root, which its release links beside them as `settings.local.toml`, and
 the environment overrides both. A unit this one calls is named by its address and the file holding the token it
 calls with, a relative token file read under the data root's `env/` folder; an empty address reads the unit's own
 settings files under the data root instead, as its other callers find it — bmo-web's `env/web.toml`, the
-receiver's `env/receiver.toml` and `env/receiver.token`, agency's `env/agency.env`, bmo-job's `env/bmo-job.toml` —
+receiver's `env/receiver.toml` and `env/receiver.token`, agency's `env/agency.env`, the brain's `env/brain.env`,
+bmo-job's `env/bmo-job.toml` —
 and bmo-job is always called with this unit's own caller token, `env/job-project.token`, which the install
 generates and bmo-job's settings name as the caller `project`. A unit whose files stand nowhere is not named, and a call to it is `unreachable`; a file
 that stands and cannot be read, holds no address or token, or a named unit whose token file is missing or empty, stops
@@ -520,6 +524,7 @@ neither the settings folder variable nor the binary's own folder names the setti
 | `[web] address`, `[web] token_file` | bmo-web |
 | `[receiver] address`, `[receiver] token_file` | The receiver |
 | `[agency] address`, `[agency] token_file` | Agency |
+| `[brain] address`, `[brain] token_file` | The brain |
 | `[job] address`, `[job] token_file` | bmo-job, with the token of this unit's own caller there, which bmo-job's settings name `project` |
 | `[sources.<name>] address`, `[sources.<name>] token_file`, `[sources.<name>] settings`, `[sources.<name>] kinds` | Each source this deployment links from, by the name its items carry as `source`: the address its three reads stand under and the file holding its token, or with no address its own settings file under the data root's `env/`, whose `[server] listen` and `[server] token` are read; and the kinds of its things the picker offers |
 | `[project] max_context_chars` | The context's limit, by default 8,000 |

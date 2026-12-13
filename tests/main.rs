@@ -9,6 +9,7 @@ mod projects;
 mod records;
 mod road;
 mod room;
+mod routing;
 mod standin;
 mod support;
 mod todos;
