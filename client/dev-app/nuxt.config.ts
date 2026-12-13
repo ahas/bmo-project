@@ -8,7 +8,8 @@ export default defineNuxtConfig({
   devtools: { enabled: false },
   // A console bundle mounts in the browser; this host renders nothing of it on the server.
   ssr: false,
-  app: { baseURL: "/" },
+  // A console serves its screens under a base path, so this host does too.
+  app: { baseURL: "/bmo/" },
   appConfig: {
     bmoUi: {
       // The host states the locale and the zone the layer reads figures and moments in (bmo-ui's

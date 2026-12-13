@@ -17,7 +17,7 @@
       <li v-for="item in documents" :key="item.id" class="flex min-h-14 items-center gap-3 border-b border-default px-4 py-2" data-artifact>
         <UIcon :name="item.resolved?.icon || kindIcon(item.kind)" class="size-5 shrink-0 text-muted" />
         <span class="flex min-w-0 flex-1 flex-col">
-          <a v-if="item.resolved?.state === 'ok' && item.resolved.path" :href="item.resolved.path" class="truncate text-highlighted underline-offset-2 hover:underline">{{ item.resolved.title }}</a>
+          <ULink v-if="item.resolved?.state === 'ok' && item.resolved.path" raw :to="item.resolved.path" class="truncate text-highlighted underline-offset-2 hover:text-primary hover:underline active:text-primary">{{ item.resolved.title }}</ULink>
           <span v-else class="truncate text-muted">{{ $t(`project.item.${item.resolved?.state ?? "unreachable"}`) }}</span>
           <span v-if="item.why || item.resolved?.summary" class="truncate text-sm text-muted">{{ item.why || item.resolved?.summary }}</span>
         </span>

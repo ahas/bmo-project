@@ -136,7 +136,7 @@ describe.skipIf(!ready)("the project screens on a phone", () => {
       await link.tap();
       const room = page.locator(`iframe[title="${say("project.view.chat")}"]`);
       await room.waitFor();
-      expect(await room.getAttribute("src")).toBe("/rooms/77?embed=1");
+      expect(await room.getAttribute("src")).toBe("/bmo/rooms/77?embed=1");
       // The room fills the phone, the list gone and the way back to it in the room's head.
       expect(await link.count()).toBe(0);
       expect(Math.round((await room.boundingBox())!.width)).toBe(PHONE.width);
@@ -200,9 +200,12 @@ describe.skipIf(!ready)("the project screens on a phone", () => {
       await openView(page, "artifacts");
       const memo = page.getByRole("link", { name: "Launch memo" });
       await memo.waitFor();
-      expect(await memo.getAttribute("href")).toBe("/artifact/a1");
+      expect(await memo.getAttribute("href")).toBe("/bmo/artifact/a1");
       expect(await page.locator("[data-artifact]").count()).toBe(1);
       expect(await page.getByRole("link", { name: "Spec note" }).count()).toBe(0);
+      // A finger's press opens the document under the console's base path.
+      await memo.tap();
+      await page.waitForURL(/\/bmo\/artifact\/a1$/);
       await page.close();
     },
     TEST_MS
@@ -258,7 +261,7 @@ describe.skipIf(!ready)("the project screens on a phone", () => {
 
       const opening = page.getByRole("link", { name: "Spec note" });
       await opening.waitFor();
-      expect(await opening.getAttribute("href")).toBe("/note/n1");
+      expect(await opening.getAttribute("href")).toBe("/bmo/note/n1");
       await page.getByRole("link", { name: say("project.action.share") }).waitFor();
       await page.getByText(say("project.item.refused")).waitFor();
       await page.close();
@@ -385,8 +388,14 @@ describe.skipIf(!ready)("the project screens on a phone", () => {
     "the people view draws each person by face, name and organisation, and marks its agents",
     async () => {
       const page = await phone();
+      const included = { repository: "shop", addedBy: "1", addedAt: 0, resolved: { state: "ok", path: "/review/shop" } };
+      await page.route(/\/projects\/p1\/repositories(\?|$)/, (route) => route.fulfill({ json: { items: [included], more: false } }));
       await page.goto(`${host.address}/project/${FIRST.id}`);
       await openView(page, "people");
+
+      const repository = page.getByRole("link", { name: "shop", exact: true });
+      await repository.waitFor();
+      expect(await repository.getAttribute("href")).toBe("/bmo/review/shop");
 
       // A member stands with a face, the name the console's directory answers in place of the sign-in
       // name, and the organisation they belong to under it.
@@ -429,7 +438,7 @@ describe.skipIf(!ready)("the project screens on a phone", () => {
       try {
         await page.goto(`${host.address}/project`);
         await page.getByText(say("project.code.not-empty")).waitFor();
-        expect(new URL(page.url()).pathname).toBe("/project");
+        expect(new URL(page.url()).pathname).toBe("/bmo/project");
       } finally {
         host.refuseLastTalked(false);
       }
@@ -449,7 +458,7 @@ describe.skipIf(!ready)("the project screens on a phone", () => {
 
       const room = page.locator(`iframe[title="${say("project.view.chat")}"]`);
       await room.waitFor();
-      expect(await room.getAttribute("src")).toBe("/rooms/77?embed=1");
+      expect(await room.getAttribute("src")).toBe("/bmo/rooms/77?embed=1");
       const list = (await page.getByRole("navigation", { name: say("project.aria.list") }).boundingBox())!;
       const panel = (await page.locator("[data-project-panel]").boundingBox())!;
       const beside = (await room.boundingBox())!;
