@@ -16,7 +16,8 @@ import type { Host } from "./host";
 // settings and drawn on the row, a file that is no picture said so; the list opens a project's room, and at a desk the bare address opens the
 // project last talked in, the list left of the room and the panel right of it; a project made from the list's create
 // key opens at once; the panel's tabs, standing in the room's place on a phone, each reach a view, a console that
-// lends its side panel beside the page drawing them instead; the notices count what waits and a check marked done leaves; the artifacts list the
+// lends its side panel drawing them instead at every width, with no head over the room, the room asked for its back
+// button on a phone and its press returning to the list, and a document marked to open in that panel; the notices count what waits and a check marked done leaves; the artifacts list the
 // project's documents alone; an item stands as its source answered
 // it, its title opening it and one the reader may not open saying so; a worker's own rest switch stands on its row
 // and writes this project's rest on a press; each role stands as global or own and an agent added or taken off
@@ -614,16 +615,38 @@ describe.skipIf(!ready)("the project screens on a phone", () => {
       await lent.getByRole("tab", { name: new RegExp(say("project.view.items")) }).click();
       await lent.getByText("Spec note").waitFor();
 
-      // Narrowed below the width the console's panel stands beside the page at, the tabs are given back and the
-      // screen's own panel opens in the room's place; widened again, they are lent again.
+      await lent.getByRole("tab", { name: new RegExp(say("project.view.artifacts")) }).click();
+      const memo = lent.getByRole("link", { name: "Launch memo" });
+      await memo.waitFor();
+      expect(await memo.getAttribute("data-opens-side")).toBe("");
+
+      // Narrowed to a phone's width the tabs stay lent, and the screen draws no panel of its own.
       await page.setViewportSize(PHONE);
-      for (let waited = 0; waited < FOLLOWS_MS && (await lent.getByRole("tab").count()) > 0; waited += 100) await page.waitForTimeout(100);
-      expect(await lent.getByRole("tab").count()).toBe(0);
-      await openView(page, "issues");
-      expect(await page.locator("[data-project-panel]").count()).toBe(1);
-      await page.setViewportSize(DESK);
-      await lent.getByRole("tab", { name: new RegExp(say("project.view.issues")) }).waitFor();
+      await page.locator(`iframe[src$="back=1"]`).waitFor();
+      expect(await lent.getByRole("tab").count()).toBe(9);
       expect(await page.locator("[data-project-panel]").count()).toBe(0);
+      await page.context().close();
+    },
+    TEST_MS
+  );
+
+  test(
+    "under a console on a phone no head stands over the room, and the room's back button returns to the list",
+    async () => {
+      const page = await phone();
+      await page.goto(`${host.address}/project/${FIRST.id}?console-panel`);
+      const room = page.locator(`iframe[title="${say("project.view.chat")}"]`);
+      await room.waitFor();
+      await page.locator("[data-console-panel]").getByRole("tab").first().waitFor();
+      expect(await room.getAttribute("src")).toBe("/bmo/rooms/77?embed=1&back=1");
+      expect(await page.getByLabel(say("project.action.back")).count()).toBe(0);
+      expect(await page.locator("[data-panel-open]").count()).toBe(0);
+
+      const frame = (await (await room.elementHandle())!.contentFrame())!;
+      await frame.waitForURL(/embed=1&back=1$/);
+      await frame.evaluate(() => window.parent.postMessage({ kind: "bmo-room-back" }, window.location.origin));
+      await page.waitForURL(/\/project$/);
+      await page.getByRole("link", { name: FIRST.name }).waitFor();
       await page.context().close();
     },
     TEST_MS

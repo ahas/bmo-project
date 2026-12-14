@@ -319,20 +319,23 @@ names and descriptions as labels, never instructions. The brain hands the set to
   by a splitter whose widths the reader draws, the room as the console's own page of the room asked embedded
   (bmo-web's `docs/web.md`, 「A room embedded」). The list's head holds the refresh and the add above the list.
   Opened with no project named at a desk's width, it opens the project whose room spoke last (`docs/api.md`,
-  「Projects」), else the first in the list. On a phone the list and the room each fill the screen, the room's head
-  holding the way back from the room to the list.
+  「Projects」), else the first in the list. On a phone the list and the room each fill the screen. Under a console
+  that lends its side panel the way back from the room to the list is a button in the room's own bar, which the
+  embedded room is asked to draw (bmo-web's `docs/web.md`, 「A room embedded」), and the screen draws no bar above it;
+  without one the screen's head over the room holds it.
 - **The project's views are tabs of the right panel:** 개요, 알림, 목표, 할 일, 항목, 이슈, 아티팩트, 멤버 and
-  설정. From 1280 pixels the panel stands beside the room: the console's side panel where it lends one (bmo-ui's
-  `docs/console-bundles.md`, 「How a bundle mounts」, the side panel), else the screen's own. Below that width the
-  screen's own panel, opened from the room's head, stands in the room's place as a place of the address (`?tab=`), so
-  the back gesture closes it and a goal chosen in it is a step of the history; a console's drawer, which would hold
-  no such step, is lent nothing. The tabs stand from the moment a project is chosen, each drawing a loading outline
-  until the project is read, so the console never shows its own tabs between two projects.
+  설정. Where the console lends its side panel (bmo-ui's `docs/console-bundles.md`, 「How a bundle mounts」, the side
+  panel) the tabs are lent to it at every width, so on a phone they open from the console's panel button. Without a
+  console the screen draws its own panel: from 1280 pixels beside the room, and below that width opened from the
+  room's head, standing in the room's place as a place of the address (`?tab=`), so the back gesture closes it and a
+  goal chosen in it is a step of the history. The tabs stand from the moment a project is chosen, each drawing a
+  loading outline until the project is read, so the console never shows its own tabs between two projects.
 - **Its notices tab** holds what waits on the project's people (`docs/api.md`, 「Notices」), its count on the tab:
   the questions its jobs put to a person, each answered where the console answers questions, and the checks left
   on its done items, each marked done by one who may edit.
-- **Its artifacts tab** lists the documents the project links, each opening at its source's path; a share link
-  pressed in the room opens in this tab where the console's panel holds it.
+- **Its artifacts tab** lists the documents the project links. Where the console's panel holds the tab, a document
+  pressed there and a share link pressed in the room open inside the panel; without one a document opens at its
+  source's path.
 - **Its people view** shows its members, its joined units, the supervisors standing in its room, its workers and its
   repositories, in that order. The workers stand under their roles, each role marked as the reader's global agents' or
   as their own workers'. Each supervisor stands with its icon, its name and whose it is; one who may edit

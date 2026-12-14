@@ -1,7 +1,8 @@
 <template>
   <!-- The project's documents (`docs/design.md`, 「The console surface」): the items it links whose kind is a
-       document, each opening where its source said, and a line saying a share page a link in the room opened is read
-       here. -->
+       document. Under a console's side panel a document opens in that panel, marked so for the console (bmo-web's
+       `docs/web.md`, 「The side panel」), and a line says a share page a link in the room opened is read here too; else
+       each opens where its source said. -->
   <div class="flex flex-col">
     <p v-if="props.shares" class="border-b border-default px-4 py-2 text-sm text-muted" :class="PROSE">{{ $t("project.hint.artifacts") }}</p>
 
@@ -17,7 +18,7 @@
       <li v-for="item in documents" :key="item.id" class="flex min-h-14 items-center gap-3 border-b border-default px-4 py-2" data-artifact>
         <UIcon :name="item.resolved?.icon || kindIcon(item.kind)" class="size-5 shrink-0 text-muted" />
         <span class="flex min-w-0 flex-1 flex-col">
-          <ULink v-if="item.resolved?.state === 'ok' && item.resolved.path" raw :to="item.resolved.path" class="truncate text-highlighted underline-offset-2 hover:text-primary hover:underline active:text-primary">{{ item.resolved.title }}</ULink>
+          <ULink v-if="item.resolved?.state === 'ok' && item.resolved.path" raw :to="item.resolved.path" :data-opens-side="props.shares ? '' : undefined" class="truncate text-highlighted underline-offset-2 hover:text-primary hover:underline active:text-primary">{{ item.resolved.title }}</ULink>
           <span v-else class="truncate text-muted">{{ $t(`project.item.${item.resolved?.state ?? "unreachable"}`) }}</span>
           <span v-if="item.why || item.resolved?.summary" class="truncate text-sm text-muted">{{ item.why || item.resolved?.summary }}</span>
         </span>
@@ -42,7 +43,7 @@ const DOCUMENT_KIND = "artifact";
 
 const props = defineProps<{
   project: Project;
-  /** Whether a share page a link opened is read in this tab, as the console's panel does. */
+  /** Whether this tab stands in the console's side panel, which reads share pages and the documents listed here. */
   shares?: boolean;
 }>();
 

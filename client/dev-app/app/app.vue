@@ -33,7 +33,8 @@ provide("bmo-console-people", {
 
 // A stand-in of the console's side panel (bmo-ui's `docs/console-bundles.md`, the side panel), offered only where
 // the address asks for it with `console-panel`, so a browser test drives the tabs a screen lends as a console would
-// draw them; without it the screen draws its own panel, as under a console that offers none.
+// draw them; without it the screen draws its own panel, as under a console that offers none. A phone's width stands
+// it under the page, where a console's drawer would stand over it.
 const consolePanel = new URLSearchParams(window.location.search).has("console-panel");
 const lender = shallowRef<(() => LentSideTab[]) | null>(null);
 const chosen = ref<string | null>(null);
@@ -61,9 +62,9 @@ if (consolePanel) {
         <span>the bundle under a host of its own; the console relays at <code>/proxy/</code></span>
       </div>
 
-      <div class="flex min-h-0 flex-1">
+      <div class="flex min-h-0 flex-1 max-md:flex-col">
         <NuxtPage />
-        <aside v-if="consolePanel && lent.length > 0" class="flex w-96 shrink-0 flex-col border-s border-default" data-console-panel>
+        <aside v-if="consolePanel && lent.length > 0" class="flex w-96 shrink-0 flex-col border-s border-default max-md:h-1/2 max-md:w-full" data-console-panel>
           <div role="tablist" class="flex shrink-0 overflow-x-auto border-b border-default">
             <button
               v-for="one in lent"

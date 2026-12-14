@@ -1,12 +1,12 @@
 <template>
   <!-- The projects (`docs/design.md`, 「The console surface」): the list the reader reads on the left and the chosen
        project's room on the right, the two divided by a splitter whose widths the reader draws to, its views tabs of
-       the right panel — the console's side panel where it lends one, else the screen's own. The list's head holds the
-       refresh and the add above the list they act on, and on a phone the room's head holds the way back to it. At a
-       desk's width the page opens on the project last talked in; on a phone the list and the room each fill the
-       screen. Below the width the panel stands beside the room at, the panel is a place of the address (`?tab=`)
-       standing where the room stood, so the back gesture closes it and the goal chosen inside it is a step of the
-       history like any other. -->
+       the right panel — the console's side panel where it lends one, at every width, else the screen's own. The list's
+       head holds the refresh and the add above the list they act on. At a desk's width the page opens on the project
+       last talked in; on a phone the list and the room each fill the screen, the way back to the list in the room's
+       own bar under a console and in the room's head without one. Where the screen's own panel has no width to stand
+       beside the room, it is a place of the address (`?tab=`) standing where the room stood, so the back gesture
+       closes it and the goal chosen inside it is a step of the history like any other. -->
   <ProjectFrame id="project">
     <template #body>
       <USplitter
@@ -72,10 +72,10 @@
         <template #body>
           <div class="flex min-h-0 min-w-0 flex-1">
             <section v-if="roomShown" v-show="!panelShown" class="flex min-h-0 min-w-0 flex-1 flex-col" :aria-label="$t('project.view.chat')">
-              <!-- The room's head where the panel stands in the room's place rather than beside it: the panel's key
-                   that opens the views there, and on a phone — the list being gone — the way back to it and the
-                   refresh. Where the console stands the panel beside the page the room wears no head of its own. -->
-              <div v-if="!asideShown" class="flex h-9 shrink-0 items-center border-b border-default px-2">
+              <!-- The room's head, only where no console offers a side panel and the screen's own stands in the room's
+                   place: the panel's key that opens the views there, and on a phone — the list being gone — the way
+                   back to it and the refresh. -->
+              <div v-if="offer === null && !asideShown" class="flex h-9 shrink-0 items-center border-b border-default px-2">
                 <UTheme :props="{ button: { size: 'sm' } }">
                   <IconButton v-if="narrow" :label="$t('project.action.back')" icon="i-material-symbols-arrow-back" :to="'/project'" />
                   <div class="ms-auto flex items-center gap-1">
@@ -112,7 +112,7 @@
                   <UIcon name="i-material-symbols-inventory-2-outline" class="size-5 shrink-0 text-warning" />
                   <span class="text-highlighted" :class="PROSE">{{ $t("project.message.archived") }}</span>
                 </div>
-                <ProjectRoom :project="project" />
+                <ProjectRoom :project="project" :back="narrow && offer !== null" @back="router.push('/project')" />
               </template>
             </section>
 
@@ -184,8 +184,8 @@ const route = useRoute();
 const router = useRouter();
 const offer = useSidePanel();
 
-// On a phone the list and the room each fill the screen; the right panel stands beside the page from the width the
-// console's side panel does.
+// On a phone the list and the room each fill the screen; the screen's own right panel stands beside the room from
+// the width the console's side panel stands beside the page at.
 const narrow = useNarrow();
 const asideShown = useNarrow("(min-width: 1280px)");
 
@@ -226,21 +226,20 @@ const stamp = ref(0);
 const notices = ref<Notices | null>(null);
 const noticeCount = computed(() => (notices.value === null ? 0 : notices.value.questions.length + notices.value.checks.length));
 
-// The tab the panel shows: held by the screen while the panel stands beside the room, and the address's `?tab=`
-// below that width, where a tab named there stands the panel open in the room's place.
+// The tab the screen's own panel shows: held by the screen while the panel stands beside the room, and the
+// address's `?tab=` below that width, where a tab named there stands the panel open in the room's place.
 const tab = ref<string>("overview");
 const askedTab = computed(() => {
   const asked = String(route.query.tab ?? "");
   return (VIEWS as readonly string[]).includes(asked) ? asked : null;
 });
-const panelShown = computed(() => !asideShown.value && project.value !== null && askedTab.value !== null);
+const panelShown = computed(() => offer === null && !asideShown.value && project.value !== null && askedTab.value !== null);
 const shownTab = computed<string>({
   get: () => (asideShown.value ? tab.value : (askedTab.value ?? "overview")),
   set: (view) => choose(view)
 });
-// The console's side panel holds the tabs only while it stands beside the page: below that width it is a drawer,
-// and a drawer gives a view no history of its own.
-const lending = computed(() => offer !== null && asideShown.value);
+// Where the console offers its side panel the tabs are lent to it at every width, a drawer below the desk's.
+const lending = offer !== null;
 
 // The views as tabs of the right panel, none while no project is chosen or the chosen one is missing. They stand
 // while it is read, so the console never puts its own tabs in their place between two projects.
@@ -253,7 +252,7 @@ const tabs = computed<LentSideTab[]>(() => {
     icon: VIEW_ICONS[view],
     count: view === "notices" ? noticeCount.value : undefined,
     wide: view === "goals",
-    shares: view === "artifacts" && lending.value,
+    shares: view === "artifacts" && lending,
     component: markRaw(ProjectTab),
     props: {
       view,
@@ -261,7 +260,7 @@ const tabs = computed<LentSideTab[]>(() => {
       readFailed: readFailed.value,
       stamp: stamp.value,
       notices: notices.value,
-      shares: lending.value,
+      shares: lending,
       answer: offer?.openQuestions,
       onChoose: choose,
       onDone: checked,
@@ -270,12 +269,15 @@ const tabs = computed<LentSideTab[]>(() => {
   }));
 });
 
-/** Shows a view: the console's panel unfolded on it, or the screen's own beside the room; below that width the
- *  panel opened in the room's place as a step of the history, and moved to another tab in that same step. */
+/** Shows a view: the console's panel opened on it, or the screen's own beside the room; below that width the screen's
+ *  own panel opened in the room's place as a step of the history, and moved to another tab in that same step. */
 function choose(view: ProjectView | string): void {
+  if (offer !== null) {
+    offer.choose(view);
+    return;
+  }
   if (asideShown.value) {
-    if (offer !== null) offer.choose(view);
-    else tab.value = view;
+    tab.value = view;
     return;
   }
   const to = { query: { ...route.query, tab: view } };
@@ -309,12 +311,12 @@ async function loadList(): Promise<void> {
   }
 }
 
-// A view the address names (`?tab=`) is shown once its project is read where the panel stands beside the room, so a
-// link opens the very view it names; below that width the address itself stands the panel open.
+// A view the address names (`?tab=`) is shown once its project is read, in the console's panel or in the screen's own
+// beside the room, so a link opens the very view it names; else the address itself stands the panel open.
 let arrivedAt = "";
 
 function showAskedView(): void {
-  if (arrivedAt === id.value || !asideShown.value) return;
+  if (arrivedAt === id.value || !(lending || asideShown.value)) return;
   arrivedAt = id.value;
   if (askedTab.value !== null) choose(askedTab.value);
 }
@@ -435,26 +437,17 @@ watch(id, () => {
 });
 watch(narrow, () => void pickLastTalked());
 
-// The tabs are lent once the screen stands in a browser and the console's panel beside it, read again as they change,
-// and given back as it goes or the panel turns a drawer.
+// The tabs are lent once the screen stands in a browser, read again as they change, and given back as it goes.
 let release: (() => void) | null = null;
 
-function lendAsWide(): void {
-  if (lending.value && release === null && offer !== null) release = offer.lend(() => tabs.value);
-  if (!lending.value && release !== null) {
-    release();
-    release = null;
-  }
-}
-
-// Grown to the width the panel stands beside the room at, the tab the address named is the one shown there.
+// Grown to the width the screen's own panel stands beside the room at, the tab the address named is the one shown
+// there.
 watch(asideShown, (wide) => {
-  lendAsWide();
-  if (wide && askedTab.value !== null) choose(askedTab.value);
+  if (offer === null && wide && askedTab.value !== null) choose(askedTab.value);
 });
 
 onMounted(() => {
-  lendAsWide();
+  release = offer?.lend(() => tabs.value) ?? null;
   void loadList().then(pickLastTalked);
   void load();
   void loadNotices();
