@@ -34,7 +34,8 @@ import type { Host } from "./host";
 // supervisor in from its list and takes one out on its row, and the settings hold no room section of their own. At a
 // desk's width and a phone's alike the people view scrolls nothing sideways, keeps its supervisors' add at the right
 // end of a row the list stretches across, stands a supervisor's name and owner whole and centres an empty list's line.
-// Skipped where the browser build is not on the machine.
+// Row titles and section headings stand at the console's small size. Skipped where the browser build is not on the
+// machine.
 
 const ready = existsSync(chromium.executablePath());
 
@@ -116,6 +117,8 @@ async function settled(of: Locator): Promise<{ x: number; y: number; width: numb
   return previous;
 }
 
+const fontSize = (of: Locator): Promise<string> => of.evaluate((element) => getComputedStyle(element).fontSize);
+
 describe.skipIf(!ready)("the project screens on a phone", () => {
   beforeAll(async () => {
     host = await stoodUp();
@@ -137,6 +140,7 @@ describe.skipIf(!ready)("the project screens on a phone", () => {
       const link = page.getByRole("link", { name: FIRST.name });
       await link.waitFor();
       expect(await page.locator("iframe").count()).toBe(0);
+      expect(await fontSize(link.getByText(FIRST.name, { exact: true }))).toBe("14px");
 
       await link.tap();
       const room = page.locator(`iframe[title="${say("project.view.chat")}"]`);
@@ -148,6 +152,9 @@ describe.skipIf(!ready)("the project screens on a phone", () => {
 
       for (const view of ["notices", "goals", "items", "artifacts", "people", "settings", "overview"]) await openView(page, view);
       await page.getByText("We build a shop.").waitFor();
+      expect(await fontSize(page.getByRole("heading", { name: say("project.heading.context"), exact: true }))).toBe("14px");
+      // A heading written in the context stands only a little over its 14px words.
+      expect(await fontSize(page.getByRole("heading", { name: "Scope", exact: true }))).toBe("15.4px");
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
       // The panel stands in the room's place, the phone's width whole, and the room is kept behind it.
       const panel = (await page.locator("[data-project-panel]").boundingBox())!;
@@ -468,6 +475,7 @@ describe.skipIf(!ready)("the project screens on a phone", () => {
       const opening = page.getByRole("link", { name: "Spec note" });
       await opening.waitFor();
       expect(await opening.getAttribute("href")).toBe("/bmo/note/n1");
+      expect(await fontSize(opening)).toBe("14px");
       await page.getByRole("link", { name: say("project.action.share") }).waitFor();
       await page.getByText(say("project.item.refused")).waitFor();
       // The linked document is the artifacts tab's, and no row here.
@@ -632,11 +640,15 @@ describe.skipIf(!ready)("the project screens on a phone", () => {
       await member.waitFor();
       expect(await member.locator('[data-slot="fallback"], [data-slot="image"]').count()).toBeGreaterThan(0);
       expect(await member.getByText("Development").count()).toBeGreaterThan(0);
+      expect(await fontSize(member.getByText("Mel Owner", { exact: true }))).toBe("14px");
+      expect(await fontSize(repository)).toBe("14px");
+      expect(await fontSize(page.getByRole("heading", { name: say("project.heading.members"), exact: true }))).toBe("14px");
 
       // An agent declared for the project is marked as an agent beside its face.
       const worker = page.locator("li", { hasText: "Shop hand" }).first();
       await worker.waitFor();
       expect(await worker.getByText(say("project.mark.agent")).count()).toBe(1);
+      expect(await fontSize(worker.getByText("Shop hand", { exact: true }))).toBe("14px");
 
       // The people list gives each person a face beside the name.
       const peopleField = page.getByRole("button", { name: say("project.placeholder.person") });
@@ -791,6 +803,7 @@ describe.skipIf(!ready)("the project screens on a phone", () => {
       const memo = lent.getByRole("link", { name: "Launch memo" });
       await memo.waitFor();
       expect(await memo.getAttribute("data-opens-side")).toBe("");
+      expect(await fontSize(memo)).toBe("14px");
 
       // Narrowed to a phone's width the tabs stay lent, and the screen draws no panel of its own.
       await page.setViewportSize(PHONE);
@@ -915,7 +928,7 @@ describe.skipIf(!ready)("the project screens on a phone", () => {
       await chosen("Release 1.0").waitFor();
       expect(await page.locator("[data-choice-sidebar-body] h2").count()).toBe(0);
       await page.getByText("1/2 50%").waitFor();
-      await page.getByText("#t2 Checkout").waitFor();
+      expect(await fontSize(page.getByText("#t2 Checkout"))).toBe("14px");
       // The head names the repositories the goal chose, beside the word that says they are its own.
       await page.getByText(say("project.label.goal_repositories"), { exact: true }).waitFor();
       await page.getByText("shop", { exact: true }).waitFor();

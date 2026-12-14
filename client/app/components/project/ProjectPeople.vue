@@ -5,7 +5,7 @@
        repositories it includes. -->
   <div class="flex flex-col gap-6 p-4 pb-(--bmo-create-room)">
     <section class="flex flex-col gap-2" aria-labelledby="project-members">
-      <h2 id="project-members" class="font-medium text-highlighted">{{ $t("project.heading.members") }}</h2>
+      <h2 id="project-members" class="text-sm font-medium text-highlighted">{{ $t("project.heading.members") }}</h2>
       <form v-if="managing" class="flex flex-wrap gap-2" @submit.prevent="invite">
         <div class="min-w-0 flex-1 basis-48">
           <ChoicePick v-model="person" kind="people" :empty="$t('project.message.no_people')" :without="members.map((member) => member.account)" :placeholder="$t('project.placeholder.person')" :aria-label="$t('project.placeholder.person')" />
@@ -15,13 +15,13 @@
       </form>
       <p v-if="read === 'failed'" :class="[EMPTY, PROSE]">{{ $t("project.message.failed") }}</p>
       <ContentSkeleton v-else-if="read === 'waiting'" list-class="flex flex-col" :label="$t('project.status.reading')">
-        <div class="flex min-h-12 items-center gap-3 border-b border-default py-2"><SkeletonBar class="size-8 shrink-0 rounded-full" /><span class="flex min-w-0 flex-1 flex-col"><SkeletonLine size="base" width="w-40" /><SkeletonLine width="w-24" /></span></div>
+        <div class="flex min-h-12 items-center gap-3 border-b border-default py-2"><SkeletonBar class="size-8 shrink-0 rounded-full" /><span class="flex min-w-0 flex-1 flex-col"><SkeletonLine width="w-40" /><SkeletonLine width="w-24" /></span></div>
       </ContentSkeleton>
       <ul v-else class="flex flex-col">
         <li v-for="member in members" :key="member.account" class="flex min-h-12 items-center gap-3 border-b border-default py-2">
           <UAvatar v-bind="faceOf(people.personOf(member.account).name)" class="shrink-0" />
           <span class="flex min-w-0 flex-1 flex-col">
-            <span class="truncate text-highlighted">{{ people.personOf(member.account).name }}</span>
+            <span class="truncate text-sm text-highlighted">{{ people.personOf(member.account).name }}</span>
             <span v-if="belonging(member) !== ''" class="truncate text-sm text-muted">{{ belonging(member) }}</span>
           </span>
           <UBadge color="neutral" variant="subtle" size="sm">{{ $t(`project.permission.${member.permission}`) }}</UBadge>
@@ -31,7 +31,7 @@
     </section>
 
     <section class="flex flex-col gap-2" aria-labelledby="project-units">
-      <h2 id="project-units" class="font-medium text-highlighted">{{ $t("project.heading.units") }}</h2>
+      <h2 id="project-units" class="text-sm font-medium text-highlighted">{{ $t("project.heading.units") }}</h2>
       <form v-if="managing" class="flex flex-wrap gap-2" @submit.prevent="join">
         <div class="min-w-0 flex-1 basis-48">
           <ChoicePick v-model="unit" kind="units" :without="units.map((joined) => joined.unit)" :placeholder="$t('project.placeholder.unit')" :aria-label="$t('project.placeholder.unit')" />
@@ -41,13 +41,13 @@
       </form>
       <p v-if="read === 'failed'" :class="[EMPTY, PROSE]">{{ $t("project.message.failed") }}</p>
       <ContentSkeleton v-else-if="read === 'waiting'" list-class="flex flex-col" :label="$t('project.status.reading')">
-        <div class="flex min-h-12 items-center gap-3 border-b border-default py-2"><SkeletonBar class="size-5 shrink-0 rounded" /><SkeletonLine size="base" width="w-32" /></div>
+        <div class="flex min-h-12 items-center gap-3 border-b border-default py-2"><SkeletonBar class="size-5 shrink-0 rounded" /><SkeletonLine width="w-32" /></div>
       </ContentSkeleton>
       <p v-else-if="units.length === 0" :class="[EMPTY, PROSE]">{{ $t("project.message.no_units") }}</p>
       <ul class="flex flex-col">
         <li v-for="joined in units" :key="joined.unit" class="flex min-h-12 items-center gap-3 border-b border-default py-2">
           <UIcon name="i-material-symbols-groups-outline" class="size-5 shrink-0 text-muted" />
-          <span class="min-w-0 flex-1 truncate text-highlighted">{{ joined.name || joined.unit }}</span>
+          <span class="min-w-0 flex-1 truncate text-sm text-highlighted">{{ joined.name || joined.unit }}</span>
           <UBadge color="neutral" variant="subtle" size="sm">{{ $t(`project.permission.${joined.permission}`) }}</UBadge>
           <IconButton v-if="managing" :label="$t('project.action.take_out')" icon="i-material-symbols-group-remove-outline" @click="leave(joined.unit)" />
         </li>
@@ -57,7 +57,7 @@
     <!-- The supervisors standing in the project's room: any supervisor is brought in, whoever's it is, by one who may
          edit, and taken out on its row by its owner or one who manages the project, as the service answers. -->
     <section class="flex flex-col gap-2" aria-labelledby="project-supervisors">
-      <h2 id="project-supervisors" class="font-medium text-highlighted">{{ $t("project.heading.supervisors") }}</h2>
+      <h2 id="project-supervisors" class="text-sm font-medium text-highlighted">{{ $t("project.heading.supervisors") }}</h2>
       <form v-if="editable" class="flex flex-wrap gap-2" @submit.prevent="bring">
         <div class="min-w-0 flex-1 basis-48">
           <ChoiceSelect
@@ -77,7 +77,7 @@
       <p v-if="props.project.room === null" :class="[EMPTY, PROSE]">{{ $t("project.message.room_pending") }}</p>
       <p v-else-if="supervisorsRead === 'failed'" :class="[EMPTY, PROSE]">{{ $t("project.message.failed") }}</p>
       <ContentSkeleton v-else-if="supervisorsRead === 'waiting'" list-class="flex flex-col" :label="$t('project.status.reading')">
-        <div class="flex min-h-12 items-center gap-3 border-b border-default py-2"><SkeletonBar class="size-8 shrink-0 rounded-full" /><SkeletonBar class="h-5 w-12 shrink-0 rounded" /><span class="flex min-w-0 flex-1 flex-col"><SkeletonLine size="base" width="w-40" /><SkeletonLine width="w-24" /></span></div>
+        <div class="flex min-h-12 items-center gap-3 border-b border-default py-2"><SkeletonBar class="size-8 shrink-0 rounded-full" /><SkeletonBar class="h-5 w-12 shrink-0 rounded" /><span class="flex min-w-0 flex-1 flex-col"><SkeletonLine width="w-40" /><SkeletonLine width="w-24" /></span></div>
       </ContentSkeleton>
       <p v-else-if="supervisors.length === 0" :class="[EMPTY, PROSE]">{{ $t("project.message.no_supervisors") }}</p>
       <ul class="flex flex-col">
@@ -85,7 +85,7 @@
           <UAvatar v-bind="supervisorFace(standing)" class="shrink-0" />
           <UBadge color="neutral" variant="outline" size="sm">{{ $t("project.mark.supervisor") }}</UBadge>
           <span class="flex min-w-0 flex-1 flex-col">
-            <span class="truncate text-highlighted">{{ standing.label }}</span>
+            <span class="truncate text-sm text-highlighted">{{ standing.label }}</span>
             <span v-if="ownerName(standing) !== ''" class="truncate text-sm text-muted">{{ ownerName(standing) }}</span>
           </span>
           <IconButton v-if="live && standing.removable" :label="$t('project.action.take_out')" icon="i-material-symbols-close" @click="takeOutSupervisor(standing.name)" />
@@ -94,7 +94,7 @@
     </section>
 
     <section class="flex flex-col gap-2" aria-labelledby="project-workers">
-      <h2 id="project-workers" class="font-medium text-highlighted">{{ $t("project.heading.workers") }}</h2>
+      <h2 id="project-workers" class="text-sm font-medium text-highlighted">{{ $t("project.heading.workers") }}</h2>
       <form v-if="editable" class="flex flex-wrap gap-2" @submit.prevent="declare">
         <div class="w-40">
           <ChoicePick v-model="agentRole" kind="roles" :placeholder="$t('project.label.role')" :aria-label="$t('project.label.role')" />
@@ -106,20 +106,20 @@
       </form>
       <p v-if="read === 'failed'" :class="[EMPTY, PROSE]">{{ $t("project.message.failed") }}</p>
       <ContentSkeleton v-else-if="read === 'waiting'" list-class="flex flex-col" :label="$t('project.status.reading')">
-        <div class="flex min-h-12 items-center gap-3 border-b border-default py-2"><span class="min-w-0 flex-1"><SkeletonLine size="base" width="w-24" /></span><SkeletonBar class="h-5 w-10 shrink-0 rounded" /></div>
+        <div class="flex min-h-12 items-center gap-3 border-b border-default py-2"><span class="min-w-0 flex-1"><SkeletonLine width="w-24" /></span><SkeletonBar class="h-5 w-10 shrink-0 rounded" /></div>
       </ContentSkeleton>
       <p v-else-if="roleLines.length === 0" :class="[EMPTY, PROSE]">{{ $t("project.message.no_workers") }}</p>
       <ul class="flex flex-col">
         <template v-for="line in roleLines" :key="line.role">
           <li class="flex min-h-12 items-center gap-3 border-b border-default py-2" :data-role-line="line.role">
-            <span class="min-w-0 flex-1 truncate font-medium text-highlighted">{{ line.label }}</span>
+            <span class="min-w-0 flex-1 truncate text-sm font-medium text-highlighted">{{ line.label }}</span>
             <UBadge color="neutral" variant="subtle" size="sm">{{ $t(line.own ? "project.seats.own" : "project.seats.global") }}</UBadge>
           </li>
           <li v-for="worker in line.workers" :key="worker.agent" class="flex min-h-12 items-center gap-3 border-b border-default py-2 pl-4">
             <UAvatar v-bind="faceOf(worker.label ?? worker.agent, { icon: AGENT_FACE })" class="shrink-0" />
             <UBadge color="neutral" variant="outline" size="sm">{{ $t("project.mark.agent") }}</UBadge>
             <span class="flex min-w-0 flex-1 flex-col">
-              <span class="truncate text-highlighted">{{ worker.label ?? worker.agent }}</span>
+              <span class="truncate text-sm text-highlighted">{{ worker.label ?? worker.agent }}</span>
               <span class="truncate text-sm text-muted">{{ people.nameOf(worker.account) }}</span>
             </span>
             <!-- This project's own rest switch: resting stops the seat asking for this project's work of its own, and
@@ -142,7 +142,7 @@
     </section>
 
     <section class="flex flex-col gap-2" aria-labelledby="project-repositories">
-      <h2 id="project-repositories" class="font-medium text-highlighted">{{ $t("project.heading.repositories") }}</h2>
+      <h2 id="project-repositories" class="text-sm font-medium text-highlighted">{{ $t("project.heading.repositories") }}</h2>
       <form v-if="managing" class="flex gap-2" @submit.prevent="include">
         <div class="min-w-0 flex-1">
           <ChoicePick v-model="repository" kind="repositories" :without="repositories.map((included) => included.repository)" :placeholder="$t('project.placeholder.repository')" :aria-label="$t('project.placeholder.repository')" />
@@ -151,15 +151,15 @@
       </form>
       <p v-if="read === 'failed'" :class="[EMPTY, PROSE]">{{ $t("project.message.failed") }}</p>
       <ContentSkeleton v-else-if="read === 'waiting'" list-class="flex flex-col" :label="$t('project.status.reading')">
-        <div class="flex min-h-12 items-center gap-3 border-b border-default py-2"><SkeletonBar class="size-5 shrink-0 rounded" /><SkeletonLine size="base" width="w-32" /></div>
+        <div class="flex min-h-12 items-center gap-3 border-b border-default py-2"><SkeletonBar class="size-5 shrink-0 rounded" /><SkeletonLine width="w-32" /></div>
       </ContentSkeleton>
       <p v-else-if="repositories.length === 0" :class="[EMPTY, PROSE]">{{ $t("project.message.no_repositories") }}</p>
       <ul class="flex flex-col">
         <li v-for="included in repositories" :key="included.repository" class="flex min-h-12 items-center gap-3 border-b border-default py-2">
           <UIcon name="i-material-symbols-code" class="size-5 shrink-0 text-muted" />
           <span class="flex min-w-0 flex-1 flex-col">
-            <ULink v-if="included.resolved?.path" raw :to="included.resolved.path" class="truncate text-highlighted underline-offset-2 hover:text-primary hover:underline active:text-primary">{{ included.repository }}</ULink>
-            <span v-else class="truncate text-highlighted">{{ included.repository }}</span>
+            <ULink v-if="included.resolved?.path" raw :to="included.resolved.path" class="truncate text-sm text-highlighted underline-offset-2 hover:text-primary hover:underline active:text-primary">{{ included.repository }}</ULink>
+            <span v-else class="truncate text-sm text-highlighted">{{ included.repository }}</span>
             <span v-if="included.resolved?.summary" class="truncate text-sm text-muted">{{ included.resolved.summary }}</span>
           </span>
           <IconButton v-if="managing" :label="$t('project.action.leave_out')" icon="i-material-symbols-close" @click="leaveOut(included.repository)" />

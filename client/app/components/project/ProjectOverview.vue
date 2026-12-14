@@ -7,7 +7,7 @@
 
     <section class="flex flex-col gap-2" aria-labelledby="project-context">
       <div class="flex min-h-9 items-center gap-2">
-        <h2 id="project-context" class="font-medium text-highlighted">{{ $t("project.heading.context") }}</h2>
+        <h2 id="project-context" class="text-sm font-medium text-highlighted">{{ $t("project.heading.context") }}</h2>
         <UButton v-if="editable && !writingContext" class="ms-auto" size="sm" color="neutral" variant="ghost" icon="i-material-symbols-edit-outline" :label="$t('project.action.edit')" @click="startContext" />
       </div>
       <template v-if="writingContext">
@@ -23,7 +23,7 @@
 
     <section class="flex flex-col gap-2" aria-labelledby="project-goals">
       <div class="flex min-h-9 items-center gap-2">
-        <h2 id="project-goals" class="font-medium text-highlighted">{{ $t("project.heading.goals") }}</h2>
+        <h2 id="project-goals" class="text-sm font-medium text-highlighted">{{ $t("project.heading.goals") }}</h2>
         <UButton
           class="ms-auto min-w-0"
           size="sm"

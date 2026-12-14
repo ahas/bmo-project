@@ -4,7 +4,7 @@
   <div class="flex flex-col gap-6 p-4 pb-(--bmo-create-room)">
     <!-- A file picked stands in the picture's place until it is saved or let go. -->
     <section v-if="managing" class="flex flex-col gap-3" aria-labelledby="project-picture">
-      <h2 id="project-picture" class="font-medium text-highlighted">{{ $t("project.heading.picture") }}</h2>
+      <h2 id="project-picture" class="text-sm font-medium text-highlighted">{{ $t("project.heading.picture") }}</h2>
       <div class="flex items-center gap-4">
         <UAvatar v-bind="shown" size="3xl" class="shrink-0" />
         <div class="flex min-w-0 flex-wrap gap-2">
@@ -22,7 +22,7 @@
     </section>
 
     <section v-if="managing" class="flex flex-col gap-3" aria-labelledby="project-naming">
-      <h2 id="project-naming" class="font-medium text-highlighted">{{ $t("project.heading.naming") }}</h2>
+      <h2 id="project-naming" class="text-sm font-medium text-highlighted">{{ $t("project.heading.naming") }}</h2>
       <UFormField :label="$t('project.label.name')" required>
         <UInput v-model="name" class="w-full" :maxlength="120" />
       </UFormField>
@@ -36,7 +36,7 @@
 
     <section v-if="managing" class="flex flex-col gap-2" aria-labelledby="project-tags">
       <div class="flex items-center gap-2">
-        <h2 id="project-tags" class="min-w-0 flex-1 font-medium text-highlighted">{{ $t("project.heading.tags") }}</h2>
+        <h2 id="project-tags" class="min-w-0 flex-1 text-sm font-medium text-highlighted">{{ $t("project.heading.tags") }}</h2>
         <UButton color="neutral" variant="outline" icon="i-material-symbols-add" :label="$t('project.action.new_tag')" @click="editTag(null)" />
       </div>
       <EmptyState v-if="tagsRead === 'failed'" :text="$t('project.message.failed')" />
@@ -58,7 +58,7 @@
     </section>
 
     <section v-if="handing" class="flex flex-col gap-2" aria-labelledby="project-handover">
-      <h2 id="project-handover" class="font-medium text-highlighted">{{ $t("project.heading.handover") }}</h2>
+      <h2 id="project-handover" class="text-sm font-medium text-highlighted">{{ $t("project.heading.handover") }}</h2>
       <form class="flex gap-2" @submit.prevent="handover">
         <div class="min-w-0 flex-1">
           <ChoicePick v-model="heir" kind="people" :empty="$t('project.message.no_people')" :placeholder="$t('project.placeholder.account')" :aria-label="$t('project.placeholder.account')" />
@@ -68,7 +68,7 @@
     </section>
 
     <section v-if="managing || restorable || props.project.access === 'owner'" class="flex flex-col gap-2" aria-labelledby="project-keeping">
-      <h2 id="project-keeping" class="font-medium text-highlighted">{{ $t("project.heading.keeping") }}</h2>
+      <h2 id="project-keeping" class="text-sm font-medium text-highlighted">{{ $t("project.heading.keeping") }}</h2>
       <div class="flex flex-wrap gap-2">
         <UButton v-if="managing" color="neutral" variant="outline" icon="i-material-symbols-inventory-2-outline" :label="$t('project.action.archive')" :loading="busy === 'archive'" @click="archive" />
         <UButton v-if="restorable" color="neutral" variant="outline" icon="i-material-symbols-unarchive-outline" :label="$t('project.action.restore')" :loading="busy === 'restore'" @click="restore" />

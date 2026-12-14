@@ -6,7 +6,7 @@
       <UIcon :name="STATE_ICONS[job.state]" class="size-5 text-muted" :class="job.state === 'running' ? 'animate-spin' : ''" />
     </HintTip>
     <span class="flex min-w-0 flex-1 flex-col items-start">
-      <SearchText class="w-full truncate text-highlighted" :text="`#${job.id} ${job.title}`" :query="query" />
+      <SearchText class="w-full truncate text-sm text-highlighted" :text="`#${job.id} ${job.title}`" :query="query" />
       <SearchText v-if="job.roleName" class="w-full truncate text-sm text-muted" :text="job.roleName" :query="query" />
       <span v-if="carried.length" class="mt-1 flex max-w-full flex-wrap gap-1">
         <TagChip v-for="tag in carried" :key="tag.id" :tag="tag" :query="query" />

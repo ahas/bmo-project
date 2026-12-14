@@ -7,7 +7,7 @@
     <p v-if="props.project === null && props.readFailed" class="px-4 py-10 text-center text-sm text-muted" :class="PROSE">{{ $t("project.message.failed") }}</p>
     <div v-else-if="props.project === null" class="p-4" data-project-loading>
       <ContentSkeleton :rows="2" list-class="flex flex-col gap-2" :label="$t('project.status.loading')">
-        <SkeletonLine size="base" width="w-56" />
+        <SkeletonLine width="w-56" />
       </ContentSkeleton>
     </div>
     <ProjectOverview v-else-if="props.view === 'overview'" :key="key" :project="props.project" @goals="props.onChoose?.('goals')" />

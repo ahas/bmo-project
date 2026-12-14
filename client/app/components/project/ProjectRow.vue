@@ -9,7 +9,7 @@
   >
     <UAvatar v-bind="projectFace(props.project)" size="md" class="shrink-0" />
     <span class="flex min-w-0 flex-1 flex-col">
-      <span class="truncate text-highlighted">{{ props.project.name }}</span>
+      <span class="truncate text-sm text-highlighted">{{ props.project.name }}</span>
       <span v-if="props.project.description" class="truncate text-sm text-muted">{{ props.project.description }}</span>
     </span>
     <UBadge color="neutral" variant="subtle" size="sm" class="shrink-0">{{ $t(`project.permission.${props.project.access}`) }}</UBadge>

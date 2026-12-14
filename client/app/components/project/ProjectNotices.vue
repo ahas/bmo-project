@@ -5,7 +5,7 @@
   <div class="flex flex-col">
     <div v-if="props.notices === null" class="p-4">
       <ContentSkeleton :rows="2" list-class="flex flex-col gap-2" :label="$t('project.status.loading')">
-        <SkeletonLine size="base" width="w-56" />
+        <SkeletonLine width="w-56" />
       </ContentSkeleton>
     </div>
 
@@ -19,7 +19,7 @@
         <ul class="flex flex-col">
           <li v-for="question in props.notices.questions" :key="question.id" class="flex flex-col gap-1 border-b border-default px-4 py-3" data-notice-question>
             <span class="truncate text-sm text-muted">#{{ question.itemId }} {{ question.title }}</span>
-            <p class="text-highlighted whitespace-pre-line" :class="PROSE">{{ question.text }}</p>
+            <p class="text-sm text-highlighted whitespace-pre-line" :class="PROSE">{{ question.text }}</p>
             <div v-if="props.answer" class="flex justify-end">
               <UButton color="neutral" variant="outline" :label="$t('project.action.answer')" @click="props.answer()" />
             </div>
@@ -32,7 +32,7 @@
         <ul class="flex flex-col">
           <li v-for="check in props.notices.checks" :key="check.itemId" class="flex flex-col gap-1 border-b border-default px-4 py-3" data-notice-check>
             <span class="truncate text-sm text-muted">#{{ check.itemId }} {{ check.title }}</span>
-            <p class="text-highlighted whitespace-pre-line" :class="PROSE">{{ check.check }}</p>
+            <p class="text-sm text-highlighted whitespace-pre-line" :class="PROSE">{{ check.check }}</p>
             <div v-if="editable" class="flex justify-end">
               <UButton
                 color="neutral"

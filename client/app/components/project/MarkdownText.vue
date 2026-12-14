@@ -15,7 +15,7 @@ const props = defineProps<{ body: string }>();
 
 const ELEMENTS = [
   "[&>*+*]:mt-3",
-  "[&_:is(h1,h2,h3,h4,h5,h6)]:font-semibold [&_:is(h1,h2,h3,h4,h5,h6)]:text-highlighted [&_h1]:text-xl [&_h2]:text-lg",
+  "[&_:is(h1,h2,h3,h4,h5,h6)]:font-semibold [&_:is(h1,h2,h3,h4,h5,h6)]:text-highlighted [&_h1]:text-[1.2em] [&_h2]:text-[1.1em]",
   "[&_:is(ul,ol)]:ps-6 [&_ul]:list-disc [&_ol]:list-decimal",
   "[&_a]:text-primary [&_a]:underline [&_a:hover]:text-highlighted [&_a:active]:text-highlighted",
   "[&_blockquote]:border-s-4 [&_blockquote]:border-accented [&_blockquote]:ps-3 [&_blockquote]:text-muted",

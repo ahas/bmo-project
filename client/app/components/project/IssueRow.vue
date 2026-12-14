@@ -8,7 +8,7 @@
           <SearchText :text="$t(`project.severity.${issue.severity}`)" :query="query" />
         </UBadge>
         <span class="flex min-w-0 flex-1 flex-col items-start">
-          <SearchText class="w-full truncate text-highlighted" :text="`#${issue.number} ${issue.title}`" :query="query" />
+          <SearchText class="w-full truncate text-sm text-highlighted" :text="`#${issue.number} ${issue.title}`" :query="query" />
           <SearchText class="w-full truncate text-sm text-muted" :text="$t(`project.issue_state.${issue.state}`)" :query="query" />
           <span v-if="carried.length" class="mt-1 flex max-w-full flex-wrap gap-1">
             <TagChip v-for="tag in carried" :key="tag.id" :tag="tag" :query="query" />

@@ -8,7 +8,7 @@
 
     <div v-if="!read" class="p-4">
       <ContentSkeleton :rows="2" list-class="flex flex-col gap-2" :label="$t('project.status.loading')">
-        <SkeletonLine size="base" width="w-56" />
+        <SkeletonLine width="w-56" />
       </ContentSkeleton>
     </div>
 
@@ -18,8 +18,8 @@
       <li v-for="item in documents" :key="item.id" class="flex min-h-14 items-center gap-3 border-b border-default px-4 py-2" data-artifact>
         <UIcon :name="item.resolved?.icon || kindIcon(item.kind)" class="size-5 shrink-0 text-muted" />
         <span class="flex min-w-0 flex-1 flex-col">
-          <ULink v-if="item.resolved?.state === 'ok' && item.resolved.path" raw :to="item.resolved.path" :data-opens-side="props.shares ? '' : undefined" class="truncate text-highlighted underline-offset-2 hover:text-primary hover:underline active:text-primary">{{ item.resolved.title }}</ULink>
-          <span v-else class="truncate text-muted">{{ $t(`project.item.${item.resolved?.state ?? "unreachable"}`) }}</span>
+          <ULink v-if="item.resolved?.state === 'ok' && item.resolved.path" raw :to="item.resolved.path" :data-opens-side="props.shares ? '' : undefined" class="truncate text-sm text-highlighted underline-offset-2 hover:text-primary hover:underline active:text-primary">{{ item.resolved.title }}</ULink>
+          <span v-else class="truncate text-sm text-muted">{{ $t(`project.item.${item.resolved?.state ?? "unreachable"}`) }}</span>
           <span v-if="item.why || item.resolved?.summary" class="truncate text-sm text-muted">{{ item.why || item.resolved?.summary }}</span>
         </span>
       </li>

@@ -24,8 +24,8 @@
         <li v-for="item in group.items" :key="item.id" class="flex min-h-14 items-center gap-3 border-b border-default px-4 py-2">
           <UIcon :name="iconOf(item)" class="size-5 shrink-0 text-muted" />
           <span class="flex min-w-0 flex-1 flex-col">
-            <ULink v-if="item.resolved?.state === 'ok' && item.resolved.path" raw :to="item.resolved.path" class="truncate text-highlighted underline-offset-2 hover:text-primary hover:underline active:text-primary">{{ item.resolved.title }}</ULink>
-            <span v-else class="truncate text-muted">{{ labelOf(item) }}</span>
+            <ULink v-if="item.resolved?.state === 'ok' && item.resolved.path" raw :to="item.resolved.path" class="truncate text-sm text-highlighted underline-offset-2 hover:text-primary hover:underline active:text-primary">{{ item.resolved.title }}</ULink>
+            <span v-else class="truncate text-sm text-muted">{{ labelOf(item) }}</span>
             <span class="truncate text-sm text-muted">{{ kindLabel(t, te, item.source, item.kind) }}<template v-if="item.why"> · {{ item.why }}</template></span>
           </span>
           <IconButton v-if="item.resolved?.sharePath" :label="$t('project.action.share')" icon="i-material-symbols-share-outline" :to="item.resolved.sharePath" />

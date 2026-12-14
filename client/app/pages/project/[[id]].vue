@@ -38,7 +38,7 @@
               <ContentSkeleton v-if="!listRead" :rows="3" list-class="flex flex-col" :label="$t('project.status.loading')">
                 <div class="flex min-h-14 items-center gap-3 border-b border-default px-4 py-2">
                   <SkeletonBar class="size-8 rounded-full" />
-                  <SkeletonLine size="base" width="w-40" />
+                  <SkeletonLine width="w-40" />
                 </div>
               </ContentSkeleton>
 
