@@ -92,7 +92,7 @@
       "thing": "연결할 것",
       "any_model": "역할 에이전트",
       "goal": "목표",
-      "no_goal": "목표 없음",
+      "no_goal": "미분류",
       "goal_why": "이유",
       "due": "기한",
       "goal_repositories": "저장소",
@@ -224,7 +224,7 @@
       "drop_todo": "이 할 일을 버릴까요?",
       "handover": "이 계정에 프로젝트를 넘길까요?",
       "remove_goal": "이 목표를 삭제할까요?",
-      "remove_goal_effect": "할 일은 삭제되지 않고 목표 없음으로 옮깁니다"
+      "remove_goal_effect": "할 일과 이슈는 삭제되지 않고 미분류로 옮깁니다"
     },
     "code": {
       "not-found": "찾을 수 없습니다",

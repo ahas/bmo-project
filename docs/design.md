@@ -81,7 +81,7 @@ goals. What the project is for stands in its description and its context, not in
 - **Its items are bmo-job's** (「What a project carries」). An item of the project's queue names the goal it
   belongs to with its `goal` label, and the goal lists them with their states read from bmo-job, never kept here,
   so it shows what is waiting, under way, held and done as bmo-job holds it. An item naming no goal, or one the
-  project no longer holds, stands under the project itself as `목표 없음` until it is moved into a goal; moving an
+  project no longer holds, stands under the project itself as `미분류` until it is moved into a goal; moving an
   item between goals changes its label and nothing else. The project's queue stays the one queue (「What a project
   carries」): a goal keeps no copy of an item and orders nothing of its own outside it.
 - **Its progress** is read from those states: its items done over its items that stand, with a dropped or merged
@@ -89,7 +89,7 @@ goals. What the project is for stands in its description and its context, not in
 - **Its repositories** are chosen from the project's own (「What a project carries」); none chosen means all of
   them, and the choice is changed at any time. A repository that leaves the project leaves every goal's choice. An
   item raised under a goal is worked in one of that goal's repositories.
-- **A goal no longer wanted is deleted,** and the items that named it go to `목표 없음`; they are never closed with
+- **A goal no longer wanted is deleted,** and the items that named it go to `미분류`; they are never closed with
   it, since an item of the queue stands or falls on its own.
 - **Every agent working on the project is handed the goals** (「The turn's brief」): the ones standing `active`,
   after the context, and ahead of all of them the goal of the item it works, whatever that goal's state is.
@@ -105,6 +105,7 @@ goals. What the project is for stands in its description and its context, not in
 - **An issue raises work:** a member or an agent raises a TODO item from an issue into the project's queue,
   and the item names the issue in its brief; the issue lists the items raised from it with their states read
   from bmo-job. An issue is resolved by a member's word or an agent's, never by its items closing alone.
+- **An issue stands under its goal** in the goals view, or under `미분류` when it has none.
 - **Agents raise issues** as they meet them — a worker that finds a fault outside its item, a supervisor told
   of a problem in the room — through this unit's tools, each told in the project's room in one line.
 - **Open issues are handed to an agent carrying on the project,** the critical and high ones ahead, after the
@@ -330,7 +331,7 @@ to the agents the account owns.
   that lends its side panel the way back from the room to the list is a button in the room's own bar, which the
   embedded room is asked to draw (bmo-web's `docs/web.md`, 「A room embedded」), and the screen draws no bar above it;
   without one the screen's head over the room holds it.
-- **The project's views are tabs of the right panel:** 개요, 알림, 목표, 할 일, 항목, 이슈, 아티팩트, 멤버 and
+- **The project's views are tabs of the right panel:** 개요, 알림, 목표, 항목, 아티팩트, 멤버 and
   설정. Where the console lends its side panel (bmo-ui's `docs/console-bundles.md`, 「How a bundle mounts」, the side
   panel) the tabs are lent to it at every width, so on a phone they open from the console's panel button. Without a
   console the screen draws its own panel: from 1280 pixels beside the room, and below that width opened from the
@@ -351,17 +352,15 @@ to the agents the account owns.
   reader with its source's icon and kind in the screen's own words, its title, who added it and why, and opens the
   thing at the path its source gave. Documents are left to the artifacts tab, by this view and its picker alike.
 - **Its goals view** is two panes. The list on the left holds the goals grouped by state, `진행 중` first, `계획 중`
-  next and `끝남` last and folded, each row carrying its progress, with `목표 추가` at its head and `목표 없음` at
-  its end; the pane on the right stands for the chosen goal, with its head (title, state, why, due, repositories
-  and progress) above its items in their order, where `할 일 추가` raises an item into that goal and an item's
-  repository is chosen from that goal's own. One goal stands chosen as the view opens, the first `진행 중`, and the
-  address names it, so a link and the back gesture carry the same goal. On a phone the list opens over the body
-  from a button carrying the chosen goal's name, and choosing closes it.
-- **Its TODO view** is the whole queue in bmo-job's order, which is where the work is ordered for launching: every
-  item whatever goal it names, with its state and what is done to it there. The goals view never draws the whole
-  queue: it draws one goal's items at a time. The overview holds the project's description and its context, both drawn
-  as markdown and edited as typed, and a line or two about its goals leading to the goals view, and holds no list of
-  them.
+  next and `끝남` last and folded, each row carrying its progress, with `목표 추가` at its head and `미분류` at its
+  end; the pane on the right stands for the chosen goal, with its head (title, state, why, due, repositories and
+  progress) above its TODO items in their order and then its issues, each list with its own add: `할 일 추가` raises
+  an item into that goal, its repository chosen from that goal's own, and the issues' add raises an issue under it.
+  One goal stands chosen as the view opens, the first `진행 중`, and the address names it, so a link and the back
+  gesture carry the same goal. On a phone the list opens over the body from a button carrying the chosen goal's
+  name, and choosing closes it.
+- **Its overview** holds the project's description and its context, both drawn as markdown and edited as typed, and
+  a line or two about its goals leading to the goals view, and holds no list of them.
 - **Adding** opens one picker over every source the deployment names: a kind chosen by its words and icon, the
   source's find answering the words as they are typed, and a pick adds the item, its group and its note optional.
 - **Every name a screen asks for is chosen, never typed:** a person, a unit, a role, a model, a repository and an

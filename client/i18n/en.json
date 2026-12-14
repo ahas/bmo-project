@@ -92,7 +92,7 @@
       "thing": "Link to",
       "any_model": "Role agents",
       "goal": "Goal",
-      "no_goal": "No goal",
+      "no_goal": "Uncategorized",
       "goal_why": "Why",
       "due": "Due",
       "goal_repositories": "Repositories",
@@ -224,7 +224,7 @@
       "drop_todo": "Drop this TODO?",
       "handover": "Hand the project to this account?",
       "remove_goal": "Delete this goal?",
-      "remove_goal_effect": "Its TODO items are kept and move to no goal"
+      "remove_goal_effect": "Its TODO items and issues are kept and move to Uncategorized"
     },
     "code": {
       "not-found": "Not found",

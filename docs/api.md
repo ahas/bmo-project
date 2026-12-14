@@ -193,11 +193,11 @@ items that stand, a dropped or merged item counted on neither side, and `done` t
 a goal with no items answers `progress` at nought and its screen says it has no TODO items yet. `state` is a
 member's or an agent's word about the outcome and never follows from the counts: setting `done` while items stand
 answers the goal as it now is, and the screen counts what was left standing before it asks. An item whose label
-names a goal the project no longer holds reads under `목표 없음` (「The TODO queue」).
+names a goal the project no longer holds reads under `미분류` (「The TODO queue」).
 
 Setting or changing a goal with a `repository` the project does not hold is 422 `not-in-project`, and a goal whose
 choice no longer holds one takes it out with the repository (「Repositories」). Taking a goal out 404s where it is
-not the project's, changes nothing else, and leaves every item that named it standing under `목표 없음`.
+not the project's, changes nothing else, and leaves every item that named it standing under `미분류`.
 
 ## Issues
 
@@ -348,7 +348,7 @@ bmo-job with the project's queue and scope and:
   several of them is lent. Where the item names a goal that concerns repositories of its own, every repository it
   names is one of that goal's;
 - the `goal` and `issue` labels — the goal the item belongs to and the issue it was raised from, where given. An
-  item raised with no `goal` carries neither label and reads under `목표 없음` until it is moved into a goal;
+  item raised with no `goal` carries neither label and reads under `미분류` until it is moved into a goal;
 - its `brief` with the project's brief laid ahead of the caller's words, that brief holding the item's own goal
   ahead of the project's other goals (「The turn's brief」).
 
@@ -464,7 +464,7 @@ The tool is one executable answering nine entries in the `bmo` namespace, each o
 | `project_todo` | Raises a TODO item; with `item`, changes one, which is how an item is moved into another goal (`goal`) or off every goal (`goal` null) | `POST /projects/{projectId}/todos`, `PATCH` on one |
 | `project_repository` | Lists the project's repositories; with `repository`, includes one agency holds | `GET /projects/{projectId}/repositories`, `PUT` on one |
 | `project_issue` | Raises an issue; with `issue`, changes it, or with `comment` comments on it | `POST /projects/{projectId}/issues`, `PATCH` or `POST .../comments` on one |
-| `project_goal` | Lists the project's goals with their state, repositories and progress; sets one; with `goal`, changes it or, with `delete` true, takes it out, leaving its items under `목표 없음` | `GET` or `POST /projects/{projectId}/goals`, `PATCH` or `DELETE` on one |
+| `project_goal` | Lists the project's goals with their state, repositories and progress; sets one; with `goal`, changes it or, with `delete` true, takes it out, leaving its items under `미분류` | `GET` or `POST /projects/{projectId}/goals`, `PATCH` or `DELETE` on one |
 | `project_context` | Reads the context; with `text` and `version`, writes it | `GET` or `PUT /projects/{projectId}/context` |
 
 A filing by `project_link`, `project_todo` or `project_issue` is told in the room the agent is answering in by the agent itself, in one
