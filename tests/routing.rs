@@ -40,7 +40,9 @@ async fn a_new_project_declares_the_rule_and_its_line_to_its_makers_agents() {
   assert_eq!(keys, [&json!("project.routing"), &json!(format!("project.routing.{id}"))]);
   let rule = rows[0]["text"].as_str().unwrap();
   assert!(
-    ["bmo/project_todo", "approve", "bmo/say"].iter().all(|step| rule.contains(step)),
+    ["bmo/project_todo", "file_item", "approve", "bmo/say"]
+      .iter()
+      .all(|step| rule.contains(step)),
     "{rule}"
   );
   let line = rows[1]["text"].as_str().unwrap();
