@@ -1,4 +1,9 @@
+import { relayAddress } from "bmo-ui/app/domain/relay";
+
+import { SERVICE } from "../composables/useProject";
+
 import type { AvatarProps, SelectMenuProps } from "@nuxt/ui";
+import type { Project } from "../../shared/types";
 
 // How a list dropped from one of this repository's pickers stands (`docs/design.md`, 「The console surface」). The
 // console lets a dropped list grow as wide as its longest item; a picker's list is held to the width of the field
@@ -21,4 +26,12 @@ export function faceOf(name: string, options: { picture?: string; icon?: string 
   if (initial === "") return options.icon === undefined ? { text: "?", alt: name } : { icon: options.icon, alt: name };
 
   return { text: initial, alt: name };
+}
+
+// A project's face: its picture through the console's relay, the address changing with each picture put so a cached
+// one is not drawn again, else the face its name stands by.
+export function projectFace(project: Project): AvatarProps {
+  if (project.pictureAt === null) return faceOf(project.name);
+
+  return faceOf(project.name, { picture: relayAddress(SERVICE, `/projects/${encodeURIComponent(project.id)}/picture?v=${project.pictureAt}`) });
 }

@@ -82,6 +82,8 @@ export function createProjectApi(raw: Call) {
     notices: (id: string) => call<Notices>(at(id, "/notices")),
     checkDone: (id: string, item: string) => call<null>(at(id, `/notices/checks/${seg(item)}`), { method: "DELETE" }),
     change: (id: string, body: { name?: string; description?: string }) => call<Project>(at(id), { method: "PATCH", body }),
+    setPicture: (id: string, file: File) => call<Project>(at(id, "/picture"), { method: "PUT", body: file }),
+    dropPicture: (id: string) => call<Project>(at(id, "/picture"), { method: "DELETE" }),
     archive: (id: string) => call<Project>(at(id, "/archive"), { method: "POST" }),
     restore: (id: string) => call<Project>(at(id, "/restore"), { method: "POST" }),
     remove: (id: string) => call<null>(at(id), { method: "DELETE" }),

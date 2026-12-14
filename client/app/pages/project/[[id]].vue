@@ -34,7 +34,7 @@
             <div class="flex min-h-0 flex-1 flex-col overflow-y-auto">
               <ContentSkeleton v-if="!listRead" :rows="3" list-class="flex flex-col" :label="$t('project.status.loading')">
                 <div class="flex min-h-14 items-center gap-3 border-b border-default px-4 py-2">
-                  <SkeletonBar class="size-5 rounded" />
+                  <SkeletonBar class="size-8 rounded-full" />
                   <SkeletonLine size="base" width="w-40" />
                 </div>
               </ContentSkeleton>
@@ -265,7 +265,7 @@ const tabs = computed<LentSideTab[]>(() => {
       answer: offer?.openQuestions,
       onChoose: choose,
       onDone: checked,
-      onChanged: load
+      onChanged: changed
     }
   }));
 });
@@ -358,6 +358,12 @@ async function loadNotices(): Promise<void> {
   }
 }
 
+// A changed project is read again by the screen and by its row in the list.
+function changed(): void {
+  void load();
+  void loadList();
+}
+
 // A check marked done leaves the list at once.
 function checked(item: string): void {
   if (notices.value !== null) notices.value = { ...notices.value, checks: notices.value.checks.filter((one) => one.itemId !== item) };
@@ -406,6 +412,7 @@ function listen(): void {
   const heard = (message: MessageEvent<string>): void => {
     try {
       const event = JSON.parse(message.data) as { projectId?: string };
+      if (message.type === `${EVENT_PREFIX}changed`) void loadList();
       if (event.projectId === id.value) {
         void load();
         void loadNotices();

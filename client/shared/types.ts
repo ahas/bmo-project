@@ -12,6 +12,8 @@ export interface Project {
   name: string;
   description: string;
   icon: string;
+  /** When the picture was last put; none means the project has no picture. */
+  pictureAt: number | null;
   owner: { kind: "person"; account: string } | { kind: "unit"; unit: string };
   access: Permission;
   room: string | null;

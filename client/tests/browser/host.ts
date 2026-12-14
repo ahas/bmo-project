@@ -34,6 +34,8 @@ export interface Host {
   supervisorCalls: unknown[];
   /** Each item whose check the notices tab marked done. */
   checksDone: string[];
+  /** Each picture put, as the content type and the bytes the service was handed. */
+  pictures: { type: string; bytes: Buffer }[];
   /** How many times the screen asked which project was talked in last. */
   lastTalkedAsked: () => number;
   refuseLastTalked: (on: boolean) => void;
@@ -125,6 +127,7 @@ export async function stoodUp(): Promise<Host> {
       raisedTodo: service.raisedTodo,
       supervisorCalls: service.supervisorCalls,
       checksDone: service.checksDone,
+      pictures: service.pictures,
       lastTalkedAsked: service.lastTalkedAsked,
       refuseLastTalked: service.refuseLastTalked,
       holdProject: service.holdProject,

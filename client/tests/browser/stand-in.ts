@@ -8,6 +8,8 @@ import type { Goal, Issue, Item, Project, Section, StandingSupervisor, Superviso
 // person's and a unit's. Every path it does not know answers 404.
 
 const AT = Date.UTC(2030, 4, 1);
+// A picture of one pixel, answered for every project that has one.
+export const PICTURE = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==", "base64");
 
 function project(id: string, name: string): Project {
   return {
@@ -15,6 +17,7 @@ function project(id: string, name: string): Project {
     name,
     description: "Ship the shop.",
     icon: "",
+    pictureAt: null,
     owner: { kind: "person", account: "1" },
     access: "owner",
     room: "77",
@@ -40,6 +43,8 @@ export function standIn(): {
   raisedTodo: unknown[];
   supervisorCalls: unknown[];
   checksDone: string[];
+  /** Each picture put, as the content type and the bytes the service was handed. */
+  pictures: { type: string; bytes: Buffer }[];
   lastTalkedAsked: () => number;
   /** Whether the last-talked project is refused, as a service that broke would. */
   refuseLastTalked: (on: boolean) => void;
@@ -70,6 +75,7 @@ export function standIn(): {
   const checks = [{ itemId: "t1", title: "Sign in", check: "Try the new sign-in form." }];
   /** Each item whose check was marked done. */
   const checksDone: string[] = [];
+  const pictures: { type: string; bytes: Buffer }[] = [];
   let lastTalkedAsked = 0;
   let lastTalkedRefused = false;
   const holds = new Map<string, Promise<boolean>>();
@@ -115,6 +121,24 @@ export function standIn(): {
     async fetch(request) {
       const url = new URL(request.url);
       const path = url.pathname;
+      // A picture's body is the file's own bytes, so its route is answered before any body is read as JSON.
+      const pictured = /^\/projects\/([^/]+)\/picture$/.exec(path);
+      if (pictured !== null) {
+        const standing = projects.find((one) => one.id === pictured[1]);
+        if (request.method === "PUT" && standing !== undefined) {
+          const bytes = Buffer.from(await request.arrayBuffer());
+          if (!bytes.subarray(0, 4).equals(PICTURE.subarray(0, 4))) return Response.json({ code: "bad-request", error: "Not a picture." }, { status: 400 });
+          pictures.push({ type: request.headers.get("content-type") ?? "", bytes });
+          standing.pictureAt = Date.now();
+          return Response.json(standing);
+        }
+        if (request.method === "DELETE" && standing !== undefined) {
+          standing.pictureAt = null;
+          return Response.json(standing);
+        }
+        if (standing?.pictureAt != null) return new Response(PICTURE, { headers: { "content-type": "image/png" } });
+        return Response.json({ code: "not-found", error: "Not found." }, { status: 404 });
+      }
       const body = request.method === "GET" ? null : ((await request.json().catch(() => null)) as Record<string, unknown> | null);
       const one = /^\/projects\/([^/]+)(\/.*)?$/.exec(path);
       const found = one ? projects.find((standing) => standing.id === one[1]) : undefined;
@@ -335,6 +359,7 @@ export function standIn(): {
     raisedTodo,
     supervisorCalls,
     checksDone,
+    pictures,
     lastTalkedAsked: () => lastTalkedAsked,
     refuseLastTalked: (on) => {
       lastTalkedRefused = on;

@@ -27,23 +27,25 @@ export function useProject() {
   const island = useIsland(t);
   const api = createProjectApi(relay);
 
-  /** Says a failed act on the pill: the code's own words where the pack has them, else the service's sentence. */
-  function failed(error: unknown): void {
-    if (error instanceof Refusal && te(`project.code.${error.code}`)) {
-      island.say({ tone: "error", title: t(`project.code.${error.code}`) });
+  /** Says a failed act on the pill: the act's own words for the code where it has them, else the pack's, else the
+   *  service's sentence. */
+  function failed(error: unknown, own: Record<string, string> = {}): void {
+    const key = error instanceof Refusal ? (own[error.code] ?? `project.code.${error.code}`) : "";
+    if (te(key)) {
+      island.say({ tone: "error", title: t(key) });
       return;
     }
     island.fail(error, t("project.message.failed"));
   }
 
   /** Runs `act`, saying a failure; answers whether it went through. */
-  async function attempt(act: () => Promise<unknown>, done?: string): Promise<boolean> {
+  async function attempt(act: () => Promise<unknown>, done?: string, own?: Record<string, string>): Promise<boolean> {
     try {
       await act();
       if (done) island.say({ tone: "success", title: done });
       return true;
     } catch (error) {
-      failed(error);
+      failed(error, own);
       return false;
     }
   }

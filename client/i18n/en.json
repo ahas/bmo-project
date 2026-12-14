@@ -69,7 +69,8 @@
       "goals": "Goals",
       "supervisors": "Supervisors",
       "questions": "Decide",
-      "checks": "Check"
+      "checks": "Check",
+      "picture": "Project picture"
     },
     "label": {
       "name": "Name",
@@ -167,7 +168,9 @@
       "answer": "Answer",
       "check_done": "Checked",
       "close_panel": "Close panel",
-      "open_panel": "Open panel"
+      "open_panel": "Open panel",
+      "choose_picture": "Choose picture",
+      "remove_picture": "Delete picture"
     },
     "status": {
       "loading": "Loading projects…",
@@ -204,7 +207,10 @@
       "no_supervisors": "No supervisors",
       "no_notices": "Nothing waits on you",
       "no_artifacts": "No artifacts linked",
-      "choose": "Choose a project"
+      "choose": "Choose a project",
+      "picture_removed": "The picture was deleted",
+      "not_a_picture": "This file can't be read as a picture",
+      "picture_too_large": "The picture file is too large"
     },
     "question": {
       "archive": "Archive this project?",

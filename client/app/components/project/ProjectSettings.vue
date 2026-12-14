@@ -1,7 +1,26 @@
 <template>
-  <!-- The project's own settings (`docs/design.md`, 「Who owns a project」, 「Keeping them in step」): its name and
-       description, handing it over, and archiving, restoring and deleting it. -->
+  <!-- The project's own settings (`docs/design.md`, 「Who owns a project」, 「Keeping them in step」): its picture, its
+       name and description, handing it over, and archiving, restoring and deleting it. -->
   <div class="flex flex-col gap-6 p-4 pb-(--bmo-create-room)">
+    <!-- A file picked stands in the picture's place until it is saved or let go. -->
+    <section v-if="managing" class="flex flex-col gap-3" aria-labelledby="project-picture">
+      <h2 id="project-picture" class="font-medium text-highlighted">{{ $t("project.heading.picture") }}</h2>
+      <div class="flex items-center gap-4">
+        <UAvatar v-bind="shown" size="3xl" class="shrink-0" />
+        <div class="flex min-w-0 flex-wrap gap-2">
+          <template v-if="picked === null">
+            <UButton color="neutral" variant="outline" icon="i-material-symbols-add-photo-alternate-outline" :label="$t('project.action.choose_picture')" :disabled="busy !== null" @click="chooser?.click()" />
+            <UButton v-if="props.project.pictureAt !== null" color="neutral" variant="ghost" icon="i-material-symbols-delete-outline" :label="$t('project.action.remove_picture')" :loading="busy === 'drop-picture'" :disabled="busy !== null" @click="dropPicture" />
+          </template>
+          <template v-else>
+            <UButton icon="i-material-symbols-check" :label="$t('common.action.save')" :loading="busy === 'picture'" :disabled="busy !== null" @click="savePicture" />
+            <UButton color="neutral" variant="ghost" :label="$t('common.action.cancel')" :disabled="busy !== null" @click="letGo" />
+          </template>
+        </div>
+        <input ref="chooser" type="file" accept="image/png,image/jpeg,image/gif,image/webp" hidden :aria-label="$t('project.action.choose_picture')" @change="pick" />
+      </div>
+    </section>
+
     <section v-if="managing" class="flex flex-col gap-3" aria-labelledby="project-naming">
       <h2 id="project-naming" class="font-medium text-highlighted">{{ $t("project.heading.naming") }}</h2>
       <UFormField :label="$t('project.label.name')" required>
@@ -37,13 +56,14 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, onBeforeUnmount, ref, useTemplateRef } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
 import GrowingTextarea from "bmo-ui/app/components/GrowingTextarea.vue";
 import { askQuestion } from "bmo-ui/app/domain/question";
 
 import { reaches, useProject } from "../../composables/useProject";
+import { projectFace } from "../../domain/pickers";
 import ChoicePick from "./ChoicePick.vue";
 
 import type { Project } from "../../../shared/types";
@@ -76,6 +96,41 @@ const restorable = computed(() => props.project.archivedAt !== null && reaches(p
 const heir = ref("");
 const handing = computed(() => props.project.archivedAt === null && props.project.access === "owner" && props.project.owner.kind === "person");
 const changed = computed(() => name.value !== props.project.name || description.value !== props.project.description);
+
+const chooser = useTemplateRef<HTMLInputElement>("chooser");
+const picked = ref<{ file: File; preview: string } | null>(null);
+const shown = computed(() => ({ ...projectFace(props.project), ...(picked.value === null ? {} : { src: picked.value.preview }) }));
+// The picture's refusals, said of a picture where the pack's words for the same codes speak of text.
+const PICTURE_REFUSALS = { "bad-request": "project.message.not_a_picture", "too-large": "project.message.picture_too_large" };
+
+function letGo(): void {
+  if (picked.value !== null) URL.revokeObjectURL(picked.value.preview);
+  picked.value = null;
+}
+
+function pick(event: Event): void {
+  const input = event.target as HTMLInputElement;
+  const file = input.files?.[0];
+  // Emptied, so the same file picked again is told of again.
+  input.value = "";
+  if (file === undefined) return;
+  letGo();
+  picked.value = { file, preview: URL.createObjectURL(file) };
+}
+
+async function savePicture(): Promise<void> {
+  const file = picked.value?.file;
+  if (file === undefined) return;
+  if (!(await busied("picture", () => attempt(() => api.setPicture(props.project.id, file), t("project.message.saved"), PICTURE_REFUSALS)))) return;
+  letGo();
+  emit("changed");
+}
+
+async function dropPicture(): Promise<void> {
+  if (await busied("drop-picture", () => attempt(() => api.dropPicture(props.project.id), t("project.message.picture_removed")))) emit("changed");
+}
+
+onBeforeUnmount(letGo);
 
 async function save(): Promise<void> {
   saving.value = true;

@@ -3,15 +3,17 @@ import { existsSync } from "node:fs";
 
 import { chromium } from "playwright-core";
 
+import COMMON from "../../dev-app/i18n/common.ko.json";
 import { stoodUp } from "./host";
 import { KO, word } from "../words";
-import { FIRST } from "./stand-in";
+import { FIRST, PICTURE } from "./stand-in";
 
 import type { Browser, BrowserContext, Locator, Page } from "playwright-core";
 import type { Host } from "./host";
 
 // The project screens worked by hand at a phone's width (`docs/design.md`, 「The console surface」), over the dev host
-// relaying to a stand-in of the service: the list opens a project's room, and at a desk the bare address opens the
+// relaying to a stand-in of the service: a project's row stands by its face, the picture put and deleted in its
+// settings and drawn on the row, a file that is no picture said so; the list opens a project's room, and at a desk the bare address opens the
 // project last talked in, the list left of the room and the panel right of it; a project made from the list's create
 // key opens at once; the panel's tabs, standing in the room's place on a phone, each reach a view, a console that
 // lends its side panel beside the page drawing them instead; the notices count what waits and a check marked done leaves; the artifacts list the
@@ -161,6 +163,68 @@ describe.skipIf(!ready)("the project screens on a phone", () => {
       await page.getByLabel(say("project.action.back")).tap();
       await page.waitForURL(/\/project$/);
       await link.waitFor();
+      await page.close();
+    },
+    TEST_MS
+  );
+
+  // A project stands by its face: the first letter of its name until a picture is put in its settings, then that
+  // picture, on its row too without the page being loaded again.
+  test(
+    "a project's picture is put from its settings, drawn on its row, and deleted",
+    async () => {
+      const page = await phone();
+      await page.goto(`${host.address}/project`);
+      const row = page.getByRole("link", { name: FIRST.name });
+      const face = row.locator(":scope > :first-child");
+      await row.waitFor();
+      expect(await face.locator('[data-slot="fallback"]').innerText()).toBe(FIRST.name.slice(0, 1));
+      expect(await row.locator("img").count()).toBe(0);
+
+      await row.tap();
+      await openView(page, "settings");
+      const section = page.locator("section", { has: page.getByRole("heading", { name: say("project.heading.picture"), exact: true }) });
+      const choose = section.getByRole("button", { name: say("project.action.choose_picture"), exact: true });
+      const save = section.getByRole("button", { name: COMMON.action.save, exact: true });
+      const remove = section.getByRole("button", { name: say("project.action.remove_picture"), exact: true });
+      const pick = async (name: string, buffer: Buffer): Promise<void> => {
+        const chooser = page.waitForEvent("filechooser");
+        await choose.tap();
+        await (await chooser).setFiles({ name, mimeType: "image/png", buffer });
+        await save.waitFor();
+      };
+      const drawn = (of: Locator) => of.locator("img").evaluate((image: HTMLImageElement) => image.decode().then(() => image.getAttribute("src")));
+      expect(await remove.count()).toBe(0);
+
+      // A file the service reads as no picture is said so in the picture's own words, and stays picked.
+      await pick("notes.png", Buffer.from("notes"));
+      await save.tap();
+      await page.getByText(say("project.message.not_a_picture")).waitFor();
+      await section.getByRole("button", { name: COMMON.action.cancel, exact: true }).tap();
+      await choose.waitFor();
+      expect(await section.locator("img").count()).toBe(0);
+
+      await pick("face.png", PICTURE);
+      expect(await drawn(section)).toStartWith("blob:");
+      await save.tap();
+      await remove.waitFor();
+      expect(host.pictures).toEqual([{ type: "image/png", bytes: PICTURE }]);
+      expect(await drawn(section)).toContain(`/proxy/project/projects/${FIRST.id}/picture?v=`);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
+
+      await page.getByRole("button", { name: say("project.action.close_panel") }).tap();
+      await page.getByLabel(say("project.action.back")).tap();
+      await row.locator("img").waitFor();
+      expect(await drawn(face)).toContain(`/proxy/project/projects/${FIRST.id}/picture?v=`);
+
+      await row.tap();
+      await openView(page, "settings");
+      await remove.tap();
+      await remove.waitFor({ state: "detached" });
+      expect(await section.locator("img").count()).toBe(0);
+      await page.getByRole("button", { name: say("project.action.close_panel") }).tap();
+      await page.getByLabel(say("project.action.back")).tap();
+      await face.locator('[data-slot="fallback"]').waitFor();
       await page.close();
     },
     TEST_MS

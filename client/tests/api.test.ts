@@ -1,9 +1,11 @@
 import { describe, expect, test } from "bun:test";
 
 import { Refusal, Unreachable, createProjectApi } from "../app/domain/api";
+import { projectFace } from "../app/domain/pickers";
 import { EN, KO, keysOf } from "./words";
 
 import type { Call } from "../app/domain/api";
+import type { Project } from "../shared/types";
 
 // The screens' calls go to the paths the service writes, each segment encoded; a refusal is told from a call that
 // never landed; and the two word packs hold the same keys.
@@ -22,6 +24,39 @@ describe("the project api", () => {
 
     expect(asked[0]).toEqual({ path: "/projects/p%2F1/items/i%202", options: { method: "DELETE" } });
     expect(asked[1]?.path).toBe("/projects/p1/todos");
+  });
+
+  test("a picture is put as the file itself and taken away at the project's picture path", async () => {
+    const asked: { path: string; options: unknown }[] = [];
+    const api = createProjectApi((async (path: string, options?: unknown) => {
+      asked.push({ path, options });
+      return {};
+    }) as Call);
+    const file = new File(["png"], "face.png", { type: "image/png" });
+
+    await api.setPicture("p/1", file);
+    await api.dropPicture("p/1");
+
+    expect(asked).toEqual([
+      { path: "/projects/p%2F1/picture", options: { method: "PUT", body: file } },
+      { path: "/projects/p%2F1/picture", options: { method: "DELETE" } }
+    ]);
+  });
+
+  test("a project's face is its picture through the relay, else the first letter of its name", () => {
+    // What relayAddress reads off the app, which no app stands here to supply.
+    const app = globalThis as unknown as { useAppConfig?: () => unknown; useRuntimeConfig?: () => unknown };
+    app.useAppConfig = () => ({ bmoUi: { relayBase: "/relay" } });
+    app.useRuntimeConfig = () => ({ app: { baseURL: "/bmo/" } });
+    const project = { id: "p 1", name: "Shop", pictureAt: null } as Project;
+
+    try {
+      expect(projectFace(project)).toEqual({ text: "S", alt: "Shop" });
+      expect(projectFace({ ...project, pictureAt: 7 })).toEqual({ src: "/bmo/relay/project/projects/p%201/picture?v=7", alt: "Shop" });
+    } finally {
+      delete app.useAppConfig;
+      delete app.useRuntimeConfig;
+    }
   });
 
   test("a refusal keeps its code and a failure that never landed is unreachable", async () => {
