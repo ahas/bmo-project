@@ -15,7 +15,7 @@ function project(id: string, name: string): Project {
   return {
     id,
     name,
-    description: "Ship the shop.",
+    description: "Ship the **shop**.",
     icon: "",
     pictureAt: null,
     color: "teal",
@@ -31,6 +31,33 @@ function project(id: string, name: string): Project {
 }
 
 export const FIRST = project("p1", "Shop launch");
+
+// The context in markdown: each element the overview draws, a code line and a table wider than a phone, and markup
+// that must not survive the rendering.
+export const CONTEXT = [
+  "We build a shop.",
+  "",
+  "## Scope",
+  "",
+  "- **checkout** first",
+  "- the `cart` next",
+  "",
+  "See [the plan](https://example.com/plan).",
+  "",
+  "```",
+  `run ${"--a-very-long-flag ".repeat(12)}`,
+  "```",
+  "",
+  `| ${"column | ".repeat(8)}`,
+  `| ${"--- | ".repeat(8)}`,
+  `| ${"value | ".repeat(8)}`,
+  "",
+  "<script>window.attacked = true</script>",
+  "",
+  '<img src="x" onerror="window.attacked = true">',
+  "",
+  "[press](javascript:window.attacked=true)"
+].join("\n");
 
 /** Starts the stand-in on a free loopback port; `stop` takes it down. */
 export function standIn(): {
@@ -199,7 +226,7 @@ export function standIn(): {
         if (await holds.get(found.id)) return Response.json({ code: "forbidden", error: "Refused." }, { status: 403 });
         return Response.json(found);
       }
-      if (tail === "/context") return Response.json({ text: "We build a shop.", version: 1, writtenBy: "1", writtenAt: AT });
+      if (tail === "/context") return Response.json({ text: CONTEXT, version: 1, writtenBy: "1", writtenAt: AT });
       if (tail === "/goals" && request.method === "POST") {
         const made = {
           id: `g${goals.length + 1}`,

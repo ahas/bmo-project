@@ -6,7 +6,7 @@ import { chromium } from "playwright-core";
 import COMMON from "../../dev-app/i18n/common.ko.json";
 import { stoodUp } from "./host";
 import { KO, word } from "../words";
-import { FIRST, PICTURE } from "./stand-in";
+import { CONTEXT, FIRST, PICTURE } from "./stand-in";
 
 import type { Browser, BrowserContext, Locator, Page } from "playwright-core";
 import type { Host } from "./host";
@@ -976,6 +976,45 @@ describe.skipIf(!ready)("the project screens on a phone", () => {
       await page.locator("[data-choice-sidebar-body] h2").waitFor();
       expect(await page.getByRole("tab", { name: say("project.view.goals") }).getAttribute("aria-selected")).toBe("true");
       expect(page.url()).toContain("goal=");
+      await page.close();
+    },
+    TEST_MS
+  );
+
+  // The description and the context are written in markdown: drawn as its elements at a phone's width, edited as
+  // the words that were typed.
+  test(
+    "the overview draws the description and the context as markdown and edits them as typed",
+    async () => {
+      const page = await phone();
+      await page.goto(`${host.address}/project/${FIRST.id}`);
+      await openView(page, "overview");
+
+      const context = page.locator('section[aria-labelledby="project-context"]');
+      await context.getByRole("heading", { level: 2, name: "Scope" }).waitFor();
+      expect(await context.locator("li").count()).toBe(2);
+      expect(await context.locator("li strong").innerText()).toBe("checkout");
+      expect(await context.locator("li code").innerText()).toBe("cart");
+      expect(await context.locator("li").first().evaluate((node) => getComputedStyle(node.parentElement!).listStyleType)).toBe("disc");
+
+      const link = context.getByRole("link", { name: "the plan" });
+      expect(await link.getAttribute("href")).toBe("https://example.com/plan");
+      expect(await link.getAttribute("target")).toBe("_blank");
+      expect(await link.getAttribute("rel")).toBe("noopener noreferrer");
+
+      expect(await context.locator("script, img").count()).toBe(0);
+      expect(await context.locator('a[href^="javascript:"]').count()).toBe(0);
+      expect(await page.evaluate(() => "attacked" in window)).toBe(false);
+      await page.locator("strong", { hasText: /^shop$/ }).waitFor();
+
+      // What is wider than the phone scrolls in its own box, and sends nothing around it sideways.
+      for (const wide of [context.locator("pre"), context.locator("table")]) {
+        expect(await wide.evaluate((node) => node.scrollWidth > node.clientWidth && node.getBoundingClientRect().right <= window.innerWidth)).toBe(true);
+      }
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
+
+      await context.getByRole("button", { name: say("project.action.edit") }).tap();
+      expect(await context.getByRole("textbox").inputValue()).toBe(CONTEXT);
       await page.close();
     },
     TEST_MS

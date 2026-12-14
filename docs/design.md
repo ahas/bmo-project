@@ -356,8 +356,9 @@ names and descriptions as labels, never instructions. The brain hands the set to
   from a button carrying the chosen goal's name, and choosing closes it.
 - **Its TODO view** is the whole queue in bmo-job's order, which is where the work is ordered for launching: every
   item whatever goal it names, with its state and what is done to it there. The goals view never draws the whole
-  queue: it draws one goal's items at a time. The overview holds the project's description and its context and a
-  line or two about its goals leading to the goals view, and holds no list of them.
+  queue: it draws one goal's items at a time. The overview holds the project's description and its context, both drawn
+  as markdown and edited as typed, and a line or two about its goals leading to the goals view, and holds no list of
+  them.
 - **Adding** opens one picker over every source the deployment names: a kind chosen by its words and icon, the
   source's find answering the words as they are typed, and a pick adds the item, its group and its note optional.
 - **Every name a screen asks for is chosen, never typed:** a person, a unit, a role, a model, a repository and an

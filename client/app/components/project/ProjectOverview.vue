@@ -3,7 +3,7 @@
        version that stands. Its goals and their work stand in the goals view; only the line that leads there, with how
        many goals stand in each state, is kept here. -->
   <div class="flex flex-col gap-6 p-4">
-    <p v-if="props.project.description" class="whitespace-pre-line text-sm text-default" :class="PROSE">{{ props.project.description }}</p>
+    <MarkdownText v-if="props.project.description" class="text-sm text-default" :body="props.project.description" />
 
     <section class="flex flex-col gap-2" aria-labelledby="project-context">
       <div class="flex min-h-9 items-center gap-2">
@@ -17,7 +17,7 @@
           <UButton :label="$t('common.action.save')" :loading="saving" @click="saveContext" />
         </div>
       </template>
-      <p v-else-if="context?.text" class="whitespace-pre-line text-sm" :class="PROSE">{{ context.text }}</p>
+      <MarkdownText v-else-if="context?.text" class="text-sm" :body="context.text" />
       <p v-else class="text-sm text-muted" :class="PROSE">{{ $t("project.message.no_context") }}</p>
     </section>
 
@@ -46,6 +46,7 @@ import { countText } from "bmo-ui/app/domain/numbers";
 
 import { reaches, useProject } from "../../composables/useProject";
 import { PROSE } from "../../domain/prose";
+import MarkdownText from "./MarkdownText.vue";
 
 import type { Context, Goal, Project } from "../../../shared/types";
 
