@@ -66,6 +66,18 @@ export interface Todo {
   labels?: Record<string, string>;
 }
 
+/** A line of the project's checklist (`docs/api.md`, 「Checklist」). */
+export interface ChecklistEntry {
+  id: string;
+  text: string;
+  done: boolean;
+  goal: string | null;
+  position: number;
+  madeBy: string;
+  madeAt: number;
+  changedAt: number;
+}
+
 export interface TodoRef {
   itemId: string;
   title: string;

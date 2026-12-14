@@ -1,4 +1,4 @@
-import type { Goal, Issue, Item, Project, Section, StandingSupervisor, Supervisor, Tag, Todo, Worker } from "../../shared/types";
+import type { ChecklistEntry, Goal, Issue, Item, Project, Section, StandingSupervisor, Supervisor, Tag, Todo, Worker } from "../../shared/types";
 
 // A stand-in of the project service for the browser tests: the reads the screens make and the writes they press,
 // held in memory, so a test drives the screens without the service and the units it calls. The reader owns one
@@ -70,7 +70,6 @@ export function standIn(): {
   created: unknown[];
   states: unknown[];
   removed: unknown[];
-  moved: unknown[];
   raisedTodo: unknown[];
   supervisorCalls: unknown[];
   checksDone: string[];
@@ -90,11 +89,10 @@ export function standIn(): {
   const linked: unknown[] = [];
   /** Every rest the screens wrote, each call's body. */
   const rested: unknown[] = [];
-  /** What the goals screen pressed: each goal set, changed state, taken out, and each item moved. */
+  /** What the goals screen pressed: each goal set, changed state and taken out, and each job raised. */
   const created: unknown[] = [];
   const states: unknown[] = [];
   const removed: unknown[] = [];
-  const moved: unknown[] = [];
   const raisedTodo: unknown[] = [];
   const items: Item[] = [
     { id: "i1", source: "note", kind: "note", ref: "n1", why: "The spec", section: "s1", position: 1, addedBy: "1", addedAt: AT, resolved: { state: "ok", title: "Spec note", path: "/note/n1", sharePath: "/note/n1/share" } },
@@ -123,6 +121,10 @@ export function standIn(): {
     { id: "103", title: "Old ledger", state: "done", labels: { goal: "g2" } },
     { id: "104", title: "Wishlist", state: "open", labels: {} }
   ];
+  // The project's checklist, one line under the standing goal and one under none, apart from the queue.
+  const line = (id: string, text: string, goal: string | null, position: number): ChecklistEntry => ({ id, text, done: false, goal, position, madeBy: "1", madeAt: AT, changedAt: AT });
+  const checklist: ChecklistEntry[] = [line("c1", "Ring the bank", "g1", 1), line("c2", "Order boxes", null, 2)];
+  let linesMade = checklist.length;
   // The goals, in their members' order, with their states; their items and counts are read off the queue.
   const goals: Omit<Goal, "todos" | "progress">[] = [
     { id: "g1", title: "Release 1.0", why: "The first cut", dueAt: Date.UTC(2030, 5, 1), state: "active", position: 1, setBy: "1", setAt: AT, repositories: ["shop"], issues: [] },
@@ -279,8 +281,31 @@ export function standIn(): {
         // The items that named it are kept, standing under no goal as the service leaves them.
         for (const one of todos) if (one.labels?.goal === oneGoal[1]) one.labels = { ...one.labels, goal: undefined };
         for (const one of issues) if (one.goal === oneGoal[1]) one.goal = null;
+        for (const one of checklist) if (one.goal === oneGoal[1]) one.goal = null;
         removed.push(oneGoal[1]);
         return Response.json(null, { status: 204 });
+      }
+      const oneCheck = /^\/checklist(?:\/([^/]+))?$/.exec(tail);
+      if (oneCheck !== null) {
+        const id = oneCheck[1];
+        if (id === undefined && request.method === "GET") return Response.json(page([...checklist].sort((a, b) => a.position - b.position)));
+        if (id === undefined && request.method === "POST") {
+          linesMade += 1;
+          const position = Math.max(0, ...checklist.map((held) => held.position)) + 1;
+          const made = line(`c${linesMade}`, String(body?.text ?? ""), typeof body?.goal === "string" ? body.goal : null, position);
+          checklist.push(made);
+          return Response.json(made, { status: 201 });
+        }
+        const at = checklist.findIndex((held) => held.id === id);
+        if (at < 0) return Response.json({ code: "not-found", error: "Not found." }, { status: 404 });
+        if (request.method === "DELETE") {
+          checklist.splice(at, 1);
+          return new Response(null, { status: 204 });
+        }
+        const standing = checklist[at]!;
+        if (typeof body?.done === "boolean") standing.done = body.done;
+        if (typeof body?.position === "number") standing.position = body.position;
+        return Response.json(standing);
       }
       if (tail === "/todos" && request.method === "POST") {
         const made: Todo = {
@@ -292,18 +317,6 @@ export function standIn(): {
         todos.push(made);
         raisedTodo.push(body);
         return Response.json(made, { status: 201 });
-      }
-      const oneTodo = /^\/todos\/([^/]+)$/.exec(tail);
-      if (oneTodo !== null && request.method === "PATCH") {
-        const standing = todos.find((one) => one.id === oneTodo[1]);
-        if (standing === undefined) return Response.json({ code: "not-found", error: "Not found." }, { status: 404 });
-        if (Array.isArray(body?.tags)) {
-          standing.labels = { ...standing.labels, tags: body.tags.join(",") };
-          return Response.json(standing);
-        }
-        moved.push(body);
-        if ("goal" in (body ?? {})) standing.labels = { ...standing.labels, goal: typeof body?.goal === "string" ? body.goal : undefined };
-        return Response.json(standing);
       }
       const oneTag = /^\/tags(?:\/([^/]+))?$/.exec(tail);
       if (oneTag !== null) {
@@ -439,7 +452,6 @@ export function standIn(): {
     created,
     states,
     removed,
-    moved,
     raisedTodo,
     supervisorCalls,
     checksDone,

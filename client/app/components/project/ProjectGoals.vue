@@ -1,9 +1,9 @@
 <template>
   <!-- The project's goals and the work of each one (`docs/design.md`, 「Goals」, 「The console surface」): the goals
-       on the left in their states with their progress and, at its end, the items belonging to no goal, and on the
-       right the kind tabs and the search over the chosen goal's head, its items as the console's job queue rows, its
-       to-dos and its issues, those naming no goal standing under that last row. The chosen goal stands in the address, so a link and the back
-       gesture carry it. -->
+       on the left in their states with their progress and, at its end, what belongs to no goal, and on the right the
+       kind tabs and the search over the chosen goal's head, its jobs as the console's job queue rows, its checklist
+       and its issues, those naming no goal standing under that last row. The chosen goal stands in the address, so a
+       link and the back gesture carry it. -->
   <ChoiceSidebar
     :label="$t('project.heading.goals')"
     :entries="goals === null ? null : entries"
@@ -122,10 +122,11 @@
           <div v-if="rows !== null" v-show="shows('job')" class="shrink-0">
             <div class="flex h-9 items-center gap-2 border-b border-default px-4">
               <h3 class="min-w-0 flex-1 truncate text-sm font-medium text-highlighted">{{ $t("project.entry.job") }}</h3>
+              <CreateButton v-if="editable" contained :shortcut="null" :label="$t('project.action.new_job')" @click="raising = true" />
             </div>
             <component :is="rows.component" :items="listed" :query="phrase" />
-            <p v-if="items !== null && foundTodos.length === 0" class="border-b border-default px-4 py-6 text-center text-sm text-muted" :class="PROSE">
-              {{ items.length === 0 ? $t("project.message.no_jobs") : $t("project.message.no_matches") }}
+            <p v-if="jobs !== null && foundJobs.length === 0" class="border-b border-default px-4 py-6 text-center text-sm text-muted" :class="PROSE">
+              {{ jobs.length === 0 ? $t("project.message.no_jobs") : $t("project.message.no_matches") }}
             </p>
           </div>
 
@@ -134,29 +135,18 @@
               <template v-if="shows('todo')">
                 <div class="flex h-9 items-center gap-2 border-b border-default px-4">
                   <h3 class="min-w-0 flex-1 truncate text-sm font-medium text-highlighted">{{ $t("project.view.todos") }}</h3>
-                  <CreateButton v-if="editable" contained :shortcut="null" :label="$t('project.action.new_todo')" @click="raising = true" />
                 </div>
-                <ContentSkeleton v-if="items === null" :rows="3" list-class="flex flex-col" :label="$t('project.status.loading')">
-                  <div class="flex h-12 items-center gap-2 border-b border-default px-4"><SkeletonBar class="size-5" /><SkeletonBar class="h-4 w-1/3" /></div>
-                </ContentSkeleton>
-                <template v-else>
-                  <MovingList class="flex flex-col">
-                    <TodoRow
-                      v-for="item in foundTodos"
-                      :key="item.id"
-                      :project="project.id"
-                      :todo="item"
-                      :goals="goals"
-                      :tags="tags"
-                      :editable="editable"
-                      :query="phrase"
-                      @changed="load"
-                    />
-                  </MovingList>
-                  <p v-if="foundTodos.length === 0" class="border-b border-default px-4 py-6 text-center text-sm text-muted" :class="PROSE">
-                    {{ items.length > 0 ? $t("project.message.no_matches") : goal === null ? $t("project.message.no_todos") : $t("project.message.no_goal_todos") }}
-                  </p>
-                </template>
+                <GoalChecklist
+                  v-if="lines !== null"
+                  :project="project.id"
+                  :goal="goal?.id ?? null"
+                  :lines="lines"
+                  :found="foundLines"
+                  :query="phrase"
+                  :editable="editable"
+                  @kept="keepLine"
+                  @removed="dropLine"
+                />
               </template>
 
               <template v-if="shows('issue')">
@@ -219,13 +209,13 @@ import { reaches, useProject } from "../../composables/useProject";
 import { useTodoRows } from "../../composables/useTodoRows";
 import { PICKER_LIST } from "../../domain/pickers";
 import { PROSE } from "../../domain/prose";
+import GoalChecklist from "./GoalChecklist.vue";
 import GoalDialog from "./GoalDialog.vue";
 import IssueRow from "./IssueRow.vue";
 import TodoDialog from "./TodoDialog.vue";
-import TodoRow from "./TodoRow.vue";
 
 import type { SideEntry } from "bmo-ui/app/domain/side-parts";
-import type { Goal, GoalState, Issue, Project, Severity, Tag, Todo } from "../../../shared/types";
+import type { ChecklistEntry, Goal, GoalState, Issue, Project, Severity, Tag, Todo } from "../../../shared/types";
 
 const props = defineProps<{
   project: Project;
@@ -249,6 +239,7 @@ type Kind = (typeof KINDS)[number];
 
 const goals = ref<Goal[] | null>(null);
 const goalless = ref<Todo[] | null>(null);
+const checklist = ref<ChecklistEntry[] | null>(null);
 const issues = ref<Issue[] | null>(null);
 const tags = ref<Tag[]>([]);
 const kind = ref<Kind>("all");
@@ -277,8 +268,8 @@ function shows(one: Kind): boolean {
   return kind.value === "all" || kind.value === one;
 }
 
-// What stands on the right: a goal's own items, or the queue's items that name no goal.
-const items = computed<Todo[] | null>(() => {
+// The jobs on the right: a goal's own, or the queue's that name no goal.
+const jobs = computed<Todo[] | null>(() => {
   if (goal.value !== null) {
     const under = goal.value.id;
     return goal.value.todos.map((held) => ({ id: held.itemId, title: held.title, state: held.state, labels: { goal: under, tags: (held.tags ?? []).join(",") } }));
@@ -286,7 +277,7 @@ const items = computed<Todo[] | null>(() => {
   return chosen.value === NONE ? goalless.value : null;
 });
 
-// An issue that names no goal the project holds stands with the items of no goal.
+// An issue or a checklist line that names no goal the project holds stands with what has no goal.
 function unfiled<T extends { goal: string | null }>(list: T[]): T[] {
   const held = new Set((goals.value ?? []).map((one) => one.id));
   return list.filter((one) => one.goal === null || !held.has(one.goal));
@@ -302,6 +293,7 @@ function underChosen<T extends { goal: string | null }>(list: T[] | null): T[] |
 }
 
 const shownIssues = computed(() => underChosen(issues.value));
+const lines = computed(() => underChosen(checklist.value));
 
 // The search matches the words a row shows, its number and title among them.
 function matching<T>(list: T[] | null, texts: (one: T) => string[]): T[] {
@@ -313,9 +305,10 @@ function tagNames(ids: string[]): string[] {
   return tags.value.filter((tag) => ids.includes(tag.id)).map((tag) => tag.name);
 }
 
-const foundTodos = computed(() => matching(items.value, (todo) => [`#${todo.id} ${todo.title}`, ...tagNames((todo.labels?.tags ?? "").split(","))]));
-// The job list is the console's own rows, handed the numbers of the items the search leaves.
-const listed = computed(() => foundTodos.value.map((todo) => Number(todo.id)));
+const foundJobs = computed(() => matching(jobs.value, (job) => [`#${job.id} ${job.title}`, ...tagNames((job.labels?.tags ?? "").split(","))]));
+// The job list is the console's own rows, handed the numbers of the jobs the search leaves.
+const listed = computed(() => foundJobs.value.map((job) => Number(job.id)));
+const foundLines = computed(() => matching(lines.value, (line) => [line.text]));
 const foundIssues = computed(() =>
   matching(shownIssues.value, (issue) => [
     `#${issue.number} ${issue.title}`,
@@ -362,8 +355,8 @@ const stateMenu = computed(() => {
   }));
 });
 
-// The list on the left: the goals by state with their progress, the done group shut until it is opened, and the
-// items of no goal at its end.
+// The list on the left: the goals by state with their progress, the done group shut until it is opened, and what
+// has no goal at its end.
 const entries = computed<SideEntry[]>(() => {
   const rows: SideEntry[] = [];
   for (const state of STATES) {
@@ -379,7 +372,7 @@ const entries = computed<SideEntry[]>(() => {
     line:
       goalless.value === null
         ? undefined
-        : t("project.message.item_count", { n: countText(goalless.value.length + unfiled(issues.value ?? []).length) })
+        : t("project.message.item_count", { n: countText(goalless.value.length + unfiled(checklist.value ?? []).length + unfiled(issues.value ?? []).length) })
   });
   return rows;
 });
@@ -400,16 +393,18 @@ async function load(): Promise<void> {
   reading.value = goals.value === null;
   failure.value = "";
   try {
-    const [held, held2, held3, held4] = await Promise.all([
+    const [held, held2, held3, held4, held5] = await Promise.all([
       api.goals(props.project.id),
       api.todos(props.project.id, { goal: NONE }),
       api.issues(props.project.id),
-      api.tags(props.project.id)
+      api.tags(props.project.id),
+      api.checklist(props.project.id)
     ]);
     tags.value = held4.items;
     goals.value = held.items;
     goalless.value = held2.items;
     issues.value = held3.items;
+    checklist.value = held5.items;
     await stand();
   } catch (error) {
     failure.value = t("project.message.failed");
@@ -446,6 +441,16 @@ async function raiseIssue(): Promise<void> {
     issueTitle.value = "";
     await load();
   }
+}
+
+// A line the service answered stands in its place at once, ahead of the project's next read.
+function keepLine(entry: ChecklistEntry): void {
+  const rest = (checklist.value ?? []).filter((one) => one.id !== entry.id);
+  checklist.value = [...rest, entry].sort((a, b) => a.position - b.position);
+}
+
+function dropLine(id: string): void {
+  checklist.value = (checklist.value ?? []).filter((one) => one.id !== id);
 }
 
 async function setState(state: GoalState): Promise<void> {

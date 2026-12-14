@@ -1,5 +1,5 @@
 <template>
-  <!-- The menu that moves a to-do or an issue between the project's goals. The goal it stands under is marked, so the
+  <!-- The menu that moves an issue between the project's goals. The goal it stands under is marked, so the
        menu says where the thing is before it says where it would go. -->
   <UDropdownMenu :items="moves">
     <IconButton :label="$t('project.action.move_goal')" icon="i-material-symbols-drive-file-move-outline" />

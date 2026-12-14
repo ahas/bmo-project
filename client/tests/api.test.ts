@@ -38,7 +38,6 @@ describe("the project api", () => {
     await api.addTag("p/1", tag);
     await api.changeTag("p/1", "g 2", tag);
     await api.removeTag("p/1", "g 2");
-    await api.tagTodo("p/1", "i 2", []);
     await api.changeIssue("p/1", "x 3", { tags: ["g 2"] });
 
     expect(asked).toEqual([
@@ -46,8 +45,29 @@ describe("the project api", () => {
       { path: "/projects/p%2F1/tags", options: { method: "POST", body: tag } },
       { path: "/projects/p%2F1/tags/g%202", options: { method: "PATCH", body: tag } },
       { path: "/projects/p%2F1/tags/g%202", options: { method: "DELETE" } },
-      { path: "/projects/p%2F1/todos/i%202", options: { method: "PATCH", body: { tags: [] } } },
       { path: "/projects/p%2F1/issues/x%203", options: { method: "PATCH", body: { tags: ["g 2"] } } }
+    ]);
+  });
+
+  test("the checklist is kept at the project's checklist paths, apart from its job queue", async () => {
+    const asked: { path: string; options: unknown }[] = [];
+    const api = createProjectApi((async (path: string, options?: unknown) => {
+      asked.push({ path, options });
+      return {};
+    }) as Call);
+
+    await api.checklist("p/1");
+    await api.addCheck("p/1", { text: "Ring the bank", goal: "g 1" });
+    await api.changeCheck("p/1", "c 2", { done: true });
+    await api.changeCheck("p/1", "c 2", { position: 1.5 });
+    await api.removeCheck("p/1", "c 2");
+
+    expect(asked).toEqual([
+      { path: "/projects/p%2F1/checklist", options: undefined },
+      { path: "/projects/p%2F1/checklist", options: { method: "POST", body: { text: "Ring the bank", goal: "g 1" } } },
+      { path: "/projects/p%2F1/checklist/c%202", options: { method: "PATCH", body: { done: true } } },
+      { path: "/projects/p%2F1/checklist/c%202", options: { method: "PATCH", body: { position: 1.5 } } },
+      { path: "/projects/p%2F1/checklist/c%202", options: { method: "DELETE" } }
     ]);
   });
 

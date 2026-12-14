@@ -1,12 +1,12 @@
 <template>
-  <!-- A TODO item raised into the project's queue (`docs/api.md`, 「The TODO queue」): what the work is, the role it is
+  <!-- A job raised into the project's queue (`docs/api.md`, 「The TODO queue」): what the work is, the role it is
        for, the model where the reader has no worker of that role, the goal it belongs to where it was not raised from
        one, and the repository it is worked in, offered from among that goal's own. -->
-  <SettingsDialog v-model:open="open" :title="$t('project.title_todo')" :dirty="changes">
+  <SettingsDialog v-model:open="open" :title="$t('project.title_job')" :dirty="changes">
     <UFormField :label="$t('project.label.title')" required>
       <UInput v-model="title" class="w-full" :maxlength="200" />
     </UFormField>
-    <UFormField :label="$t('project.label.brief')" required>
+    <UFormField :label="$t('project.label.brief_job')" required>
       <GrowingTextarea v-model="brief" class="w-full" :rows="3" />
     </UFormField>
     <div class="grid gap-4 sm:grid-cols-2">
@@ -25,7 +25,7 @@
     </UFormField>
 
     <template #footer>
-      <UButton :label="$t('project.action.new_todo')" :disabled="!savable" :loading="saving" @click="save" />
+      <UButton :label="$t('project.action.new_job')" :disabled="!savable" :loading="saving" @click="save" />
     </template>
   </SettingsDialog>
 </template>

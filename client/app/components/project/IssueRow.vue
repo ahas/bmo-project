@@ -27,7 +27,7 @@
         <UButton v-for="state in nextStates(opened.state)" :key="state" size="sm" color="neutral" variant="outline" :label="$t(`project.issue_to.${state}`)" :loading="moving === state" @click="move(state)" />
       </div>
       <div v-if="editable">
-        <UButton size="sm" color="neutral" variant="ghost" icon="i-material-symbols-add-task" :label="$t('project.action.todo_from_issue')" @click="raising = true" />
+        <UButton size="sm" color="neutral" variant="ghost" icon="i-material-symbols-add-task" :label="$t('project.action.job_from_issue')" @click="raising = true" />
       </div>
       <ul v-if="opened.todos.length" class="flex flex-col gap-1 text-sm">
         <li v-for="todo in opened.todos" :key="todo.itemId" class="flex items-center gap-2">

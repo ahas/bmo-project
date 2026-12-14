@@ -22,7 +22,8 @@ import type { Host } from "./host";
 // project's documents alone; an item stands as its source answered
 // it, its title opening it and one the reader may not open saying so; a worker's own rest switch stands on its row
 // and writes this project's rest on a press; each role stands as default or own, a copy marked default, and an agent
-// added or taken off switches it; and an issue is raised, worked and moved in the goals view. A press
+// added or taken off switches it; an issue is raised, worked and moved in the goals view, and a to-do is added,
+// ticked, dragged and deleted on a goal's checklist, raising no job. A press
 // is made as a finger makes it, so a press on something another element stands over fails. A dialog closes at once
 // untouched or changed back to what it opened with, and asks before a change is thrown away, the change kept where
 // the question is turned down. A field's own explanation stands under its control, a role's list shows no line
@@ -119,9 +120,11 @@ async function settled(of: Locator): Promise<{ x: number; y: number; width: numb
 
 const fontSize = (of: Locator): Promise<string> => of.evaluate((element) => getComputedStyle(element).fontSize);
 
-// A TODO item's line is found by the item it carries.
-const todoRow = (page: Page, id: string): Locator => page.locator(`[data-todo-id="${id}"]`);
+const checkLines = (page: Page): Locator => page.locator("[data-check-id]");
+const checkLine = (page: Page, words: string): Locator => checkLines(page).filter({ hasText: words });
 const titled = (row: Locator, title: string): Locator => row.getByText(title, { exact: true });
+// The console's job rows stand in as the numbers they are handed.
+const listed = (page: Page, ids: string): Promise<void> => page.locator(`[data-console-todo-rows="${ids}"]`).waitFor({ state: "attached" });
 
 describe.skipIf(!ready)("the project screens on a phone", () => {
   beforeAll(async () => {
@@ -526,14 +529,14 @@ describe.skipIf(!ready)("the project screens on a phone", () => {
       await row.getByText(say("project.issue_state.resolved"), { exact: true }).waitFor();
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
 
-      // Moved off its goal, the issue leaves the goal and stands under the row of no goal, counted with its
-      // to-dos.
+      // Moved off its goal, the issue leaves the goal and stands under the row of no goal, counted with the job and
+      // the to-do there.
       await row.getByRole("button", { name: say("project.action.move_goal") }).tap();
       await page.getByRole("menuitem", { name: say("project.label.no_goal") }).tap();
       await row.waitFor({ state: "detached" });
       await page.locator("[data-choice-sidebar-open]").tap();
       const none = page.locator('[data-choice-sidebar-list]:visible [data-choice-sidebar-row="none"]');
-      await none.getByText(say("project.message.item_count").replace("{n}", "2")).waitFor();
+      await none.getByText(say("project.message.item_count").replace("{n}", "3")).waitFor();
       await none.tap();
       await page.getByText("#1 Checkout breaks").waitFor();
 
@@ -577,13 +580,13 @@ describe.skipIf(!ready)("the project screens on a phone", () => {
   );
 
   test(
-    "a to-do's role and model are chosen from what the service offers",
+    "a job's role and model are chosen from what the service offers",
     async () => {
       const page = await phone();
       await page.goto(`${host.address}/project/${FIRST.id}`);
       await openView(page, "goals");
-      await page.getByRole("button", { name: say("project.action.new_todo") }).tap();
-      const dialog = page.getByRole("dialog", { name: say("project.title_todo") });
+      await page.getByRole("button", { name: say("project.action.new_job") }).tap();
+      const dialog = page.getByRole("dialog", { name: say("project.title_job") });
 
       const role = dialog.getByRole("button", { name: say("project.label.role"), exact: true });
       const model = dialog.getByRole("button", { name: say("project.label.model"), exact: true });
@@ -951,7 +954,8 @@ describe.skipIf(!ready)("the project screens on a phone", () => {
       await chosen("Release 1.0").waitFor();
       expect(await page.locator("[data-choice-sidebar-body] h2").count()).toBe(0);
       await page.getByText("1/2 50%").waitFor();
-      expect(await fontSize(titled(todoRow(page, "102"), "#102 Checkout"))).toBe("14px");
+      await listed(page, "101,102");
+      expect(await fontSize(titled(checkLine(page, "Ring the bank"), "Ring the bank"))).toBe("14px");
       // The head names the repositories the goal chose, beside the word that says they are its own.
       await page.getByText(say("project.label.goal_repositories"), { exact: true }).waitFor();
       await page.getByText("shop", { exact: true }).waitFor();
@@ -984,18 +988,9 @@ describe.skipIf(!ready)("the project screens on a phone", () => {
       await page.locator("[data-choice-sidebar-open]").tap();
       await rows.locator('[data-choice-sidebar-row="none"]').tap();
       await chosen(say("project.label.no_goal")).waitFor();
-      const wishlist = todoRow(page, "104");
-      await wishlist.getByText(say("project.todo_state.open"), { exact: true }).waitFor();
-
-      // A press on the title names the item in the address, where the console's panel reads which one to open.
-      await titled(wishlist, "#104 Wishlist").tap();
-      await page.waitForURL(/[?&]todo=104(&|$)/);
-
-      // The item is moved into a goal from its own row, and leaves the group it stood in.
-      await wishlist.getByRole("button", { name: say("project.action.move_goal") }).tap();
-      await page.getByRole("menuitem", { name: "Release 1.0" }).tap();
-      await wishlist.waitFor({ state: "detached" });
-      expect(host.moved.at(-1)).toEqual({ goal: "g1" });
+      await listed(page, "104");
+      await checkLine(page, "Order boxes").waitFor();
+      expect(await checkLine(page, "Ring the bank").count()).toBe(0);
       await page.close();
     },
     TEST_MS
@@ -1086,14 +1081,14 @@ describe.skipIf(!ready)("the project screens on a phone", () => {
     TEST_MS
   );
 
-  // The goal's job list, to-dos and issues under one row of kind tabs and a search (`docs/design.md`, 「The console
-  // surface」), a to-do and an issue each tagged from its own row.
+  // The goal's job list, checklist and issues under one row of kind tabs and a search (`docs/design.md`, 「The console
+  // surface」), an issue tagged from its own row and a to-do carrying no tag.
   test(
     "the goals view's tabs and search narrow its entries, and a tag put on one stands in its colour",
     async () => {
       const page = await phone();
       await page.goto(`${host.address}/project/${FIRST.id}?tab=goals&goal=g1`);
-      await todoRow(page, "102").waitFor();
+      await checkLine(page, "Ring the bank").waitFor();
       await openView(page, "settings");
       const settings = page.locator("section", { has: page.getByRole("heading", { name: say("project.heading.tags"), exact: true }) });
       await settings.getByRole("button", { name: say("project.action.new_tag"), exact: true }).tap();
@@ -1114,18 +1109,18 @@ describe.skipIf(!ready)("the project screens on a phone", () => {
         await page.locator('[class*="bmo-slide-"][class*="-leave-active"]').waitFor({ state: "detached" });
       };
       const jobs = page.locator("[data-console-todo-rows]");
-      const listed = (ids: string): Promise<void> => page.locator(`[data-console-todo-rows="${ids}"]`).waitFor({ state: "attached" });
-      const todo = todoRow(page, "102");
+      const todo = checkLine(page, "Ring the bank");
+      const newJob = page.getByRole("button", { name: say("project.action.new_job") });
 
-      // The job list is the console's own rows, handed the numbers of the goal's items.
-      await listed("101,102,104");
+      // The job list is the console's own rows, handed the numbers of the goal's jobs.
+      await listed(page, "101,102");
       await jobs.waitFor();
       await todo.waitFor();
       await jobs.evaluate((node) => (node.dataset.kept = "yes"));
 
       // A change of the project reads the view again where it stands: the tab and the words stand with it.
       await turn("todo");
-      await search.fill("check");
+      await search.fill("bank");
       await openView(page, "settings");
       const naming = page.locator("section", { has: page.getByRole("heading", { name: say("project.heading.naming"), exact: true }) });
       await naming.getByRole("textbox", { name: say("project.label.description") }).fill("Ship it");
@@ -1134,7 +1129,7 @@ describe.skipIf(!ready)("the project screens on a phone", () => {
       await openView(page, "goals");
       await todo.waitFor();
       expect(await kind("todo").getAttribute("aria-selected")).toBe("true");
-      expect(await search.inputValue()).toBe("check");
+      expect(await search.inputValue()).toBe("bank");
       await turn("all");
       await search.fill("");
       await jobs.waitFor();
@@ -1145,15 +1140,18 @@ describe.skipIf(!ready)("the project screens on a phone", () => {
       const tab = await settled(kind("all"));
       expect(opener !== null && field !== null && tab !== null && field.x >= opener.x + opener.width - 1 && tab.y >= field.y + field.height - 1).toBe(true);
 
+      // A job is added at the job list's head, a to-do over the checklist.
       await turn("job");
       await todo.waitFor({ state: "detached" });
       await jobs.waitFor();
+      await newJob.waitFor();
       expect(await page.getByRole("button", { name: say("project.action.new_todo") }).count()).toBe(0);
       // Another kind only hides the list, so the console's item window stands for an item an address names.
       await turn("todo");
       await jobs.waitFor({ state: "hidden" });
       expect(await jobs.getAttribute("data-kept")).toBe("yes");
       await todo.waitFor();
+      expect(await newJob.count()).toBe(0);
       await turn("issue");
       await todo.waitFor({ state: "detached" });
       await page.getByRole("textbox", { name: say("project.placeholder.issue") }).fill("Card refused");
@@ -1163,46 +1161,102 @@ describe.skipIf(!ready)("the project screens on a phone", () => {
       await turn("all");
       await todo.waitFor();
 
-      // By title whatever its case, and by number with or without its mark.
-      await search.fill("wishLIST");
+      // A job by its title whatever its case and by its number with or without its mark, a to-do by its words.
+      await search.fill("sign IN");
       await todo.waitFor({ state: "detached" });
-      await todoRow(page, "104").waitFor();
-      await listed("104");
+      await listed(page, "101");
       for (const number of ["#102", "102"]) {
         await search.fill(number);
-        await todo.waitFor();
-        await listed("102");
+        await listed(page, "102");
       }
+      await search.fill("BANK");
+      await todo.waitFor();
       await search.fill("no such words");
       await todo.waitFor({ state: "detached" });
       expect(await page.getByText(say("project.message.no_matches")).count()).toBe(3);
       await search.fill("");
 
-      // A to-do and an issue each take a tag from its own row, drawn in the tag's colour on a line under the title.
+      // An issue takes a tag from its own row, drawn in the tag's colour on a line under the title; a to-do has none.
+      expect(await todo.getByRole("button", { name: say("project.action.tags"), exact: true }).count()).toBe(0);
       const option = page.getByRole("option", { name: "hotfix" });
       const toggle = async (row: Locator): Promise<void> => {
         await row.getByRole("button", { name: say("project.action.tags"), exact: true }).tap();
         await option.tap();
         await closeLists(page);
       };
-      const rows: [Locator, Locator][] = [
-        [todo, titled(todo, "#102 Checkout")],
-        [issue, issue.locator("span.truncate").first()]
-      ];
-      for (const [row, title] of rows) {
-        await toggle(row);
-        const chip = row.locator(".bg-red-700", { hasText: "hotfix" });
-        await chip.waitFor();
-        const name = await settled(title);
-        const drawn = await settled(chip);
-        expect(name !== null && drawn !== null && name.width >= 80 && drawn.y >= name.y + name.height - 1).toBe(true);
-      }
+      await toggle(issue);
+      const chip = issue.locator(".bg-red-700", { hasText: "hotfix" });
+      await chip.waitFor();
+      const name = await settled(issue.locator("span.truncate").first());
+      const drawn = await settled(chip);
+      expect(name !== null && drawn !== null && name.width >= 80 && drawn.y >= name.y + name.height - 1).toBe(true);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
       await search.fill("hotfix");
-      await listed("102");
+      await issue.waitFor();
+      await todo.waitFor({ state: "detached" });
       await search.fill("");
-      await toggle(todo);
-      await todo.locator(".bg-red-700").waitFor({ state: "detached" });
+      await toggle(issue);
+      await issue.locator(".bg-red-700").waitFor({ state: "detached" });
+      await page.close();
+    },
+    TEST_MS
+  );
+
+  // A to-do is a line of the project's own checklist: written, ticked, dragged by a finger and deleted, it is kept
+  // across a reload and asks the queue for nothing.
+  test(
+    "a to-do is added, ticked, moved and deleted on the goal's checklist, and raises no job",
+    async () => {
+      const page = await phone();
+      const raised = host.raisedTodo.length;
+      await page.goto(`${host.address}/project/${FIRST.id}?tab=goals&goal=g2`);
+      await page.getByText(say("project.message.no_goal_todos")).waitFor();
+      // The answer to a write of a line, awaited so a reload reads what was written.
+      const answered = (method: string) => page.waitForResponse((response) => response.request().method() === method && /\/checklist(\/|$)/.test(response.url()));
+
+      const field = page.getByRole("textbox", { name: say("project.placeholder.todo") });
+      for (const words of ["Call the bank", "Pack the boxes"]) {
+        await field.fill(words);
+        await page.getByRole("button", { name: say("project.action.new_todo") }).tap();
+        await checkLine(page, words).waitFor();
+        expect(await field.inputValue()).toBe("");
+      }
+
+      const box = page.getByRole("checkbox", { name: "Call the bank" });
+      let saved = answered("PATCH");
+      await box.tap();
+      await saved;
+      expect(await box.getAttribute("aria-checked")).toBe("true");
+
+      // The second line is carried over the first by its handle, picked up by a held finger.
+      const handle = checkLine(page, "Pack the boxes").locator("[data-sortable-handle]");
+      await handle.scrollIntoViewIfNeeded();
+      const from = (await settled(handle))!;
+      const over = (await settled(checkLine(page, "Call the bank")))!;
+      const finger = await page.context().newCDPSession(page);
+      const x = from.x + from.width / 2;
+      const touch = (type: "touchStart" | "touchMove" | "touchEnd", y?: number) => finger.send("Input.dispatchTouchEvent", { type, touchPoints: y === undefined ? [] : [{ x, y }] });
+      await touch("touchStart", from.y + from.height / 2);
+      await page.locator("[data-sortable-carried]").waitFor();
+      await touch("touchMove", over.y + over.height);
+      await touch("touchMove", over.y + 4);
+      saved = answered("PATCH");
+      await touch("touchEnd");
+      await saved;
+
+      await page.reload();
+      await checkLine(page, "Call the bank").waitFor();
+      expect(await checkLines(page).allInnerTexts()).toEqual(["Pack the boxes", "Call the bank"]);
+      expect(await box.getAttribute("aria-checked")).toBe("true");
+
+      saved = answered("DELETE");
+      await checkLine(page, "Pack the boxes").getByRole("button", { name: say("project.action.delete") }).tap();
+      await saved;
+      await checkLine(page, "Pack the boxes").waitFor({ state: "detached" });
+      await page.reload();
+      await checkLine(page, "Call the bank").waitFor();
+      expect(await checkLines(page).count()).toBe(1);
+      expect(host.raisedTodo.length).toBe(raised);
       await page.close();
     },
     TEST_MS
@@ -1216,19 +1270,21 @@ describe.skipIf(!ready)("the project screens on a phone", () => {
       const page = await phone();
       await page.goto(`${host.address}/project/${FIRST.id}?tab=goals&goal=g1`);
 
-      // An item still standing is the one whose row carries the keys.
-      const row = todoRow(page, "102");
+      const row = checkLine(page, "Ring the bank");
       await row.waitFor();
       const box = await settled(row);
       expect(box !== null && box.width <= PHONE.width + 1).toBe(true);
-      const title = await settled(titled(row, "#102 Checkout"));
+      const title = await settled(titled(row, "Ring the bank"));
       expect(title !== null && title.width >= 80).toBe(true);
 
-      // The add stands in the head of the goal's to-dos.
+      // A job is added at the head of the job list, a to-do over the checklist.
+      await page.getByRole("button", { name: say("project.action.new_job") }).waitFor();
       await page.getByRole("button", { name: say("project.action.new_todo") }).waitFor();
 
-      // The menu a row moves the item with shows every goal whole and stays on the screen.
-      await row.getByRole("button", { name: say("project.action.move_goal") }).tap();
+      // The menu an issue's row moves it with shows every goal whole and stays on the screen.
+      await page.getByRole("textbox", { name: say("project.placeholder.issue") }).fill("Menu check");
+      await page.getByRole("button", { name: say("project.action.raise"), exact: true }).tap();
+      await page.getByRole("listitem").filter({ hasText: "Menu check" }).getByRole("button", { name: say("project.action.move_goal") }).tap();
       const menu = page.getByRole("menu");
       await menu.waitFor();
       const menuBox = await settled(menu);

@@ -3,6 +3,7 @@
 // module names no address and no fetcher, and a screen never reaches another unit.
 
 import type {
+  ChecklistEntry,
   Choice,
   ChoiceKind,
   Comment,
@@ -128,12 +129,12 @@ export function createProjectApi(raw: Call) {
       id: string,
       body: { title: string; brief: string; role: string; model?: string; repository?: string; repositories?: string[]; goal?: string; issue?: string }
     ) => call<Todo>(at(id, "/todos"), { method: "POST", body }),
-    moveTodo: (id: string, item: string, goal: string | null) =>
-      call<Todo>(at(id, `/todos/${seg(item)}`), { method: "PATCH", body: { goal } }),
-    tagTodo: (id: string, item: string, tags: string[]) => call<Todo>(at(id, `/todos/${seg(item)}`), { method: "PATCH", body: { tags } }),
-    holdTodo: (id: string, item: string, held: boolean) =>
-      call<Todo>(at(id, `/todos/${seg(item)}`), { method: "PATCH", body: held ? { held, reason: "Held from the project." } : { held } }),
-    closeTodo: (id: string, item: string, reason: string) => call<Todo>(at(id, `/todos/${seg(item)}/close`), { method: "POST", body: { reason } }),
+
+    checklist: (id: string) => call<ListPage<ChecklistEntry>>(at(id, "/checklist")),
+    addCheck: (id: string, body: { text: string; goal?: string }) => call<ChecklistEntry>(at(id, "/checklist"), { method: "POST", body }),
+    changeCheck: (id: string, entry: string, body: { done?: boolean; position?: number }) =>
+      call<ChecklistEntry>(at(id, `/checklist/${seg(entry)}`), { method: "PATCH", body }),
+    removeCheck: (id: string, entry: string) => call<null>(at(id, `/checklist/${seg(entry)}`), { method: "DELETE" }),
 
     members: (id: string) => call<ListPage<Member>>(at(id, "/members"), { query: { limit: "200" } }),
     setMember: (id: string, account: string, permission: string) =>

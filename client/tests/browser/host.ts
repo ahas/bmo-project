@@ -23,12 +23,11 @@ export interface Host {
   linked: unknown[];
   /** What the stand-in was told to rest, each call's body. */
   rested: unknown[];
-  /** What the goals screen pressed: each goal set and taken out, each goal's new state, and each item moved or
-   * raised, with the call's body. */
+  /** What the goals screen pressed: each goal set and taken out, each goal's new state, and each job raised, with
+   * the call's body. */
   created: unknown[];
   removed: unknown[];
   states: unknown[];
-  moved: unknown[];
   raisedTodo: unknown[];
   /** Each supervisor the people view brought into the room or took out. */
   supervisorCalls: unknown[];
@@ -124,7 +123,6 @@ export async function stoodUp(): Promise<Host> {
       created: service.created,
       removed: service.removed,
       states: service.states,
-      moved: service.moved,
       raisedTodo: service.raisedTodo,
       supervisorCalls: service.supervisorCalls,
       checksDone: service.checksDone,
