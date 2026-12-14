@@ -6,6 +6,7 @@ pub mod api;
 pub mod app;
 pub mod brief;
 pub mod callers;
+pub mod checklist;
 pub mod choices;
 pub mod console;
 pub mod declared;

@@ -1,6 +1,7 @@
 //! The crate's one harness: the health, the projects and everything they hold and carry, over stand-ins of the
 //! units the service calls.
 
+mod checklist;
 mod choices;
 mod console;
 mod declared;

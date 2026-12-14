@@ -10,7 +10,7 @@ use crate::error::ApiError;
 
 /// The schema's steps, in order; the store's version is how many of them it has taken. A test of what a step moves
 /// brings a store up to the step before it and writes the records that step meets.
-pub const STEPS: [&str; 7] = [
+pub const STEPS: [&str; 8] = [
   // The projects: their own words, who owns them, who else is in them, what they link and track, and the
   // keys of what stands up with them in other units.
   "CREATE TABLE projects (
@@ -287,6 +287,20 @@ pub const STEPS: [&str; 7] = [
 
   // The global seat a worker is a copy of, none where its member declared it.
   "ALTER TABLE workers ADD COLUMN copied_from TEXT;",
+
+  // The project's checklist (docs/design.md, 「What a project is」).
+  "CREATE TABLE checklist (
+     id TEXT PRIMARY KEY,
+     project TEXT NOT NULL REFERENCES projects (id) ON DELETE CASCADE,
+     text TEXT NOT NULL,
+     done INTEGER NOT NULL DEFAULT 0 CHECK (done IN (0, 1)),
+     goal TEXT REFERENCES goals (id) ON DELETE SET NULL,
+     position REAL NOT NULL,
+     made_by TEXT NOT NULL,
+     made_at INTEGER NOT NULL,
+     changed_at INTEGER NOT NULL
+   );
+   CREATE INDEX checklist_project ON checklist (project, position);",
 ];
 
 /// The open store, shared by every route.
