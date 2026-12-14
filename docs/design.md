@@ -86,8 +86,8 @@ goals. What the project is for stands in its description and its context, not in
   project no longer holds, stands under the project itself as `미분류` until it is moved into a goal; moving an
   item between goals changes its label and nothing else. The project's queue stays the one queue (「What a project
   carries」): a goal keeps no copy of an item and orders nothing of its own outside it.
-- **The jobs that work its items stand under it too:** a job of the project's queue shows under the goal of the
-  item it works, or under `미분류` where that item has none, with its state read from agency and never kept here.
+- **Its job list** is its items as the console's job queue shows them, drawn by the console's own component
+  (「The console surface」).
 - **Its progress** is read from those states: its items done over its items that stand, with a dropped or merged
   item counted on neither side. A goal with no items carries no progress and says it has no TODO items yet.
 - **Its repositories** are chosen from the project's own (「What a project carries」); none chosen means all of
@@ -380,18 +380,20 @@ to the agents the account owns.
   next and `끝남` last and folded, each row carrying its progress, with `목표 추가` at its head and `미분류` at its
   end. The pane on the right stands for the chosen goal and has no title row: at its top stand the tabs `전체`,
   `Job`, `Todo` and `Issue` and a search box matching the words an entry shows, its title and number among them.
-  Under them are the goal's jobs, each with its state, its TODO items in their order and its issues, the TODO items
-  and the issues each with its own add: `할 일 추가` raises an item into that goal, its repository chosen from that
-  goal's own, and the issues' add raises an issue under it. Each entry shows its tags in their colours and takes them
-  on and off. A TODO item is drawn as the kit's item row, as in the console's TODO panel, and pressing it opens it in
-  that panel (`?todo=`).
+  Under them are the goal's job list, its TODO items and its issues. The job list is the console's job queue rows
+  (bmo-ui's `docs/console-bundles.md`, the job queue rows), handed the numbers of the items the search leaves, with
+  the row menu, drag and item window of the console's own panel; it stays standing while another tab hides it, so
+  `?todo=` opens an item from any tab. A console that offers no such rows leaves the job list out. The TODO items are
+  plain lines, each its state as a mark and a word, its number and title, its tags and, for one who may edit, the keys
+  that tag it, move it between goals, hold it and drop it (a narrow pane keeps the mark alone for the state); pressing
+  one names it in the address (`?todo=`). The TODO items and the issues each have their own add: `할 일 추가` raises an
+  item into that goal, its repository chosen from that goal's own, and the issues' add raises an issue under it. A
+  TODO item and an issue show their tags in their colours and take them on and off.
   One goal stands chosen as the view opens, the first `진행 중`, and the address names it, so a link and the back
   gesture carry the same goal. On a phone the list opens over the body from a button carrying the chosen goal's
   name, and choosing closes it.
 - **Its settings** hold, for one who manages the project, the list of its tags, each made, changed and deleted
   there.
-- **Its jobs** are those agency answers among its running jobs and its newest 500 whose item stands in the
-  project's queue; an ended job older than that page is not shown.
 - **Its overview** holds the project's description and its context, both drawn as markdown and edited as typed, and
   a line or two about its goals leading to the goals view, and holds no list of them.
 - **Adding** opens one picker over every source the deployment names: a kind chosen by its words and icon, the

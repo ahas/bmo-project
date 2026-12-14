@@ -316,13 +316,6 @@
       "job": "Job",
       "todo": "Todo",
       "issue": "Issue"
-    },
-    "job_state": {
-      "starting": "Starting",
-      "running": "Running",
-      "reviewing": "In review",
-      "ended": "Ended",
-      "stopped": "Stopped"
     }
   }
 }

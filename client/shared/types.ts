@@ -113,22 +113,6 @@ export interface Tag {
   position: number;
 }
 
-export type JobState = "starting" | "running" | "reviewing" | "ended" | "stopped";
-
-/** A job working one of the project's TODO items (`docs/api.md`, 「Jobs」). */
-export interface Job {
-  id: string;
-  itemId: string;
-  /** Its item's, as is the goal. */
-  title: string;
-  goal: string | null;
-  state: JobState;
-  roleName: string | null;
-  startedAt: number;
-  endedAt: number | null;
-  tags: string[];
-}
-
 export interface Section {
   id: string;
   name: string;

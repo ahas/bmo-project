@@ -38,8 +38,6 @@ describe("the project api", () => {
     await api.addTag("p/1", tag);
     await api.changeTag("p/1", "g 2", tag);
     await api.removeTag("p/1", "g 2");
-    await api.jobs("p/1");
-    await api.tagJob("p/1", "7", ["g 2"]);
     await api.tagTodo("p/1", "i 2", []);
     await api.changeIssue("p/1", "x 3", { tags: ["g 2"] });
 
@@ -48,8 +46,6 @@ describe("the project api", () => {
       { path: "/projects/p%2F1/tags", options: { method: "POST", body: tag } },
       { path: "/projects/p%2F1/tags/g%202", options: { method: "PATCH", body: tag } },
       { path: "/projects/p%2F1/tags/g%202", options: { method: "DELETE" } },
-      { path: "/projects/p%2F1/jobs", options: undefined },
-      { path: "/projects/p%2F1/jobs/7/tags", options: { method: "PUT", body: { tags: ["g 2"] } } },
       { path: "/projects/p%2F1/todos/i%202", options: { method: "PATCH", body: { tags: [] } } },
       { path: "/projects/p%2F1/issues/x%203", options: { method: "PATCH", body: { tags: ["g 2"] } } }
     ]);

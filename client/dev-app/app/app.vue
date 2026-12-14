@@ -5,7 +5,7 @@
 // layers show a cut line whole and name a button the library draws with its name as markup, the calendar's paging
 // buttons among them, as the console stands them.
 import { ko } from "@nuxt/ui/locale";
-import { computed, provide, ref, shallowRef } from "vue";
+import { computed, defineComponent, h, provide, ref, shallowRef } from "vue";
 
 import CutLineTip from "bmo-ui/app/components/CutLineTip.vue";
 import MarkupButtonTip from "bmo-ui/app/components/MarkupButtonTip.vue";
@@ -29,6 +29,15 @@ provide("bmo-console-people", {
   search: async (words: string): Promise<Person[]> => (words.trim() === "" ? [] : findBy(words)),
   person: async (user: string): Promise<Person | null> => COMPANY.find((one) => one.user === user) ?? null,
   me: async (): Promise<Person | null> => COMPANY[0] ?? null
+});
+
+// A stand-in of the console's job queue rows (bmo-ui's `docs/console-bundles.md`, the job queue rows): the numbers
+// the screen hands it, written where they stand, so a browser test reads which items the screen lists.
+provide("bmo-console-todo-rows", {
+  component: defineComponent({
+    props: { items: { type: Array, required: true }, query: { type: String, default: "" } },
+    setup: (props) => () => h("p", { class: "border-b border-default px-4 py-2 text-sm", "data-console-todo-rows": props.items.join(",") }, props.items.join(" · "))
+  })
 });
 
 // A stand-in of the console's side panel (bmo-ui's `docs/console-bundles.md`, the side panel), offered only where

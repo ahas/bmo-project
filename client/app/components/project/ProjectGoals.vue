@@ -1,8 +1,8 @@
 <template>
   <!-- The project's goals and the work of each one (`docs/design.md`, 「Goals」, 「The console surface」): the goals
        on the left in their states with their progress and, at its end, the items belonging to no goal, and on the
-       right the kind tabs and the search over the chosen goal's head, its jobs, its to-dos and its issues, those
-       naming no goal standing under that last row. The chosen goal stands in the address, so a link and the back
+       right the kind tabs and the search over the chosen goal's head, its items as the console's job queue rows, its
+       to-dos and its issues, those naming no goal standing under that last row. The chosen goal stands in the address, so a link and the back
        gesture carry it. -->
   <ChoiceSidebar
     :label="$t('project.heading.goals')"
@@ -116,85 +116,78 @@
           </div>
         </header>
 
-        <TabSlide :at="kindAt" class="min-h-0 flex-1">
-          <div :key="`${chosen}:${kind}`" class="h-full overflow-y-auto">
-            <template v-if="shows('job')">
-              <div class="flex h-9 items-center gap-2 border-b border-default px-4">
-                <h3 class="min-w-0 flex-1 truncate text-sm font-medium text-highlighted">{{ $t("project.entry.job") }}</h3>
-              </div>
-              <template v-if="chosenJobs === null">
-                <p v-if="jobsFailed" class="border-b border-default px-4 py-6 text-center text-sm text-muted" :class="PROSE">{{ $t("project.message.failed") }}</p>
-                <ContentSkeleton v-else list-class="flex flex-col" :label="$t('project.status.loading')">
-                  <div class="flex h-14 items-center border-b border-default px-4"><SkeletonBar class="h-4 w-1/3" /></div>
-                </ContentSkeleton>
-              </template>
-              <template v-else>
-                <MovingList class="flex flex-col">
-                  <JobRow v-for="job in foundJobs" :key="job.id" :project="project.id" :job="job" :tags="tags" :editable="editable" :query="phrase" @changed="load" />
-                </MovingList>
-                <p v-if="foundJobs.length === 0" class="border-b border-default px-4 py-6 text-center text-sm text-muted" :class="PROSE">
-                  {{ chosenJobs.length === 0 ? $t("project.message.no_jobs") : $t("project.message.no_matches") }}
-                </p>
-              </template>
-            </template>
+        <!-- The job list stands outside the sliding panel and is only hidden by the other kinds, so the item an
+             address names (`?todo=`) opens in the console's item window whatever kind stands. -->
+        <div ref="scroller" class="flex min-h-0 flex-1 flex-col overflow-y-auto">
+          <div v-if="rows !== null" v-show="shows('job')" class="shrink-0">
+            <div class="flex h-9 items-center gap-2 border-b border-default px-4">
+              <h3 class="min-w-0 flex-1 truncate text-sm font-medium text-highlighted">{{ $t("project.entry.job") }}</h3>
+            </div>
+            <component :is="rows.component" :items="listed" :query="phrase" />
+            <p v-if="items !== null && foundTodos.length === 0" class="border-b border-default px-4 py-6 text-center text-sm text-muted" :class="PROSE">
+              {{ items.length === 0 ? $t("project.message.no_jobs") : $t("project.message.no_matches") }}
+            </p>
+          </div>
 
-            <template v-if="shows('todo')">
-              <div class="flex h-9 items-center gap-2 border-b border-default px-4">
-                <h3 class="min-w-0 flex-1 truncate text-sm font-medium text-highlighted">{{ $t("project.view.todos") }}</h3>
-                <CreateButton v-if="editable" contained :shortcut="null" :label="$t('project.action.new_todo')" @click="raising = true" />
-              </div>
-              <ContentSkeleton v-if="items === null" :rows="3" :list-class="TODO_LIST" :label="$t('project.status.loading')">
-                <ItemRowSkeleton :narrow="narrow" />
-              </ContentSkeleton>
-              <template v-else>
-                <MovingList tag="div" class="empty:hidden" :class="TODO_LIST">
-                  <TodoRow
-                    v-for="item in foundTodos"
-                    :key="item.id"
-                    :project="project.id"
-                    :todo="item"
+          <TabSlide :at="kindAt" class="shrink-0 grow">
+            <div :key="`${chosen}:${kind}`">
+              <template v-if="shows('todo')">
+                <div class="flex h-9 items-center gap-2 border-b border-default px-4">
+                  <h3 class="min-w-0 flex-1 truncate text-sm font-medium text-highlighted">{{ $t("project.view.todos") }}</h3>
+                  <CreateButton v-if="editable" contained :shortcut="null" :label="$t('project.action.new_todo')" @click="raising = true" />
+                </div>
+                <ContentSkeleton v-if="items === null" :rows="3" list-class="flex flex-col" :label="$t('project.status.loading')">
+                  <div class="flex h-12 items-center gap-2 border-b border-default px-4"><SkeletonBar class="size-5" /><SkeletonBar class="h-4 w-1/3" /></div>
+                </ContentSkeleton>
+                <template v-else>
+                  <MovingList class="flex flex-col">
+                    <TodoRow
+                      v-for="item in foundTodos"
+                      :key="item.id"
+                      :project="project.id"
+                      :todo="item"
+                      :goals="goals"
+                      :tags="tags"
+                      :editable="editable"
+                      :query="phrase"
+                      @changed="load"
+                    />
+                  </MovingList>
+                  <p v-if="foundTodos.length === 0" class="border-b border-default px-4 py-6 text-center text-sm text-muted" :class="PROSE">
+                    {{ items.length > 0 ? $t("project.message.no_matches") : goal === null ? $t("project.message.no_todos") : $t("project.message.no_goal_todos") }}
+                  </p>
+                </template>
+              </template>
+
+              <template v-if="shows('issue')">
+                <div class="flex h-9 items-center gap-2 border-b border-default px-4">
+                  <h3 class="min-w-0 flex-1 truncate text-sm font-medium text-highlighted">{{ $t("project.view.issues") }}</h3>
+                </div>
+                <form v-if="editable" class="flex flex-wrap gap-2 border-b border-default px-4 py-2" @submit.prevent="raiseIssue">
+                  <UInput v-model="issueTitle" class="min-w-0 flex-1" :placeholder="$t('project.placeholder.issue')" :aria-label="$t('project.placeholder.issue')" />
+                  <ChoiceSelect v-model="severity" :items="severityItems" :ui="PICKER_LIST" value-key="value" class="w-28" :aria-label="$t('project.label.severity')" />
+                  <UButton type="submit" icon="i-material-symbols-add" :label="$t('project.action.raise')" :disabled="issueTitle.trim().length === 0" />
+                </form>
+                <MovingList class="flex flex-col">
+                  <IssueRow
+                    v-for="issue in foundIssues"
+                    :key="issue.id"
+                    :project="project"
+                    :issue="issue"
                     :goals="goals"
                     :tags="tags"
                     :editable="editable"
                     :query="phrase"
-                    :narrow="narrow"
                     @changed="load"
                   />
                 </MovingList>
-                <p v-if="foundTodos.length === 0" class="border-b border-default px-4 py-6 text-center text-sm text-muted" :class="PROSE">
-                  {{ items.length > 0 ? $t("project.message.no_matches") : goal === null ? $t("project.message.no_todos") : $t("project.message.no_goal_todos") }}
+                <p v-if="shownIssues !== null && foundIssues.length === 0" class="px-4 py-6 text-center text-sm text-muted" :class="PROSE">
+                  {{ shownIssues.length === 0 ? $t("project.message.no_issues") : $t("project.message.no_matches") }}
                 </p>
               </template>
-            </template>
-
-            <template v-if="shows('issue')">
-              <div class="flex h-9 items-center gap-2 border-b border-default px-4">
-                <h3 class="min-w-0 flex-1 truncate text-sm font-medium text-highlighted">{{ $t("project.view.issues") }}</h3>
-              </div>
-              <form v-if="editable" class="flex flex-wrap gap-2 border-b border-default px-4 py-2" @submit.prevent="raiseIssue">
-                <UInput v-model="issueTitle" class="min-w-0 flex-1" :placeholder="$t('project.placeholder.issue')" :aria-label="$t('project.placeholder.issue')" />
-                <ChoiceSelect v-model="severity" :items="severityItems" :ui="PICKER_LIST" value-key="value" class="w-28" :aria-label="$t('project.label.severity')" />
-                <UButton type="submit" icon="i-material-symbols-add" :label="$t('project.action.raise')" :disabled="issueTitle.trim().length === 0" />
-              </form>
-              <MovingList class="flex flex-col">
-                <IssueRow
-                  v-for="issue in foundIssues"
-                  :key="issue.id"
-                  :project="project"
-                  :issue="issue"
-                  :goals="goals"
-                  :tags="tags"
-                  :editable="editable"
-                  :query="phrase"
-                  @changed="load"
-                />
-              </MovingList>
-              <p v-if="shownIssues !== null && foundIssues.length === 0" class="px-4 py-6 text-center text-sm text-muted" :class="PROSE">
-                {{ shownIssues.length === 0 ? $t("project.message.no_issues") : $t("project.message.no_matches") }}
-              </p>
-            </template>
-          </div>
-        </TabSlide>
+            </div>
+          </TabSlide>
+        </div>
       </div>
     </template>
   </ChoiceSidebar>
@@ -204,7 +197,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onActivated, onDeactivated, onMounted, ref, watch } from "vue";
+import { computed, onActivated, onDeactivated, onMounted, ref, useTemplateRef, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
 import ChoiceSelect from "bmo-ui/app/components/ChoiceSelect.vue";
@@ -212,7 +205,6 @@ import ChoiceSidebar from "bmo-ui/app/components/ChoiceSidebar.vue";
 import ContentSkeleton from "bmo-ui/app/components/ContentSkeleton.vue";
 import CreateButton from "bmo-ui/app/components/CreateButton.vue";
 import IconButton from "bmo-ui/app/components/IconButton.vue";
-import ItemRowSkeleton from "bmo-ui/app/components/ItemRowSkeleton.vue";
 import MovingList from "bmo-ui/app/components/MovingList.vue";
 import SkeletonBar from "bmo-ui/app/components/SkeletonBar.vue";
 import SkeletonLine from "bmo-ui/app/components/SkeletonLine.vue";
@@ -224,16 +216,16 @@ import { TAB_ROW_LINE, TAB_ROW_UI } from "bmo-ui/app/domain/tabs";
 import { filterRecords } from "bmo-ui/shared/search";
 
 import { reaches, useProject } from "../../composables/useProject";
+import { useTodoRows } from "../../composables/useTodoRows";
 import { PICKER_LIST } from "../../domain/pickers";
 import { PROSE } from "../../domain/prose";
 import GoalDialog from "./GoalDialog.vue";
 import IssueRow from "./IssueRow.vue";
-import JobRow from "./JobRow.vue";
 import TodoDialog from "./TodoDialog.vue";
 import TodoRow from "./TodoRow.vue";
 
 import type { SideEntry } from "bmo-ui/app/domain/side-parts";
-import type { Goal, GoalState, Issue, Job, Project, Severity, Tag, Todo } from "../../../shared/types";
+import type { Goal, GoalState, Issue, Project, Severity, Tag, Todo } from "../../../shared/types";
 
 const props = defineProps<{
   project: Project;
@@ -245,10 +237,10 @@ const { t } = useI18n();
 const { api, failed, attempt } = useProject();
 const route = useRoute();
 const router = useRouter();
+const rows = useTodoRows();
+const scroller = useTemplateRef<HTMLElement>("scroller");
 
 const DAY = 86_400_000;
-// The console TODO panel's spacing of its rows, under the line that parts this group from the next.
-const TODO_LIST = "flex flex-col gap-1 border-b border-default px-3 py-3";
 // The address's word for the items that name no goal, which is what the service answers for `goal` there.
 const NONE = "none";
 const STATES: GoalState[] = ["active", "planned", "done"];
@@ -258,8 +250,6 @@ type Kind = (typeof KINDS)[number];
 const goals = ref<Goal[] | null>(null);
 const goalless = ref<Todo[] | null>(null);
 const issues = ref<Issue[] | null>(null);
-const jobs = ref<Job[] | null>(null);
-const jobsFailed = ref(false);
 const tags = ref<Tag[]>([]);
 const kind = ref<Kind>("all");
 const words = ref("");
@@ -296,7 +286,7 @@ const items = computed<Todo[] | null>(() => {
   return chosen.value === NONE ? goalless.value : null;
 });
 
-// An issue or a job that names no goal the project holds stands with the items of no goal.
+// An issue that names no goal the project holds stands with the items of no goal.
 function unfiled<T extends { goal: string | null }>(list: T[]): T[] {
   const held = new Set((goals.value ?? []).map((one) => one.id));
   return list.filter((one) => one.goal === null || !held.has(one.goal));
@@ -312,7 +302,6 @@ function underChosen<T extends { goal: string | null }>(list: T[] | null): T[] |
 }
 
 const shownIssues = computed(() => underChosen(issues.value));
-const chosenJobs = computed(() => underChosen(jobs.value));
 
 // The search matches the words a row shows, its number and title among them.
 function matching<T>(list: T[] | null, texts: (one: T) => string[]): T[] {
@@ -324,8 +313,9 @@ function tagNames(ids: string[]): string[] {
   return tags.value.filter((tag) => ids.includes(tag.id)).map((tag) => tag.name);
 }
 
-const foundJobs = computed(() => matching(chosenJobs.value, (job) => [`#${job.id} ${job.title}`, job.roleName ?? "", ...tagNames(job.tags)]));
 const foundTodos = computed(() => matching(items.value, (todo) => [`#${todo.id} ${todo.title}`, ...tagNames((todo.labels?.tags ?? "").split(","))]));
+// The job list is the console's own rows, handed the numbers of the items the search leaves.
+const listed = computed(() => foundTodos.value.map((todo) => Number(todo.id)));
 const foundIssues = computed(() =>
   matching(shownIssues.value, (issue) => [
     `#${issue.number} ${issue.title}`,
@@ -389,7 +379,7 @@ const entries = computed<SideEntry[]>(() => {
     line:
       goalless.value === null
         ? undefined
-        : t("project.message.item_count", { n: countText(goalless.value.length + unfiled(issues.value ?? []).length + unfiled(jobs.value ?? []).length) })
+        : t("project.message.item_count", { n: countText(goalless.value.length + unfiled(issues.value ?? []).length) })
   });
   return rows;
 });
@@ -409,7 +399,6 @@ function choose(value: string | number): void {
 async function load(): Promise<void> {
   reading.value = goals.value === null;
   failure.value = "";
-  void loadJobs();
   try {
     const [held, held2, held3, held4] = await Promise.all([
       api.goals(props.project.id),
@@ -427,17 +416,6 @@ async function load(): Promise<void> {
     failed(error);
   } finally {
     reading.value = false;
-  }
-}
-
-// The jobs are another unit's to answer, so a read of them that fails says so in their own place and leaves the rest.
-async function loadJobs(): Promise<void> {
-  try {
-    jobs.value = (await api.jobs(props.project.id)).items;
-    jobsFailed.value = false;
-  } catch (error) {
-    jobsFailed.value = true;
-    failed(error);
   }
 }
 
@@ -497,6 +475,11 @@ async function remove(): Promise<void> {
 // The view is read again in place, so its tab, its search and its scroll stand: as the project changes, and on a return
 // to it from the panel's other tabs, which keep it built and may have changed what it shows.
 let left = false;
+// Another goal or kind is another list, which opens at its own top.
+watch([chosen, kind], () => {
+  if (scroller.value !== null) scroller.value.scrollTop = 0;
+});
+
 onDeactivated(() => (left = true));
 onActivated(() => {
   if (!left) return;

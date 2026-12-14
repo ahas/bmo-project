@@ -1,4 +1,4 @@
-import type { Goal, Issue, Item, Job, Project, Section, StandingSupervisor, Supervisor, Tag, Todo, Worker } from "../../shared/types";
+import type { Goal, Issue, Item, Project, Section, StandingSupervisor, Supervisor, Tag, Todo, Worker } from "../../shared/types";
 
 // A stand-in of the project service for the browser tests: the reads the screens make and the writes they press,
 // held in memory, so a test drives the screens without the service and the units it calls. The reader owns one
@@ -79,8 +79,6 @@ export function standIn(): {
   lastTalkedAsked: () => number;
   /** Whether the last-talked project is refused, as a service that broke would. */
   refuseLastTalked: (on: boolean) => void;
-  /** Whether the jobs are refused, as where agency does not answer. */
-  refuseJobs: (on: boolean) => void;
   /** Whether the list of projects is answered empty, as to a reader with none. */
   emptyProjects: (on: boolean) => void;
   /** Holds the read of one project unanswered until the returned release is called, which may refuse it. */
@@ -105,9 +103,9 @@ export function standIn(): {
   ];
   // What waits on the project's people: one question its job put to a person and one check left on a done item.
   const questions = [
-    { id: "11", itemId: "t2", title: "Checkout", text: "Which card goes first?", choices: ["Visa", "Any"], recommendation: null, state: "open", dueAt: null }
+    { id: "11", itemId: "102", title: "Checkout", text: "Which card goes first?", choices: ["Visa", "Any"], recommendation: null, state: "open", dueAt: null }
   ];
-  const checks = [{ itemId: "t1", title: "Sign in", check: "Try the new sign-in form." }];
+  const checks = [{ itemId: "101", title: "Sign in", check: "Try the new sign-in form." }];
   /** Each item whose check was marked done. */
   const checksDone: string[] = [];
   const pictures: { type: string; bytes: Buffer }[] = [];
@@ -120,26 +118,16 @@ export function standIn(): {
   let tagsMade = 0;
   // The queue's items, one under each standing goal and one under none, as bmo-job would hold them.
   const todos: Todo[] = [
-    { id: "t1", title: "Sign in", state: "done", labels: { goal: "g1" } },
-    { id: "t2", title: "Checkout", state: "open", labels: { goal: "g1" } },
-    { id: "t3", title: "Old ledger", state: "done", labels: { goal: "g2" } },
-    { id: "t4", title: "Wishlist", state: "open", labels: {} }
+    { id: "101", title: "Sign in", state: "done", labels: { goal: "g1" } },
+    { id: "102", title: "Checkout", state: "open", labels: { goal: "g1" } },
+    { id: "103", title: "Old ledger", state: "done", labels: { goal: "g2" } },
+    { id: "104", title: "Wishlist", state: "open", labels: {} }
   ];
   // The goals, in their members' order, with their states; their items and counts are read off the queue.
   const goals: Omit<Goal, "todos" | "progress">[] = [
     { id: "g1", title: "Release 1.0", why: "The first cut", dueAt: Date.UTC(2030, 5, 1), state: "active", position: 1, setBy: "1", setAt: AT, repositories: ["shop"], issues: [] },
     { id: "g2", title: "Legacy shut", why: "", dueAt: null, state: "done", position: 2, setBy: "1", setAt: AT, repositories: [], issues: [] }
   ];
-  // Two jobs of the queue's items, as agency would hold them; each stands where its item does.
-  const launched: Omit<Job, "title" | "goal">[] = [
-    { id: "901", itemId: "t2", state: "running", roleName: "Coder", startedAt: AT, endedAt: null, tags: [] },
-    { id: "902", itemId: "t4", state: "ended", roleName: "Scout", startedAt: AT, endedAt: AT, tags: [] }
-  ];
-  const job = (held: (typeof launched)[number]): Job => {
-    const item = todos.find((one) => one.id === held.itemId)!;
-    return { ...held, title: item.title, goal: item.labels?.goal ?? null };
-  };
-  let jobsRefused = false;
   const STANDING = (state: string) => state !== "dropped" && state !== "merged";
   const answered = (standing: Omit<Goal, "todos" | "progress">): Goal => {
     const own = todos.filter((one) => one.labels?.goal === standing.id);
@@ -317,17 +305,6 @@ export function standIn(): {
         if ("goal" in (body ?? {})) standing.labels = { ...standing.labels, goal: typeof body?.goal === "string" ? body.goal : undefined };
         return Response.json(standing);
       }
-      if (tail === "/jobs") {
-        if (jobsRefused) return Response.json({ code: "unreachable", error: "Agency does not answer." }, { status: 503 });
-        return Response.json(page(launched.map(job)));
-      }
-      const oneJob = /^\/jobs\/([^/]+)\/tags$/.exec(tail);
-      if (oneJob !== null && request.method === "PUT") {
-        const standing = launched.find((one) => one.id === oneJob[1]);
-        if (standing === undefined) return Response.json({ code: "not-found", error: "Not found." }, { status: 404 });
-        standing.tags = (body?.tags as string[] | undefined) ?? [];
-        return Response.json(job(standing));
-      }
       const oneTag = /^\/tags(?:\/([^/]+))?$/.exec(tail);
       if (oneTag !== null) {
         const id = oneTag[1];
@@ -470,9 +447,6 @@ export function standIn(): {
     lastTalkedAsked: () => lastTalkedAsked,
     refuseLastTalked: (on) => {
       lastTalkedRefused = on;
-    },
-    refuseJobs: (on) => {
-      jobsRefused = on;
     },
     emptyProjects: (on) => {
       projectsEmptied = on;

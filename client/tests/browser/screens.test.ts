@@ -119,7 +119,7 @@ async function settled(of: Locator): Promise<{ x: number; y: number; width: numb
 
 const fontSize = (of: Locator): Promise<string> => of.evaluate((element) => getComputedStyle(element).fontSize);
 
-// A TODO item's row is the kit's, its number and title standing apart, so it is found by the item it carries.
+// A TODO item's line is found by the item it carries.
 const todoRow = (page: Page, id: string): Locator => page.locator(`[data-todo-id="${id}"]`);
 const titled = (row: Locator, title: string): Locator => row.getByText(title, { exact: true });
 
@@ -380,9 +380,9 @@ describe.skipIf(!ready)("the project screens on a phone", () => {
       // No console offers the place questions are answered in here, so no answer key stands.
       expect(await page.getByRole("button", { name: say("project.action.answer") }).count()).toBe(0);
 
-      await check.getByRole("button", { name: say("project.aria.check_done").replace("{id}", "t1") }).tap();
+      await check.getByRole("button", { name: say("project.aria.check_done").replace("{id}", "101") }).tap();
       await check.waitFor({ state: "detached" });
-      expect(host.checksDone).toEqual(["t1"]);
+      expect(host.checksDone).toEqual(["101"]);
       for (let waited = 0; waited < FOLLOWS_MS && (await tab.innerText()).includes("2"); waited += 100) await page.waitForTimeout(100);
       expect(await tab.innerText()).toContain("1");
       await page.close();
@@ -526,14 +526,14 @@ describe.skipIf(!ready)("the project screens on a phone", () => {
       await row.getByText(say("project.issue_state.resolved"), { exact: true }).waitFor();
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
 
-      // Moved off its goal, the issue leaves the goal and stands under the row of no goal, counted with its to-dos
-      // and jobs.
+      // Moved off its goal, the issue leaves the goal and stands under the row of no goal, counted with its
+      // to-dos.
       await row.getByRole("button", { name: say("project.action.move_goal") }).tap();
       await page.getByRole("menuitem", { name: say("project.label.no_goal") }).tap();
       await row.waitFor({ state: "detached" });
       await page.locator("[data-choice-sidebar-open]").tap();
       const none = page.locator('[data-choice-sidebar-list]:visible [data-choice-sidebar-row="none"]');
-      await none.getByText(say("project.message.item_count").replace("{n}", "3")).waitFor();
+      await none.getByText(say("project.message.item_count").replace("{n}", "2")).waitFor();
       await none.tap();
       await page.getByText("#1 Checkout breaks").waitFor();
 
@@ -951,7 +951,7 @@ describe.skipIf(!ready)("the project screens on a phone", () => {
       await chosen("Release 1.0").waitFor();
       expect(await page.locator("[data-choice-sidebar-body] h2").count()).toBe(0);
       await page.getByText("1/2 50%").waitFor();
-      expect(await fontSize(titled(todoRow(page, "t2"), "Checkout"))).toBe("14px");
+      expect(await fontSize(titled(todoRow(page, "102"), "#102 Checkout"))).toBe("14px");
       // The head names the repositories the goal chose, beside the word that says they are its own.
       await page.getByText(say("project.label.goal_repositories"), { exact: true }).waitFor();
       await page.getByText("shop", { exact: true }).waitFor();
@@ -984,12 +984,12 @@ describe.skipIf(!ready)("the project screens on a phone", () => {
       await page.locator("[data-choice-sidebar-open]").tap();
       await rows.locator('[data-choice-sidebar-row="none"]').tap();
       await chosen(say("project.label.no_goal")).waitFor();
-      const wishlist = todoRow(page, "t4");
-      await wishlist.locator("[data-item-state-chip]").getByText(say("project.todo_state.open")).waitFor();
+      const wishlist = todoRow(page, "104");
+      await wishlist.getByText(say("project.todo_state.open"), { exact: true }).waitFor();
 
       // A press on the title names the item in the address, where the console's panel reads which one to open.
-      await titled(wishlist, "Wishlist").tap();
-      await page.waitForURL(/[?&]todo=t4(&|$)/);
+      await titled(wishlist, "#104 Wishlist").tap();
+      await page.waitForURL(/[?&]todo=104(&|$)/);
 
       // The item is moved into a goal from its own row, and leaves the group it stood in.
       await wishlist.getByRole("button", { name: say("project.action.move_goal") }).tap();
@@ -1086,14 +1086,14 @@ describe.skipIf(!ready)("the project screens on a phone", () => {
     TEST_MS
   );
 
-  // The goal's jobs, to-dos and issues under one row of kind tabs and a search (`docs/design.md`, 「The console
-  // surface」), each entry tagged and untagged from its own row.
+  // The goal's job list, to-dos and issues under one row of kind tabs and a search (`docs/design.md`, 「The console
+  // surface」), a to-do and an issue each tagged from its own row.
   test(
     "the goals view's tabs and search narrow its entries, and a tag put on one stands in its colour",
     async () => {
       const page = await phone();
       await page.goto(`${host.address}/project/${FIRST.id}?tab=goals&goal=g1`);
-      await todoRow(page, "t2").waitFor();
+      await todoRow(page, "102").waitFor();
       await openView(page, "settings");
       const settings = page.locator("section", { has: page.getByRole("heading", { name: say("project.heading.tags"), exact: true }) });
       await settings.getByRole("button", { name: say("project.action.new_tag"), exact: true }).tap();
@@ -1113,15 +1113,15 @@ describe.skipIf(!ready)("the project screens on a phone", () => {
         await kind(name).tap();
         await page.locator('[class*="bmo-slide-"][class*="-leave-active"]').waitFor({ state: "detached" });
       };
-      const job = entry("#901 Checkout");
-      const todo = todoRow(page, "t2");
+      const jobs = page.locator("[data-console-todo-rows]");
+      const listed = (ids: string): Promise<void> => page.locator(`[data-console-todo-rows="${ids}"]`).waitFor({ state: "attached" });
+      const todo = todoRow(page, "102");
 
-      // A job stands under its item's goal with its state.
-      await job.getByRole("img", { name: say("project.job_state.running") }).waitFor();
+      // The job list is the console's own rows, handed the numbers of the goal's items.
+      await listed("101,102,104");
+      await jobs.waitFor();
       await todo.waitFor();
-      await job.getByRole("button", { name: say("project.action.tags"), exact: true }).tap();
-      await page.getByRole("option", { name: "hotfix" }).waitFor();
-      await closeLists(page);
+      await jobs.evaluate((node) => (node.dataset.kept = "yes"));
 
       // A change of the project reads the view again where it stands: the tab and the words stand with it.
       await turn("todo");
@@ -1137,7 +1137,7 @@ describe.skipIf(!ready)("the project screens on a phone", () => {
       expect(await search.inputValue()).toBe("check");
       await turn("all");
       await search.fill("");
-      await job.waitFor();
+      await jobs.waitFor();
 
       // On a phone the search stands beside the list's opener, and the tabs on the line under them.
       const opener = await settled(page.locator("[data-choice-sidebar-open]"));
@@ -1147,10 +1147,12 @@ describe.skipIf(!ready)("the project screens on a phone", () => {
 
       await turn("job");
       await todo.waitFor({ state: "detached" });
-      await job.waitFor();
+      await jobs.waitFor();
       expect(await page.getByRole("button", { name: say("project.action.new_todo") }).count()).toBe(0);
+      // Another kind only hides the list, so the console's item window stands for an item an address names.
       await turn("todo");
-      await job.waitFor({ state: "detached" });
+      await jobs.waitFor({ state: "hidden" });
+      expect(await jobs.getAttribute("data-kept")).toBe("yes");
       await todo.waitFor();
       await turn("issue");
       await todo.waitFor({ state: "detached" });
@@ -1164,23 +1166,19 @@ describe.skipIf(!ready)("the project screens on a phone", () => {
       // By title whatever its case, and by number with or without its mark.
       await search.fill("wishLIST");
       await todo.waitFor({ state: "detached" });
-      await entry("#902 Wishlist").waitFor();
-      await todoRow(page, "t4").waitFor();
-      expect(await job.count()).toBe(0);
-      for (const number of ["#901", "901"]) {
+      await todoRow(page, "104").waitFor();
+      await listed("104");
+      for (const number of ["#102", "102"]) {
         await search.fill(number);
-        await job.waitFor();
-        await entry("#902 Wishlist").waitFor({ state: "detached" });
+        await todo.waitFor();
+        await listed("102");
       }
-      await search.fill("#t2");
-      await todo.waitFor();
-      await job.waitFor({ state: "detached" });
       await search.fill("no such words");
       await todo.waitFor({ state: "detached" });
       expect(await page.getByText(say("project.message.no_matches")).count()).toBe(3);
       await search.fill("");
 
-      // Each kind of entry takes a tag from its own row, drawn in the tag's colour on a line under the title.
+      // A to-do and an issue each take a tag from its own row, drawn in the tag's colour on a line under the title.
       const option = page.getByRole("option", { name: "hotfix" });
       const toggle = async (row: Locator): Promise<void> => {
         await row.getByRole("button", { name: say("project.action.tags"), exact: true }).tap();
@@ -1188,8 +1186,7 @@ describe.skipIf(!ready)("the project screens on a phone", () => {
         await closeLists(page);
       };
       const rows: [Locator, Locator][] = [
-        [job, job.locator("span.truncate").first()],
-        [todo, titled(todo, "Checkout")],
+        [todo, titled(todo, "#102 Checkout")],
         [issue, issue.locator("span.truncate").first()]
       ];
       for (const [row, title] of rows) {
@@ -1202,18 +1199,10 @@ describe.skipIf(!ready)("the project screens on a phone", () => {
       }
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
       await search.fill("hotfix");
-      await entry("#902 Wishlist").waitFor({ state: "detached" });
-      await job.waitFor();
+      await listed("102");
       await search.fill("");
       await toggle(todo);
       await todo.locator(".bg-red-700").waitFor({ state: "detached" });
-
-      // Jobs that cannot be read say so in their own place, the rest of the goal standing.
-      host.refuseJobs(true);
-      await page.reload();
-      await page.getByText(say("project.message.failed")).first().waitFor();
-      await todo.waitFor();
-      host.refuseJobs(false);
       await page.close();
     },
     TEST_MS
@@ -1228,11 +1217,11 @@ describe.skipIf(!ready)("the project screens on a phone", () => {
       await page.goto(`${host.address}/project/${FIRST.id}?tab=goals&goal=g1`);
 
       // An item still standing is the one whose row carries the keys.
-      const row = todoRow(page, "t2");
+      const row = todoRow(page, "102");
       await row.waitFor();
       const box = await settled(row);
       expect(box !== null && box.width <= PHONE.width + 1).toBe(true);
-      const title = await settled(titled(row, "Checkout"));
+      const title = await settled(titled(row, "#102 Checkout"));
       expect(title !== null && title.width >= 80).toBe(true);
 
       // The add stands in the head of the goal's to-dos.

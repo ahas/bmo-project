@@ -261,7 +261,7 @@ answer carries.
 
 | Method | Path | Does |
 |---|---|---|
-| GET | `/projects/{projectId}/jobs` | The jobs working the project's TODO items — `{items, more}`; `read` |
+| GET | `/projects/{projectId}/jobs` | The jobs working the project's TODO items, those among agency's running jobs and its newest 500 — `{items, more}`; `read` |
 | PUT | `/projects/{projectId}/jobs/{jobId}/tags` | Sets the tags on a job: `tags`, the whole list — 200 the job; `edit`; 404 `not-found` for a job that is not the project's |
 
 A job is `id`, `itemId` (both as text), `title` (its item's), `goal` (its item's goal, null where the item names none the project

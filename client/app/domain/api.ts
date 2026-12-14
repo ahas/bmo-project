@@ -11,7 +11,6 @@ import type {
   Goal,
   Issue,
   Item,
-  Job,
   JoinedUnit,
   ListPage,
   Member,
@@ -113,8 +112,6 @@ export function createProjectApi(raw: Call) {
     addTag: (id: string, body: TagFields) => call<Tag>(at(id, "/tags"), { method: "POST", body }),
     changeTag: (id: string, tag: string, body: TagFields) => call<Tag>(at(id, `/tags/${seg(tag)}`), { method: "PATCH", body }),
     removeTag: (id: string, tag: string) => call<null>(at(id, `/tags/${seg(tag)}`), { method: "DELETE" }),
-    jobs: (id: string) => call<ListPage<Job>>(at(id, "/jobs")),
-    tagJob: (id: string, job: string, tags: string[]) => call<Job>(at(id, `/jobs/${seg(job)}/tags`), { method: "PUT", body: { tags } }),
 
     sections: (id: string) => call<ListPage<Section>>(at(id, "/sections")),
     addSection: (id: string, name: string) => call<Section>(at(id, "/sections"), { method: "POST", body: { name } }),
