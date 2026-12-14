@@ -14,8 +14,8 @@ use crate::app::App;
 use crate::error::ApiError;
 use crate::wire::Health;
 use crate::{
-  brief, callers, choices, events, goals, issues, items, jobs, members, notices, projects, repositories, room,
-  room_queue, sources, tags, todos, workers,
+  brief, callers, choices, events, goals, issues, items, jobs, members, notices, projects, repositories,
+  room, room_queue, sources, tags, todos, workers,
 };
 
 /// Every route, the unknown ones answered `no-route`: the health, the beat and agency's hook, the screens' routes
