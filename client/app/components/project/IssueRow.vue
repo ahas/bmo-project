@@ -1,16 +1,24 @@
 <template>
   <!-- One issue of the project (`docs/design.md`, 「Issues」): opened in place with its body, its thread and the keys
-       that move its state, and moved between goals from the trailing end. -->
+       that move its state, and tagged and moved between goals from the trailing end. -->
   <li class="border-b border-default">
     <div class="flex min-h-14 items-center gap-3" :class="editable ? 'pe-4' : ''">
       <button type="button" class="flex min-h-14 min-w-0 flex-1 items-center gap-3 px-4 py-2 text-start transition-colors hover:bg-elevated focus-inset" :aria-expanded="opened !== null" @click="toggle">
-        <UBadge :color="severityColor(issue.severity)" variant="subtle" size="sm" class="shrink-0">{{ $t(`project.severity.${issue.severity}`) }}</UBadge>
-        <span class="flex min-w-0 flex-1 flex-col">
-          <span class="truncate text-highlighted">#{{ issue.number }} {{ issue.title }}</span>
-          <span class="truncate text-sm text-muted">{{ $t(`project.issue_state.${issue.state}`) }}</span>
+        <UBadge :color="severityColor(issue.severity)" variant="subtle" size="sm" class="shrink-0">
+          <SearchText :text="$t(`project.severity.${issue.severity}`)" :query="query" />
+        </UBadge>
+        <span class="flex min-w-0 flex-1 flex-col items-start">
+          <SearchText class="w-full truncate text-highlighted" :text="`#${issue.number} ${issue.title}`" :query="query" />
+          <SearchText class="w-full truncate text-sm text-muted" :text="$t(`project.issue_state.${issue.state}`)" :query="query" />
+          <span v-if="carried.length" class="mt-1 flex max-w-full flex-wrap gap-1">
+            <TagChip v-for="tag in carried" :key="tag.id" :tag="tag" :query="query" />
+          </span>
         </span>
       </button>
-      <GoalMove v-if="editable" :goals="goals" :standing="under?.id ?? null" @move="moveTo" />
+      <span v-if="editable" class="flex shrink-0 items-center">
+        <TagPick v-if="tags.length" :tags="tags" :chosen="carried.map((tag) => tag.id)" :busy="tagging" @pick="pick" />
+        <GoalMove :goals="goals" :standing="under?.id ?? null" @move="moveTo" />
+      </span>
     </div>
 
     <div v-if="opened !== null" class="flex flex-col gap-3 px-4 pb-4">
@@ -44,17 +52,20 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
+import SearchText from "bmo-ui/app/components/SearchText.vue";
 
 import { useProject } from "../../composables/useProject";
 import { PROSE } from "../../domain/prose";
 import GoalMove from "./GoalMove.vue";
+import TagChip from "./TagChip.vue";
+import TagPick from "./TagPick.vue";
 import TodoDialog from "./TodoDialog.vue";
 
-import type { Goal, Issue, IssueState, Project, Severity } from "../../../shared/types";
+import type { Goal, Issue, IssueState, Project, Severity, Tag } from "../../../shared/types";
 
-const props = defineProps<{ project: Project; issue: Issue; goals: Goal[]; editable: boolean }>();
+const props = withDefaults(defineProps<{ project: Project; issue: Issue; goals: Goal[]; editable: boolean; tags: Tag[]; query?: string }>(), { query: "" });
 
 const emit = defineEmits<{ changed: [] }>();
 
@@ -65,8 +76,10 @@ const opened = ref<Issue | null>(null);
 const commentText = ref("");
 const moving = ref<IssueState | null>(null);
 const raising = ref(false);
+const tagging = ref(false);
 
 const under = computed(() => props.goals.find((goal) => goal.id === props.issue.goal) ?? null);
+const carried = computed(() => props.tags.filter((tag) => props.issue.tags.includes(tag.id)));
 
 function severityColor(value: Severity): "neutral" | "info" | "warning" | "error" {
   return ({ low: "neutral", normal: "info", high: "warning", critical: "error" } as const)[value];
@@ -96,6 +109,25 @@ async function move(state: IssueState): Promise<void> {
     emit("changed");
   }
   moving.value = null;
+}
+
+// The list was read again, so what stands opened is too.
+watch(
+  () => props.issue,
+  async () => {
+    if (opened.value === null) return;
+    try {
+      opened.value = await api.issue(props.project.id, props.issue.id);
+    } catch (error) {
+      failed(error);
+    }
+  }
+);
+
+async function pick(tags: string[]): Promise<void> {
+  tagging.value = true;
+  if (await attempt(() => api.changeIssue(props.project.id, props.issue.id, { tags }))) emit("changed");
+  tagging.value = false;
 }
 
 async function moveTo(goal: string | null): Promise<void> {

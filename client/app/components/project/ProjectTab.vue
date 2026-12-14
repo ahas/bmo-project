@@ -1,7 +1,8 @@
 <template>
   <!-- One of the project's views as a tab of the right panel (`docs/design.md`, 「The console surface」): each read
-       afresh as the project changes, kept apart per project. The goals view holds two regions that each scroll on
-       their own, so it keeps no scroller round it; the others scroll here. -->
+       afresh as the project changes, kept apart per project. The goals view reads again where it stands, keeping the
+       tab and the words it was filtered by; it holds two regions that each scroll on their own, so it keeps no scroller
+       round it, and the others scroll here. -->
   <div class="flex min-h-0 flex-1 flex-col" :class="props.view === 'goals' ? 'overflow-hidden' : 'overflow-y-auto'">
     <p v-if="props.project === null && props.readFailed" class="px-4 py-10 text-center text-sm text-muted" :class="PROSE">{{ $t("project.message.failed") }}</p>
     <div v-else-if="props.project === null" class="p-4" data-project-loading>
@@ -10,7 +11,7 @@
       </ContentSkeleton>
     </div>
     <ProjectOverview v-else-if="props.view === 'overview'" :key="key" :project="props.project" @goals="props.onChoose?.('goals')" />
-    <ProjectGoals v-else-if="props.view === 'goals'" :key="key" :project="props.project" />
+    <ProjectGoals v-else-if="props.view === 'goals'" :key="props.project.id" :project="props.project" :stamp="props.stamp" />
     <ProjectItems v-else-if="props.view === 'items'" :key="key" :project="props.project" />
     <ProjectPeople v-else-if="props.view === 'people'" :key="key" :project="props.project" />
     <ProjectNotices

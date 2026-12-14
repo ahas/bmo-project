@@ -1,4 +1,4 @@
-import type { Goal, Issue, Item, Project, Section, StandingSupervisor, Supervisor, Tag, Todo, Worker } from "../../shared/types";
+import type { Goal, Issue, Item, Job, Project, Section, StandingSupervisor, Supervisor, Tag, Todo, Worker } from "../../shared/types";
 
 // A stand-in of the project service for the browser tests: the reads the screens make and the writes they press,
 // held in memory, so a test drives the screens without the service and the units it calls. The reader owns one
@@ -76,6 +76,8 @@ export function standIn(): {
   lastTalkedAsked: () => number;
   /** Whether the last-talked project is refused, as a service that broke would. */
   refuseLastTalked: (on: boolean) => void;
+  /** Whether the jobs are refused, as where agency does not answer. */
+  refuseJobs: (on: boolean) => void;
   /** Whether the list of projects is answered empty, as to a reader with none. */
   emptyProjects: (on: boolean) => void;
   /** Holds the read of one project unanswered until the returned release is called, which may refuse it. */
@@ -125,12 +127,22 @@ export function standIn(): {
     { id: "g1", title: "Release 1.0", why: "The first cut", dueAt: Date.UTC(2030, 5, 1), state: "active", position: 1, setBy: "1", setAt: AT, repositories: ["shop"], issues: [] },
     { id: "g2", title: "Legacy shut", why: "", dueAt: null, state: "done", position: 2, setBy: "1", setAt: AT, repositories: [], issues: [] }
   ];
+  // Two jobs of the queue's items, as agency would hold them; each stands where its item does.
+  const launched: Omit<Job, "title" | "goal">[] = [
+    { id: "901", itemId: "t2", state: "running", roleName: "Coder", startedAt: AT, endedAt: null, tags: [] },
+    { id: "902", itemId: "t4", state: "ended", roleName: "Scout", startedAt: AT, endedAt: AT, tags: [] }
+  ];
+  const job = (held: (typeof launched)[number]): Job => {
+    const item = todos.find((one) => one.id === held.itemId)!;
+    return { ...held, title: item.title, goal: item.labels?.goal ?? null };
+  };
+  let jobsRefused = false;
   const STANDING = (state: string) => state !== "dropped" && state !== "merged";
   const answered = (standing: Omit<Goal, "todos" | "progress">): Goal => {
     const own = todos.filter((one) => one.labels?.goal === standing.id);
     return {
       ...standing,
-      todos: own.map((one) => ({ itemId: one.id, title: one.title, state: one.state })),
+      todos: own.map((one) => ({ itemId: one.id, title: one.title, state: one.state, tags: one.labels?.tags?.split(",") ?? [] })),
       progress: { done: own.filter((one) => one.state === "done").length, total: own.filter((one) => STANDING(one.state)).length }
     };
   };
@@ -289,9 +301,24 @@ export function standIn(): {
       if (oneTodo !== null && request.method === "PATCH") {
         const standing = todos.find((one) => one.id === oneTodo[1]);
         if (standing === undefined) return Response.json({ code: "not-found", error: "Not found." }, { status: 404 });
+        if (Array.isArray(body?.tags)) {
+          standing.labels = { ...standing.labels, tags: body.tags.join(",") };
+          return Response.json(standing);
+        }
         moved.push(body);
         if ("goal" in (body ?? {})) standing.labels = { ...standing.labels, goal: typeof body?.goal === "string" ? body.goal : undefined };
         return Response.json(standing);
+      }
+      if (tail === "/jobs") {
+        if (jobsRefused) return Response.json({ code: "unreachable", error: "Agency does not answer." }, { status: 503 });
+        return Response.json(page(launched.map(job)));
+      }
+      const oneJob = /^\/jobs\/([^/]+)\/tags$/.exec(tail);
+      if (oneJob !== null && request.method === "PUT") {
+        const standing = launched.find((one) => one.id === oneJob[1]);
+        if (standing === undefined) return Response.json({ code: "not-found", error: "Not found." }, { status: 404 });
+        standing.tags = (body?.tags as string[] | undefined) ?? [];
+        return Response.json(job(standing));
       }
       const oneTag = /^\/tags(?:\/([^/]+))?$/.exec(tail);
       if (oneTag !== null) {
@@ -361,6 +388,7 @@ export function standIn(): {
         if (request.method === "PATCH") {
           if (typeof body?.state === "string") standing.state = body.state as Issue["state"];
           if ("goal" in (body ?? {})) standing.goal = typeof body?.goal === "string" ? body.goal : null;
+          if (Array.isArray(body?.tags)) standing.tags = body.tags.map(String);
         }
         return Response.json({ ...standing, comments: standing.comments ?? [] });
       }
@@ -434,6 +462,9 @@ export function standIn(): {
     lastTalkedAsked: () => lastTalkedAsked,
     refuseLastTalked: (on) => {
       lastTalkedRefused = on;
+    },
+    refuseJobs: (on) => {
+      jobsRefused = on;
     },
     emptyProjects: (on) => {
       projectsEmptied = on;

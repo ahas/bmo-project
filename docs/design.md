@@ -375,10 +375,11 @@ to the agents the account owns.
 - **Its goals view** is two panes. The list on the left holds the goals grouped by state, `진행 중` first, `계획 중`
   next and `끝남` last and folded, each row carrying its progress, with `목표 추가` at its head and `미분류` at its
   end. The pane on the right stands for the chosen goal and has no title row: at its top stand the tabs `전체`,
-  `Job`, `Todo` and `Issue` and a search box matching a title or a number. Under them are the goal's jobs, each
-  with its state, its TODO items in their order and its issues, the TODO items and the issues each with its own
-  add: `할 일 추가` raises an item into that goal, its repository chosen from that goal's own, and the issues' add
-  raises an issue under it. Each entry shows its tags in their colours and takes them on and off.
+  `Job`, `Todo` and `Issue` and a search box matching the words an entry shows, its title and number among them.
+  Under them are the goal's jobs, each with its state, its TODO items in their order and its issues, the TODO items
+  and the issues each with its own add: `할 일 추가` raises an item into that goal, its repository chosen from that
+  goal's own, and the issues' add raises an issue under it. Each entry shows its tags in their colours and takes them
+  on and off.
   One goal stands chosen as the view opens, the first `진행 중`, and the address names it, so a link and the back
   gesture carry the same goal. On a phone the list opens over the body from a button carrying the chosen goal's
   name, and choosing closes it.

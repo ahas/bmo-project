@@ -1,8 +1,9 @@
 <template>
   <!-- The project's goals and the work of each one (`docs/design.md`, 「Goals」, 「The console surface」): the goals
        on the left in their states with their progress and, at its end, the items belonging to no goal, and on the
-       right the chosen goal with its head above its to-dos and then its issues, those naming no goal standing under
-       that last row. The chosen goal stands in the address, so a link and the back gesture carry it. -->
+       right the kind tabs and the search over the chosen goal's head, its jobs, its to-dos and its issues, those
+       naming no goal standing under that last row. The chosen goal stands in the address, so a link and the back
+       gesture carry it. -->
   <ChoiceSidebar
     :label="$t('project.heading.goals')"
     :entries="goals === null ? null : entries"
@@ -35,10 +36,10 @@
     </template>
 
     <template #default="{ opener }">
-      <!-- Shaped as the region lands: the heading row over the goal's own rows over its items, each piece at the
+      <!-- Shaped as the region lands: the tabs and search over the goal's own rows over its items, each piece at the
            height the real one wears. The frames stand; only what was fetched is held as a bar. -->
       <ContentSkeleton v-if="goals === null" :label="$t('project.status.loading')">
-        <div class="flex h-12 items-center border-b border-default px-4"><SkeletonLine size="lg" width="w-1/3" /></div>
+        <div class="@container"><div class="flex h-24 items-center border-b border-default px-4 @sm:h-12"><SkeletonLine size="base" width="w-1/2" /></div></div>
         <div class="flex flex-col gap-2 px-4 py-3">
           <SkeletonBar class="h-8 w-28" />
           <SkeletonLine size="base" width="w-2/3" />
@@ -51,15 +52,31 @@
 
       <div v-else class="flex min-h-0 flex-1 flex-col">
         <header class="shrink-0">
-          <!-- The title row is the body's heading, and its bottom line is the list head's line: at a desk's width the
-               two panes' borders land on one straight line. -->
-          <div class="flex h-12 shrink-0 items-center gap-2 border-b border-default px-4">
-            <component :is="opener" />
-            <h2 class="min-w-0 flex-1 truncate text-lg font-medium text-highlighted">{{ head }}</h2>
+          <!-- Where the body holds both, the tabs and the search share the list head's height, so at a desk's width the
+               two panes' borders land on one straight line; a narrower body takes the search on a line of its own,
+               and a phone stands it beside the list's opener with the tabs under them. -->
+          <div :class="TAB_ROW_LINE">
+            <div class="flex flex-wrap items-center gap-x-2 px-4">
+              <div class="flex max-w-1/2 min-w-0 empty:hidden"><component :is="opener" /></div>
+              <UTabs
+                v-model="kind"
+                :items="kindItems"
+                :content="false"
+                color="neutral"
+                variant="link"
+                class="h-12 shrink-0"
+                :class="narrow ? 'order-last basis-full' : ''"
+                :ui="{ ...TAB_ROW_UI, trigger: `${TAB_ROW_UI.trigger} px-2` }"
+                :aria-label="$t('project.aria.kinds')"
+              />
+              <div class="flex h-12 min-w-32 flex-1 items-center">
+                <UInput v-model="words" icon="i-material-symbols-search" class="w-full" :placeholder="$t('project.placeholder.search')" :aria-label="$t('project.placeholder.search')" />
+              </div>
+            </div>
           </div>
 
           <!-- What the goal holds stands under that line, one gap between its rows. -->
-          <div v-if="goal !== null" class="flex flex-col gap-2 px-4 py-3">
+          <div v-if="goal !== null" class="flex flex-col gap-2 border-b border-default px-4 py-3" data-goal-head>
             <div class="flex min-h-9 items-center gap-2">
               <UDropdownMenu :items="stateMenu">
                 <UButton size="sm" color="neutral" variant="subtle" trailing-icon="i-material-symbols-arrow-dropdown" :label="stateWord(goal.state)" />
@@ -99,53 +116,86 @@
           </div>
         </header>
 
-        <div class="flex h-9 shrink-0 items-center gap-2 border-b border-default px-4">
-          <h3 class="min-w-0 flex-1 truncate text-sm font-medium text-highlighted">{{ $t("project.view.todos") }}</h3>
-          <CreateButton v-if="editable" contained :shortcut="null" :label="$t('project.action.new_todo')" @click="raising = true" />
-        </div>
+        <TabSlide :at="kindAt" class="min-h-0 flex-1">
+          <div :key="`${chosen}:${kind}`" class="h-full overflow-y-auto">
+            <template v-if="shows('job')">
+              <div class="flex h-9 items-center gap-2 border-b border-default px-4">
+                <h3 class="min-w-0 flex-1 truncate text-sm font-medium text-highlighted">{{ $t("project.entry.job") }}</h3>
+              </div>
+              <template v-if="chosenJobs === null">
+                <p v-if="jobsFailed" class="border-b border-default px-4 py-6 text-center text-sm text-muted" :class="PROSE">{{ $t("project.message.failed") }}</p>
+                <ContentSkeleton v-else list-class="flex flex-col" :label="$t('project.status.loading')">
+                  <div class="flex h-14 items-center border-b border-default px-4"><SkeletonBar class="h-4 w-1/3" /></div>
+                </ContentSkeleton>
+              </template>
+              <template v-else>
+                <MovingList class="flex flex-col">
+                  <JobRow v-for="job in foundJobs" :key="job.id" :project="project.id" :job="job" :tags="tags" :editable="editable" :query="phrase" @changed="load" />
+                </MovingList>
+                <p v-if="foundJobs.length === 0" class="border-b border-default px-4 py-6 text-center text-sm text-muted" :class="PROSE">
+                  {{ chosenJobs.length === 0 ? $t("project.message.no_jobs") : $t("project.message.no_matches") }}
+                </p>
+              </template>
+            </template>
 
-        <div class="min-h-0 flex-1 overflow-y-auto">
-          <ContentSkeleton v-if="items === null" :rows="3" list-class="flex flex-col" :label="$t('project.status.loading')">
-            <div class="flex h-14 items-center gap-3 px-4">
-              <SkeletonBar class="h-4 w-1/3" />
-            </div>
-          </ContentSkeleton>
-          <p v-else-if="items.length === 0" class="border-b border-default px-4 py-10 text-center text-sm text-muted" :class="PROSE">
-            {{ goal === null ? $t("project.message.no_todos") : $t("project.message.no_goal_todos") }}
-          </p>
-          <ul v-else class="flex flex-col">
-            <TodoRow
-              v-for="item in items"
-              :key="item.id"
-              :project="project.id"
-              :todo="item"
-              :goals="goals"
-              :editable="editable"
-              @changed="load"
-            />
-          </ul>
+            <template v-if="shows('todo')">
+              <div class="flex h-9 items-center gap-2 border-b border-default px-4">
+                <h3 class="min-w-0 flex-1 truncate text-sm font-medium text-highlighted">{{ $t("project.view.todos") }}</h3>
+                <CreateButton v-if="editable" contained :shortcut="null" :label="$t('project.action.new_todo')" @click="raising = true" />
+              </div>
+              <ContentSkeleton v-if="items === null" :rows="3" list-class="flex flex-col" :label="$t('project.status.loading')">
+                <div class="flex h-14 items-center gap-3 px-4">
+                  <SkeletonBar class="h-4 w-1/3" />
+                </div>
+              </ContentSkeleton>
+              <template v-else>
+                <MovingList class="flex flex-col">
+                  <TodoRow
+                    v-for="item in foundTodos"
+                    :key="item.id"
+                    :project="project.id"
+                    :todo="item"
+                    :goals="goals"
+                    :tags="tags"
+                    :editable="editable"
+                    :query="phrase"
+                    @changed="load"
+                  />
+                </MovingList>
+                <p v-if="foundTodos.length === 0" class="border-b border-default px-4 py-6 text-center text-sm text-muted" :class="PROSE">
+                  {{ items.length > 0 ? $t("project.message.no_matches") : goal === null ? $t("project.message.no_todos") : $t("project.message.no_goal_todos") }}
+                </p>
+              </template>
+            </template>
 
-          <div class="flex h-9 shrink-0 items-center gap-2 border-b border-default px-4">
-            <h3 class="min-w-0 flex-1 truncate text-sm font-medium text-highlighted">{{ $t("project.view.issues") }}</h3>
+            <template v-if="shows('issue')">
+              <div class="flex h-9 items-center gap-2 border-b border-default px-4">
+                <h3 class="min-w-0 flex-1 truncate text-sm font-medium text-highlighted">{{ $t("project.view.issues") }}</h3>
+              </div>
+              <form v-if="editable" class="flex flex-wrap gap-2 border-b border-default px-4 py-2" @submit.prevent="raiseIssue">
+                <UInput v-model="issueTitle" class="min-w-0 flex-1" :placeholder="$t('project.placeholder.issue')" :aria-label="$t('project.placeholder.issue')" />
+                <ChoiceSelect v-model="severity" :items="severityItems" :ui="PICKER_LIST" value-key="value" class="w-28" :aria-label="$t('project.label.severity')" />
+                <UButton type="submit" icon="i-material-symbols-add" :label="$t('project.action.raise')" :disabled="issueTitle.trim().length === 0" />
+              </form>
+              <MovingList class="flex flex-col">
+                <IssueRow
+                  v-for="issue in foundIssues"
+                  :key="issue.id"
+                  :project="project"
+                  :issue="issue"
+                  :goals="goals"
+                  :tags="tags"
+                  :editable="editable"
+                  :query="phrase"
+                  @changed="load"
+                />
+              </MovingList>
+              <p v-if="shownIssues !== null && foundIssues.length === 0" class="px-4 py-6 text-center text-sm text-muted" :class="PROSE">
+                {{ shownIssues.length === 0 ? $t("project.message.no_issues") : $t("project.message.no_matches") }}
+              </p>
+            </template>
           </div>
-          <form v-if="editable" class="flex flex-wrap gap-2 border-b border-default px-4 py-2" @submit.prevent="raiseIssue">
-            <UInput v-model="issueTitle" class="min-w-0 flex-1" :placeholder="$t('project.placeholder.issue')" :aria-label="$t('project.placeholder.issue')" />
-            <ChoiceSelect v-model="severity" :items="severityItems" :ui="PICKER_LIST" value-key="value" class="w-28" :aria-label="$t('project.label.severity')" />
-            <UButton type="submit" icon="i-material-symbols-add" :label="$t('project.action.raise')" :disabled="issueTitle.trim().length === 0" />
-          </form>
-          <p v-if="shownIssues !== null && shownIssues.length === 0" class="px-4 py-10 text-center text-sm text-muted" :class="PROSE">{{ $t("project.message.no_issues") }}</p>
-          <ul v-else class="flex flex-col">
-            <IssueRow
-              v-for="issue in shownIssues"
-              :key="issue.id"
-              :project="project"
-              :issue="issue"
-              :goals="goals"
-              :editable="editable"
-              @changed="load"
-            />
-          </ul>
-        </div>
+        </TabSlide>
       </div>
     </template>
   </ChoiceSidebar>
@@ -155,7 +205,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from "vue";
+import { computed, onActivated, onDeactivated, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
 import ChoiceSelect from "bmo-ui/app/components/ChoiceSelect.vue";
@@ -163,23 +213,33 @@ import ChoiceSidebar from "bmo-ui/app/components/ChoiceSidebar.vue";
 import ContentSkeleton from "bmo-ui/app/components/ContentSkeleton.vue";
 import CreateButton from "bmo-ui/app/components/CreateButton.vue";
 import IconButton from "bmo-ui/app/components/IconButton.vue";
+import MovingList from "bmo-ui/app/components/MovingList.vue";
 import SkeletonBar from "bmo-ui/app/components/SkeletonBar.vue";
 import SkeletonLine from "bmo-ui/app/components/SkeletonLine.vue";
+import TabSlide from "bmo-ui/app/components/TabSlide.vue";
 import { askQuestion } from "bmo-ui/app/domain/question";
-import { countText } from "bmo-ui/app/domain/numbers";
+import { countLocale, countText } from "bmo-ui/app/domain/numbers";
+import { useNarrow } from "bmo-ui/app/domain/screen";
+import { TAB_ROW_LINE, TAB_ROW_UI } from "bmo-ui/app/domain/tabs";
+import { filterRecords } from "bmo-ui/shared/search";
 
 import { reaches, useProject } from "../../composables/useProject";
 import { PICKER_LIST } from "../../domain/pickers";
 import { PROSE } from "../../domain/prose";
 import GoalDialog from "./GoalDialog.vue";
 import IssueRow from "./IssueRow.vue";
+import JobRow from "./JobRow.vue";
 import TodoDialog from "./TodoDialog.vue";
 import TodoRow from "./TodoRow.vue";
 
 import type { SideEntry } from "bmo-ui/app/domain/side-parts";
-import type { Goal, GoalState, Issue, Project, Severity, Todo } from "../../../shared/types";
+import type { Goal, GoalState, Issue, Job, Project, Severity, Tag, Todo } from "../../../shared/types";
 
-const props = defineProps<{ project: Project }>();
+const props = defineProps<{
+  project: Project;
+  /** Bumped on each read of the project, on which the view reads its own again where it stands. */
+  stamp: number;
+}>();
 
 const { t } = useI18n();
 const { api, failed, attempt } = useProject();
@@ -190,10 +250,18 @@ const DAY = 86_400_000;
 // The address's word for the items that name no goal, which is what the service answers for `goal` there.
 const NONE = "none";
 const STATES: GoalState[] = ["active", "planned", "done"];
+const KINDS = ["all", "job", "todo", "issue"] as const;
+type Kind = (typeof KINDS)[number];
 
 const goals = ref<Goal[] | null>(null);
 const goalless = ref<Todo[] | null>(null);
 const issues = ref<Issue[] | null>(null);
+const jobs = ref<Job[] | null>(null);
+const jobsFailed = ref(false);
+const tags = ref<Tag[]>([]);
+const kind = ref<Kind>("all");
+const words = ref("");
+const narrow = useNarrow();
 const issueTitle = ref("");
 const severity = ref<Severity>("normal");
 const failure = ref("");
@@ -208,31 +276,62 @@ const chosen = computed(() => String(route.query.goal ?? ""));
 const goal = computed<Goal | null>(
   () => (chosen.value === NONE ? null : (goals.value ?? []).find((one) => one.id === chosen.value) ?? null)
 );
-const head = computed(() => (goal.value === null ? t("project.label.no_goal") : goal.value.title));
+const kindItems = computed(() => KINDS.map((value) => ({ value, label: t(`project.entry.${value}`) })));
+const kindAt = computed(() => KINDS.indexOf(kind.value));
+// What is searched for: a number is written with or without its `#`.
+const phrase = computed(() => words.value.trim().replace(/^#/, ""));
+
+function shows(one: Kind): boolean {
+  return kind.value === "all" || kind.value === one;
+}
 
 // What stands on the right: a goal's own items, or the queue's items that name no goal.
 const items = computed<Todo[] | null>(() => {
   if (goal.value !== null) {
     const under = goal.value.id;
-    return goal.value.todos.map((held) => ({ id: held.itemId, title: held.title, state: held.state, labels: { goal: under } }));
+    return goal.value.todos.map((held) => ({ id: held.itemId, title: held.title, state: held.state, labels: { goal: under, tags: (held.tags ?? []).join(",") } }));
   }
   return chosen.value === NONE ? goalless.value : null;
 });
 
-// An issue that names no goal the project holds stands with the items of no goal.
-const unfiled = computed<Issue[]>(() => {
+// An issue or a job that names no goal the project holds stands with the items of no goal.
+function unfiled<T extends { goal: string | null }>(list: T[]): T[] {
   const held = new Set((goals.value ?? []).map((one) => one.id));
-  return (issues.value ?? []).filter((issue) => issue.goal === null || !held.has(issue.goal));
-});
+  return list.filter((one) => one.goal === null || !held.has(one.goal));
+}
 
-const shownIssues = computed<Issue[] | null>(() => {
-  if (issues.value === null) return null;
+function underChosen<T extends { goal: string | null }>(list: T[] | null): T[] | null {
+  if (list === null) return null;
   if (goal.value !== null) {
     const under = goal.value.id;
-    return issues.value.filter((issue) => issue.goal === under);
+    return list.filter((one) => one.goal === under);
   }
-  return chosen.value === NONE ? unfiled.value : null;
-});
+  return chosen.value === NONE ? unfiled(list) : null;
+}
+
+const shownIssues = computed(() => underChosen(issues.value));
+const chosenJobs = computed(() => underChosen(jobs.value));
+
+// The search matches the words a row shows, its number and title among them.
+function matching<T>(list: T[] | null, texts: (one: T) => string[]): T[] {
+  const fields = (one: T) => texts(one).map((text) => ({ label: "", text, shown: true }));
+  return filterRecords(list ?? [], fields, phrase.value, countLocale());
+}
+
+function tagNames(ids: string[]): string[] {
+  return tags.value.filter((tag) => ids.includes(tag.id)).map((tag) => tag.name);
+}
+
+const foundJobs = computed(() => matching(chosenJobs.value, (job) => [`#${job.id} ${job.title}`, job.roleName ?? "", ...tagNames(job.tags)]));
+const foundTodos = computed(() => matching(items.value, (todo) => [`#${todo.id} ${todo.title}`, ...tagNames((todo.labels?.tags ?? "").split(","))]));
+const foundIssues = computed(() =>
+  matching(shownIssues.value, (issue) => [
+    `#${issue.number} ${issue.title}`,
+    t(`project.severity.${issue.severity}`),
+    t(`project.issue_state.${issue.state}`),
+    ...tagNames(issue.tags)
+  ])
+);
 
 const severityItems = computed(() => (["low", "normal", "high", "critical"] as const).map((value) => ({ label: t(`project.severity.${value}`), value })));
 
@@ -285,7 +384,10 @@ const entries = computed<SideEntry[]>(() => {
   rows.push({
     value: NONE,
     label: t("project.label.no_goal"),
-    line: goalless.value === null ? undefined : t("project.message.item_count", { n: countText(goalless.value.length + unfiled.value.length) })
+    line:
+      goalless.value === null
+        ? undefined
+        : t("project.message.item_count", { n: countText(goalless.value.length + unfiled(issues.value ?? []).length + unfiled(jobs.value ?? []).length) })
   });
   return rows;
 });
@@ -305,12 +407,15 @@ function choose(value: string | number): void {
 async function load(): Promise<void> {
   reading.value = goals.value === null;
   failure.value = "";
+  void loadJobs();
   try {
-    const [held, held2, held3] = await Promise.all([
+    const [held, held2, held3, held4] = await Promise.all([
       api.goals(props.project.id),
       api.todos(props.project.id, { goal: NONE }),
-      api.issues(props.project.id)
+      api.issues(props.project.id),
+      api.tags(props.project.id)
     ]);
+    tags.value = held4.items;
     goals.value = held.items;
     goalless.value = held2.items;
     issues.value = held3.items;
@@ -320,6 +425,17 @@ async function load(): Promise<void> {
     failed(error);
   } finally {
     reading.value = false;
+  }
+}
+
+// The jobs are another unit's to answer, so a read of them that fails says so in their own place and leaves the rest.
+async function loadJobs(): Promise<void> {
+  try {
+    jobs.value = (await api.jobs(props.project.id)).items;
+    jobsFailed.value = false;
+  } catch (error) {
+    jobsFailed.value = true;
+    failed(error);
   }
 }
 
@@ -376,5 +492,15 @@ async function remove(): Promise<void> {
   await load();
 }
 
+// The view is read again in place, so its tab, its search and its scroll stand: as the project changes, and on a return
+// to it from the panel's other tabs, which keep it built and may have changed what it shows.
+let left = false;
+onDeactivated(() => (left = true));
+onActivated(() => {
+  if (!left) return;
+  left = false;
+  void load();
+});
+watch(() => props.stamp, load);
 onMounted(load);
 </script>

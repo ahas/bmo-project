@@ -39,6 +39,7 @@ export interface Host {
   /** How many times the screen asked which project was talked in last. */
   lastTalkedAsked: () => number;
   refuseLastTalked: (on: boolean) => void;
+  refuseJobs: (on: boolean) => void;
   emptyProjects: (on: boolean) => void;
   holdProject: (id: string) => (refused?: boolean) => void;
   down: () => Promise<void>;
@@ -131,6 +132,7 @@ export async function stoodUp(): Promise<Host> {
       pictures: service.pictures,
       lastTalkedAsked: service.lastTalkedAsked,
       refuseLastTalked: service.refuseLastTalked,
+      refuseJobs: service.refuseJobs,
       emptyProjects: service.emptyProjects,
       holdProject: service.holdProject,
       down

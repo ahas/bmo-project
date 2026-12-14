@@ -7,6 +7,7 @@
     "aria": {
       "check_done": "#{id} 확인 완료",
       "panel": "프로젝트 패널",
+      "kinds": "종류",
       "list": "프로젝트 목록"
     },
     "view": {
@@ -196,6 +197,7 @@
       "source_refused": "{service} 서비스에서는 찾을 수 없습니다.",
       "source_unreachable": "{service} 서비스에 연결할 수 없습니다.",
       "pick_another": "다른 종류를 선택해 주세요.",
+      "no_jobs": "잡이 없습니다",
       "no_issues": "이슈가 없습니다",
       "no_todos": "할 일이 없습니다",
       "no_units": "참여 조직 없음",

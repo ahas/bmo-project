@@ -7,6 +7,7 @@
     "aria": {
       "check_done": "#{id} checked",
       "panel": "Project panel",
+      "kinds": "Kind",
       "list": "Projects"
     },
     "view": {
@@ -196,6 +197,7 @@
       "source_refused": "You cannot search {service} here.",
       "source_unreachable": "{service} does not answer.",
       "pick_another": "Choose another kind.",
+      "no_jobs": "No jobs",
       "no_issues": "No issues",
       "no_todos": "No TODOs",
       "no_units": "No units",
