@@ -70,6 +70,8 @@ export interface TodoRef {
   itemId: string;
   title: string;
   state: string;
+  /** The ids of the tags on it, as a goal's entry answers them; an issue's raised item carries none. */
+  tags?: string[];
 }
 
 export type IssueState = "open" | "in-progress" | "resolved" | "closed";
@@ -95,8 +97,36 @@ export interface Issue {
   assignee: string | null;
   goal: string | null;
   items: string[];
+  /** The ids of the tags on it. */
+  tags: string[];
   todos: TodoRef[];
   comments?: Comment[];
+}
+
+/** What sort of thing an entry of the goals view is (`docs/api.md`, 「Tags」). */
+export interface Tag {
+  id: string;
+  name: string;
+  /** What the tag is put on, in the project's own words. */
+  description: string;
+  color: ProjectColor;
+  position: number;
+}
+
+export type JobState = "starting" | "running" | "reviewing" | "ended" | "stopped";
+
+/** A job working one of the project's TODO items (`docs/api.md`, 「Jobs」). */
+export interface Job {
+  id: string;
+  itemId: string;
+  /** Its item's, as is the goal. */
+  title: string;
+  goal: string | null;
+  state: JobState;
+  roleName: string | null;
+  startedAt: number;
+  endedAt: number | null;
+  tags: string[];
 }
 
 export interface Section {

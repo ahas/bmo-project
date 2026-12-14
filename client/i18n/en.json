@@ -70,7 +70,8 @@
       "supervisors": "Supervisors",
       "questions": "Decide",
       "checks": "Check",
-      "picture": "Project picture"
+      "picture": "Project picture",
+      "tags": "Tags"
     },
     "label": {
       "name": "Name",
@@ -96,14 +97,16 @@
       "goal_why": "Why",
       "due": "Due",
       "goal_repositories": "Repositories",
-      "all_repositories": "Every repository"
+      "all_repositories": "Every repository",
+      "color": "Color"
     },
     "hint": {
       "unit": "Leave it empty for a project of your own",
       "model": "Leave it empty and an agent of the role takes it",
       "goal_repositories": "Left unchosen, the goal concerns every repository of the project",
       "due": "The day the goal is to be reached",
-      "artifacts": "An artifact share link pressed in the chat opens here."
+      "artifacts": "An artifact share link pressed in the chat opens here.",
+      "tag_description": "Which entries the tag goes on"
     },
     "seats": {
       "global": "Global",
@@ -125,7 +128,8 @@
       "thing": "Find by name",
       "why": "Why it is linked",
       "own_project": "My own project",
-      "supervisor": "Find a supervisor"
+      "supervisor": "Find a supervisor",
+      "search": "Find by title or number"
     },
     "action": {
       "back": "Back",
@@ -170,7 +174,10 @@
       "close_panel": "Close panel",
       "open_panel": "Open panel",
       "choose_picture": "Choose picture",
-      "remove_picture": "Delete picture"
+      "remove_picture": "Delete picture",
+      "new_tag": "Add tag",
+      "remove_tag": "Delete tag",
+      "tags": "Tags"
     },
     "status": {
       "loading": "Loading projects…",
@@ -211,7 +218,9 @@
       "choose": "Choose a project",
       "picture_removed": "The picture was deleted",
       "not_a_picture": "This file can't be read as a picture",
-      "picture_too_large": "The picture file is too large"
+      "picture_too_large": "The picture file is too large",
+      "no_tags": "No tags",
+      "no_matches": "No matches"
     },
     "question": {
       "archive": "Archive this project?",
@@ -224,7 +233,9 @@
       "drop_todo": "Drop this TODO?",
       "handover": "Hand the project to this account?",
       "remove_goal": "Delete this goal?",
-      "remove_goal_effect": "Its TODO items and issues are kept and move to Uncategorized"
+      "remove_goal_effect": "Its TODO items and issues are kept and move to Uncategorized",
+      "remove_tag": "Delete this tag?",
+      "remove_tag_effect": "It is taken off every entry that carries it"
     },
     "code": {
       "not-found": "Not found",
@@ -240,7 +251,9 @@
       "unknown-repository": "Agency holds no such repository",
       "not-in-project": "The repository is not one of the project's",
       "unreachable": "A service it needs does not answer",
-      "not-in-goal": "The goal does not concern this repository"
+      "not-in-goal": "The goal does not concern this repository",
+      "duplicate-tag": "A tag of this name already stands",
+      "unknown-tag": "That tag no longer stands"
     },
     "todo_state": {
       "draft": "Draft",
@@ -284,6 +297,29 @@
       "left": "{n} days left",
       "today": "Due today",
       "past": "Past due"
+    },
+    "color": {
+      "red": "Red",
+      "orange": "Orange",
+      "amber": "Amber",
+      "emerald": "Green",
+      "teal": "Teal",
+      "sky": "Sky blue",
+      "violet": "Violet",
+      "pink": "Pink"
+    },
+    "entry": {
+      "all": "All",
+      "job": "Job",
+      "todo": "Todo",
+      "issue": "Issue"
+    },
+    "job_state": {
+      "starting": "Starting",
+      "running": "Running",
+      "reviewing": "In review",
+      "ended": "Ended",
+      "stopped": "Stopped"
     }
   }
 }

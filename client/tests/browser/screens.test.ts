@@ -13,7 +13,8 @@ import type { Host } from "./host";
 
 // The project screens worked by hand at a phone's width (`docs/design.md`, 「The console surface」), over the dev host
 // relaying to a stand-in of the service: a project's row stands by its face, the picture put and deleted in its
-// settings and drawn on the row, a file that is no picture said so; the list opens a project's room, and at a desk the bare address opens the
+// settings and drawn on the row, a file that is no picture said so; a tag is made, changed and deleted in the
+// settings, its name readable on its colour; the list opens a project's room, and at a desk the bare address opens the
 // project last talked in, the list left of the room and the panel right of it; a project made from the list's create
 // key opens at once; the panel's tabs, standing in the room's place on a phone, each reach a view, a console that
 // lends its side panel drawing them instead at every width, with no head over the room, the room asked for its back
@@ -237,6 +238,102 @@ describe.skipIf(!ready)("the project screens on a phone", () => {
       await page.getByRole("button", { name: say("project.action.close_panel") }).tap();
       await page.getByLabel(say("project.action.back")).tap();
       await face.locator('[data-slot="fallback"]').waitFor();
+      await page.close();
+    },
+    TEST_MS
+  );
+
+  // The project's tags are a list in its settings (`docs/design.md`, 「Tags」): each made, changed and deleted there,
+  // drawn on its colour, whose name reads against it in either theme.
+  test(
+    "a tag is made, changed and deleted in the settings, its name readable on its colour",
+    async () => {
+      const page = await phone();
+      await page.goto(`${host.address}/project/${FIRST.id}`);
+      await openView(page, "settings");
+
+      const section = page.locator("section", { has: page.getByRole("heading", { name: say("project.heading.tags"), exact: true }) });
+      const add = section.getByRole("button", { name: say("project.action.new_tag"), exact: true });
+      await section.getByText(say("project.message.no_tags")).waitFor();
+
+      const dialog = page.getByRole("dialog", { name: say("project.action.new_tag") });
+      const name = dialog.getByRole("textbox", { name: say("project.label.name") });
+      const make = dialog.getByRole("button", { name: say("project.action.new_tag"), exact: true });
+      const tone = (color: string) => dialog.getByRole("radio", { name: say(`project.color.${color}`), exact: true });
+      const colors = ["red", "orange", "amber", "emerald", "teal", "sky", "violet", "pink"];
+
+      for (const color of colors) {
+        await add.tap();
+        await name.fill(`tag ${color}`);
+        // No colour is chosen for the reader, and a tag without one is not made.
+        expect(await make.isDisabled()).toBe(true);
+        await tone(color).tap();
+        expect(await tone(color).getAttribute("aria-checked")).toBe("true");
+        await dialog.getByRole("textbox", { name: say("project.label.description") }).fill(`Goes on ${color} work`);
+        await make.tap();
+        await dialog.waitFor({ state: "hidden" });
+        await section.getByRole("listitem").filter({ hasText: `tag ${color}` }).waitFor();
+      }
+
+      // Each chip stands on its own colour, its words at 4.5:1 or better in the light theme and the dark.
+      for (const dark of [false, true]) {
+        await page.evaluate((on) => document.documentElement.classList.toggle("dark", on), dark);
+        const drawn = await section.getByRole("listitem").evaluateAll((rows) => {
+          const canvas = document.createElement("canvas").getContext("2d", { willReadFrequently: true })!;
+          const light = (colour: string): number => {
+            canvas.clearRect(0, 0, 1, 1);
+            canvas.fillStyle = colour;
+            canvas.fillRect(0, 0, 1, 1);
+            const [r, g, b] = [...canvas.getImageData(0, 0, 1, 1).data].slice(0, 3).map((part) => {
+              const share = part / 255;
+              return share <= 0.04045 ? share / 12.92 : ((share + 0.055) / 1.055) ** 2.4;
+            });
+            return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+          };
+          return rows.map((row) => {
+            const chip = row.querySelector("span > span")!;
+            const style = getComputedStyle(chip);
+            const [low, high] = [light(style.color), light(style.backgroundColor)].sort((a, b) => a - b);
+            return { ground: style.backgroundColor, contrast: (high! + 0.05) / (low! + 0.05) };
+          });
+        });
+        expect(new Set(drawn.map((chip) => chip.ground)).size).toBe(colors.length);
+        for (const chip of drawn) expect(chip.contrast).toBeGreaterThanOrEqual(4.5);
+      }
+      await page.evaluate(() => document.documentElement.classList.remove("dark"));
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
+
+      // A name another tag holds is refused under its field, and the form keeps what was written.
+      await add.tap();
+      await name.fill("TAG RED");
+      await tone("sky").tap();
+      await make.tap();
+      await dialog.getByText(say("project.code.duplicate-tag")).waitFor();
+      expect(await name.inputValue()).toBe("TAG RED");
+      await name.fill("");
+      await dialog.getByText(say("project.code.duplicate-tag")).waitFor({ state: "detached" });
+      await page.keyboard.press("Escape");
+      await page.getByRole("button", { name: COMMON.action.discard, exact: true }).tap();
+      await dialog.waitFor({ state: "hidden" });
+
+      const row = section.getByRole("listitem").filter({ hasText: "tag red" });
+      await row.getByRole("button", { name: say("project.action.edit"), exact: true }).tap();
+      const editor = page.getByRole("dialog", { name: say("project.action.edit") });
+      const save = editor.getByRole("button", { name: COMMON.action.save, exact: true });
+      await save.waitFor();
+      expect(await save.isDisabled()).toBe(true);
+      await editor.getByRole("textbox", { name: say("project.label.name") }).fill("urgent");
+      await save.tap();
+      await editor.waitFor({ state: "hidden" });
+
+      const renamed = section.getByRole("listitem").filter({ hasText: "urgent" });
+      await renamed.getByRole("button", { name: say("project.action.remove_tag"), exact: true }).tap();
+      const question = page.getByRole("dialog", { name: say("project.question.remove_tag") });
+      await question.getByRole("button", { name: say("project.action.remove_tag"), exact: true }).tap();
+      // While the question stands the page under it answers to no role, so it is waited out first.
+      await question.waitFor({ state: "hidden" });
+      await renamed.waitFor({ state: "detached" });
+      expect(await section.getByRole("listitem").count()).toBe(colors.length - 1);
       await page.close();
     },
     TEST_MS

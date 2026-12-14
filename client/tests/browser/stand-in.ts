@@ -1,4 +1,4 @@
-import type { Goal, Issue, Item, Project, Section, StandingSupervisor, Supervisor, Todo, Worker } from "../../shared/types";
+import type { Goal, Issue, Item, Project, Section, StandingSupervisor, Supervisor, Tag, Todo, Worker } from "../../shared/types";
 
 // A stand-in of the project service for the browser tests: the reads the screens make and the writes they press,
 // held in memory, so a test drives the screens without the service and the units it calls. The reader owns one
@@ -111,6 +111,8 @@ export function standIn(): {
   let projectsEmptied = false;
   const holds = new Map<string, Promise<boolean>>();
   const issues: Issue[] = [];
+  const tags: Tag[] = [];
+  let tagsMade = 0;
   // The queue's items, one under each standing goal and one under none, as bmo-job would hold them.
   const todos: Todo[] = [
     { id: "t1", title: "Sign in", state: "done", labels: { goal: "g1" } },
@@ -291,6 +293,27 @@ export function standIn(): {
         if ("goal" in (body ?? {})) standing.labels = { ...standing.labels, goal: typeof body?.goal === "string" ? body.goal : undefined };
         return Response.json(standing);
       }
+      const oneTag = /^\/tags(?:\/([^/]+))?$/.exec(tail);
+      if (oneTag !== null) {
+        const id = oneTag[1];
+        if (request.method === "GET") return Response.json(page(tags));
+        const standing = tags.find((one) => one.id === id);
+        if (id !== undefined && standing === undefined) return Response.json({ code: "not-found", error: "Not found." }, { status: 404 });
+        if (request.method === "DELETE") {
+          tags.splice(tags.indexOf(standing!), 1);
+          return new Response(null, { status: 204 });
+        }
+        const name = String(body?.name ?? "");
+        if (tags.some((one) => one !== standing && one.name.toLowerCase() === name.toLowerCase())) {
+          return Response.json({ code: "duplicate-tag", error: "The name stands." }, { status: 422 });
+        }
+        const fields = { name, description: String(body?.description ?? ""), color: body?.color as Tag["color"] };
+        if (standing !== undefined) return Response.json(Object.assign(standing, fields));
+        tagsMade += 1;
+        const made: Tag = { id: `g-${tagsMade}`, ...fields, position: tagsMade };
+        tags.push(made);
+        return Response.json(made, { status: 201 });
+      }
       if (tail === "/notices") return Response.json({ questions, checks });
       const checkDone = /^\/notices\/checks\/([^/]+)$/.exec(tail);
       if (checkDone !== null && request.method === "DELETE") {
@@ -319,6 +342,7 @@ export function standIn(): {
           assignee: null,
           goal: typeof body?.goal === "string" ? body.goal : null,
           items: [],
+          tags: [],
           todos: []
         };
         issues.unshift(raised);

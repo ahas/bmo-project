@@ -11,6 +11,7 @@ import type {
   Goal,
   Issue,
   Item,
+  Job,
   JoinedUnit,
   ListPage,
   Member,
@@ -22,6 +23,7 @@ import type {
   Source,
   StandingSupervisor,
   Supervisor,
+  Tag,
   Todo,
   Worker
 } from "../../shared/types";
@@ -60,6 +62,9 @@ export function sorted(error: unknown): Error {
 
   return new Unreachable(error instanceof Error ? error.message : String(error));
 }
+
+/** What a tag is made of, as its form writes it. */
+export type TagFields = Pick<Tag, "name" | "description" | "color">;
 
 const seg = encodeURIComponent;
 
@@ -104,6 +109,13 @@ export function createProjectApi(raw: Call) {
     changeIssue: (id: string, issue: string, body: Record<string, unknown>) => call<Issue>(at(id, `/issues/${seg(issue)}`), { method: "PATCH", body }),
     comment: (id: string, issue: string, body: string) => call<Comment>(at(id, `/issues/${seg(issue)}/comments`), { method: "POST", body: { body } }),
 
+    tags: (id: string) => call<ListPage<Tag>>(at(id, "/tags")),
+    addTag: (id: string, body: TagFields) => call<Tag>(at(id, "/tags"), { method: "POST", body }),
+    changeTag: (id: string, tag: string, body: TagFields) => call<Tag>(at(id, `/tags/${seg(tag)}`), { method: "PATCH", body }),
+    removeTag: (id: string, tag: string) => call<null>(at(id, `/tags/${seg(tag)}`), { method: "DELETE" }),
+    jobs: (id: string) => call<ListPage<Job>>(at(id, "/jobs")),
+    tagJob: (id: string, job: string, tags: string[]) => call<Job>(at(id, `/jobs/${seg(job)}/tags`), { method: "PUT", body: { tags } }),
+
     sections: (id: string) => call<ListPage<Section>>(at(id, "/sections")),
     addSection: (id: string, name: string) => call<Section>(at(id, "/sections"), { method: "POST", body: { name } }),
     removeSection: (id: string, section: string) => call<null>(at(id, `/sections/${seg(section)}`), { method: "DELETE" }),
@@ -121,6 +133,7 @@ export function createProjectApi(raw: Call) {
     ) => call<Todo>(at(id, "/todos"), { method: "POST", body }),
     moveTodo: (id: string, item: string, goal: string | null) =>
       call<Todo>(at(id, `/todos/${seg(item)}`), { method: "PATCH", body: { goal } }),
+    tagTodo: (id: string, item: string, tags: string[]) => call<Todo>(at(id, `/todos/${seg(item)}`), { method: "PATCH", body: { tags } }),
     holdTodo: (id: string, item: string, held: boolean) =>
       call<Todo>(at(id, `/todos/${seg(item)}`), { method: "PATCH", body: held ? { held, reason: "Held from the project." } : { held } }),
     closeTodo: (id: string, item: string, reason: string) => call<Todo>(at(id, `/todos/${seg(item)}/close`), { method: "POST", body: { reason } }),

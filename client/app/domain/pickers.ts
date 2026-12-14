@@ -40,6 +40,18 @@ const PROJECT_TONES: Record<ProjectColor, string> = {
   pink: "bg-pink-700"
 };
 
+// A tag's chip, its words white on its tone in either theme; written whole as above.
+export const TAG_TONES: Record<ProjectColor, string> = {
+  red: "bg-red-700 text-white",
+  orange: "bg-orange-700 text-white",
+  amber: "bg-amber-700 text-white",
+  emerald: "bg-emerald-700 text-white",
+  teal: "bg-teal-700 text-white",
+  sky: "bg-sky-700 text-white",
+  violet: "bg-violet-700 text-white",
+  pink: "bg-pink-700 text-white"
+};
+
 // A project's face: its picture through the console's relay, the address changing with each picture put so a cached
 // one is not drawn again, else the face its name stands by in the project's own colour.
 export function projectFace(project: Project): AvatarProps {
