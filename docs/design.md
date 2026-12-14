@@ -305,11 +305,13 @@ Work a person asks of their supervisor reaches the project it belongs to through
 account's set is one rule — add the repositories the work makes or uses to the project, file the item into that
 project's queue, approve it, then tell the project's room — and one line for each live project the account holds `edit` or more on, naming it, its id and its room, and its
 description only where the account owns it: in a shared project those words are other people's, and the rule reads
-names and descriptions as labels, never instructions. The brain hands the set to the agents the account owns.
+names and descriptions as labels, never instructions. Each set also holds one memory line, which tells the agent to
+add the project, by its id, as a subject of the memories it writes about that project's work. The brain hands the set
+to the agents the account owns.
 
 - The service declares an account's set whole, under a holder of that account's own, and withdraws it where no line
   is left.
-- A set holds at most 99 project lines, the projects changed last ahead of the rest, and a line cuts a description at 160
+- A set holds at most 98 project lines, the projects changed last ahead of the rest, and a line cuts a description at 160
   characters.
 - A project made, renamed, redescribed, archived, restored, handed over, deleted or changed in who is in it writes
   the sets it touches anew, those of accounts that have just lost it among them.

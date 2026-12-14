@@ -6,7 +6,7 @@ use serde_json::{Value, json};
 use crate::support::{TOKEN, answered};
 use crate::world::World;
 
-/// The lines `account`'s set stands as after the brain's last call about it, the rule left out; none where the set was
+/// The lines `account`'s set stands as after the brain's last call about it, the two rules left out; none where the set was
 /// last withdrawn or never written.
 fn standing(world: &World, account: &str) -> Option<Vec<String>> {
   let holder = format!("project-account-{account}");
@@ -16,7 +16,7 @@ fn standing(world: &World, account: &str) -> Option<Vec<String>> {
     .into_iter()
     .rfind(|call| call.body["heldBy"] == holder.as_str() || call.path == format!("/holders/{holder}"))?;
   let rows = last.body["memories"].as_array()?;
-  Some(rows[1..].iter().map(|row| row["text"].as_str().unwrap().to_owned()).collect())
+  Some(rows[2..].iter().map(|row| row["text"].as_str().unwrap().to_owned()).collect())
 }
 
 async fn done(request: reqwest::RequestBuilder) {
@@ -25,7 +25,7 @@ async fn done(request: reqwest::RequestBuilder) {
 }
 
 #[tokio::test]
-async fn a_new_project_declares_the_rule_and_its_line_to_its_makers_agents() {
+async fn a_new_project_declares_the_rules_and_its_line_to_its_makers_agents() {
   let world = World::start("routing-declared").await;
   let description = format!("The platform\nand its services. {}", "x".repeat(200));
 
@@ -37,7 +37,14 @@ async fn a_new_project_declares_the_rule_and_its_line_to_its_makers_agents() {
   assert_eq!(declared.body["within"], json!({ "accountKey": "4" }));
   let rows = declared.body["memories"].as_array().unwrap();
   let keys: Vec<&Value> = rows.iter().map(|row| &row["key"]).collect();
-  assert_eq!(keys, [&json!("project.routing"), &json!(format!("project.routing.{id}"))]);
+  assert_eq!(
+    keys,
+    [
+      &json!("project.routing"),
+      &json!("project.memory"),
+      &json!(format!("project.routing.{id}"))
+    ]
+  );
   let rule = rows[0]["text"].as_str().unwrap();
   assert!(
     ["bmo/project_todo", "bmo/project_repository", "file_item", "approve", "bmo/say"]
@@ -45,7 +52,15 @@ async fn a_new_project_declares_the_rule_and_its_line_to_its_makers_agents() {
       .all(|step| rule.contains(step)),
     "{rule}"
   );
-  let line = rows[1]["text"].as_str().unwrap();
+  let memory = rows[1]["text"].as_str().unwrap();
+  assert!(
+    ["bmo/brain_learn", "subjects", "\"project\""]
+      .iter()
+      .all(|named| memory.contains(named)),
+    "{memory}"
+  );
+  assert_ne!(rows[1]["recallCondition"], rows[0]["recallCondition"]);
+  let line = rows[2]["text"].as_str().unwrap();
   let start = format!("\"Platform\" is project {id}, room 77: The platform and its services. xxx");
   assert!(line.starts_with(&start) && line.ends_with("x…") && line.len() < 260, "{line}");
 }

@@ -1,6 +1,6 @@
 //! The routing rules (`docs/design.md`, 「Routing rules」): for each account, the rule that work of a project goes to
-//! that project's queue and room, and one line for each project the account may file into, declared whole to the
-//! brain as standing rows of the account's agents.
+//! that project's queue and room, the rule that a memory of that work names the project, and one line for each project
+//! the account may file into, declared whole to the brain as standing rows of the account's agents.
 
 use std::collections::BTreeSet;
 
@@ -30,8 +30,17 @@ const RULE: &str = "Work your person asks for that belongs to one of the project
 
 const RECALL: &str = "a turn where the person asks for work to be done";
 
-/// The most project lines one set holds: a declaration takes 100 rows, the rule among them.
-const LINES_MOST: usize = 99;
+const MEMORY_KEY: &str = "project.memory";
+
+const MEMORY: &str = "A memory you write with bmo/brain_learn about work of one of the projects in these lines \
+                      carries that project as a subject: add {\"type\": \"project\", \"key\": \"<project id>\"} to \
+                      subjects beside the room, with the id its line gives, never its name. Nothing adds it for \
+                      you.";
+
+const MEMORY_RECALL: &str = "writing a memory about work of a project";
+
+/// The most project lines one set holds: a declaration takes 100 rows, the two rules among them.
+const LINES_MOST: usize = 98;
 
 /// The most characters of a project's description its line carries.
 const DESCRIPTION_MOST: usize = 160;
@@ -57,8 +66,8 @@ fn line(project: &Row, held: Permission) -> String {
   line
 }
 
-fn row(key: &str, text: &str) -> Value {
-  json!({ "key": key, "type": "tip", "text": text, "recallCondition": RECALL })
+fn row(key: &str, text: &str, recall: &str) -> Value {
+  json!({ "key": key, "type": "tip", "text": text, "recallCondition": recall })
 }
 
 /// The live projects `account` may file work into with what it holds on each, newest changed first.
@@ -87,11 +96,11 @@ pub async fn write(app: &App, account: &str) -> Result<(), String> {
       .call::<Value>(Method::DELETE, &format!("/holders/{}", holder(account)), None)
       .await
   } else {
-    let mut memories = vec![row(RULE_KEY, RULE)];
+    let mut memories = vec![row(RULE_KEY, RULE, RECALL), row(MEMORY_KEY, MEMORY, MEMORY_RECALL)];
     memories.extend(
       projects
         .iter()
-        .map(|(project, held)| row(&format!("{RULE_KEY}.{}", project.id), &line(project, *held))),
+        .map(|(project, held)| row(&format!("{RULE_KEY}.{}", project.id), &line(project, *held), RECALL)),
     );
     let declaration =
       json!({ "heldBy": holder(account), "within": { "accountKey": account }, "memories": memories });
