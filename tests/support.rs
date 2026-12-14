@@ -112,15 +112,16 @@ pub async fn answered(request: reqwest::RequestBuilder) -> (StatusCode, Value) {
   (status, value)
 }
 
-/// The settings of a test service: the repository's defaults with its port, tokens and store replaced, read
-/// the way a deployment reads them.
+/// The settings of a test service: the repository's defaults with its port, tokens, data root and store replaced,
+/// read the way a deployment reads them. The data root is the scratch folder, so no unit of the machine is found.
 pub fn settings(scratch: &Scratch, listen: SocketAddr) -> Settings {
   let folder = scratch.join("conf");
   fs::create_dir_all(&folder).expect("the settings folder is made");
   let toml = format!(
-    "[server]\nlisten = \"{listen}\"\ntoken = \"{TOKEN}\"\n\
+    "[server]\nlisten = \"{listen}\"\ntoken = \"{TOKEN}\"\ndata_root = \"{}\"\n\
      [console]\ntoken = \"{CONSOLE}\"\n\
      [store]\npath = \"{}\"\n",
+    scratch.path.display(),
     scratch.join("project.db").display(),
   );
   fs::write(folder.join("settings.local.toml"), toml).expect("the settings are written");

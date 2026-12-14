@@ -208,6 +208,7 @@ impl World {
         let path = call.path.split('?').next().unwrap_or_default().to_owned();
         let parts: Vec<&str> = path.split('/').collect();
         match (call.method.as_str(), parts.as_slice()) {
+          ("PUT", ["", "hooks", "room-queue"]) => ok(json!({ "point": "room-queue" })),
           ("GET", ["", "supervisors"]) => match query(call, "ownerAccount") {
             Some(owner) => {
               ok(json!({ "items": [{ "name": format!("u{owner}"), "ownerAccount": owner.parse::<i64>().ok() }] }))

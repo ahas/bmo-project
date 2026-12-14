@@ -8,7 +8,7 @@ use reqwest::Method;
 use rusqlite::params;
 use serde_json::{Value, json};
 
-use crate::access::{Caller, Via, permission};
+use crate::access::{Caller, permission};
 use crate::app::App;
 use crate::error::ApiError;
 use crate::members::everyone;
@@ -61,12 +61,7 @@ fn row(key: &str, text: &str) -> Value {
 /// The live projects `account` may file work into with what it holds on each, newest changed first.
 async fn filed_into(app: &App, account: &str) -> Result<Vec<(Row, Permission)>, ApiError> {
   let directory = app.directory();
-  let caller = Caller {
-    account: account.to_owned(),
-    administrator: false,
-    holder: None,
-    via: Via::Unit,
-  };
+  let caller = Caller::unit(account.to_owned());
   let mut held = Vec::new();
   for project in app.store.projects_in(None, false, None, None)? {
     if held.len() == LINES_MOST {

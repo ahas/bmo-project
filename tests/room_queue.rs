@@ -1,0 +1,154 @@
+//! Agency's `room-queue` hook: the registration and what an item filed from a room is answered (`docs/api.md`,
+//! 「The room-queue hook」).
+
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::time::Duration;
+
+use axum::http::StatusCode;
+use bmo_project::room_queue::register;
+use bmo_project::upstream::Upstream;
+use serde_json::{Value, json};
+use tokio::time::{sleep, timeout};
+
+use crate::standin::Standin;
+use crate::support::{CONSOLE, TOKEN, answered};
+use crate::world::World;
+
+/// The bound on a wait for what is due at once.
+const BOUND: Duration = Duration::from_secs(10);
+
+fn filing(world: &World, room: i64, account: Value, repositories: Value) -> reqwest::RequestBuilder {
+  let ask = json!({ "room": room, "account": account, "repository": null, "repositories": repositories });
+  world
+    .ran
+    .call("POST", "/hooks/room-queue", TOKEN)
+    .json(&json!({ "point": "room-queue", "ask": ask }))
+}
+
+async fn answer_to(request: reqwest::RequestBuilder) -> Value {
+  let (status, body) = answered(request).await;
+  assert_eq!(status, StatusCode::OK, "{body}");
+  body["answer"].clone()
+}
+
+async fn done(request: reqwest::RequestBuilder) {
+  let (status, body) = answered(request).await;
+  assert!(status.is_success(), "{status} {body}");
+}
+
+#[tokio::test]
+async fn the_service_registers_its_route_at_agency_as_it_starts() {
+  let world = World::start("room-queue-registered").await;
+
+  let registered = timeout(BOUND, async {
+    loop {
+      if let Some(call) = world.agency.calls_to("PUT", "/hooks/room-queue").pop() {
+        break call;
+      }
+      sleep(Duration::from_millis(5)).await;
+    }
+  })
+  .await
+  .expect("the registration is made");
+
+  assert_eq!(registered.token, "agency.token-value");
+  let url = format!("{}/hooks/room-queue", world.ran.address);
+  assert_eq!(registered.body, json!({ "url": url, "token": TOKEN }));
+}
+
+#[tokio::test]
+async fn the_registration_is_asked_again_until_agency_takes_it() {
+  let agency = Standin::start().await;
+  let asked = AtomicUsize::new(0);
+  agency.on(move |_| {
+    let status = match asked.fetch_add(1, Ordering::Relaxed) {
+      0 => StatusCode::NOT_FOUND,
+      1 => StatusCode::SERVICE_UNAVAILABLE,
+      _ => StatusCode::OK,
+    };
+    Some((status, json!({})))
+  });
+  let upstream = Upstream::at("agency", &agency.address, "a").expect("a client");
+
+  let registering = register(&upstream, "http://127.0.0.1:1", TOKEN, Duration::from_millis(1));
+  timeout(BOUND, registering).await.expect("agency takes it");
+
+  assert_eq!(agency.calls_to("PUT", "/hooks/room-queue").len(), 3);
+}
+
+#[tokio::test]
+async fn a_live_projects_room_is_answered_the_projects_queue_and_scope() {
+  let world = World::start("room-queue-placed").await;
+  let id = world.project("4", json!({ "name": "Platform" })).await;
+  done(world.as_person("PUT", &format!("/projects/{id}/repositories/app"), "4")).await;
+
+  let placed = answer_to(filing(&world, 77, json!(4), json!(["app"]))).await;
+
+  assert_eq!(
+    placed,
+    json!({ "queueName": format!("project-{id}"), "scope": format!("project:{id}") })
+  );
+}
+
+#[tokio::test]
+async fn a_room_of_no_live_project_is_answered_null() {
+  let world = World::start("room-queue-nowhere").await;
+  let id = world.project("4", json!({ "name": "Platform" })).await;
+
+  assert_eq!(answer_to(filing(&world, 5, json!(4), json!([]))).await, Value::Null);
+
+  done(world.as_person("POST", &format!("/projects/{id}/archive"), "4")).await;
+  assert_eq!(answer_to(filing(&world, 77, json!(4), json!([]))).await, Value::Null);
+}
+
+#[tokio::test]
+async fn an_account_without_edit_is_refused() {
+  let world = World::start("room-queue-forbidden").await;
+  let id = world.project("4", json!({ "name": "Platform" })).await;
+  let member = format!("/projects/{id}/members/3");
+  done(world.as_person("PUT", &member, "4").json(&json!({ "permission": "read" }))).await;
+
+  for account in [json!(3), json!(9), Value::Null] {
+    let refused = answer_to(filing(&world, 77, account.clone(), json!([]))).await;
+
+    assert_eq!(refused["code"], "forbidden", "{account} {refused}");
+    assert!(refused["error"].is_string() && refused["next"].is_string(), "{refused}");
+  }
+}
+
+#[tokio::test]
+async fn a_repository_outside_the_project_is_refused() {
+  let world = World::start("room-queue-outside").await;
+  world.project("4", json!({ "name": "Platform" })).await;
+
+  let refused = answer_to(filing(&world, 77, json!(4), json!(["site"]))).await;
+
+  assert_eq!(refused["code"], "not-in-project", "{refused}");
+  assert_eq!(refused["next"], "Include it in the project first.");
+}
+
+#[tokio::test]
+async fn a_filing_the_service_cannot_judge_fails_the_call() {
+  let world = World::start("room-queue-unjudged").await;
+  world.project("4", json!({ "name": "Platform" })).await;
+  world.web.answer("GET", "/users/3/unit", 503, json!({}));
+
+  let (status, body) = answered(filing(&world, 77, json!(3), json!([]))).await;
+
+  assert_eq!(status, StatusCode::BAD_GATEWAY, "{body}");
+}
+
+#[tokio::test]
+async fn the_hook_is_asked_on_the_service_token_alone() {
+  let world = World::start("room-queue-caller").await;
+  let ask = json!({ "ask": { "room": 77, "account": 4, "repository": null, "repositories": [] } });
+
+  for request in [
+    world.ran.call("POST", "/hooks/room-queue", CONSOLE),
+    world.as_agent("POST", "/hooks/room-queue", "u4"),
+  ] {
+    let (status, body) = answered(request.json(&ask)).await;
+
+    assert_eq!(status, StatusCode::FORBIDDEN, "{body}");
+  }
+}

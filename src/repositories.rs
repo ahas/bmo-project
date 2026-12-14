@@ -54,6 +54,12 @@ impl crate::store::Store {
   }
 }
 
+/// The refusal of work that names a repository the project does not include.
+pub fn not_in_project(repository: &str) -> ApiError {
+  ApiError::of("not-in-project", format!("The repository {repository} is not one of the project's."))
+    .next("Include it in the project first.")
+}
+
 /// `GET /projects/{projectId}/repositories`.
 pub async fn list(
   State(app): State<Arc<App>>,

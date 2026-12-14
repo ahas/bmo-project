@@ -21,7 +21,8 @@ The service listens on the loopback at the address `env/project.toml` names (`[s
   files that holder under, a supervisor's (`GET /supervisors/{holder}`) else a role agent's
   (`GET /role-agents`, the agent of that name), its `ownerAccount`, and the holder is who it says did what it
   writes; a holder agency files under no account is refused 403. With an `account` query instead it is a unit's
-  call acting for that account. With neither it acts for no person and reaches only `GET /health`.
+  call acting for that account. With neither it acts for no person and reaches only `GET /health`,
+  `POST /beats` and `POST /hooks/room-queue`.
 
 A call with no credential or a wrong one is 401 `unauthorized`. A call the account's permission does not reach is
 403 `forbidden`, naming the permission it needs in `whoMay`; a project the account does not read is 404
@@ -366,6 +367,23 @@ item's goal does not concern is 422 `not-in-goal`; a `goal` or `issue` not of th
 `unknown-issue`. Moving an item to another goal, or off every goal with a `goal` of null, changes its `goal` label
 and nothing else of it: its place in the queue, its state and its history stand as they were.
 
+## The room-queue hook
+
+Agency asks its `room-queue` hook point (agency `docs/api.md`, 「Hook points」) as an item is filed from a room,
+and this unit answers it, so an item filed in a project's room stands in the project's TODO queue whichever tool
+raised it. As the service starts it registers its route there, `PUT /hooks/room-queue` with `url` (its own
+address with the route's path) and `token` (the service token), asking again with a growing wait until agency
+takes it; with no agency or no service token set it registers nothing.
+
+| Method | Path | Does |
+|---|---|---|
+| POST | `/hooks/room-queue` | Answers one ask — `{point, ask}`, `ask` being `room`, `account` (or null), `repository` (or null) and `repositories` — 200 `{answer}`; the service token alone, with no `Holder-Name` |
+
+The answer is null where no live project has that room; `{queueName, scope}`, the project's, where the account
+holds `edit` on it and every repository named is one of the project's; else `{code, error, next}`, `forbidden`
+or `not-in-project`, which agency refuses the filing with. Where the permission cannot be read the call itself
+fails, and agency files nothing.
+
 ## The turn's brief
 
 | Method | Path | Does |
@@ -481,6 +499,7 @@ The service publishes each change on its stream, `GET /events`, as server-sent e
 | agency | `GET /role-agents`, `POST /role-agents` (with `Owner-Key`), `PATCH /role-agents/{agentName}`, `DELETE /role-agents/{agentName}` | Making a member's worker, checking a declared one, switching it off and on, removing it |
 | agency | `GET /supervisors`, `GET /supervisors/{supervisorName}` | A member's supervisor, by its owner account; every supervisor, for the room's list and its choices; a supervisor's owner; the account a tool's holder acts for |
 | agency | `GET /repositories/{repositoryName}` | Whether a repository is held |
+| agency | `PUT /hooks/room-queue` | Registering this unit's answer for an item filed from a project's room (「The room-queue hook」) |
 | bmo-job | `POST /items`, `GET /items`, `PATCH /items/{itemId}`, `POST /items/{itemId}/notes` | Raising, approving, reading and changing the project's TODO items, as the caller `project` its settings name an approver; reading the items carrying a check |
 | bmo-job | `PATCH /items` (`ids`, `labels`) | Taking a check off, the relabelling that merges: an item's own change replaces its labels whole |
 | bmo-job | `GET /questions?addressee=person&state=open,paused` | The questions waiting on a person, for the notices |

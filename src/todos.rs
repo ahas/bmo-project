@@ -16,6 +16,7 @@ use crate::app::App;
 use crate::error::ApiError;
 use crate::model::{Permission, given};
 use crate::projects::{AccountQuery, Opened, open, queue_of, scope_of};
+use crate::repositories::not_in_project;
 use bmo_app_service::Patch;
 
 pub(crate) fn query_text(pairs: &[(&str, &str)]) -> String {
@@ -249,10 +250,7 @@ pub async fn raise(app: &App, opened: &Opened, todo: NewTodo) -> Answer<Value> {
     .unwrap_or_default();
   for repository in todo.repository.iter().chain(&todo.repositories) {
     if !held.contains(repository) {
-      return Err(
-        ApiError::of("not-in-project", format!("The repository {repository} is not one of the project's."))
-          .next("Include it in the project first."),
-      );
+      return Err(not_in_project(repository));
     }
     if !chosen.is_empty() && !chosen.contains(repository) {
       return Err(

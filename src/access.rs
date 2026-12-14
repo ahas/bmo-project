@@ -36,6 +36,16 @@ pub struct Caller {
 }
 
 impl Caller {
+  /// A unit's call for `account`, which holds what the account holds as a person.
+  pub fn unit(account: String) -> Self {
+    Self {
+      account,
+      administrator: false,
+      holder: None,
+      via: Via::Unit,
+    }
+  }
+
   /// Who a record says did what this call writes: the agent where an agent called, else the account.
   pub fn actor(&self) -> String {
     self.holder.clone().unwrap_or_else(|| self.account.clone())
@@ -107,12 +117,7 @@ pub async fn caller(app: &App, headers: &HeaderMap, account: Option<&str>) -> An
     });
   }
   match account.filter(|account| !account.is_empty()) {
-    Some(account) => Ok(Caller {
-      account: account.to_owned(),
-      administrator: false,
-      holder: None,
-      via: Via::Unit,
-    }),
+    Some(account) => Ok(Caller::unit(account.to_owned())),
     None => Err(
       ApiError::of("forbidden", "The service token alone acts for no account.")
         .who_may("a call naming the account it acts for")

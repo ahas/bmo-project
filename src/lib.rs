@@ -20,6 +20,7 @@ pub mod peers;
 pub mod projects;
 pub mod repositories;
 pub mod room;
+pub mod room_queue;
 pub mod routing;
 pub mod settings;
 pub mod sources;
@@ -62,6 +63,12 @@ pub async fn serve_on(
   let store = Store::open(&settings.store_path())?;
   let app = App::new(settings, store)?;
   let beat = tokio::spawn(steps::run(std::sync::Arc::clone(&app)));
+  let hooked = std::sync::Arc::clone(&app);
+  let registration = tokio::spawn(async move {
+    let base = hooked.settings.base_address();
+    let token = &hooked.settings.server.token;
+    room_queue::register(&hooked.agency, &base, token, room_queue::FIRST_WAIT).await;
+  });
   let running_work = bmo_app_service::manifest!()?.running_work;
   // An empty console credential reaches nothing, so no face stands to be reached.
   let face = if app.settings.console.token.is_empty() {
@@ -84,5 +91,6 @@ pub async fn serve_on(
   .await
   .map_err(|why| why.to_string());
   beat.abort();
+  registration.abort();
   served
 }

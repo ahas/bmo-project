@@ -13,15 +13,18 @@ use crate::app::App;
 use crate::error::ApiError;
 use crate::wire::Health;
 use crate::{
-  brief, choices, events, goals, issues, items, members, notices, projects, repositories, room, sources,
-  todos, workers,
+  brief, choices, events, goals, issues, items, members, notices, projects, repositories, room, room_queue,
+  sources, todos, workers,
 };
 
-/// Every route, the unknown ones answered `no-route`: the health and the beat, the screens' routes under the
-/// console face's guard, and the face's own, where a face stands (`docs/api.md`, 「The console face」).
+/// Every route, the unknown ones answered `no-route`: the health, the beat and agency's hook, the screens' routes
+/// under the console face's guard, and the face's own, where a face stands (`docs/api.md`, 「The console face」).
 pub fn router(app: Arc<App>, face: Option<bmo_console_face::ConsoleFace>) -> Router {
   let screens = screens();
-  let routes = Router::new().route("/health", get(health)).route("/beats", post(beat));
+  let routes = Router::new()
+    .route("/health", get(health))
+    .route("/beats", post(beat))
+    .route(room_queue::PATH, post(room_queue::ask));
   let routes = match &face {
     Some(face) => routes.merge(face.guard_screens(screens)).merge(face.router()),
     None => routes.merge(screens),
