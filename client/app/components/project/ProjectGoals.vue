@@ -143,13 +143,11 @@
                 <h3 class="min-w-0 flex-1 truncate text-sm font-medium text-highlighted">{{ $t("project.view.todos") }}</h3>
                 <CreateButton v-if="editable" contained :shortcut="null" :label="$t('project.action.new_todo')" @click="raising = true" />
               </div>
-              <ContentSkeleton v-if="items === null" :rows="3" list-class="flex flex-col" :label="$t('project.status.loading')">
-                <div class="flex h-14 items-center gap-3 px-4">
-                  <SkeletonBar class="h-4 w-1/3" />
-                </div>
+              <ContentSkeleton v-if="items === null" :rows="3" :list-class="TODO_LIST" :label="$t('project.status.loading')">
+                <ItemRowSkeleton :narrow="narrow" />
               </ContentSkeleton>
               <template v-else>
-                <MovingList class="flex flex-col">
+                <MovingList tag="div" class="empty:hidden" :class="TODO_LIST">
                   <TodoRow
                     v-for="item in foundTodos"
                     :key="item.id"
@@ -159,6 +157,7 @@
                     :tags="tags"
                     :editable="editable"
                     :query="phrase"
+                    :narrow="narrow"
                     @changed="load"
                   />
                 </MovingList>
@@ -213,6 +212,7 @@ import ChoiceSidebar from "bmo-ui/app/components/ChoiceSidebar.vue";
 import ContentSkeleton from "bmo-ui/app/components/ContentSkeleton.vue";
 import CreateButton from "bmo-ui/app/components/CreateButton.vue";
 import IconButton from "bmo-ui/app/components/IconButton.vue";
+import ItemRowSkeleton from "bmo-ui/app/components/ItemRowSkeleton.vue";
 import MovingList from "bmo-ui/app/components/MovingList.vue";
 import SkeletonBar from "bmo-ui/app/components/SkeletonBar.vue";
 import SkeletonLine from "bmo-ui/app/components/SkeletonLine.vue";
@@ -247,6 +247,8 @@ const route = useRoute();
 const router = useRouter();
 
 const DAY = 86_400_000;
+// The console TODO panel's spacing of its rows, under the line that parts this group from the next.
+const TODO_LIST = "flex flex-col gap-1 border-b border-default px-3 py-3";
 // The address's word for the items that name no goal, which is what the service answers for `goal` there.
 const NONE = "none";
 const STATES: GoalState[] = ["active", "planned", "done"];

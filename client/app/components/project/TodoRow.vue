@@ -1,18 +1,9 @@
 <template>
-  <!-- One TODO item of the project's queue (`docs/design.md`, 「What a project carries」): its state as a mark, its
-       number and title as the line that takes what room is left, its tags on a line of their own, and at the trailing
-       end the keys that tag it, move it between goals, hold it, release it and drop it. -->
-  <li class="flex min-h-14 items-center gap-3 border-b border-default px-4 py-2">
-    <HintTip class="inline-flex shrink-0" :text="stateWord(todo.state)" role="img" :aria-label="stateWord(todo.state)">
-      <UIcon :name="stateIcon(todo.state)" class="size-5 text-muted" :class="todo.state === 'leased' ? 'animate-spin' : ''" />
-    </HintTip>
-    <span class="flex min-w-0 flex-1 flex-col items-start gap-1">
-      <SearchText class="w-full truncate text-sm text-highlighted" :text="`#${todo.id} ${todo.title}`" :query="query" />
-      <span v-if="carried.length" class="flex max-w-full flex-wrap gap-1">
-        <TagChip v-for="tag in carried" :key="tag.id" :tag="tag" :query="query" />
-      </span>
-    </span>
-    <span v-if="props.editable" class="flex shrink-0 items-center">
+  <!-- One TODO item of the project's queue (`docs/design.md`, 「The console surface」), drawn as the kit's item row:
+       its state and its tags as chips under the title, and for one who may edit the keys that tag it, move it between
+       goals, hold it, release it and drop it. -->
+  <ItemRow :id="todo.id" :title="todo.title" :query="query" :narrow="narrow" :data-todo-id="todo.id" @open="open">
+    <template v-if="props.editable" #actions>
       <TagPick v-if="tags.length" :tags="tags" :chosen="carried.map((tag) => tag.id)" :busy="busy === 'tags'" @pick="pick" />
       <template v-if="!ended">
         <GoalMove v-if="props.goals !== null" :goals="props.goals" :standing="todo.labels?.goal ?? null" @move="moveTo" />
@@ -20,16 +11,21 @@
         <IconButton v-else :label="$t('project.action.hold')" icon="i-material-symbols-pause-outline" :loading="busy === 'held'" @click="hold(true)" />
         <IconButton :label="$t('project.action.drop')" icon="i-material-symbols-close" :loading="busy === 'drop'" @click="drop" />
       </template>
-    </span>
-  </li>
+    </template>
+
+    <template #chips>
+      <UBadge :color="face.color" variant="subtle" size="sm" :icon="face.icon" :ui="{ leadingIcon: todo.state === 'leased' ? 'animate-spin' : '' }" :label="stateWord(todo.state)" data-item-state-chip />
+      <TagChip v-for="tag in carried" :key="tag.id" :tag="tag" :query="query" />
+    </template>
+  </ItemRow>
 </template>
 
 <script setup lang="ts">
 import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
-import HintTip from "bmo-ui/app/components/HintTip.vue";
+import { useRoute, useRouter } from "vue-router";
 import IconButton from "bmo-ui/app/components/IconButton.vue";
-import SearchText from "bmo-ui/app/components/SearchText.vue";
+import ItemRow from "bmo-ui/app/components/ItemRow.vue";
 import { askQuestion } from "bmo-ui/app/domain/question";
 
 import { useProject } from "../../composables/useProject";
@@ -39,12 +35,14 @@ import TagPick from "./TagPick.vue";
 
 import type { Goal, Tag, Todo } from "../../../shared/types";
 
-const props = withDefaults(defineProps<{ project: string; todo: Todo; editable: boolean; goals: Goal[] | null; tags: Tag[]; query?: string }>(), { query: "" });
+const props = withDefaults(defineProps<{ project: string; todo: Todo; editable: boolean; goals: Goal[] | null; tags: Tag[]; query?: string; narrow?: boolean }>(), { query: "", narrow: false });
 
 const emit = defineEmits<{ changed: [] }>();
 
 const { t, te } = useI18n();
 const { api, attempt } = useProject();
+const route = useRoute();
+const router = useRouter();
 
 const busy = ref<string | null>(null);
 
@@ -54,25 +52,29 @@ const carried = computed(() => {
   return props.tags.filter((tag) => ids.includes(tag.id));
 });
 
-const STATE_ICONS: Record<string, string> = {
-  draft: "i-material-symbols-edit-note-outline",
-  open: "i-material-symbols-schedule-outline",
-  leased: "i-material-symbols-progress-activity",
-  held: "i-material-symbols-pause-circle-outline",
-  done: "i-material-symbols-check-circle-outline",
-  dropped: "i-material-symbols-cancel-outline",
-  merged: "i-material-symbols-merge"
+// The colours and marks the console's TODO panel gives the same places.
+const STATE_FACES: Record<string, { color: "neutral" | "primary" | "success" | "warning"; icon: string }> = {
+  draft: { color: "warning", icon: "i-material-symbols-approval-outline" },
+  open: { color: "neutral", icon: "i-material-symbols-schedule-outline" },
+  leased: { color: "primary", icon: "i-material-symbols-progress-activity" },
+  held: { color: "neutral", icon: "i-material-symbols-pause-circle-outline" },
+  done: { color: "success", icon: "i-material-symbols-check-circle-outline" },
+  dropped: { color: "neutral", icon: "i-material-symbols-block" },
+  merged: { color: "neutral", icon: "i-material-symbols-merge" }
 };
 
-function stateIcon(state: string): string {
-  return STATE_ICONS[state] ?? "i-material-symbols-radio-button-unchecked";
-}
+const face = computed(() => STATE_FACES[props.todo.state] ?? { color: "neutral" as const, icon: "i-material-symbols-help-outline" });
 
 function stateWord(state: string): string {
   return te(`project.todo_state.${state}`) ? t(`project.todo_state.${state}`) : state;
 }
 
 const ended = computed(() => ["done", "dropped", "merged"].includes(props.todo.state));
+
+// The console's panel opens the item its address names (`?todo=`).
+function open(): void {
+  void router.push({ query: { ...route.query, todo: props.todo.id } });
+}
 
 async function pick(tags: string[]): Promise<void> {
   busy.value = "tags";

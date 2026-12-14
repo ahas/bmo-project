@@ -383,7 +383,8 @@ to the agents the account owns.
   Under them are the goal's jobs, each with its state, its TODO items in their order and its issues, the TODO items
   and the issues each with its own add: `할 일 추가` raises an item into that goal, its repository chosen from that
   goal's own, and the issues' add raises an issue under it. Each entry shows its tags in their colours and takes them
-  on and off.
+  on and off. A TODO item is drawn as the kit's item row, as in the console's TODO panel, and pressing it opens it in
+  that panel (`?todo=`).
   One goal stands chosen as the view opens, the first `진행 중`, and the address names it, so a link and the back
   gesture carry the same goal. On a phone the list opens over the body from a button carrying the chosen goal's
   name, and choosing closes it.

@@ -119,6 +119,10 @@ async function settled(of: Locator): Promise<{ x: number; y: number; width: numb
 
 const fontSize = (of: Locator): Promise<string> => of.evaluate((element) => getComputedStyle(element).fontSize);
 
+// A TODO item's row is the kit's, its number and title standing apart, so it is found by the item it carries.
+const todoRow = (page: Page, id: string): Locator => page.locator(`[data-todo-id="${id}"]`);
+const titled = (row: Locator, title: string): Locator => row.getByText(title, { exact: true });
+
 describe.skipIf(!ready)("the project screens on a phone", () => {
   beforeAll(async () => {
     host = await stoodUp();
@@ -947,7 +951,7 @@ describe.skipIf(!ready)("the project screens on a phone", () => {
       await chosen("Release 1.0").waitFor();
       expect(await page.locator("[data-choice-sidebar-body] h2").count()).toBe(0);
       await page.getByText("1/2 50%").waitFor();
-      expect(await fontSize(page.getByText("#t2 Checkout"))).toBe("14px");
+      expect(await fontSize(titled(todoRow(page, "t2"), "Checkout"))).toBe("14px");
       // The head names the repositories the goal chose, beside the word that says they are its own.
       await page.getByText(say("project.label.goal_repositories"), { exact: true }).waitFor();
       await page.getByText("shop", { exact: true }).waitFor();
@@ -980,12 +984,17 @@ describe.skipIf(!ready)("the project screens on a phone", () => {
       await page.locator("[data-choice-sidebar-open]").tap();
       await rows.locator('[data-choice-sidebar-row="none"]').tap();
       await chosen(say("project.label.no_goal")).waitFor();
-      await page.getByText("#t4 Wishlist").waitFor();
+      const wishlist = todoRow(page, "t4");
+      await wishlist.locator("[data-item-state-chip]").getByText(say("project.todo_state.open")).waitFor();
+
+      // A press on the title names the item in the address, where the console's panel reads which one to open.
+      await titled(wishlist, "Wishlist").tap();
+      await page.waitForURL(/[?&]todo=t4(&|$)/);
 
       // The item is moved into a goal from its own row, and leaves the group it stood in.
-      await page.getByRole("listitem").filter({ hasText: "#t4 Wishlist" }).getByRole("button", { name: say("project.action.move_goal") }).tap();
+      await wishlist.getByRole("button", { name: say("project.action.move_goal") }).tap();
       await page.getByRole("menuitem", { name: "Release 1.0" }).tap();
-      await page.getByText("#t4 Wishlist").waitFor({ state: "detached" });
+      await wishlist.waitFor({ state: "detached" });
       expect(host.moved.at(-1)).toEqual({ goal: "g1" });
       await page.close();
     },
@@ -1084,7 +1093,7 @@ describe.skipIf(!ready)("the project screens on a phone", () => {
     async () => {
       const page = await phone();
       await page.goto(`${host.address}/project/${FIRST.id}?tab=goals&goal=g1`);
-      await page.getByText("#t2 Checkout").waitFor();
+      await todoRow(page, "t2").waitFor();
       await openView(page, "settings");
       const settings = page.locator("section", { has: page.getByRole("heading", { name: say("project.heading.tags"), exact: true }) });
       await settings.getByRole("button", { name: say("project.action.new_tag"), exact: true }).tap();
@@ -1105,7 +1114,7 @@ describe.skipIf(!ready)("the project screens on a phone", () => {
         await page.locator('[class*="bmo-slide-"][class*="-leave-active"]').waitFor({ state: "detached" });
       };
       const job = entry("#901 Checkout");
-      const todo = entry("#t2 Checkout");
+      const todo = todoRow(page, "t2");
 
       // A job stands under its item's goal with its state.
       await job.getByRole("img", { name: say("project.job_state.running") }).waitFor();
@@ -1156,7 +1165,7 @@ describe.skipIf(!ready)("the project screens on a phone", () => {
       await search.fill("wishLIST");
       await todo.waitFor({ state: "detached" });
       await entry("#902 Wishlist").waitFor();
-      await entry("#t4 Wishlist").waitFor();
+      await todoRow(page, "t4").waitFor();
       expect(await job.count()).toBe(0);
       for (const number of ["#901", "901"]) {
         await search.fill(number);
@@ -1178,11 +1187,16 @@ describe.skipIf(!ready)("the project screens on a phone", () => {
         await option.tap();
         await closeLists(page);
       };
-      for (const row of [job, todo, issue]) {
+      const rows: [Locator, Locator][] = [
+        [job, job.locator("span.truncate").first()],
+        [todo, titled(todo, "Checkout")],
+        [issue, issue.locator("span.truncate").first()]
+      ];
+      for (const [row, title] of rows) {
         await toggle(row);
         const chip = row.locator(".bg-red-700", { hasText: "hotfix" });
         await chip.waitFor();
-        const name = await settled(row.locator("span.truncate").first());
+        const name = await settled(title);
         const drawn = await settled(chip);
         expect(name !== null && drawn !== null && name.width >= 80 && drawn.y >= name.y + name.height - 1).toBe(true);
       }
@@ -1214,11 +1228,11 @@ describe.skipIf(!ready)("the project screens on a phone", () => {
       await page.goto(`${host.address}/project/${FIRST.id}?tab=goals&goal=g1`);
 
       // An item still standing is the one whose row carries the keys.
-      const row = page.getByRole("listitem").filter({ hasText: "#t2 Checkout" });
+      const row = todoRow(page, "t2");
       await row.waitFor();
       const box = await settled(row);
       expect(box !== null && box.width <= PHONE.width + 1).toBe(true);
-      const title = await settled(row.locator("span.truncate"));
+      const title = await settled(titled(row, "Checkout"));
       expect(title !== null && title.width >= 80).toBe(true);
 
       // The add stands in the head of the goal's to-dos.
