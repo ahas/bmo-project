@@ -57,7 +57,7 @@ impl crate::store::Store {
 /// The refusal of work that names a repository the project does not include.
 pub fn not_in_project(repository: &str) -> ApiError {
   ApiError::of("not-in-project", format!("The repository {repository} is not one of the project's."))
-    .next("Include it in the project first.")
+    .next("Include it in the project with bmo/project_repository, then file again.")
 }
 
 /// `GET /projects/{projectId}/repositories`.
@@ -106,7 +106,7 @@ pub async fn include(
     Err(failed) if failed.is(reqwest::StatusCode::NOT_FOUND) => {
       return Err(
         ApiError::of("unknown-repository", format!("Agency's store holds no repository {repository}."))
-          .next("Add the repository through agency's repository routes first."),
+          .next("Register it with `bmo repository add`, then include it with bmo/project_repository."),
       );
     }
     Err(failed) => return Err(upstream(failed)),

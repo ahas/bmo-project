@@ -124,7 +124,10 @@ async fn a_repository_outside_the_project_is_refused() {
   let refused = answer_to(filing(&world, 77, json!(4), json!(["site"]))).await;
 
   assert_eq!(refused["code"], "not-in-project", "{refused}");
-  assert_eq!(refused["next"], "Include it in the project first.");
+  assert_eq!(
+    refused["next"],
+    "Include it in the project with bmo/project_repository, then file again."
+  );
 }
 
 #[tokio::test]

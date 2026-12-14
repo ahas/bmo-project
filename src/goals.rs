@@ -341,7 +341,9 @@ fn checked_choice(app: &App, project: &str, repositories: &[String]) -> Result<V
     if !held.contains(repository.as_str()) {
       return Err(
         ApiError::of("not-in-project", format!("The repository {repository} is not one of the project's."))
-          .next("Include it in the project first, or choose among the ones that stand."),
+          .next(
+            "Include it in the project with bmo/project_repository, or choose among the ones that stand.",
+          ),
       );
     }
     if !chosen.contains(repository) {

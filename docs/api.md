@@ -277,7 +277,7 @@ switches them on again.
 | Method | Path | Does |
 |---|---|---|
 | GET | `/projects/{projectId}/repositories` | The project's repositories, each `repository`, `addedBy`, `addedAt`, and `resolved`, what the source the deployment names `repository` answers of it for the caller (its branch, last commit and open items, in the source's words), where one is named |
-| PUT | `/projects/{projectId}/repositories/{repository}` | Includes one — 200; `manage`; 422 `unknown-repository` where agency's store holds none of that name, with `next` naming agency's repository routes |
+| PUT | `/projects/{projectId}/repositories/{repository}` | Includes one — 200; `manage`; 422 `unknown-repository` where agency's store holds none of that name, with `next` naming `bmo repository add` and `bmo/project_repository` |
 | DELETE | `/projects/{projectId}/repositories/{repository}` | Leaves it out — 204; `manage` |
 
 Leaving a project out takes the repository out of every goal's choice (「Goals」) as the same request, and an item
