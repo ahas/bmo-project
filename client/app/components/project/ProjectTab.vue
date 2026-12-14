@@ -11,9 +11,7 @@
     </div>
     <ProjectOverview v-else-if="props.view === 'overview'" :key="key" :project="props.project" @goals="props.onChoose?.('goals')" />
     <ProjectGoals v-else-if="props.view === 'goals'" :key="key" :project="props.project" />
-    <ProjectTodos v-else-if="props.view === 'todos'" :key="key" :project="props.project" />
     <ProjectItems v-else-if="props.view === 'items'" :key="key" :project="props.project" />
-    <ProjectIssues v-else-if="props.view === 'issues'" :key="key" :project="props.project" />
     <ProjectPeople v-else-if="props.view === 'people'" :key="key" :project="props.project" />
     <ProjectNotices
       v-else-if="props.view === 'notices'"
@@ -34,13 +32,11 @@ import SkeletonLine from "bmo-ui/app/components/SkeletonLine.vue";
 
 import ProjectArtifacts from "./ProjectArtifacts.vue";
 import ProjectGoals from "./ProjectGoals.vue";
-import ProjectIssues from "./ProjectIssues.vue";
 import ProjectItems from "./ProjectItems.vue";
 import ProjectNotices from "./ProjectNotices.vue";
 import ProjectOverview from "./ProjectOverview.vue";
 import ProjectPeople from "./ProjectPeople.vue";
 import ProjectSettings from "./ProjectSettings.vue";
-import ProjectTodos from "./ProjectTodos.vue";
 import { PROSE } from "../../domain/prose";
 
 import type { Notices, Project } from "../../../shared/types";

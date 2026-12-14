@@ -2,7 +2,7 @@
   <!-- One issue of the project (`docs/design.md`, 「Issues」): opened in place with its body, its thread and the keys
        that move its state, and moved between goals from the trailing end. -->
   <li class="border-b border-default">
-    <div class="flex min-h-14 items-center gap-3" :class="movable ? 'pe-4' : ''">
+    <div class="flex min-h-14 items-center gap-3" :class="editable ? 'pe-4' : ''">
       <button type="button" class="flex min-h-14 min-w-0 flex-1 items-center gap-3 px-4 py-2 text-start transition-colors hover:bg-elevated focus-inset" :aria-expanded="opened !== null" @click="toggle">
         <UBadge :color="severityColor(issue.severity)" variant="subtle" size="sm" class="shrink-0">{{ $t(`project.severity.${issue.severity}`) }}</UBadge>
         <span class="flex min-w-0 flex-1 flex-col">
@@ -10,7 +10,7 @@
           <span class="truncate text-sm text-muted">{{ $t(`project.issue_state.${issue.state}`) }}</span>
         </span>
       </button>
-      <GoalMove v-if="movable" :goals="goals ?? []" :standing="under?.id ?? null" @move="moveTo" />
+      <GoalMove v-if="editable" :goals="goals" :standing="under?.id ?? null" @move="moveTo" />
     </div>
 
     <div v-if="opened !== null" class="flex flex-col gap-3 px-4 pb-4">
@@ -54,7 +54,7 @@ import TodoDialog from "./TodoDialog.vue";
 
 import type { Goal, Issue, IssueState, Project, Severity } from "../../../shared/types";
 
-const props = defineProps<{ project: Project; issue: Issue; goals: Goal[] | null; editable: boolean }>();
+const props = defineProps<{ project: Project; issue: Issue; goals: Goal[]; editable: boolean }>();
 
 const emit = defineEmits<{ changed: [] }>();
 
@@ -66,8 +66,7 @@ const commentText = ref("");
 const moving = ref<IssueState | null>(null);
 const raising = ref(false);
 
-const movable = computed(() => props.editable && props.goals !== null);
-const under = computed(() => props.goals?.find((goal) => goal.id === props.issue.goal) ?? null);
+const under = computed(() => props.goals.find((goal) => goal.id === props.issue.goal) ?? null);
 
 function severityColor(value: Severity): "neutral" | "info" | "warning" | "error" {
   return ({ low: "neutral", normal: "info", high: "warning", critical: "error" } as const)[value];

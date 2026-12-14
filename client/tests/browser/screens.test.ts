@@ -21,7 +21,7 @@ import type { Host } from "./host";
 // project's documents alone; an item stands as its source answered
 // it, its title opening it and one the reader may not open saying so; a worker's own rest switch stands on its row
 // and writes this project's rest on a press; each role stands as global or own and an agent added or taken off
-// switches it; and an issue raised stands in the list. A press
+// switches it; and an issue is raised, worked and moved in the goals view. A press
 // is made as a finger makes it, so a press on something another element stands over fails. A dialog closes at once
 // untouched or changed back to what it opened with, and asks before a change is thrown away, the change kept where
 // the question is turned down. A field's own explanation stands under its control, a role's list shows no line
@@ -145,7 +145,7 @@ describe.skipIf(!ready)("the project screens on a phone", () => {
       expect(await link.count()).toBe(0);
       expect(Math.round((await room.boundingBox())!.width)).toBe(PHONE.width);
 
-      for (const view of ["notices", "goals", "todos", "items", "issues", "artifacts", "people", "settings", "overview"]) await openView(page, view);
+      for (const view of ["notices", "goals", "items", "artifacts", "people", "settings", "overview"]) await openView(page, view);
       await page.getByText("We build a shop.").waitFor();
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
       // The panel stands in the room's place, the phone's width whole, and the room is kept behind it.
@@ -452,7 +452,7 @@ describe.skipIf(!ready)("the project screens on a phone", () => {
     async () => {
       const page = await phone();
       await page.goto(`${host.address}/project/${FIRST.id}`);
-      await openView(page, "todos");
+      await openView(page, "goals");
       await page.getByRole("button", { name: say("project.action.new_todo") }).tap();
       const dialog = page.getByRole("dialog", { name: say("project.title_todo") });
 
@@ -697,7 +697,7 @@ describe.skipIf(!ready)("the project screens on a phone", () => {
       // Narrowed to a phone's width the tabs stay lent, and the screen draws no panel of its own.
       await page.setViewportSize(PHONE);
       await page.locator(`iframe[src$="back=1"]`).waitFor();
-      expect(await lent.getByRole("tab").count()).toBe(9);
+      expect(await lent.getByRole("tab").count()).toBe(7);
       expect(await page.locator("[data-project-panel]").count()).toBe(0);
       await page.context().close();
     },
@@ -949,7 +949,7 @@ describe.skipIf(!ready)("the project screens on a phone", () => {
     "a phone's width keeps a row whole and its menu uncut",
     async () => {
       const page = await phone();
-      await page.goto(`${host.address}/project/${FIRST.id}?tab=todos`);
+      await page.goto(`${host.address}/project/${FIRST.id}?tab=goals&goal=g1`);
 
       // An item still standing is the one whose row carries the keys.
       const row = page.getByRole("listitem").filter({ hasText: "Checkout" });
@@ -959,7 +959,7 @@ describe.skipIf(!ready)("the project screens on a phone", () => {
       const title = await settled(row.locator("span.truncate"));
       expect(title !== null && title.width >= 80).toBe(true);
 
-      // The add is reached at the screen's foot.
+      // The add stands in the head of the goal's to-dos.
       await page.getByRole("button", { name: say("project.action.new_todo") }).waitFor();
 
       // The menu a row moves the item with shows every goal whole and stays on the screen.

@@ -1,8 +1,7 @@
 <template>
   <!-- One TODO item of the project's queue (`docs/design.md`, 「What a project carries」): its state as a mark, its
-       title as the line that takes what room is left, and what is done to it at the trailing end. The project's TODO
-       view and the goal it belongs to both stand their rows on this one shape, and both move it, hold it, release it
-       and drop it the same way. -->
+       title as the line that takes what room is left, and at the trailing end the keys that move it between goals,
+       hold it, release it and drop it. -->
   <li class="flex min-h-14 items-center gap-3 border-b border-default px-4 py-2">
     <UTooltip :text="stateWord(todo.state)">
       <UIcon :name="stateIcon(todo.state)" class="size-5 shrink-0 text-muted" :class="todo.state === 'leased' ? 'animate-spin' : ''" :aria-label="stateWord(todo.state)" role="img" />
