@@ -568,7 +568,7 @@ The service publishes each change on its stream, `GET /events`, as server-sent e
 The unit's own key (`<data root>/env/identity/project.token`) goes first on every call above: as the bearer to the
 receiver, agency, bmo-job and the sources, and as `Caller-Key` beside the token to bmo-web. A unit that answers 401
 or 403 is asked the same once more under the token alone, said once in the journal for each address; the
-declaration is made under the key alone. The brain is asked under its token alone: a key declares there its own
+declaration is not asked again without the key. The brain is asked under its token alone: a key declares there its own
 unit's holder only, and each routing-rule holder is an account's.
 
 ## The beat
