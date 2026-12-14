@@ -1,8 +1,8 @@
 <template>
   <!-- The project's goals and the work of each one (`docs/design.md`, 「Goals」, 「The console surface」): the goals
        on the left in their states with their progress and, at its end, the items belonging to no goal, and on the
-       right the chosen goal with its head above its items. The chosen goal stands in the address, so a link and the
-       back gesture carry it. -->
+       right the chosen goal with its head above its to-dos and then its issues, those naming no goal standing under
+       that last row. The chosen goal stands in the address, so a link and the back gesture carry it. -->
   <ChoiceSidebar
     :label="$t('project.heading.goals')"
     :entries="goals === null ? null : entries"
@@ -110,7 +110,7 @@
               <SkeletonBar class="h-4 w-1/3" />
             </div>
           </ContentSkeleton>
-          <p v-else-if="items.length === 0" class="px-4 py-10 text-center text-sm text-muted" :class="PROSE">
+          <p v-else-if="items.length === 0" class="border-b border-default px-4 py-10 text-center text-sm text-muted" :class="PROSE">
             {{ goal === null ? $t("project.message.no_todos") : $t("project.message.no_goal_todos") }}
           </p>
           <ul v-else class="flex flex-col">
@@ -124,19 +124,41 @@
               @changed="load"
             />
           </ul>
+
+          <div class="flex h-9 shrink-0 items-center gap-2 border-b border-default px-4">
+            <h3 class="min-w-0 flex-1 truncate text-sm font-medium text-highlighted">{{ $t("project.view.issues") }}</h3>
+          </div>
+          <form v-if="editable" class="flex flex-wrap gap-2 border-b border-default px-4 py-2" @submit.prevent="raiseIssue">
+            <UInput v-model="issueTitle" class="min-w-0 flex-1" :placeholder="$t('project.placeholder.issue')" :aria-label="$t('project.placeholder.issue')" />
+            <ChoiceSelect v-model="severity" :items="severityItems" :ui="PICKER_LIST" value-key="value" class="w-28" :aria-label="$t('project.label.severity')" />
+            <UButton type="submit" icon="i-material-symbols-add" :label="$t('project.action.raise')" :disabled="issueTitle.trim().length === 0" />
+          </form>
+          <p v-if="shownIssues !== null && shownIssues.length === 0" class="px-4 py-10 text-center text-sm text-muted" :class="PROSE">{{ $t("project.message.no_issues") }}</p>
+          <ul v-else class="flex flex-col">
+            <IssueRow
+              v-for="issue in shownIssues"
+              :key="issue.id"
+              :project="project"
+              :issue="issue"
+              :goals="goals"
+              :editable="editable"
+              @changed="load"
+            />
+          </ul>
         </div>
       </div>
     </template>
   </ChoiceSidebar>
 
   <GoalDialog v-model:open="editing" :project="project.id" :goal="edited" @saved="afterSave" />
-  <TodoDialog v-model:open="raising" :project="project" :goal="goal" />
+  <TodoDialog v-model:open="raising" :project="project" :goal="goal" @raised="load" />
 </template>
 
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
+import ChoiceSelect from "bmo-ui/app/components/ChoiceSelect.vue";
 import ChoiceSidebar from "bmo-ui/app/components/ChoiceSidebar.vue";
 import ContentSkeleton from "bmo-ui/app/components/ContentSkeleton.vue";
 import CreateButton from "bmo-ui/app/components/CreateButton.vue";
@@ -147,13 +169,15 @@ import { askQuestion } from "bmo-ui/app/domain/question";
 import { countText } from "bmo-ui/app/domain/numbers";
 
 import { reaches, useProject } from "../../composables/useProject";
+import { PICKER_LIST } from "../../domain/pickers";
 import { PROSE } from "../../domain/prose";
 import GoalDialog from "./GoalDialog.vue";
+import IssueRow from "./IssueRow.vue";
 import TodoDialog from "./TodoDialog.vue";
 import TodoRow from "./TodoRow.vue";
 
 import type { SideEntry } from "bmo-ui/app/domain/side-parts";
-import type { Goal, GoalState, Project, Todo } from "../../../shared/types";
+import type { Goal, GoalState, Issue, Project, Severity, Todo } from "../../../shared/types";
 
 const props = defineProps<{ project: Project }>();
 
@@ -169,6 +193,9 @@ const STATES: GoalState[] = ["active", "planned", "done"];
 
 const goals = ref<Goal[] | null>(null);
 const goalless = ref<Todo[] | null>(null);
+const issues = ref<Issue[] | null>(null);
+const issueTitle = ref("");
+const severity = ref<Severity>("normal");
 const failure = ref("");
 const reading = ref(false);
 const folded = ref(true);
@@ -191,6 +218,23 @@ const items = computed<Todo[] | null>(() => {
   }
   return chosen.value === NONE ? goalless.value : null;
 });
+
+// An issue that names no goal the project holds stands with the items of no goal.
+const unfiled = computed<Issue[]>(() => {
+  const held = new Set((goals.value ?? []).map((one) => one.id));
+  return (issues.value ?? []).filter((issue) => issue.goal === null || !held.has(issue.goal));
+});
+
+const shownIssues = computed<Issue[] | null>(() => {
+  if (issues.value === null) return null;
+  if (goal.value !== null) {
+    const under = goal.value.id;
+    return issues.value.filter((issue) => issue.goal === under);
+  }
+  return chosen.value === NONE ? unfiled.value : null;
+});
+
+const severityItems = computed(() => (["low", "normal", "high", "critical"] as const).map((value) => ({ label: t(`project.severity.${value}`), value })));
 
 const percent = computed(() => {
   const held = goal.value?.progress;
@@ -241,7 +285,7 @@ const entries = computed<SideEntry[]>(() => {
   rows.push({
     value: NONE,
     label: t("project.label.no_goal"),
-    line: goalless.value === null ? undefined : t("project.message.item_count", { n: countText(goalless.value.length) })
+    line: goalless.value === null ? undefined : t("project.message.item_count", { n: countText(goalless.value.length + unfiled.value.length) })
   });
   return rows;
 });
@@ -262,12 +306,14 @@ async function load(): Promise<void> {
   reading.value = goals.value === null;
   failure.value = "";
   try {
-    const [held, held2] = await Promise.all([
+    const [held, held2, held3] = await Promise.all([
       api.goals(props.project.id),
-      api.todos(props.project.id, { goal: NONE })
+      api.todos(props.project.id, { goal: NONE }),
+      api.issues(props.project.id)
     ]);
     goals.value = held.items;
     goalless.value = held2.items;
+    issues.value = held3.items;
     await stand();
   } catch (error) {
     failure.value = t("project.message.failed");
@@ -296,6 +342,14 @@ async function afterSave(saved: Goal): Promise<void> {
   folded.value = folded.value && saved.state !== "done";
   await load();
   await router.replace({ query: { ...route.query, goal: saved.id } });
+}
+
+async function raiseIssue(): Promise<void> {
+  const under = goal.value === null ? {} : { goal: goal.value.id };
+  if (await attempt(() => api.raiseIssue(props.project.id, { title: issueTitle.value.trim(), severity: severity.value, ...under }))) {
+    issueTitle.value = "";
+    await load();
+  }
 }
 
 async function setState(state: GoalState): Promise<void> {

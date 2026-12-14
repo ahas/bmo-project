@@ -381,13 +381,31 @@ describe.skipIf(!ready)("the project screens on a phone", () => {
   );
 
   test(
-    "an issue raised stands in the list, and a project made opens at once",
+    "an issue is raised, worked and moved in the goals view, and a project made opens at once",
     async () => {
       const page = await phone();
-      await page.goto(`${host.address}/project/${FIRST.id}`);
-      await openView(page, "issues");
+      await page.goto(`${host.address}/project/${FIRST.id}?tab=goals&goal=g1`);
       await page.getByRole("textbox", { name: say("project.placeholder.issue") }).fill("Checkout breaks");
-      await page.getByRole("button", { name: say("project.action.raise") }).tap();
+      await page.getByRole("button", { name: say("project.action.raise"), exact: true }).tap();
+
+      const row = page.getByRole("listitem").filter({ hasText: "#1 Checkout breaks" });
+      await row.getByRole("button", { name: /Checkout breaks/ }).tap();
+      await row.getByRole("textbox", { name: say("project.placeholder.comment") }).fill("Seen on Visa");
+      await row.getByRole("button", { name: say("project.action.comment"), exact: true }).tap();
+      await row.getByText("Seen on Visa").waitFor();
+
+      await row.getByRole("button", { name: say("project.issue_to.resolved"), exact: true }).tap();
+      await row.getByText(say("project.issue_state.resolved"), { exact: true }).waitFor();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
+
+      // Moved off its goal, the issue leaves the goal and stands under the row of no goal, counted with its to-dos.
+      await row.getByRole("button", { name: say("project.action.move_goal") }).tap();
+      await page.getByRole("menuitem", { name: say("project.label.no_goal") }).tap();
+      await row.waitFor({ state: "detached" });
+      await page.locator("[data-choice-sidebar-open]").tap();
+      const none = page.locator('[data-choice-sidebar-list]:visible [data-choice-sidebar-row="none"]');
+      await none.getByText(say("project.message.item_count").replace("{n}", "2")).waitFor();
+      await none.tap();
       await page.getByText("#1 Checkout breaks").waitFor();
 
       await page.goto(`${host.address}/project`);

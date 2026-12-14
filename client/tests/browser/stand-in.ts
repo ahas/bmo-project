@@ -268,6 +268,7 @@ export function standIn(): {
         goals.splice(at, 1);
         // The items that named it are kept, standing under no goal as the service leaves them.
         for (const one of todos) if (one.labels?.goal === oneGoal[1]) one.labels = { ...one.labels, goal: undefined };
+        for (const one of issues) if (one.goal === oneGoal[1]) one.goal = null;
         removed.push(oneGoal[1]);
         return Response.json(null, { status: 204 });
       }
@@ -316,7 +317,7 @@ export function standIn(): {
           raisedBy: "1",
           raisedAt: AT,
           assignee: null,
-          goal: null,
+          goal: typeof body?.goal === "string" ? body.goal : null,
           items: [],
           todos: []
         };
@@ -324,6 +325,21 @@ export function standIn(): {
         return Response.json(raised, { status: 201 });
       }
       if (tail === "/issues") return Response.json(page(issues));
+      const oneIssue = /^\/issues\/([^/]+)(\/comments)?$/.exec(tail);
+      if (oneIssue !== null) {
+        const standing = issues.find((one) => one.id === oneIssue[1]);
+        if (standing === undefined) return Response.json({ code: "not-found", error: "Not found." }, { status: 404 });
+        if (oneIssue[2] !== undefined && request.method === "POST") {
+          const made = { id: `m${(standing.comments?.length ?? 0) + 1}`, body: String(body?.body ?? ""), by: "1", at: AT };
+          standing.comments = [...(standing.comments ?? []), made];
+          return Response.json(made, { status: 201 });
+        }
+        if (request.method === "PATCH") {
+          if (typeof body?.state === "string") standing.state = body.state as Issue["state"];
+          if ("goal" in (body ?? {})) standing.goal = typeof body?.goal === "string" ? body.goal : null;
+        }
+        return Response.json({ ...standing, comments: standing.comments ?? [] });
+      }
       if (tail === "/todos") {
         const under = url.searchParams.get("goal");
         const kept = under === "none" ? todos.filter((one) => one.labels?.goal === undefined) : todos;

@@ -9,9 +9,7 @@
     </UTooltip>
     <span class="min-w-0 flex-1 truncate text-highlighted">{{ todo.title }}</span>
     <template v-if="props.editable && !ended">
-      <UDropdownMenu v-if="props.goals !== null" :items="moves">
-        <IconButton :label="$t('project.action.move_goal')" icon="i-material-symbols-drive-file-move-outline" />
-      </UDropdownMenu>
+      <GoalMove v-if="props.goals !== null" :goals="props.goals" :standing="todo.labels?.goal ?? null" @move="moveTo" />
       <IconButton v-if="todo.state === 'held'" :label="$t('project.action.release')" icon="i-material-symbols-play-arrow-outline" :loading="busy === 'held'" @click="hold(false)" />
       <IconButton v-else :label="$t('project.action.hold')" icon="i-material-symbols-pause-outline" :loading="busy === 'held'" @click="hold(true)" />
       <IconButton :label="$t('project.action.drop')" icon="i-material-symbols-close" :loading="busy === 'drop'" @click="drop" />
@@ -26,6 +24,7 @@ import IconButton from "bmo-ui/app/components/IconButton.vue";
 import { askQuestion } from "bmo-ui/app/domain/question";
 
 import { useProject } from "../../composables/useProject";
+import GoalMove from "./GoalMove.vue";
 
 import type { Goal, Todo } from "../../../shared/types";
 
@@ -57,25 +56,6 @@ function stateWord(state: string): string {
 }
 
 const ended = computed(() => ["done", "dropped", "merged"].includes(props.todo.state));
-
-// Every goal of the project it could go to, and the row of no goal for taking it off all of them. The goal it stands under
-// is marked, so the menu says where the item is before it says where it would go.
-const moves = computed(() => [
-  { label: t("project.label.goal"), type: "label" as const },
-  ...(props.goals ?? []).map((goal) => ({
-    label: goal.title,
-    icon: standing.value === goal.id ? "i-material-symbols-check" : undefined,
-    onSelect: () => moveTo(goal.id)
-  })),
-  { type: "separator" as const },
-  {
-    label: t("project.label.no_goal"),
-    icon: standing.value === null ? "i-material-symbols-check" : undefined,
-    onSelect: () => moveTo(null)
-  }
-]);
-
-const standing = computed<string | null>(() => props.todo.labels?.goal ?? null);
 
 async function moveTo(goal: string | null): Promise<void> {
   if (await attempt(() => api.moveTodo(props.project, props.todo.id, goal), t("project.message.todo_moved"))) emit("changed");

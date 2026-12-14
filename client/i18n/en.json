@@ -203,6 +203,7 @@
       "goal_removed": "The goal was deleted",
       "goal_left": "{n} items left standing",
       "todo_moved": "The item was moved",
+      "issue_moved": "The issue was moved",
       "item_count": "{n} items",
       "no_supervisors": "No supervisors",
       "no_notices": "Nothing waits on you",

@@ -100,7 +100,7 @@ export function createProjectApi(raw: Call) {
 
     issues: (id: string, query: Record<string, string> = {}) => call<ListPage<Issue>>(at(id, "/issues"), { query: { limit: "200", ...query } }),
     issue: (id: string, issue: string) => call<Issue>(at(id, `/issues/${seg(issue)}`)),
-    raiseIssue: (id: string, body: { title: string; body?: string; severity?: string }) => call<Issue>(at(id, "/issues"), { method: "POST", body }),
+    raiseIssue: (id: string, body: { title: string; body?: string; severity?: string; goal?: string }) => call<Issue>(at(id, "/issues"), { method: "POST", body }),
     changeIssue: (id: string, issue: string, body: Record<string, unknown>) => call<Issue>(at(id, `/issues/${seg(issue)}`), { method: "PATCH", body }),
     comment: (id: string, issue: string, body: string) => call<Comment>(at(id, `/issues/${seg(issue)}/comments`), { method: "POST", body: { body } }),
 
