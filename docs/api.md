@@ -94,7 +94,8 @@ A project is `id`, `name` (1 to 120 characters), `description` (at most 1,000), 
 empty for none), `owner` (`{kind: "person", account}` or `{kind: "unit", unit}`), `access` (what the caller holds:
 `owner`, `manage`, `edit` or `read`), `room` (the room's id in the receiver, null while pending), `queue` (the queue's
 name in bmo-job), `standing` (each of `room`, `queue` and `members` as `ready` or `pending`), `createdAt`,
-`changedAt`, `archivedAt` (null while live) and `pictureAt` (when the picture was last put, null where it has none).
+`changedAt`, `archivedAt` (null while live), `pictureAt` (when the picture was last put, null where it has none) and
+`color` (the colour of its face: `red`, `orange`, `amber`, `emerald`, `teal`, `sky`, `violet` or `pink`).
 
 A unit's project is made only by a member of that unit (403 otherwise); a unit outside the caller's company is 404.
 An archived project answers every write but `restore` with 422 `archived`.

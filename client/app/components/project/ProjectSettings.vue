@@ -99,7 +99,7 @@ const changed = computed(() => name.value !== props.project.name || description.
 
 const chooser = useTemplateRef<HTMLInputElement>("chooser");
 const picked = ref<{ file: File; preview: string } | null>(null);
-const shown = computed(() => ({ ...projectFace(props.project), ...(picked.value === null ? {} : { src: picked.value.preview }) }));
+const shown = computed(() => (picked.value === null ? projectFace(props.project) : { src: picked.value.preview, alt: props.project.name }));
 // The picture's refusals, said of a picture where the pack's words for the same codes speak of text.
 const PICTURE_REFUSALS = { "bad-request": "project.message.not_a_picture", "too-large": "project.message.picture_too_large" };
 

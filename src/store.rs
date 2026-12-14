@@ -10,7 +10,7 @@ use crate::error::ApiError;
 
 /// The schema's steps, in order; the store's version is how many of them it has taken. A test of what a step moves
 /// brings a store up to the step before it and writes the records that step meets.
-pub const STEPS: [&str; 4] = [
+pub const STEPS: [&str; 5] = [
   // The projects: their own words, who owns them, who else is in them, what they link and track, and the
   // keys of what stands up with them in other units.
   "CREATE TABLE projects (
@@ -257,6 +257,14 @@ pub const STEPS: [&str; 4] = [
      kind TEXT NOT NULL,
      bytes BLOB NOT NULL
    );",
+
+  // A project's face colour. A project made before takes the tone the console draws its room's face in, the room's
+  // number over the eight tones, so no room's head changes colour; one with no room yet takes any.
+  "ALTER TABLE projects ADD COLUMN color TEXT NOT NULL DEFAULT '';
+   UPDATE projects SET color =
+     CASE abs(COALESCE(CAST(room AS INTEGER), random()) % 8)
+       WHEN 0 THEN 'red' WHEN 1 THEN 'orange' WHEN 2 THEN 'amber' WHEN 3 THEN 'emerald'
+       WHEN 4 THEN 'teal' WHEN 5 THEN 'sky' WHEN 6 THEN 'violet' ELSE 'pink' END;",
 ];
 
 /// The open store, shared by every route.

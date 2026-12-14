@@ -43,15 +43,15 @@ describe("the project api", () => {
     ]);
   });
 
-  test("a project's face is its picture through the relay, else the first letter of its name", () => {
+  test("a project's face is its picture through the relay, else the first letter of its name in its own colour", () => {
     // What relayAddress reads off the app, which no app stands here to supply.
     const app = globalThis as unknown as { useAppConfig?: () => unknown; useRuntimeConfig?: () => unknown };
     app.useAppConfig = () => ({ bmoUi: { relayBase: "/relay" } });
     app.useRuntimeConfig = () => ({ app: { baseURL: "/bmo/" } });
-    const project = { id: "p 1", name: "Shop", pictureAt: null } as Project;
+    const project = { id: "p 1", name: "Shop", pictureAt: null, color: "teal" } as Project;
 
     try {
-      expect(projectFace(project)).toEqual({ text: "S", alt: "Shop" });
+      expect(projectFace(project)).toEqual({ text: "S", alt: "Shop", class: "bg-teal-700 text-white", ui: { fallback: "text-inherit" } });
       expect(projectFace({ ...project, pictureAt: 7 })).toEqual({ src: "/bmo/relay/project/projects/p%201/picture?v=7", alt: "Shop" });
     } finally {
       delete app.useAppConfig;

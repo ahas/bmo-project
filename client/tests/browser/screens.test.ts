@@ -140,7 +140,7 @@ describe.skipIf(!ready)("the project screens on a phone", () => {
       await link.tap();
       const room = page.locator(`iframe[title="${say("project.view.chat")}"]`);
       await room.waitFor();
-      expect(await room.getAttribute("src")).toBe("/bmo/rooms/77?embed=1");
+      expect(await room.getAttribute("src")).toBe("/bmo/rooms/77?embed=1&color=teal");
       // The room fills the phone, the list gone and the way back to it in the room's head.
       expect(await link.count()).toBe(0);
       expect(Math.round((await room.boundingBox())!.width)).toBe(PHONE.width);
@@ -181,6 +181,17 @@ describe.skipIf(!ready)("the project screens on a phone", () => {
       await row.waitFor();
       expect(await face.locator('[data-slot="fallback"]').innerText()).toBe(FIRST.name.slice(0, 1));
       expect(await row.locator("img").count()).toBe(0);
+      // The letter stands white on the project's own colour.
+      const drawnAs = await face.evaluate((circle: HTMLElement) => {
+        const probe = document.body.appendChild(document.createElement("i"));
+        probe.style.backgroundColor = "var(--color-teal-700)";
+        const teal = getComputedStyle(probe).backgroundColor;
+        probe.remove();
+        return { teal, circle: getComputedStyle(circle).backgroundColor, letter: getComputedStyle(circle.querySelector('[data-slot="fallback"]')!).color };
+      });
+      expect(drawnAs.teal).not.toBe("rgba(0, 0, 0, 0)");
+      expect(drawnAs.circle).toBe(drawnAs.teal);
+      expect(drawnAs.letter).toBe("rgb(255, 255, 255)");
 
       await row.tap();
       await openView(page, "settings");
@@ -556,7 +567,7 @@ describe.skipIf(!ready)("the project screens on a phone", () => {
 
       const room = page.locator(`iframe[title="${say("project.view.chat")}"]`);
       await room.waitFor();
-      expect(await room.getAttribute("src")).toBe("/bmo/rooms/77?embed=1");
+      expect(await room.getAttribute("src")).toBe("/bmo/rooms/77?embed=1&color=teal");
       const list = (await page.getByRole("navigation", { name: say("project.aria.list") }).boundingBox())!;
       const panel = (await page.locator("[data-project-panel]").boundingBox())!;
       const beside = (await room.boundingBox())!;
@@ -672,12 +683,12 @@ describe.skipIf(!ready)("the project screens on a phone", () => {
       const room = page.locator(`iframe[title="${say("project.view.chat")}"]`);
       await room.waitFor();
       await page.locator("[data-console-panel]").getByRole("tab").first().waitFor();
-      expect(await room.getAttribute("src")).toBe("/bmo/rooms/77?embed=1&back=1");
+      expect(await room.getAttribute("src")).toBe("/bmo/rooms/77?embed=1&color=teal&back=1");
       expect(await page.getByLabel(say("project.action.back")).count()).toBe(0);
       expect(await page.locator("[data-panel-open]").count()).toBe(0);
 
       const frame = (await (await room.elementHandle())!.contentFrame())!;
-      await frame.waitForURL(/embed=1&back=1$/);
+      await frame.waitForURL(/embed=1&color=teal&back=1$/);
       await frame.evaluate(() => window.parent.postMessage({ kind: "bmo-room-back" }, window.location.origin));
       await page.waitForURL(/\/project$/);
       await page.getByRole("link", { name: FIRST.name }).waitFor();

@@ -7,6 +7,9 @@ export interface ListPage<T> {
   more: boolean;
 }
 
+/** The colours a project's face stands in, the names of the console's face tones. */
+export type ProjectColor = "red" | "orange" | "amber" | "emerald" | "teal" | "sky" | "violet" | "pink";
+
 export interface Project {
   id: string;
   name: string;
@@ -14,6 +17,7 @@ export interface Project {
   icon: string;
   /** When the picture was last put; none means the project has no picture. */
   pictureAt: number | null;
+  color: ProjectColor;
   owner: { kind: "person"; account: string } | { kind: "unit"; unit: string };
   access: Permission;
   room: string | null;

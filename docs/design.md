@@ -25,9 +25,12 @@ the next member start from what was already done.
 
 ## What a project is
 
-- **A project** has an id, a name, a description of a few lines, an icon, a picture, its context (「The context」), its
-  goals (「Goals」), its owner (「Who owns a project」), its members where it has them, its sections, its items, its issues (「Issues」),
-  and its creation, change and archive moments.
+- **A project** has an id, a name, a description of a few lines, an icon, a picture, the colour of its face,
+  its context (「The context」), its goals (「Goals」), its owner (「Who owns a project」), its members where it has them,
+  its sections, its items, its issues (「Issues」), and its creation, change and archive moments.
+- **The colour is the project's own value,** one of the console's eight face tones, given when the project is made.
+  Where the project has no picture, its letter face in the list and in its room's header stands in that colour: the
+  screens read it, and the room's page is handed it (bmo-web's `docs/web.md`, 「A room embedded」).
 - **An item is a link to one thing another service owns,** never a copy of it:
   - the **source**: the unit that owns the thing;
   - the **kind**: what the thing is in that unit's own word (a note, a session, an artifact, an event, a file,

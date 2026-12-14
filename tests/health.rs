@@ -153,6 +153,35 @@ fn the_last_step_makes_one_kind_of_goal_without_losing_what_named_it() {
   assert_eq!(store.version().expect("the version reads"), bmo_project::store::STEPS.len());
 }
 
+#[test]
+fn a_project_made_before_it_held_a_colour_takes_the_tone_its_room_stood_in() {
+  let scratch = Scratch::make("colour-step");
+  let path = scratch.join("project.db");
+  let connection = rusqlite::Connection::open(&path).expect("a store opens");
+  for step in &bmo_project::store::STEPS[..4] {
+    connection.execute_batch(step).expect("an earlier step is taken");
+  }
+  connection
+    .pragma_update(None, "user_version", 4)
+    .expect("the store stands before the colour");
+  connection
+    .execute_batch(
+      "INSERT INTO projects (id, name, company, made_by, owner_account, room, created_at, changed_at)
+         VALUES ('low','A','c','a','a','-9000000000129',1,1),
+                ('high','B','c','a','a','15',1,1),
+                ('roomless','C','c','a','a',NULL,1,1);",
+    )
+    .expect("the records of the earlier step are written");
+  drop(connection);
+
+  let store = Store::open(&path).expect("the store takes the colour step");
+
+  let colour = |id: &str| store.project(id).expect("the project reads").expect("it stands").color;
+  assert_eq!(colour("low"), "orange");
+  assert_eq!(colour("high"), "pink");
+  assert!(bmo_project::projects::COLORS.contains(&colour("roomless").as_str()));
+}
+
 #[tokio::test]
 async fn a_stop_ends_the_open_event_streams_and_the_service_with_them() {
   let scratch = crate::support::Scratch::make("stop-streams");

@@ -24,6 +24,12 @@ async fn a_person_makes_a_project_and_its_room_stands_up_with_them_in_it() {
   assert_eq!(made["standing"], json!({ "room": "ready", "queue": "ready", "members": "ready" }));
   let id = made["id"].as_str().unwrap();
   assert_eq!(made["queue"], format!("project-{id}"));
+  let color = made["color"].as_str().expect("the project holds a colour");
+  assert!(bmo_project::projects::COLORS.contains(&color), "{color}");
+  let renamed = world
+    .as_person("PATCH", &format!("/projects/{id}"), "4")
+    .json(&json!({ "name": "Renamed" }));
+  assert_eq!(answered(renamed).await.1["color"], color, "a new name leaves the colour");
   let rooms = world.receiver.calls_to("POST", "/rooms");
   assert_eq!(rooms.len(), 1);
   assert_eq!(rooms[0].body["title"], "Launch");

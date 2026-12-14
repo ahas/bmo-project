@@ -25,6 +25,13 @@ pub const PAGE_MAX: usize = 200;
 pub const PAGE_DEFAULT: usize = 50;
 /// The most bytes a project's picture holds.
 pub const PICTURE_MAX: usize = 5 * 1024 * 1024;
+/// The colours a project's face stands in, the names of the console's eight face tones.
+pub const COLORS: [&str; 8] = ["red", "orange", "amber", "emerald", "teal", "sky", "violet", "pink"];
+
+/// The colour a new project takes, spread over `COLORS` by its fresh id.
+fn color_for(id: &str) -> &'static str {
+  COLORS[id.bytes().map(usize::from).sum::<usize>() % COLORS.len()]
+}
 
 /// One project as the store keeps it.
 #[derive(Clone, Debug)]
@@ -42,10 +49,11 @@ pub struct Row {
   pub changed_at: i64,
   pub archived_at: Option<i64>,
   pub picture_at: Option<i64>,
+  pub color: String,
 }
 
 const COLUMNS: &str = "id, name, description, icon, owner_account, owner_unit, company, made_by, room, \
-                       created_at, changed_at, archived_at, picture_at";
+                       created_at, changed_at, archived_at, picture_at, color";
 
 fn row_of(row: &SqlRow) -> rusqlite::Result<Row> {
   Ok(Row {
@@ -62,6 +70,7 @@ fn row_of(row: &SqlRow) -> rusqlite::Result<Row> {
     changed_at: row.get(10)?,
     archived_at: row.get(11)?,
     picture_at: row.get(12)?,
+    color: row.get(13)?,
   })
 }
 
@@ -294,6 +303,8 @@ pub struct Project {
   pub archived_at: Option<i64>,
   /// When the picture was last put, none where the project has none.
   pub picture_at: Option<i64>,
+  /// The colour of the project's face, one of `COLORS`.
+  pub color: String,
 }
 
 /// The queue in bmo-job a project's TODO items stand in.
@@ -341,6 +352,7 @@ pub fn answer(app: &App, row: &Row, held: Permission) -> Answer<Project> {
     changed_at: row.changed_at,
     archived_at: row.archived_at,
     picture_at: row.picture_at,
+    color: row.color.clone(),
   })
 }
 
@@ -551,8 +563,8 @@ pub async fn create(
     let tx = db.unchecked_transaction()?;
     tx.execute(
       "INSERT INTO projects (id, name, description, icon, owner_account, owner_unit, company, made_by, created_at,
-         changed_at)
-       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?9)",
+         changed_at, color)
+       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?9, ?10)",
       params![
         id,
         name,
@@ -562,7 +574,8 @@ pub async fn create(
         unit,
         person.company,
         caller.account,
-        now
+        now,
+        color_for(&id)
       ],
     )?;
     match &unit {

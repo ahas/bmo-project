@@ -18,6 +18,7 @@ function project(id: string, name: string): Project {
     description: "Ship the shop.",
     icon: "",
     pictureAt: null,
+    color: "teal",
     owner: { kind: "person", account: "1" },
     access: "owner",
     room: "77",

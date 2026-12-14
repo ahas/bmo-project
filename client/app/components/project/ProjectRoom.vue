@@ -1,8 +1,9 @@
 <template>
   <!-- The project's room (`docs/design.md`, 「The console surface」): the console's own page of the room, asked embedded
        so it stands bare beside the project's views (bmo-web's `docs/web.md`, 「A room embedded」), or a line saying the
-       room is still being made. Asked for a way back, that page draws a back button and hands its press up. The frame
-       is made anew for another address, so no change of it is a step of the history. -->
+       room is still being made. The page is handed the project's colour for its header's face. Asked for a way back,
+       that page draws a back button and hands its press up. The frame is made anew for another address, so no change of
+       it is a step of the history. -->
   <iframe v-if="props.project.room !== null" ref="frame" :key="address" :src="address" :title="$t('project.view.chat')" class="size-full min-h-0 flex-1 border-0" />
   <p v-else class="px-4 py-10 text-center text-sm text-muted">{{ $t("project.message.room_pending") }}</p>
 </template>
@@ -24,7 +25,7 @@ const emit = defineEmits<{ back: [] }>();
 
 // The console's own page, under the console's base path, which the bundle stands in.
 const base = useRuntimeConfig().app.baseURL.replace(/\/+$/, "");
-const address = computed(() => `${base}/rooms/${encodeURIComponent(props.project.room ?? "")}?embed=1${props.back ? "&back=1" : ""}`);
+const address = computed(() => `${base}/rooms/${encodeURIComponent(props.project.room ?? "")}?embed=1&color=${props.project.color}${props.back ? "&back=1" : ""}`);
 
 const frame = useTemplateRef<HTMLIFrameElement>("frame");
 
