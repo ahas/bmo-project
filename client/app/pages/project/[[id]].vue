@@ -25,7 +25,7 @@
             <!-- The list itself, scrolling on its own edge. -->
             <div class="flex min-h-0 flex-1 flex-col overflow-y-auto">
               <!-- The refresh and the add stand on the first group title's row. -->
-              <div class="flex shrink-0 items-center ps-4 pe-2 pt-4 pb-1">
+              <div class="flex shrink-0 items-center ps-4 pe-2 py-2">
                 <h2 v-if="groups[0]" class="text-sm font-medium text-muted">{{ $t(`project.group.${groups[0].key}`) }}</h2>
                 <div class="ms-auto flex items-center gap-1">
                   <UTheme :props="{ button: { size: 'sm' } }">

@@ -598,10 +598,13 @@ describe.skipIf(!ready)("the project screens on a phone", () => {
         const list = page.getByRole("navigation", { name: say("project.aria.list") });
         const buttons = [COMMON.action.refresh, say("project.action.new")].map((name) => list.getByRole("button", { name, exact: true }));
         await list.locator("li").first().waitFor();
-        const title = (await list.getByRole("heading", { name: say("project.group.own") }).boundingBox())!;
+        const heading = list.getByRole("heading", { name: say("project.group.own") });
+        const title = (await heading.boundingBox())!;
+        const row = (await heading.locator("..").boundingBox())!;
+        expect(Math.abs(title.y + title.height / 2 - (row.y + row.height / 2))).toBeLessThanOrEqual(1);
         for (const button of buttons) {
           const box = (await button.boundingBox())!;
-          expect(Math.abs(box.y + box.height / 2 - (title.y + title.height / 2))).toBeLessThanOrEqual(1);
+          expect(Math.abs(box.y + box.height / 2 - (row.y + row.height / 2))).toBeLessThanOrEqual(1);
           expect(box.x).toBeGreaterThanOrEqual(title.x + title.width);
         }
 
@@ -609,8 +612,12 @@ describe.skipIf(!ready)("the project screens on a phone", () => {
         try {
           await page.reload();
           await list.getByText(say("project.message.none")).waitFor();
-          for (const button of buttons) expect(await button.isVisible()).toBe(true);
           expect(await list.locator("h2").count()).toBe(0);
+          const bare = (await buttons[0].locator("xpath=ancestor::div[2]").boundingBox())!;
+          for (const button of buttons) {
+            const box = (await button.boundingBox())!;
+            expect(Math.abs(box.y + box.height / 2 - (bare.y + bare.height / 2))).toBeLessThanOrEqual(1);
+          }
         } finally {
           host.emptyProjects(false);
         }
