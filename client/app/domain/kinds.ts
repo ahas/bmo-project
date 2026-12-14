@@ -11,6 +11,10 @@ const ICONS: Record<string, string> = {
   title: "i-material-symbols-movie-outline"
 };
 
+/** The kind a source names its documents by (`docs/api.md`, 「The source contract」): the artifacts tab holds these
+ * alone, and the items view and its picker leave them to it. */
+export const DOCUMENT_KIND = "artifact";
+
 /** The words a kind of a source is read by. */
 export function kindLabel(t: Composer["t"], te: Composer["te"], source: string, kind: string): string {
   const key = `project.kind.${source}.${kind}`;

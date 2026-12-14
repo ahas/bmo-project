@@ -3,9 +3,9 @@ import type { Goal, Issue, Item, Project, Section, StandingSupervisor, Superviso
 // A stand-in of the project service for the browser tests: the reads the screens make and the writes they press,
 // held in memory, so a test drives the screens without the service and the units it calls. The reader owns one
 // project with a section, a resolved item and one it may not open, one agent declared for it, and two goals with
-// their items. Of its two sources the note answers its find and the drive refuses the reader, as a source that will
-// not search for them does. The project's room holds the owner's own supervisor, and three more are offered: another
-// person's and a unit's. Every path it does not know answers 404.
+// their items. Of its three sources the note answers its find, the drive refuses the reader, as a source that will
+// not search for them does, and the artifact one holds documents. The project's room holds the owner's own
+// supervisor, and three more are offered: another person's and a unit's. Every path it does not know answers 404.
 
 const AT = Date.UTC(2030, 4, 1);
 // A picture of one pixel, answered for every project that has one.
@@ -149,7 +149,7 @@ export function standIn(): {
       const tail = one?.[2] ?? "";
 
       if (path === "/events") return new Response(new ReadableStream({ start() {} }), { headers: { "content-type": "text/event-stream" } });
-      if (path === "/sources") return Response.json(page([{ name: "note", kinds: ["note"] }, { name: "drive", kinds: ["file"] }]));
+      if (path === "/sources") return Response.json(page([{ name: "note", kinds: ["note"] }, { name: "drive", kinds: ["file"] }, { name: "artifact", kinds: ["artifact"] }]));
       if (path === "/sources/note/find") {
         const q = (url.searchParams.get("q") ?? "").toLowerCase();
         const notes = [

@@ -33,13 +33,10 @@ import ContentSkeleton from "bmo-ui/app/components/ContentSkeleton.vue";
 import SkeletonLine from "bmo-ui/app/components/SkeletonLine.vue";
 
 import { useProject } from "../../composables/useProject";
-import { kindIcon } from "../../domain/kinds";
+import { DOCUMENT_KIND, kindIcon } from "../../domain/kinds";
 import { PROSE } from "../../domain/prose";
 
 import type { Item, Project } from "../../../shared/types";
-
-/** The kind a source names its documents by (`docs/api.md`, 「The source contract」). */
-const DOCUMENT_KIND = "artifact";
 
 const props = defineProps<{
   project: Project;

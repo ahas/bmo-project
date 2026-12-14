@@ -373,6 +373,8 @@ describe.skipIf(!ready)("the project screens on a phone", () => {
       expect(await opening.getAttribute("href")).toBe("/bmo/note/n1");
       await page.getByRole("link", { name: say("project.action.share") }).waitFor();
       await page.getByText(say("project.item.refused")).waitFor();
+      // The linked document is the artifacts tab's, and no row here.
+      expect(await page.getByRole("link", { name: "Launch memo" }).count()).toBe(0);
       await page.close();
     },
     TEST_MS
@@ -412,6 +414,8 @@ describe.skipIf(!ready)("the project screens on a phone", () => {
       await dialog.getByRole("radio", { name: say("project.kind.drive.file") }).tap();
       await dialog.getByRole("radio", { name: say("project.kind.note.note") }).tap();
       expect(await dialog.getByRole("radio", { name: say("project.kind.note.note") }).getAttribute("aria-checked")).toBe("true");
+      // A document is not a kind to link here.
+      expect(await dialog.getByRole("radio", { name: say("project.kind.artifact.artifact") }).count()).toBe(0);
 
       // The things are searched as the words are typed, and the one pressed is linked.
       await dialog.getByRole("button", { name: say("project.label.thing"), exact: true }).tap();

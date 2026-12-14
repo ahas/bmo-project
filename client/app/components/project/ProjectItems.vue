@@ -1,7 +1,8 @@
 <template>
   <!-- The things the project links (`docs/design.md`, 「The console surface」, 「A link grants nothing」): its sections
        in their order with their items, each shown as its source answers it for the reader — its title opening it at
-       the path its source gave — or as an entry the reader cannot open, or as gone; and the picker that adds one. -->
+       the path its source gave — or as an entry the reader cannot open, or as gone; and the picker that adds one.
+       Documents are left to the artifacts tab. -->
   <div class="flex flex-col pb-(--bmo-create-room)">
     <div v-if="editable" class="flex flex-wrap items-center gap-2 border-b border-default px-4 py-2">
       <UButton icon="i-material-symbols-add-link" :label="$t('project.action.link')" @click="picking = true" />
@@ -45,7 +46,7 @@ import { askQuestion } from "bmo-ui/app/domain/question";
 
 import { reaches, useProject } from "../../composables/useProject";
 import { PROSE } from "../../domain/prose";
-import { kindIcon, kindLabel } from "../../domain/kinds";
+import { DOCUMENT_KIND, kindIcon, kindLabel } from "../../domain/kinds";
 import LinkDialog from "./LinkDialog.vue";
 
 import type { Item, Project, Section } from "../../../shared/types";
@@ -90,7 +91,7 @@ function labelOf(item: Item): string {
 async function load(): Promise<void> {
   try {
     const opened = await api.open(props.project.id);
-    items.value = opened.items;
+    items.value = opened.items.filter((item) => item.kind !== DOCUMENT_KIND);
     sections.value = opened.sections;
     read.value = true;
   } catch (error) {

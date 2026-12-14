@@ -3,9 +3,9 @@
        chosen by its own words and icon; the reader's things of that kind, found as the words are typed; and, where
        the reader wants them, the section it stands in and a note on why. A kind whose service refuses the reader or
        never answers is named under the kinds, in the words that tell the two apart, and the picker stands open for
-       another kind to be chosen. -->
+       another kind to be chosen. Documents are not among the kinds: they are the artifacts tab's. -->
   <SettingsDialog v-model:open="open" :title="$t('project.title_link')" :dirty="changes">
-    <p v-if="sources.length === 0" class="text-sm text-muted" :class="PROSE">{{ $t("project.message.no_sources") }}</p>
+    <p v-if="kinds.length === 0" class="text-sm text-muted" :class="PROSE">{{ $t("project.message.no_sources") }}</p>
 
     <template v-else>
       <UFormField :label="$t('project.label.source')" :ui="FIELD_HELP">
@@ -72,7 +72,7 @@ import { useOpenedWith } from "bmo-ui/app/domain/form-save";
 
 import { useProject } from "../../composables/useProject";
 import { Refusal } from "../../domain/api";
-import { kindIcon, kindLabel, sourceLabel } from "../../domain/kinds";
+import { DOCUMENT_KIND, kindIcon, kindLabel, sourceLabel } from "../../domain/kinds";
 import { PICKER_LIST } from "../../domain/pickers";
 import { FIELD_HELP, PROSE } from "../../domain/prose";
 
@@ -106,7 +106,9 @@ const changes = useOpenedWith(() => ({ kind: kindKey.value, section: section.val
 
 const kinds = computed(() =>
   sources.value.flatMap((source) =>
-    source.kinds.map((kind) => ({ value: `${source.name}/${kind}`, label: kindLabel(t, te, source.name, kind), icon: kindIcon(kind) }))
+    source.kinds
+      .filter((kind) => kind !== DOCUMENT_KIND)
+      .map((kind) => ({ value: `${source.name}/${kind}`, label: kindLabel(t, te, source.name, kind), icon: kindIcon(kind) }))
   )
 );
 const sectionItems = computed(() => [{ label: t("project.label.no_section"), value: NONE }, ...props.sections.map((standing) => ({ label: standing.name, value: standing.id }))]);

@@ -346,7 +346,7 @@ names and descriptions as labels, never instructions. The brain hands the set to
   brings another in from a list of every supervisor, and one who may take a supervisor out does it on its row.
 - **Its items view** shows its sections, called groups on the screen, with their items, each item resolved as the
   reader with its source's icon and kind in the screen's own words, its title, who added it and why, and opens the
-  thing at the path its source gave.
+  thing at the path its source gave. Documents are left to the artifacts tab, by this view and its picker alike.
 - **Its goals view** is two panes. The list on the left holds the goals grouped by state, `진행 중` first, `계획 중`
   next and `끝남` last and folded, each row carrying its progress, with `목표 추가` at its head and `목표 없음` at
   its end; the pane on the right stands for the chosen goal, with its head (title, state, why, due, repositories
