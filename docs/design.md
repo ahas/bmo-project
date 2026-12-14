@@ -27,7 +27,7 @@ the next member start from what was already done.
 
 - **A project** has an id, a name, a description of a few lines, an icon, a picture, the colour of its face,
   its context (「The context」), its goals (「Goals」), its tags (「Tags」), its owner (「Who owns a project」), its members where it has them,
-  its sections, its items, its issues (「Issues」), and its creation, change and archive moments.
+  its sections, its items, its checklist, its issues (「Issues」), and its creation, change and archive moments.
 - **The colour is the project's own value,** one of the console's eight face tones, given when the project is made.
   Where the project has no picture, its letter face in the list and in its room's header stands in that colour: the
   screens read it, and the room's page is handed it (bmo-web's `docs/web.md`, 「A room embedded」).
@@ -44,6 +44,9 @@ the next member start from what was already done.
   and a deleted file shows as gone.
 - **Sections** order a project's items into named groups of the members' choosing; an item stands in one
   section or in none. Sections carry no meaning to any other unit.
+- **The checklist (할 일) is the project's own list,** kept in this unit: lines a member with `edit` writes, ticks,
+  takes out and orders, each under a goal or under none. A line is not an item of the project's queue: writing one
+  raises nothing in bmo-job, and no agent runs it.
 - **A project's own words are its description, its context, its goals and its issues.** Other writing about the project —
   meeting notes, a specification, a write-up — is a note in bmo-note, linked as an item like any other, so the
   platform keeps one editor and one place for writing.
@@ -117,20 +120,20 @@ goals. What the project is for stands in its description and its context, not in
 
 ## Tags
 
-A tag says what sort of thing an entry of the goals view is. The entry's kind (Job, to-do, issue) stays what it is;
-a tag classifies it.
+A tag says what sort of thing a Job or an issue of the project is. The entry's kind stays what it is; a tag
+classifies it. A checklist line (할 일) carries no tag.
 
 - **A tag is the project's own record:** a name of 1 to 40 characters, unique within the project whatever its
   case; a description of at most 500 characters saying what the tag is for; a colour, one of the eight face tones
   and no free value; and its place in the list.
 - **Reading the tags asks `read`;** making, changing and deleting them asks `manage`, as the project's other
   settings do; putting one on an entry or taking it off asks `edit`.
-- **A to-do's tags are bmo-job's `tags` label** on its item, the tag ids joined by commas, so nothing of the item
-  is kept here. A job working the item does not stop it being tagged.
-- **An issue's and a job's tags are kept here,** since agency's job has nowhere to hold one. An issue's free-text
-  labels are another thing and stay.
+- **A Job's tags are bmo-job's `tags` label** on its item, the tag ids joined by commas, so nothing of the item
+  is kept here. A run working the item does not stop it being tagged.
+- **The tags of an issue and of agency's job are kept here,** since agency's job has nowhere to hold one. An issue's
+  free-text labels are another thing and stay.
 - **A tag the project no longer holds is dropped from every reading.** Deleting a tag takes it off the issues and
-  jobs; the id left in a to-do's label is passed over.
+  agency's jobs; the id left in an item's label is passed over.
 
 ## What a project carries
 
@@ -380,15 +383,15 @@ to the agents the account owns.
   next and `끝남` last and folded, each row carrying its progress, with `목표 추가` at its head and `미분류` at its
   end. The pane on the right stands for the chosen goal and has no title row: at its top stand the tabs `전체`,
   `Job`, `Todo` and `Issue` and a search box matching the words an entry shows, its title and number among them.
-  Under them are the goal's job list, its TODO items and its issues. The job list is the console's job queue rows
+  Under them are the goal's job list, its checklist and its issues. The job list is the console's job queue rows
   (bmo-ui's `docs/console-bundles.md`, the job queue rows), handed the numbers of the items the search leaves, with
   the row menu, drag and item window of the console's own panel; it stays standing while another tab hides it, so
-  `?todo=` opens an item from any tab. A console that offers no such rows leaves the job list out. The TODO items are
-  plain lines, each its state as a mark and a word, its number and title, its tags and, for one who may edit, the keys
-  that tag it, move it between goals, hold it and drop it (a narrow pane keeps the mark alone for the state); pressing
-  one names it in the address (`?todo=`). The TODO items and the issues each have their own add: `할 일 추가` raises an
-  item into that goal, its repository chosen from that goal's own, and the issues' add raises an issue under it. A
-  TODO item and an issue show their tags in their colours and take them on and off.
+  `?todo=` opens an item from any tab. A console that offers no such rows leaves the job list out. `Job 추가` at the
+  job list's head raises an item into that goal, its repository chosen from that goal's own. The `Todo` tab is the
+  checklist: the lines of the chosen goal, or of none under `미분류`, which one who may edit ticks, takes out and
+  drags into order, the drag off while a search is typed. The checklist and the issues each have their own add:
+  `할 일 추가` writes a line under that goal, and the issues' add raises an issue under it. An issue shows its tags in
+  their colours and takes them on and off.
   One goal stands chosen as the view opens, the first `진행 중`, and the address names it, so a link and the back
   gesture carry the same goal. On a phone the list opens over the body from a button carrying the chosen goal's
   name, and choosing closes it.

@@ -243,6 +243,22 @@ project items it links), `tags` (the ids of the tags on it; an id the project do
 and `todos` (the TODO items raised from it, read from bmo-job as a goal's are). A comment is
 `id`, `body`, `by`, `at`. An assignee must hold `edit` (422 `not-a-member`).
 
+## Checklist
+
+| Method | Path | Does |
+|---|---|---|
+| GET | `/projects/{projectId}/checklist` | Every line of the project's checklist in its order, those of every goal and of none — `{items, more}`, `more` false; `read` |
+| POST | `/projects/{projectId}/checklist` | Writes a line: `text`, `goal?` — 201 the line, standing last; `edit` |
+| PATCH | `/projects/{projectId}/checklist/{entryId}` | Changes `text`, `done`, `goal` (null takes it off) or `position` — 200 the line; `edit` |
+| DELETE | `/projects/{projectId}/checklist/{entryId}` | Takes the line out — 204; `edit` |
+
+A line is `id`, `text` (1 to 500 characters on one line, its runs of white space made one space, else 400
+`bad-request`), `done`, `goal` (a goal's id, or null), `position`, `madeBy` (a person's account or an agent's name),
+`madeAt` and `changedAt`. A `goal` not of the project is 422 `unknown-goal`; a line the project does not hold is 404
+`not-found`. The lines are kept here and nowhere else: no line raises or changes anything in bmo-job, enters a goal's
+`progress` or stands in the turn's brief. Deleting a goal leaves its lines with a `goal` of null, and deleting the
+project takes its lines with it.
+
 ## Tags
 
 | Method | Path | Does |
@@ -545,6 +561,7 @@ The service publishes each change on its stream, `GET /events`, as server-sent e
 | `project.context` | The context written |
 | `project.goals` | The project goal or a short-term goal changed |
 | `project.tags` | A tag made, changed or deleted; a job's tags set |
+| `project.checklist` | A checklist line written, changed or taken out |
 | `project.issue` | An issue raised, changed or commented on |
 | `project.item` | An item linked, changed or unlinked; a section changed |
 | `project.workers` | A worker declared, copied or taken off |
