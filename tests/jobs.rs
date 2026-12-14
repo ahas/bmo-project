@@ -91,3 +91,36 @@ async fn the_jobs_of_the_projects_items_are_read_from_agency_and_tagged() {
   assert_eq!(old["items"].as_array().unwrap().len(), 1);
   assert_eq!(old["items"][0]["id"], "8");
 }
+
+#[tokio::test]
+async fn an_item_bmo_job_names_by_number_stands_in_the_jobs_and_under_its_goal() {
+  let world = World::start("numbered-items").await;
+  let id = world.project("4", json!({ "name": "Numbered" })).await;
+  let (_, goal) = answered(
+    world
+      .as_person("POST", &format!("/projects/{id}/goals"), "4")
+      .json(&json!({ "title": "Ship" })),
+  )
+  .await;
+  let bug = world.tag("4", &id, "Bug").await;
+  world.items.lock().unwrap().push(json!({
+    "id": 4991, "queueName": format!("project-{id}"), "title": "Numbered", "state": "open",
+    "labels": { "goal": goal["id"], "tags": bug }
+  }));
+  *world.jobs.lock().unwrap() = vec![job(7, "4991", "running")];
+
+  let (_, jobs) = answered(world.as_person("GET", &format!("/projects/{id}/jobs"), "4")).await;
+  let (_, goals) = answered(world.as_person("GET", &format!("/projects/{id}/goals"), "4")).await;
+
+  assert_eq!(
+    jobs["items"],
+    json!([
+      { "id": "7", "itemId": "4991", "title": "Numbered", "goal": goal["id"], "state": "running",
+        "roleName": "coder", "startedAt": 70, "endedAt": null, "tags": [] },
+    ])
+  );
+  assert_eq!(
+    goals["items"][0]["todos"],
+    json!([{ "itemId": "4991", "title": "Numbered", "state": "open", "tags": [bug] }])
+  );
+}

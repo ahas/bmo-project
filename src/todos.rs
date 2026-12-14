@@ -93,9 +93,9 @@ pub async fn queue_items(app: &App, project: &str) -> Answer<Vec<QueueItem>> {
       .into_iter()
       .flatten()
       .filter_map(|item| {
-        let id = item["id"].as_str()?;
+        let id = crate::directory::id_text(&item["id"])?;
         Some(QueueItem {
-          item: id.to_owned(),
+          item: id,
           title: item["title"].as_str().unwrap_or_default().to_owned(),
           state: item["state"].as_str().unwrap_or_default().to_owned(),
           goal: item["labels"]["goal"].as_str().filter(|goal| !goal.is_empty()).map(str::to_owned),
