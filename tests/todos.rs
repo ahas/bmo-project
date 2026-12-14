@@ -217,6 +217,39 @@ async fn an_item_is_changed_held_and_closed_only_within_its_project() {
 }
 
 #[tokio::test]
+async fn a_to_do_is_tagged_by_its_label_and_its_goal_shows_the_tags_still_held() {
+  let (world, id) = setup("todo-tags").await;
+  let (bug, idea) = (world.tag("4", &id, "Bug").await, world.tag("4", &id, "Idea").await);
+  let goals = format!("/projects/{id}/goals");
+  let (_, goal) = answered(world.as_person("POST", &goals, "4").json(&json!({ "title": "Ship" }))).await;
+  let (_, item) = answered(world.as_person("POST", &format!("/projects/{id}/todos"), "4").json(&json!({
+    "title": "T", "brief": "B", "role": "coder", "model": "m", "goal": goal["id"]
+  })))
+  .await;
+  let path = format!("/projects/{id}/todos/{}", item["id"].as_str().unwrap());
+
+  let (tagged, changed) =
+    answered(world.as_person("PATCH", &path, "4").json(&json!({ "tags": [bug, idea] }))).await;
+  let (refused, why) =
+    answered(world.as_person("PATCH", &path, "4").json(&json!({ "tags": ["nowhere"] }))).await;
+  let (_, shown) = answered(world.as_person("GET", &goals, "4")).await;
+
+  assert_eq!(tagged, StatusCode::OK, "{changed}");
+  assert_eq!(changed["labels"]["tags"], format!("{bug},{idea}"));
+  assert_eq!(changed["labels"]["goal"], goal["id"]);
+  assert_eq!(refused, StatusCode::UNPROCESSABLE_ENTITY);
+  assert_eq!(why["code"], "unknown-tag");
+  assert_eq!(shown["items"][0]["todos"][0]["tags"], json!([bug, idea]));
+
+  answered(world.as_person("DELETE", &format!("/projects/{id}/tags/{bug}"), "4")).await;
+  let (_, after) = answered(world.as_person("GET", &goals, "4")).await;
+  let (_, bare) = answered(world.as_person("PATCH", &path, "4").json(&json!({ "tags": [] }))).await;
+
+  assert_eq!(after["items"][0]["todos"][0]["tags"], json!([idea]));
+  assert!(bare["labels"].get("tags").is_none(), "{bare}");
+}
+
+#[tokio::test]
 async fn an_issue_raises_a_todo_that_names_it() {
   let (world, id) = setup("issue-todo").await;
   let (_, issue) = answered(

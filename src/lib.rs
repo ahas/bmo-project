@@ -13,6 +13,7 @@ pub mod events;
 pub mod goals;
 pub mod issues;
 pub mod items;
+pub mod jobs;
 pub mod members;
 pub mod model;
 pub mod notices;

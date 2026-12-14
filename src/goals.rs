@@ -281,7 +281,9 @@ fn with_items(mut goals: Vec<Goal>, held: &[QueueItem]) -> Vec<Goal> {
     };
     goal.todos = own
       .iter()
-      .map(|item| serde_json::json!({ "itemId": item.item, "title": item.title, "state": item.state }))
+      .map(|item| {
+        serde_json::json!({ "itemId": item.item, "title": item.title, "state": item.state, "tags": item.tags })
+      })
       .collect();
   }
   goals

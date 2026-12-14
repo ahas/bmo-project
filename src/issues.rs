@@ -45,6 +45,8 @@ pub struct Issue {
   pub goal: Option<String>,
   /// The project items it links.
   pub items: Vec<String>,
+  /// The ids of the tags on it.
+  pub tags: Vec<String>,
   /// The TODO items raised from it, as bmo-job holds them.
   pub todos: Vec<Value>,
   /// Its thread, where one issue is read alone.
@@ -53,7 +55,8 @@ pub struct Issue {
 }
 
 const COLUMNS: &str = "i.id, i.number, i.title, i.body, i.state, i.severity, i.labels, i.raised_by, i.raised_at, \
-                       i.assignee, i.goal, (SELECT json_group_array(item) FROM issue_items WHERE issue = i.id)";
+                       i.assignee, i.goal, (SELECT json_group_array(item) FROM issue_items WHERE issue = i.id), \
+                       (SELECT json_group_array(tag) FROM tag_marks WHERE kind = 'issue' AND ref = i.id)";
 
 fn issue_of(row: &rusqlite::Row) -> rusqlite::Result<Issue> {
   Ok(Issue {
@@ -69,6 +72,7 @@ fn issue_of(row: &rusqlite::Row) -> rusqlite::Result<Issue> {
     assignee: row.get(9)?,
     goal: row.get(10)?,
     items: crate::store::json_column(row, 11, "issues.items")?,
+    tags: crate::store::json_column(row, 12, "issues.tags")?,
     todos: Vec::new(),
     comments: None,
   })
@@ -323,6 +327,7 @@ pub struct IssuePatch {
   #[serde(default)]
   pub goal: bmo_app_service::Patch<String>,
   pub items: Option<Vec<String>>,
+  pub tags: Option<Vec<String>>,
 }
 
 /// Changes `issue` as `patch` says; answers it as it stands.
@@ -364,6 +369,7 @@ pub async fn amend(app: &App, opened: &Opened, issue: &str, patch: IssuePatch) -
   if let Some(items) = &patch.items {
     check_items(app, id, items)?;
   }
+  let tags = patch.tags.as_deref().map(|tags| app.store.chosen_tags(id, tags)).transpose()?;
   app.store.with(|db| {
     db.execute(
       "UPDATE issues SET title = COALESCE(?3, title), body = COALESCE(?4, body), state = COALESCE(?5, state),
@@ -389,6 +395,9 @@ pub async fn amend(app: &App, opened: &Opened, issue: &str, patch: IssuePatch) -
   })?;
   if let Some(items) = &patch.items {
     app.store.link_items(id, issue, items)?;
+  }
+  if let Some(tags) = &tags {
+    app.store.set_marks("issue", issue, tags)?;
   }
   app.store.touch(id)?;
   app.events.publish("project.issue", id, Some(issue));

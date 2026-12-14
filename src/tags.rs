@@ -1,5 +1,6 @@
 //! The project's tags: what sort of thing an entry of the goals view is (`docs/design.md`, 「Tags」).
 
+use std::collections::HashMap;
 use std::sync::Arc;
 
 use axum::extract::{Path, Query, State};
@@ -42,6 +43,50 @@ impl crate::store::Store {
         })
       })?;
       rows.collect()
+    })
+  }
+
+  /// `wanted`, each id once in the order given; one that is no tag of `project` is refused.
+  pub fn chosen_tags(&self, project: &str, wanted: &[String]) -> Result<Vec<String>, ApiError> {
+    let held = self.tags(project)?;
+    let mut chosen = Vec::new();
+    for id in wanted {
+      if !held.iter().any(|tag| &tag.id == id) {
+        return Err(ApiError::of("unknown-tag", format!("No tag {id} stands in the project.")));
+      }
+      if !chosen.contains(id) {
+        chosen.push(id.clone());
+      }
+    }
+    Ok(chosen)
+  }
+
+  /// The project's tags marked on the entries of `kind`, by entry, each in the order they were put.
+  pub fn marks(&self, project: &str, kind: &str) -> Result<HashMap<String, Vec<String>>, ApiError> {
+    self.with(|db| {
+      let mut statement = db.prepare_cached(
+        "SELECT m.ref, m.tag FROM tag_marks m JOIN tags t ON t.id = m.tag
+         WHERE t.project = ?1 AND m.kind = ?2 ORDER BY m.rowid",
+      )?;
+      let rows = statement.query_map([project, kind], |row| Ok((row.get(0)?, row.get(1)?)))?;
+      let mut marks: HashMap<String, Vec<String>> = HashMap::new();
+      for row in rows {
+        let (entry, tag): (String, String) = row?;
+        marks.entry(entry).or_default().push(tag);
+      }
+      Ok(marks)
+    })
+  }
+
+  /// Lays `tags` as the whole set on the entry `entry` of `kind`.
+  pub fn set_marks(&self, kind: &str, entry: &str, tags: &[String]) -> Result<(), ApiError> {
+    self.with(|db| {
+      let tx = db.unchecked_transaction()?;
+      tx.execute("DELETE FROM tag_marks WHERE kind = ?1 AND ref = ?2", [kind, entry])?;
+      for tag in tags {
+        tx.execute("INSERT INTO tag_marks (tag, kind, ref) VALUES (?1, ?2, ?3)", [tag, kind, entry])?;
+      }
+      tx.commit()
     })
   }
 }

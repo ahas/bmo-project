@@ -239,7 +239,7 @@ answer carries.
 | GET | `/projects/{projectId}/jobs` | The jobs working the project's TODO items — `{items, more}`; `read` |
 | PUT | `/projects/{projectId}/jobs/{jobId}/tags` | Sets the tags on a job: `tags`, the whole list — 200 the job; `edit`; 404 `not-found` for a job that is not the project's |
 
-A job is `id`, `itemId`, `title` (its item's), `goal` (its item's goal, null where the item names none the project
+A job is `id`, `itemId` (both as text), `title` (its item's), `goal` (its item's goal, null where the item names none the project
 holds), `state` (`starting`, `running`, `reviewing`, `ended` or `stopped`), `roleName`, `startedAt`, `endedAt` and
 `tags`. The jobs are read from agency at each answer, its running ones and its newest 500, and those of an item of
 the project's queue are kept; an ended job older than that page is not answered.

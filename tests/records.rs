@@ -383,6 +383,36 @@ async fn issues_are_numbered_ordered_by_state_and_severity_and_carry_comments() 
 }
 
 #[tokio::test]
+async fn an_issue_carries_the_tags_put_on_it_until_they_are_deleted() {
+  let world = World::start("issue-tags").await;
+  let id = world.project("4", json!({ "name": "Tagged" })).await;
+  let other = world.project("4", json!({ "name": "Other" })).await;
+  let (bug, idea) = (world.tag("4", &id, "Bug").await, world.tag("4", &id, "Idea").await);
+  let foreign = world.tag("4", &other, "Foreign").await;
+  let (_, issue) =
+    call(&world, "POST", &format!("/projects/{id}/issues"), "4", json!({ "title": "Slow page" })).await;
+  let path = format!("/projects/{id}/issues/{}", key_of(&issue, "id"));
+
+  let (tagged, marked) = call(&world, "PATCH", &path, "4", json!({ "tags": [idea, bug, idea] })).await;
+  let (refused, why) = call(&world, "PATCH", &path, "4", json!({ "tags": [foreign] })).await;
+  let (_, kept) = call(&world, "PATCH", &path, "4", json!({ "severity": "high" })).await;
+
+  assert_eq!(issue["tags"], json!([]));
+  assert_eq!(tagged, StatusCode::OK, "{marked}");
+  assert_eq!(marked["tags"], json!([idea, bug]));
+  assert_eq!(refused, StatusCode::UNPROCESSABLE_ENTITY);
+  assert_eq!(why["code"], "unknown-tag");
+  assert_eq!(kept["tags"], json!([idea, bug]));
+
+  call(&world, "DELETE", &format!("/projects/{id}/tags/{idea}"), "4", Value::Null).await;
+  let (_, listed) = call(&world, "GET", &format!("/projects/{id}/issues"), "4", Value::Null).await;
+  let (_, bare) = call(&world, "PATCH", &path, "4", json!({ "tags": [] })).await;
+
+  assert_eq!(listed["items"][0]["tags"], json!([bug]));
+  assert_eq!(bare["tags"], json!([]));
+}
+
+#[tokio::test]
 async fn a_thing_is_linked_once_and_sections_order_the_items() {
   let world = World::start("items").await;
   let id = world.project("4", json!({ "name": "Items" })).await;

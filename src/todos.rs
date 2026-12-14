@@ -17,6 +17,7 @@ use crate::error::ApiError;
 use crate::model::{Permission, given};
 use crate::projects::{AccountQuery, Opened, open, queue_of, scope_of};
 use crate::repositories::not_in_project;
+use crate::tags::Tag;
 use bmo_app_service::Patch;
 
 pub(crate) fn query_text(pairs: &[(&str, &str)]) -> String {
@@ -62,16 +63,30 @@ pub struct QueueItem {
   pub state: String,
   /// The goal its `goal` label names, whether or not the project still holds one of that id.
   pub goal: Option<String>,
+  /// The project's tags its `tags` label names.
+  pub tags: Vec<String>,
 }
 
 /// How much of one queue one read takes: every item a project's goals are counted over.
 const WHOLE_QUEUE: &str = "500";
+
+/// The ids the item's `tags` label joins, those of no tag among `held` left out.
+fn tags_on(item: &Value, held: &[Tag]) -> Vec<String> {
+  item["labels"]["tags"]
+    .as_str()
+    .unwrap_or_default()
+    .split(',')
+    .filter(|id| held.iter().any(|tag| tag.id == *id))
+    .map(str::to_owned)
+    .collect()
+}
 
 /// The project's whole queue, each item with the goal its label names. Goals and their progress are read off this
 /// one answer, never one call per goal.
 pub async fn queue_items(app: &App, project: &str) -> Answer<Vec<QueueItem>> {
   let path = format!("/items{}", query_text(&[("queueName", &queue_of(project)), ("limit", WHOLE_QUEUE)]));
   let page = app.job.get(&path).await.map_err(upstream)?;
+  let held = app.store.tags(project)?;
   Ok(
     page["items"]
       .as_array()
@@ -84,6 +99,7 @@ pub async fn queue_items(app: &App, project: &str) -> Answer<Vec<QueueItem>> {
           title: item["title"].as_str().unwrap_or_default().to_owned(),
           state: item["state"].as_str().unwrap_or_default().to_owned(),
           goal: item["labels"]["goal"].as_str().filter(|goal| !goal.is_empty()).map(str::to_owned),
+          tags: tags_on(item, &held),
         })
       })
       .collect(),
@@ -370,6 +386,8 @@ pub struct TodoPatch {
   pub goal: Patch<String>,
   #[serde(default)]
   pub issue: Patch<String>,
+  /// The whole set of the project's tags on the item.
+  pub tags: Option<Vec<String>>,
   /// True holds it, false releases it.
   pub held: Option<bool>,
   pub reason: Option<String>,
@@ -424,6 +442,11 @@ pub async fn change(
       return Err(ApiError::of("unknown-issue", format!("No issue {issue} stands in the project.")));
     }
     labels.insert("issue".into(), json!(issue));
+  }
+  if let Some(tags) = &patch.tags {
+    let tags = app.store.chosen_tags(&id, tags)?;
+    let joined = (!tags.is_empty()).then(|| tags.join(","));
+    labels.insert("tags".into(), json!(joined));
   }
   if !labels.is_empty() {
     let mut merged = standing["labels"].as_object().cloned().unwrap_or_default();

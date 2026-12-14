@@ -37,6 +37,8 @@ pub struct World {
   pub note: Standin,
   /// The items bmo-job holds.
   pub items: Arc<Mutex<Vec<Value>>>,
+  /// The jobs agency holds.
+  pub jobs: Arc<Mutex<Vec<Value>>>,
   /// The questions bmo-job holds.
   pub questions: Arc<Mutex<Vec<Value>>>,
   /// The moment of each room's newest message, by the room's id, as the receiver answers it.
@@ -201,9 +203,11 @@ impl World {
     });
 
     let agents: Arc<Mutex<Vec<Value>>> = Arc::default();
+    let jobs: Arc<Mutex<Vec<Value>>> = Arc::default();
     let agency = Standin::start().await;
     {
       let agents = Arc::clone(&agents);
+      let jobs = Arc::clone(&jobs);
       agency.on(move |call| {
         let path = call.path.split('?').next().unwrap_or_default().to_owned();
         let parts: Vec<&str> = path.split('/').collect();
@@ -231,6 +235,17 @@ impl World {
               .filter(|agent| call.owner.is_empty() || agent["ownerAccount"].as_i64() == call.owner.parse::<i64>().ok())
               .collect();
             ok(json!({ "items": reached }))
+          }
+          ("GET", ["", "jobs"]) => {
+            let running = query(call, "running").is_some_and(|running| running == "true");
+            let listed: Vec<Value> = jobs
+              .lock()
+              .unwrap()
+              .iter()
+              .filter(|job| !running || ["starting", "running", "reviewing"].iter().any(|state| job["state"] == *state))
+              .cloned()
+              .collect();
+            ok(json!({ "items": listed, "more": false }))
           }
           ("GET", ["", "roles"]) => ok(json!({ "roles": [
             { "name": "coder", "label": "Coder", "description": "Writes code" },
@@ -520,6 +535,7 @@ impl World {
       brain,
       note,
       items,
+      jobs,
       questions,
       talked,
       _scratch: scratch,
@@ -543,6 +559,14 @@ impl World {
   /// Makes a project as `account`, its body `body`, answering its id.
   pub async fn project(&self, account: &str, body: Value) -> String {
     let (status, made) = answered(self.as_person("POST", "/projects", account).json(&body)).await;
+    assert_eq!(status, StatusCode::CREATED, "{made}");
+    made["id"].as_str().unwrap().to_owned()
+  }
+
+  /// Makes a tag of `project` as `account`, answering its id.
+  pub async fn tag(&self, account: &str, project: &str, name: &str) -> String {
+    let request = self.as_person("POST", &format!("/projects/{project}/tags"), account);
+    let (status, made) = answered(request.json(&json!({ "name": name, "color": "sky" }))).await;
     assert_eq!(status, StatusCode::CREATED, "{made}");
     made["id"].as_str().unwrap().to_owned()
   }
