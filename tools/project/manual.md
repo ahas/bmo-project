@@ -34,7 +34,7 @@ linked answers the item standing. With `item`, any of `why`, `section` and `posi
 with `item` and `unlink` true, it is unlinked.
 
 **`project_todo`** — `project`, `title`, `brief`, `role`, and `model` if wanted where the person declared no worker
-of the role (left out, their global agents of the role take it), `repository`, `repositories`, `goal`, `issue`,
+of the role (left out, any of their project seats of the role takes it), `repository`, `repositories`, `goal`, `issue`,
 `priority` to raise one. The item waits as a draft for the person's supervisor to approve. With `item`, `goal` moves it into another goal, and `ungoal` true takes it off
 every goal; its place in the queue and its state stand as they were. An item raised under a goal that chose
 repositories of its own is filed to one of those.

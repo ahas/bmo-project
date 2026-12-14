@@ -433,3 +433,144 @@ async fn the_goals_and_the_issues_are_not_read_without_the_queue_they_stand_in()
     assert!(body["error"].as_str().unwrap().contains("bmo-job"), "{route}: {body}");
   }
 }
+
+fn seat(name: &str, role: &str, owner: i64) -> Value {
+  json!({
+    "name": name, "role": role, "ownerAccount": owner, "model": "model-a", "label": "Coder", "place": "todo",
+    "rest": false, "enabled": true, "declared": false,
+  })
+}
+
+async fn copied(world: &World, id: &str) -> Vec<(String, String, Value)> {
+  let (_, listed) = answered(world.as_person("GET", &format!("/projects/{id}/workers"), "4")).await;
+  listed["items"]
+    .as_array()
+    .unwrap()
+    .iter()
+    .map(|worker| {
+      let text = |key: &str| worker[key].as_str().unwrap().to_owned();
+      (text("agent"), text("account"), worker["copiedFrom"].clone())
+    })
+    .collect()
+}
+
+fn copies_asked(world: &World) -> Vec<(String, String, Value)> {
+  world
+    .agency
+    .calls()
+    .into_iter()
+    .filter(|call| call.path.ends_with("/copies"))
+    .map(|call| (call.path, call.owner, call.body))
+    .collect()
+}
+
+#[tokio::test]
+async fn each_member_s_own_global_seats_are_copied_into_the_project_once() {
+  let world = World::start("copies").await;
+  let mut off = seat("coder-u4-off", "coder", 4);
+  off["enabled"] = json!(false);
+  let mut declaration = seat("coder-declared", "coder", 4);
+  declaration["declared"] = json!(true);
+  let mut elsewhere = seat("coder-u4-elsewhere", "coder", 4);
+  elsewhere["place"] = json!("project-other");
+  world.agents.lock().unwrap().extend([
+    seat("coder-u4", "coder", 4),
+    seat("coder-u3", "coder", 3),
+    off,
+    declaration,
+    elsewhere,
+  ]);
+
+  let id = world.project("4", json!({ "name": "Copies" })).await;
+  answered(world.ran.call("POST", "/beats", crate::support::TOKEN)).await;
+
+  let queue = format!("project-{id}");
+  assert_eq!(
+    copies_asked(&world),
+    [("/role-agents/coder-u4/copies".to_owned(), "4".to_owned(), json!({ "place": queue }))],
+    "one copy, made as its owner, and none asked again"
+  );
+  let copy = format!("coder-u4-{queue}");
+  assert_eq!(copied(&world, &id).await, [(copy, "4".to_owned(), json!("coder-u4"))]);
+
+  answered(
+    world
+      .as_person("PUT", &format!("/projects/{id}/members/3"), "4")
+      .json(&json!({ "permission": "read" })),
+  )
+  .await;
+
+  assert_eq!(copies_asked(&world).len(), 2, "a member who joins has theirs copied at once");
+  assert_eq!(copied(&world, &id).await.len(), 2);
+}
+
+#[tokio::test]
+async fn a_copy_names_no_item_and_is_not_taken_off_by_hand() {
+  let world = World::start("copy-pins").await;
+  world.agents.lock().unwrap().push(seat("coder-u4", "coder", 4));
+  let id = world.project("4", json!({ "name": "Copies" })).await;
+  let path = format!("/projects/{id}/workers");
+  let copy = format!("coder-u4-project-{id}");
+
+  answered(
+    world
+      .as_person("POST", &format!("/projects/{id}/todos"), "4")
+      .json(&json!({ "title": "T", "brief": "B", "role": "coder" })),
+  )
+  .await;
+  let (status, refused) = answered(world.as_person("DELETE", &format!("{path}/{copy}"), "4")).await;
+
+  let labels = &world.job.calls_to("POST", "/items")[0].body["labels"];
+  assert_eq!(labels["role"], "coder");
+  assert!(labels.get("agent").is_none(), "{labels}");
+  assert_eq!(status, StatusCode::CONFLICT, "{refused}");
+  assert_eq!(refused["code"], "default-worker");
+  assert!(world.agency.calls_to("DELETE", &format!("/role-agents/{copy}")).is_empty());
+
+  answered(
+    world
+      .as_person("POST", &path, "4")
+      .json(&json!({ "role": "coder", "settings": { "model": "model-b" } })),
+  )
+  .await;
+  answered(
+    world
+      .as_person("POST", &format!("/projects/{id}/todos"), "4")
+      .json(&json!({ "title": "T", "brief": "B", "role": "coder" })),
+  )
+  .await;
+  answered(world.as_person("DELETE", &format!("{path}/coder-4-new"), "4")).await;
+
+  assert_eq!(world.job.calls_to("POST", "/items")[1].body["labels"]["agent"], "coder-4-new");
+  assert_eq!(
+    world.job.calls_to("PATCH", "/items")[0].body["labels"],
+    json!({ "agent": null, "role": "coder", "model": "model-b" }),
+    "the items of a worker taken off are not pinned to a copy"
+  );
+}
+
+#[tokio::test]
+async fn a_copy_goes_with_its_member_and_one_agency_lost_is_made_again() {
+  let world = World::start("copy-goes").await;
+  world
+    .agents
+    .lock()
+    .unwrap()
+    .extend([seat("coder-u4", "coder", 4), seat("coder-u3", "coder", 3)]);
+  let id = world.project("4", json!({ "name": "Copies" })).await;
+  let member = format!("/projects/{id}/members/3");
+  answered(world.as_person("PUT", &member, "4").json(&json!({ "permission": "read" }))).await;
+  let gone = format!("coder-u3-project-{id}");
+  let kept = format!("coder-u4-project-{id}");
+
+  answered(world.as_person("DELETE", &member, "4")).await;
+
+  assert_eq!(world.agency.calls_to("DELETE", &format!("/role-agents/{gone}")).len(), 1);
+  assert_eq!(copied(&world, &id).await, [(kept.clone(), "4".to_owned(), json!("coder-u4"))]);
+
+  world.agents.lock().unwrap().retain(|agent| agent["name"] != kept.as_str());
+  answered(world.ran.call("POST", "/beats", crate::support::TOKEN)).await;
+
+  assert!(world.agents.lock().unwrap().iter().any(|agent| agent["name"] == kept.as_str()));
+  assert_eq!(copied(&world, &id).await, [(kept, "4".to_owned(), json!("coder-u4"))]);
+}

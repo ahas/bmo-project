@@ -279,11 +279,12 @@ pub async fn leave(
 }
 
 /// What every change of who is in the project does after its write: the room's members carried, the routing lines
-/// written anew, the change told.
+/// written anew, the members' seats copied, the change told.
 async fn changed(app: &App, id: &str) -> Answer<()> {
   app.store.touch(id)?;
   app.store.wait(id, "members", "")?;
   app.store.wait(id, "routing-spread", "")?;
+  app.store.wait(id, "worker-copies", "")?;
   crate::steps::run_project(app, id).await;
   app.events.publish("project.members", id, None);
   Ok(())

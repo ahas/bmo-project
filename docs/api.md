@@ -64,6 +64,7 @@ Every code the service answers, with its status:
 | `not-found` | 404 | Nothing stands at the key the path names, or the caller does not read the project it is in |
 | `version-conflict` | 409 | A write made from behind the stored version |
 | `not-empty` | 409 | A delete of a project that still holds something |
+| `default-worker` | 409 | A copy taken off by hand while its member is in the project |
 | `too-large` | 413 | A text or a picture past its limit |
 | `archived` | 422 | A write on an archived project |
 | `owner` | 422 | A lower permission for the owner of a person's project |
@@ -294,12 +295,13 @@ once a project: a second link of the same `source`, `kind` and `ref` answers the
 
 | Method | Path | Does |
 |---|---|---|
-| GET | `/projects/{projectId}/workers?member=` | The workers declared in the project, or one member's — each `agent`, `role`, `account`, `label` (the name agency shows the agent by, its key where agency answers none), `rest` (whether its seat rests, the project's own switch) and `mine` (whether it is the reader's) |
+| GET | `/projects/{projectId}/workers?member=` | The project's workers, or one member's — each `agent`, `role`, `account`, `copiedFrom` (the global seat it is a copy of, null for a declared one), `label` (the name agency shows the agent by, its key where agency answers none), `rest` (whether its seat rests, the project's own switch) and `mine` (whether it is the reader's) |
 | POST | `/projects/{projectId}/workers` | Makes the caller a worker for the project: `role`, and `settings` the new agent is made with — 201; `edit`. Its seat is placed in this project's queue and starts working, resting only once a member rests it |
-| DELETE | `/projects/{projectId}/workers/{agent}` | Takes one off — 204; its member, or `manage` |
+| DELETE | `/projects/{projectId}/workers/{agent}` | Takes a declared one off — 204; its member, or `manage`; 409 `default-worker` for a copy |
 | PATCH | `/projects/{projectId}/workers/{agent}` | Sets whether the worker rests: `rest`. Resting stops its asking for this project's items of its own alone; a job named for it is still launched on it — 204; `edit` |
 
-A worker is an agent this unit makes in agency for its member and for this project alone: on agency's
+A worker is an agent this unit makes in agency for its member and for this project alone, declared or copied. A
+declared one is made on agency's
 `POST /role-agents`, acting for the member — the member's account in `Owner-Key` — with the `role` and the
 `settings` the call gives (agency's own fields, such as `provider`, `model` and `effort`) and `place` the project's own queue, so
 its seat takes this project's runs and no other's (agency `docs/role-agents.md`, 「The place a seat belongs to」) —
@@ -309,15 +311,21 @@ number of one role's agents a person may have, and answers its refusal, which th
 this unit did not make is never declared here, so nothing this unit switches off or removes is one the member keeps
 for other work. The agent's settings are changed on agency's own routes by its member alone.
 
-Taking a worker off, a member leaving the project, or the project being deleted asks agency to remove the agent,
+A copy is made on agency's `POST /role-agents/{agentName}/copies`, acting for the member, with `place` the
+project's queue: one for each switched-on agent of the member's own whose `place` is `todo` and that is no
+declaration (`GET /role-agents`). Copies are made when the project is made or restored, when its members change and
+on the beat's members period; one agency no longer holds is made again, and an archived project makes none.
+
+Taking a declared worker off, a member leaving the project, or the project being deleted asks agency to remove the
+agent,
 under this unit's key, else the service token, as the deployment's own call. Agency refuses that while the agent carries a run (409),
 and the beat removes it once the run ends. Before it is removed, every open TODO item of the project naming it
-is labelled anew: with the member's other worker of the same role where they have one, else with its `role` and
-the `model` the worker ran (none where it named no road), so it takes a free agent of the global place rather than
+is labelled anew: with another worker the member declared for the same role where they have one, else with its
+`role` and the `model` the worker ran (none where it named no road), so it takes a free project seat rather than
 failing at its launch.
 
-A member's runs of a role they declare no worker of here take their global agents, agency's own rule for a queue
-that holds no seat of the role; a project needs no worker to have its items worked.
+The project's queue is served by its own seats alone, agency's rule for a project queue; a member sets nothing up
+to have their items worked, their copies standing for them.
 
 Archiving a project switches its workers off (`PATCH /role-agents/{agentName}` with `enabled` false), which is
 another thing than resting one: a seat switched off takes no run at all, while a seat at rest still takes the run
@@ -391,8 +399,8 @@ bmo-job with the project's queue and scope and:
   job ends, and it launches the job, as for any item it ordered. An item raised by an agent's tool takes the
   agent's own supervisor;
 - the `role` label, and beside it the `agent` label, the member's worker of `role` in the project, where they
-  declared one; else the `model` label where the call names a `model`. An item carrying neither an agent nor a
-  model takes a free agent of its stage's role at its launch;
+  declared one, a copy never; else the `model` label where the call names a `model`. An item carrying neither an
+  agent nor a model takes a free project seat of its stage's role at its launch;
 - the `account` label — the member's account, so their console reads the item as theirs, as it reads the items
   their supervisors file;
 - `repository` — one of the project's repositories, written as the item's `assigneeName`, the field a launch reads
@@ -539,7 +547,7 @@ The service publishes each change on its stream, `GET /events`, as server-sent e
 | `project.tags` | A tag made, changed or deleted; a job's tags set |
 | `project.issue` | An issue raised, changed or commented on |
 | `project.item` | An item linked, changed or unlinked; a section changed |
-| `project.workers` | A worker declared or taken off |
+| `project.workers` | A worker declared, copied or taken off |
 | `project.repositories` | A repository included or left out |
 
 ## Calls it makes
@@ -552,7 +560,7 @@ The service publishes each change on its stream, `GET /events`, as server-sent e
 | receiver | `POST /rooms/{roomId}/accounts`, `DELETE /rooms/{roomId}/accounts/{account}`, `PUT /rooms/{roomId}/title`, `PUT /rooms/{roomId}/archive`, each with `by`, the archive's in its query | Keeping the room's members, title and archive with the project's |
 | receiver | `GET /rooms/{roomId}`, `POST /rooms/{roomId}/supervisors`, `DELETE /rooms/{roomId}/supervisors/{supervisorName}` | Reading the supervisors standing in the room and its `lastMessageAt`, bringing one in and taking one out |
 | receiver | `PUT /rooms/{roomId}/own-program` (with `ownProgram` true), `PUT /rooms/{roomId}/brief` (with `brief`) | The room's program of its own, and the project's brief handed to it |
-| agency | `GET /role-agents`, `POST /role-agents` (with `Owner-Key`), `PATCH /role-agents/{agentName}`, `DELETE /role-agents/{agentName}` | Making a member's worker, checking a declared one, switching it off and on, removing it |
+| agency | `GET /role-agents`, `POST /role-agents` (with `Owner-Key`), `PATCH /role-agents/{agentName}`, `DELETE /role-agents/{agentName}`, `POST /role-agents/{agentName}/copies` (with `Owner-Key`) | Making a member's worker, declared or copied, checking a declared one, switching it off and on, removing it |
 | agency | `GET /supervisors`, `GET /supervisors/{supervisorName}` | A member's supervisor, by its owner account; every supervisor, for the room's list and its choices; a supervisor's owner; the account a tool's holder acts for |
 | agency | `GET /repositories/{repositoryName}` | Whether a repository is held |
 | agency | `GET /jobs?running=true&limit=500`, `GET /jobs?limit=500` | The jobs of the project's items, the two answers merged by id |
@@ -574,13 +582,13 @@ unit's holder only, and each routing-rule holder is an account's.
 ## The beat
 
 Every `[beat] seconds` the service finishes what a request left pending: a room not yet made, members not yet
-carried to the room, a worker whose removal waited on its run, a queue to pause or release, an approval a
+carried to the room, a member's seat not yet copied, a worker whose removal waited on its run, a queue to pause or release, an approval a
 screen-raised TODO item did not get, a room still to be kept off the console's room list, an account's routing rules
 the brain did not take. As the service starts it
 leaves every project's room, archived ones among them, to be kept off that list once more. Every `[beat] members_seconds` it reads each joined unit's members anew
 from bmo-web, since a person joins or leaves a unit there with no call here: the room's members follow, and a
 person no longer reached loses their workers as a member leaving does. On the same period it writes every live
-project's routing rules anew. Each step is idempotent, so a beat that
+project's routing rules anew and copies each member's global seats that have no copy there. Each step is idempotent, so a beat that
 meets a step already done changes nothing.
 
 | Method | Path | Does |

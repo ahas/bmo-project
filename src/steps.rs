@@ -116,6 +116,7 @@ async fn take(app: &App, step: &Step) -> Result<(), String> {
     "workers-off" => crate::workers::switch(app, project, false).await,
     "workers-on" => crate::workers::switch(app, project, true).await,
     "worker-remove" => crate::workers::remove(app, project, subject).await,
+    "worker-copies" => crate::workers::copies(app, project).await,
     "approve" => crate::todos::approve(app, subject).await,
     "routing-spread" => crate::routing::spread(app, project).await,
     "routing" => crate::routing::write(app, subject).await,
@@ -174,7 +175,7 @@ pub async fn run_project(app: &App, project: &str) {
 }
 
 /// One beat: every step due — every step waiting, where `every` is true — and where `members` is true, every live
-/// project's members carried and routing lines written anew.
+/// project's members carried, their seats copied and routing lines written anew.
 pub async fn beat(app: &App, members: bool, every: bool) {
   if members {
     match app.store.projects_in(None, false, None, None) {
@@ -184,6 +185,7 @@ pub async fn beat(app: &App, members: bool, every: bool) {
             let _ = app.store.wait(&project.id, "members", "");
           }
           let _ = app.store.wait(&project.id, "routing-spread", "");
+          let _ = app.store.wait(&project.id, "worker-copies", "");
         }
       }
       Err(failed) => eprintln!("bmo-project: the projects could not be read: {}", failed.error),

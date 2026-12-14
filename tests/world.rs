@@ -37,6 +37,8 @@ pub struct World {
   pub note: Standin,
   /// The items bmo-job holds.
   pub items: Arc<Mutex<Vec<Value>>>,
+  /// The role agents agency holds.
+  pub agents: Arc<Mutex<Vec<Value>>>,
   /// The jobs agency holds.
   pub jobs: Arc<Mutex<Vec<Value>>>,
   /// The questions bmo-job holds.
@@ -272,6 +274,26 @@ impl World {
             });
             agents.lock().unwrap().push(made.clone());
             Some((StatusCode::CREATED, made))
+          }
+          ("POST", ["", "role-agents", source, "copies"]) => {
+            let mut held = agents.lock().unwrap();
+            let place = call.body["place"].as_str()?;
+
+            if let Some(copy) = held.iter().find(|agent| agent["copiedFrom"] == *source && agent["place"] == place) {
+              return ok(copy.clone());
+            }
+
+            let mut copy = held.iter().find(|agent| agent["name"] == *source)?.clone();
+
+            if copy["ownerAccount"].as_i64() != call.owner.parse::<i64>().ok() {
+              return Some((StatusCode::FORBIDDEN, json!({"code": "forbidden"})));
+            }
+
+            copy["name"] = json!(format!("{source}-{place}"));
+            copy["place"] = json!(place);
+            copy["copiedFrom"] = json!(source);
+            held.push(copy.clone());
+            Some((StatusCode::CREATED, copy))
           }
           ("PATCH", ["", "role-agents", name]) => {
             // The seat's own fields change; its rest is what the project reads back beside its name.
@@ -539,6 +561,7 @@ impl World {
       brain,
       note,
       items,
+      agents,
       jobs,
       questions,
       talked,

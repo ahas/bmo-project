@@ -1,7 +1,9 @@
-//! The workers each member declares in a project (`docs/api.md`, 「Workers」): role agents of agency's, made by
-//! their member through agency's own routes, whose keys and owners alone this unit keeps. Taking one off, its
-//! member leaving or the project going removes it from agency; archiving switches it off and a restore on.
+//! The workers of a project (`docs/api.md`, 「Workers」): role agents of agency's placed in its queue, each one its
+//! member declared or a copy of a global seat of theirs, made through agency's own routes as that member, whose keys
+//! and owners alone this unit keeps. Taking a declared one off, its member leaving or the project going removes it
+//! from agency; archiving switches it off and a restore on.
 
+use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use axum::extract::{Path, Query, State};
@@ -18,36 +20,46 @@ use crate::error::ApiError;
 use crate::model::{Permission, now_ms};
 use crate::projects::{AccountQuery, Page, open, queue_of};
 
-/// One worker declared in a project.
+/// The place of the seats a person holds outside any project (agency `docs/role-agents.md`, 「The place a seat
+/// belongs to」).
+const GLOBAL_PLACE: &str = "todo";
+
+/// One worker of a project.
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 pub struct Worker {
   pub agent: String,
   pub role: String,
   pub account: String,
+  /// The global seat this one is a copy of, or none where its member declared it.
+  #[serde(rename = "copiedFrom")]
+  pub copied_from: Option<String>,
 }
 
 impl crate::store::Store {
   pub fn workers_of(&self, project: &str) -> Result<Vec<Worker>, ApiError> {
     self.with(|db| {
       let mut statement = db.prepare_cached(
-        "SELECT agent, role, account FROM workers WHERE project = ?1 ORDER BY account, role, agent",
+        "SELECT agent, role, account, copied_from FROM workers WHERE project = ?1 ORDER BY account, role, agent",
       )?;
       let rows = statement.query_map([project], |row| {
         Ok(Worker {
           agent: row.get(0)?,
           role: row.get(1)?,
           account: row.get(2)?,
+          copied_from: row.get(3)?,
         })
       })?;
       rows.collect()
     })
   }
 
-  /// The worker `account` declared in `project` for `role`, the first by its key where several stand.
+  /// The worker `account` declared in `project` for `role`, the first by its key where several stand; a copy is
+  /// never one.
   pub fn worker_for(&self, project: &str, account: &str, role: &str) -> Result<Option<String>, ApiError> {
     self.with(|db| {
       db.query_row(
-        "SELECT agent FROM workers WHERE project = ?1 AND account = ?2 AND role = ?3 ORDER BY agent LIMIT 1",
+        "SELECT agent FROM workers
+         WHERE project = ?1 AND account = ?2 AND role = ?3 AND copied_from IS NULL ORDER BY agent LIMIT 1",
         [project, account, role],
         |row| row.get(0),
       )
@@ -57,16 +69,21 @@ impl crate::store::Store {
 
   fn worker(&self, agent: &str) -> Result<Option<(String, Worker)>, ApiError> {
     self.with(|db| {
-      db.query_row("SELECT project, agent, role, account FROM workers WHERE agent = ?1", [agent], |row| {
-        Ok((
-          row.get(0)?,
-          Worker {
-            agent: row.get(1)?,
-            role: row.get(2)?,
-            account: row.get(3)?,
-          },
-        ))
-      })
+      db.query_row(
+        "SELECT project, agent, role, account, copied_from FROM workers WHERE agent = ?1",
+        [agent],
+        |row| {
+          Ok((
+            row.get(0)?,
+            Worker {
+              agent: row.get(1)?,
+              role: row.get(2)?,
+              account: row.get(3)?,
+              copied_from: row.get(4)?,
+            },
+          ))
+        },
+      )
       .optional()
     })
   }
@@ -215,11 +232,94 @@ pub async fn declare(
     agent: name,
     role: body.role,
     account,
+    copied_from: None,
   };
   Ok((StatusCode::CREATED, Json(worker)).into_response())
 }
 
-/// `DELETE /projects/{projectId}/workers/{agent}`: by its member, or a manager; agency removes it after.
+/// Copies into the project's queue each switched-on global seat of each member that is no declaration and has no
+/// copy standing, through agency's copy route as that member (docs/design.md, 「What a project carries」).
+pub async fn copies(app: &App, project: &str) -> Result<(), String> {
+  let row = app.store.project(project).map_err(|failed| failed.error)?;
+  let Some(row) = row.filter(|row| row.archived_at.is_none()) else {
+    return Ok(());
+  };
+  let members: BTreeSet<String> = crate::members::everyone(app, &app.directory(), &row)
+    .await
+    .map_err(|failed| failed.error)?
+    .into_iter()
+    .map(|member| member.account)
+    .collect();
+  let found = app.agency.get("/role-agents").await.map_err(|why| why.to_string())?;
+  let seats = found["items"].as_array().map(Vec::as_slice).unwrap_or_default();
+  let queue = queue_of(project);
+  let placed: BTreeSet<&str> = seats
+    .iter()
+    .filter(|seat| seat["place"] == queue.as_str())
+    .filter_map(|seat| seat["name"].as_str())
+    .collect();
+  let copied: BTreeSet<String> = app
+    .store
+    .workers_of(project)
+    .map_err(|failed| failed.error)?
+    .into_iter()
+    .filter(|worker| placed.contains(worker.agent.as_str()))
+    .filter_map(|worker| worker.copied_from)
+    .collect();
+  let mut failed = None;
+  for seat in seats {
+    if seat["place"] != GLOBAL_PLACE || seat["enabled"] != true || seat["declared"] == true {
+      continue;
+    }
+    let (Some(source), Some(role), Some(account)) = (
+      seat["name"].as_str(),
+      seat["role"].as_str(),
+      crate::directory::id_text(&seat["ownerAccount"]),
+    ) else {
+      continue;
+    };
+    if !members.contains(&account) || copied.contains(source) {
+      continue;
+    }
+    if let Err(why) = copy(app, project, source, role, &account).await {
+      failed.get_or_insert(format!("{source} was not copied: {why}"));
+    }
+  }
+  failed.map_or(Ok(()), Err)
+}
+
+async fn copy(app: &App, project: &str, source: &str, role: &str, account: &str) -> Result<(), String> {
+  let made = app
+    .agency
+    .call_with_body(
+      Method::POST,
+      &format!("/role-agents/{source}/copies"),
+      &json!({ "place": queue_of(project) }),
+      &[("Owner-Key", account)],
+    )
+    .await
+    .map_err(|why| why.to_string())?;
+  let name = made["name"].as_str().ok_or("Agency answered the copy with no name.")?;
+  app
+    .store
+    .with(|db| {
+      let tx = db.unchecked_transaction()?;
+      // A copy agency no longer holds leaves its row behind, which the one made anew replaces.
+      tx.execute("DELETE FROM workers WHERE project = ?1 AND copied_from = ?2", [project, source])?;
+      tx.execute(
+        "INSERT OR REPLACE INTO workers (project, agent, role, account, declared_at, copied_from)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+        params![project, name, role, account, now_ms(), source],
+      )?;
+      tx.commit()
+    })
+    .map_err(|failed| failed.error)?;
+  app.events.publish("project.workers", project, Some(name));
+  Ok(())
+}
+
+/// `DELETE /projects/{projectId}/workers/{agent}`: a declared one, by its member or a manager; agency removes it
+/// after. A copy stands as long as its member is in the project.
 pub async fn take_off(
   State(app): State<Arc<App>>,
   headers: HeaderMap,
@@ -232,6 +332,16 @@ pub async fn take_off(
   };
   if worker.account != opened.caller.account {
     opened.needs(Permission::Manage)?;
+  }
+  if worker.copied_from.is_some() {
+    return Err(
+      ApiError::of(
+        "default-worker",
+        format!("The worker {name} is the project's copy of its member's own seat."),
+      )
+      .who_may("nobody while its member is in the project")
+      .next("Rest it instead."),
+    );
   }
   app.store.wait(&project, "worker-remove", &name)?;
   crate::steps::run_project(&app, &project).await;
@@ -290,19 +400,19 @@ pub async fn switch(app: &App, project: &str, on: bool) -> Result<(), String> {
   Ok(())
 }
 
-/// Removes a worker: the project's open TODO items naming it are labelled anew first, with its member's other
-/// worker of the role, else its role and the model it ran; agency then removes it, and refuses while it carries a
+/// Removes a worker: the project's open TODO items naming it are labelled anew first, with another worker its member
+/// declared for the role, else its role and the model it ran; agency then removes it, and refuses while it carries a
 /// run, which leaves the step for the beat.
 pub async fn remove(app: &App, project: &str, name: &str) -> Result<(), String> {
   let declared = app.store.worker(name).map_err(|failed| failed.error)?;
   let standing = agent(app, name).await.map_err(|why| why.to_string())?;
   if let Some((_, worker)) = &declared {
-    let other = app
-      .store
-      .workers_of(project)
-      .map_err(|failed| failed.error)?
-      .into_iter()
-      .find(|other| other.agent != name && other.account == worker.account && other.role == worker.role);
+    let other = app.store.workers_of(project).map_err(|failed| failed.error)?.into_iter().find(|other| {
+      other.agent != name
+        && other.account == worker.account
+        && other.role == worker.role
+        && other.copied_from.is_none()
+    });
     let labels = match &other {
       Some(other) => json!({ "agent": other.agent }),
       None => {

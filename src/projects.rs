@@ -592,6 +592,7 @@ pub async fn create(
   })?;
   app.store.wait(&id, "room", "")?;
   app.store.wait(&id, "routing-spread", "")?;
+  app.store.wait(&id, "worker-copies", "")?;
   crate::room::stand(&app, &id).await;
   app.events.publish("project.changed", &id, None);
   let row = app.store.project(&id)?.ok_or_else(|| ApiError::failed("The project made is gone."))?;
@@ -777,6 +778,9 @@ async fn set_archived(app: &App, id: &str, at: Option<i64>) -> Answer<()> {
   app.store.wait(id, if resting { "queue-pause" } else { "queue-open" }, "")?;
   app.store.wait(id, if resting { "workers-off" } else { "workers-on" }, "")?;
   app.store.wait(id, "routing-spread", "")?;
+  if !resting {
+    app.store.wait(id, "worker-copies", "")?;
+  }
   crate::steps::run_project(app, id).await;
   app.events.publish("project.changed", id, None);
   Ok(())

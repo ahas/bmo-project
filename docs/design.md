@@ -142,32 +142,35 @@ The supervisors stay as they are: each member's own chat agent answers them else
 the supervisors brought into it answer; they file and launch the project's work. What is the project's own is who does that work.
 
 - **Its workers.** The role agents in agency that work the project's items — a coder, a researcher, any role.
-  A project needs none: a member's items of a role they declare no worker of are worked by their global agents.
-  Each member may declare their own workers in the project, one or more, each by its agent key, and sets them as
-  they like.
-  - **Why:** with one coder set for everything, a project's items wait behind every other item that coder is
-    given, and the project stalls. A member who declares a worker in a project has their project work done by
-    that worker, and it waits only behind their other work in the same project.
-  - **A worker belongs to one member and one project.** Declaring it makes a new agent in agency, owned by the
-    member's own account; no other project and no other member declares it, and no work outside the project
-    takes it. It is removed from agency when its member takes it off the project, leaves the project, or the
-    project is deleted.
+  Every member has in the project a copy of each global seat of their own, and may declare further workers there,
+  one or more, each by its agent key, and sets them as they like.
+  - **Why:** a project's work runs on seats of its own, so it takes none of the global seats and never waits
+    behind their work, while a member sets nothing up to have it worked.
+  - **The copies are made for them:** one of each switched-on seat of the member's own in the global place that is
+    no declaration, made by agency's copy route as that member (agency `docs/role-agents.md`, 「A seat copied into
+    a place」) when the project is made or restored and when its members change, and by the beat for a seat or a
+    member it finds without one. A copy is a snapshot: a later change of its source does not reach it.
+  - **A worker belongs to one member and one project.** Declaring or copying it makes a new agent in agency, owned
+    by the member's own account; no other project and no other member holds it, and no work outside the project
+    takes it. It is removed from agency when its member leaves the project or the project is deleted, and a
+    declared one when it is taken off. A copy is not taken off by hand, since the beat would make it again.
   - **Its settings are its member's own:** its role, its roads (provider, model, effort), its sessions, its
     prompt, bundles and skills laid over its role's. They are agency's rows: the project's screen makes the agent
     through this unit, which asks agency as that member, and they are changed on agency's own routes by that member
-    alone; bmo-project keeps only the keys and whose each is. Its runs count against its member's own account, as
-    any of their agents' do.
-  - **An item takes the worker of the member whose work it is:** an item of the project's queue raised by a
-    member, or by their supervisor, names with its `agent` label that member's worker of the item's role, set
-    as the item is raised and without asking where the member has one of that role. That member's supervisor
-    launches it on that worker, as agency does for any item naming its agent.
+    alone; bmo-project keeps only the keys, whose each is and the seat a copy was made of. Its runs count against
+    its member's own account, as any of their agents' do.
+  - **An item takes the declared worker of the member whose work it is:** an item of the project's queue raised by
+    a member, or by their supervisor, names with its `agent` label that member's declared worker of the item's
+    role, set as the item is raised and without asking where the member has one of that role. That member's
+    supervisor launches it on that worker, as agency does for any item naming its agent. A copy is never named so:
+    an item of a member with no declared worker of the role takes any free project seat of it, where a name would
+    hold it to one copy while the others stand idle.
   - **Its seat belongs to this project alone.** It is made with agency's own mark for this, its `place`, the
     project's queue. Its work counts against this project's seats and no other place's, so an agent of the global
     queue at work never makes it busy, nor one project's seat another's, though they run the same model; and no
     item outside the project asks for it. A run naming the worker goes out on it whatever else holds.
-  - **The global agents serve every role a member declares no worker of,** role by role and member by member, as
-    agency judges it: declaring a worker of a role puts that member's runs of the role on their workers alone, and
-    taking the last one off puts them back on the global agents.
+  - **No global agent serves the project.** Its queue is served by its own seats alone, as agency judges it: a
+    run of a role no seat of the project holds for its launcher waits for one.
   - **Its rest is this project's own switch,** read and set on the project's screen: resting the seat stops its
     asking for this project's items of its own, and nothing else. The supervisor may still hand it one job by name,
     and the seat rests again when that job ends with the switch untouched. It is another thing than `enabled`,
