@@ -575,6 +575,40 @@ describe.skipIf(!ready)("the project screens on a phone", () => {
     TEST_MS
   );
 
+  test(
+    "the list's refresh and add stand on the first group title's row, and on a row of their own with no group",
+    async () => {
+      for (const [open, path] of [
+        [phone, "/project"],
+        [desk, `/project/${FIRST.id}`]
+      ] as const) {
+        const page = await open();
+        await page.goto(`${host.address}${path}`);
+        const list = page.getByRole("navigation", { name: say("project.aria.list") });
+        const buttons = [COMMON.action.refresh, say("project.action.new")].map((name) => list.getByRole("button", { name, exact: true }));
+        await list.locator("li").first().waitFor();
+        const title = (await list.getByRole("heading", { name: say("project.group.own") }).boundingBox())!;
+        for (const button of buttons) {
+          const box = (await button.boundingBox())!;
+          expect(Math.abs(box.y + box.height / 2 - (title.y + title.height / 2))).toBeLessThanOrEqual(1);
+          expect(box.x).toBeGreaterThanOrEqual(title.x + title.width);
+        }
+
+        host.emptyProjects(true);
+        try {
+          await page.reload();
+          await list.getByText(say("project.message.none")).waitFor();
+          for (const button of buttons) expect(await button.isVisible()).toBe(true);
+          expect(await list.locator("h2").count()).toBe(0);
+        } finally {
+          host.emptyProjects(false);
+        }
+        await page.context().close();
+      }
+    },
+    TEST_MS
+  );
+
   // The list and the room stand side by side behind one splitter: its handle is the shared hairline between the two,
   // and drawing it to the right widens the list and narrows the room.
   test(

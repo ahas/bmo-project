@@ -48,6 +48,8 @@ export function standIn(): {
   lastTalkedAsked: () => number;
   /** Whether the last-talked project is refused, as a service that broke would. */
   refuseLastTalked: (on: boolean) => void;
+  /** Whether the list of projects is answered empty, as to a reader with none. */
+  emptyProjects: (on: boolean) => void;
   /** Holds the read of one project unanswered until the returned release is called, which may refuse it. */
   holdProject: (id: string) => (refused?: boolean) => void;
   stop: () => void;
@@ -78,6 +80,7 @@ export function standIn(): {
   const pictures: { type: string; bytes: Buffer }[] = [];
   let lastTalkedAsked = 0;
   let lastTalkedRefused = false;
+  let projectsEmptied = false;
   const holds = new Map<string, Promise<boolean>>();
   const issues: Issue[] = [];
   // The queue's items, one under each standing goal and one under none, as bmo-job would hold them.
@@ -177,7 +180,7 @@ export function standIn(): {
       if (path === "/projects" && request.method === "GET") {
         const group = url.searchParams.get("group");
         const archived = url.searchParams.get("archived") === "true";
-        return Response.json(page(archived || (group !== null && group !== "own") ? [] : projects));
+        return Response.json(page(projectsEmptied || archived || (group !== null && group !== "own") ? [] : projects));
       }
       // The project whose room spoke last: the first, as the stand-in's room holds the only talk.
       if (path === "/projects/last-talked") {
@@ -363,6 +366,9 @@ export function standIn(): {
     lastTalkedAsked: () => lastTalkedAsked,
     refuseLastTalked: (on) => {
       lastTalkedRefused = on;
+    },
+    emptyProjects: (on) => {
+      projectsEmptied = on;
     },
     holdProject: (id) => {
       const held = Promise.withResolvers<boolean>();

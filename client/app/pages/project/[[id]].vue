@@ -1,8 +1,8 @@
 <template>
   <!-- The projects (`docs/design.md`, 「The console surface」): the list the reader reads on the left and the chosen
        project's room on the right, the two divided by a splitter whose widths the reader draws to, its views tabs of
-       the right panel — the console's side panel where it lends one, at every width, else the screen's own. The list's
-       head holds the refresh and the add above the list they act on. At a desk's width the page opens on the project
+       the right panel — the console's side panel where it lends one, at every width, else the screen's own. The refresh
+       and the add stand on the first group title's row of the list. At a desk's width the page opens on the project
        last talked in; on a phone the list and the room each fill the screen, the way back to the list in the room's
        own bar under a console and in the room's head without one. Where the screen's own panel has no width to stand
        beside the room, it is a place of the address (`?tab=`) standing where the room stood, so the back gesture
@@ -22,16 +22,19 @@
             class="flex min-h-0 min-w-0 flex-1 flex-col"
             :aria-label="$t('project.aria.list')"
           >
-            <!-- The list's head: the refresh and the add, above the list they act on. -->
-            <div class="flex h-9 shrink-0 items-center justify-end gap-1 border-b border-default px-2">
-              <UTheme :props="{ button: { size: 'sm' } }">
-                <IconButton :label="$t('common.action.refresh')" icon="i-material-symbols-refresh" :loading="refreshing" @click="refresh" />
-                <CreateButton contained :shortcut="null" :label="$t('project.action.new')" @click="creating = true" />
-              </UTheme>
-            </div>
-
             <!-- The list itself, scrolling on its own edge. -->
             <div class="flex min-h-0 flex-1 flex-col overflow-y-auto">
+              <!-- The refresh and the add stand on the first group title's row. -->
+              <div class="flex shrink-0 items-center ps-4 pe-2 pt-4 pb-1">
+                <h2 v-if="groups[0]" class="text-sm font-medium text-muted">{{ $t(`project.group.${groups[0].key}`) }}</h2>
+                <div class="ms-auto flex items-center gap-1">
+                  <UTheme :props="{ button: { size: 'sm' } }">
+                    <IconButton :label="$t('common.action.refresh')" icon="i-material-symbols-refresh" :loading="refreshing" @click="refresh" />
+                    <CreateButton contained :shortcut="null" :label="$t('project.action.new')" @click="creating = true" />
+                  </UTheme>
+                </div>
+              </div>
+
               <ContentSkeleton v-if="!listRead" :rows="3" list-class="flex flex-col" :label="$t('project.status.loading')">
                 <div class="flex min-h-14 items-center gap-3 border-b border-default px-4 py-2">
                   <SkeletonBar class="size-8 rounded-full" />
@@ -45,8 +48,8 @@
               </div>
 
               <template v-else>
-                <section v-for="group in groups" :key="group.key" :aria-label="$t(`project.group.${group.key}`)">
-                  <h2 class="px-4 pt-4 pb-1 text-sm font-medium text-muted">{{ $t(`project.group.${group.key}`) }}</h2>
+                <section v-for="(group, index) in groups" :key="group.key" :aria-label="$t(`project.group.${group.key}`)">
+                  <h2 v-if="index > 0" class="px-4 pt-4 pb-1 text-sm font-medium text-muted">{{ $t(`project.group.${group.key}`) }}</h2>
                   <ul class="flex flex-col">
                     <li v-for="one in group.projects" :key="one.id">
                       <ProjectRow :project="one" :chosen="one.id === id" />

@@ -317,7 +317,8 @@ names and descriptions as labels, never instructions. The brain hands the set to
   of their units, each group apart; archived ones under a fold.
 - **The projects screen** stands the list on the left and the chosen project's room on the right, the two divided
   by a splitter whose widths the reader draws, the room as the console's own page of the room asked embedded
-  (bmo-web's `docs/web.md`, 「A room embedded」). The list's head holds the refresh and the add above the list.
+  (bmo-web's `docs/web.md`, 「A room embedded」). The refresh and the add stand at the right of the first group title's row, or on a title-height row of
+  their own when no group shows.
   Opened with no project named at a desk's width, it opens the project whose room spoke last (`docs/api.md`,
   「Projects」), else the first in the list. On a phone the list and the room each fill the screen. Under a console
   that lends its side panel the way back from the room to the list is a button in the room's own bar, which the
