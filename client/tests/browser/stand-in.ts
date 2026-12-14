@@ -3,9 +3,10 @@ import type { Goal, Issue, Item, Job, Project, Section, StandingSupervisor, Supe
 // A stand-in of the project service for the browser tests: the reads the screens make and the writes they press,
 // held in memory, so a test drives the screens without the service and the units it calls. The reader owns one
 // project with a section, a resolved item and one it may not open, one agent declared for it, and two goals with
-// their items. Of its three sources the note answers its find, the drive refuses the reader, as a source that will
-// not search for them does, and the artifact one holds documents. The project's room holds the owner's own
-// supervisor, and three more are offered: another person's and a unit's. Every path it does not know answers 404.
+// their items, and may edit another person's project, listed as shared with them. Of its three sources the note
+// answers its find, the drive refuses the reader, as a source that will not search for them does, and the artifact
+// one holds documents. The project's room holds the owner's own supervisor, and three more are offered: another
+// person's and a unit's. Every path it does not know answers 404.
 
 const AT = Date.UTC(2030, 4, 1);
 // A picture of one pixel, answered for every project that has one.
@@ -31,6 +32,8 @@ function project(id: string, name: string): Project {
 }
 
 export const FIRST = project("p1", "Shop launch");
+// Another person's project the reader may edit, answered to the list's member group alone.
+export const SHARED: Project = { ...project("p2", "Partner shop"), owner: { kind: "person", account: "7" }, access: "edit" };
 
 // The context in markdown: each element the overview draws, a code line and a table wider than a phone, and markup
 // that must not survive the rendering.
@@ -222,7 +225,9 @@ export function standIn(): {
       if (path === "/projects" && request.method === "GET") {
         const group = url.searchParams.get("group");
         const archived = url.searchParams.get("archived") === "true";
-        return Response.json(page(projectsEmptied || archived || (group !== null && group !== "own") ? [] : projects));
+        if (projectsEmptied || archived) return Response.json(page([]));
+        if (group === "member") return Response.json(page([SHARED]));
+        return Response.json(page(group !== null && group !== "own" ? [] : projects));
       }
       // The project whose room spoke last: the first, as the stand-in's room holds the only talk.
       if (path === "/projects/last-talked") {

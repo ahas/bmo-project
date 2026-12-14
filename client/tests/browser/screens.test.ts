@@ -6,7 +6,7 @@ import { chromium } from "playwright-core";
 import COMMON from "../../dev-app/i18n/common.ko.json";
 import { stoodUp } from "./host";
 import { KO, word } from "../words";
-import { CONTEXT, FIRST, PICTURE } from "./stand-in";
+import { CONTEXT, FIRST, PICTURE, SHARED } from "./stand-in";
 
 import type { Browser, BrowserContext, Locator, Page } from "playwright-core";
 import type { Host } from "./host";
@@ -173,6 +173,20 @@ describe.skipIf(!ready)("the project screens on a phone", () => {
       await page.waitForURL(/\/project$/);
       await link.waitFor();
       await page.close();
+    },
+    TEST_MS
+  );
+
+  test(
+    "a row shows the reader's role only on a project they do not own",
+    async () => {
+      const page = await phone();
+      await page.goto(`${host.address}/project`);
+      const shared = page.getByRole("link", { name: SHARED.name });
+      await shared.getByText(say("project.permission.edit"), { exact: true }).waitFor();
+      const own = page.getByRole("link", { name: FIRST.name });
+      expect(await own.getByText(say("project.permission.owner"), { exact: true }).count()).toBe(0);
+      await page.context().close();
     },
     TEST_MS
   );
