@@ -41,17 +41,17 @@ struct Filing {
   repositories: Vec<String>,
 }
 
-/// `POST /hooks/room-queue`, for the service token alone: the queue and scope of the live project whose room the
-/// filing comes from, the refusal of one the project does not take, or null where the room is no project's. A
+/// `POST /hooks/room-queue`, for agency under its key (judged before the route, `callers::admit`) or on the
+/// service token: the queue and scope of the live project whose room the filing comes from, the refusal of one the project does not take, or null where the room is no project's. A
 /// failure to judge is the call's own, so agency files nothing.
 pub async fn ask(
   State(app): State<Arc<App>>,
   headers: HeaderMap,
   Json(posted): Json<Posted>,
 ) -> Answer<Json<Value>> {
-  if credential(&app, &headers)? != Credential::Service || headers.contains_key("holder-name") {
+  if credential(&app, &headers)? == Credential::Console || headers.contains_key("holder-name") {
     return Err(
-      ApiError::of("forbidden", "A hook is asked on the service token alone.")
+      ApiError::of("forbidden", "A hook is asked by agency alone, naming no holder.")
         .who_may("agency")
         .next("File the item through agency or the project's own routes."),
     );

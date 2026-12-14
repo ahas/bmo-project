@@ -25,6 +25,8 @@ const SCREENS: &str = "project/screen:*";
 const HEALTH: &str = "project/health:root";
 /// What the console's unit alone holds.
 const CONSOLE: &str = "project/console:root";
+/// Agency's `room-queue` hook.
+const ROOM_QUEUE: &str = "project/hook:room-queue";
 
 pub async fn admit(State(app): State<Arc<App>>, request: Request, next: Next) -> Response {
   let (parts, body) = request.into_parts();
@@ -39,14 +41,17 @@ pub async fn admit(State(app): State<Arc<App>>, request: Request, next: Next) ->
 
 async fn judged(app: &App, key: &str, request: &Parts) -> Answer<()> {
   let path = request.uri.path();
-  // A beat and agency's hook take the service token alone, so their routes refuse every key themselves.
-  if path == "/beats" || path == room_queue::PATH {
+  // A beat takes the service token alone, so its route refuses every key itself.
+  if path == "/beats" {
     return Ok(());
   }
 
   let changing = if matches!(request.method, Method::GET | Method::HEAD) { VIEWER } else { EDITOR };
   let (relation, object, person) = if path == "/health" {
     (VIEWER, HEALTH, None)
+  } else if path == room_queue::PATH {
+    // The hook's account comes in its body, and the hook judges it on the project.
+    (changing, ROOM_QUEUE, None)
   } else {
     let query = Query::<AccountQuery>::try_from_uri(&request.uri).ok();
     let account = query.as_ref().and_then(|query| query.account.as_deref());

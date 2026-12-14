@@ -39,6 +39,7 @@ unit's design (`relations.toml`, declared at each start under the project unit's
 | `GET /health` | `viewer` on `project/health:root` | none |
 | the console face | `editor` on `project/console:root` | the face's own reading of the call |
 | `POST /beats` | nothing: a key is 403 | none |
+| `POST /hooks/room-queue` | `editor` on `project/hook:room-queue`, agency's line | none: the hook judges the ask's `account` on the project |
 | every other route | on `project/screen:*`, `viewer` to read and `editor` to change | the account in `Owner-Key`, else the holder's in `Holder-Name`, else the `account` query |
 
 - **A key naming a person is asked twice,** and both must hold: the unit's own line on the object, and the
@@ -428,7 +429,7 @@ takes it; with no agency or no service token set it registers nothing.
 
 | Method | Path | Does |
 |---|---|---|
-| POST | `/hooks/room-queue` | Answers one ask — `{point, ask}`, `ask` being `room`, `account` (or null), `repository` (or null) and `repositories` — 200 `{answer}`; the service token alone, with no `Holder-Name` |
+| POST | `/hooks/room-queue` | Answers one ask — `{point, ask}`, `ask` being `room`, `account` (or null), `repository` (or null) and `repositories` — 200 `{answer}`; agency's key (「Who calls」) or the service token, with no `Holder-Name` |
 
 The answer is null where no live project has that room; `{queueName, scope}`, the project's, where the account
 holds `edit` on it and every repository named is one of the project's; else `{code, error, next}`, `forbidden`

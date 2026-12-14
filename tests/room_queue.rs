@@ -10,6 +10,7 @@ use bmo_project::upstream::Upstream;
 use serde_json::{Value, json};
 use tokio::time::{sleep, timeout};
 
+use crate::keys::{KEY_AGENCY, KEY_WEB, served};
 use crate::standin::Standin;
 use crate::support::{CONSOLE, TOKEN, answered};
 use crate::world::World;
@@ -74,6 +75,25 @@ async fn the_registration_is_asked_again_until_agency_takes_it() {
   timeout(BOUND, registering).await.expect("agency takes it");
 
   assert_eq!(agency.calls_to("PUT", "/hooks/room-queue").len(), 3);
+}
+
+#[tokio::test]
+async fn the_registration_goes_under_the_units_key_and_once_more_under_the_token_where_that_is_refused() {
+  let agency = Standin::start().await;
+  agency.on(|call| {
+    let status = if call.token == "key-project" { StatusCode::UNAUTHORIZED } else { StatusCode::OK };
+    Some((status, json!({})))
+  });
+  let upstream = Upstream::at("agency", &agency.address, "a")
+    .expect("a client")
+    .under(Some("key-project".to_owned()));
+
+  let registering = register(&upstream, "http://127.0.0.1:1", TOKEN, Duration::from_millis(1));
+  timeout(BOUND, registering).await.expect("agency takes it");
+
+  let sent: Vec<String> =
+    agency.calls_to("PUT", "/hooks/room-queue").into_iter().map(|call| call.token).collect();
+  assert_eq!(sent, ["key-project", "a"]);
 }
 
 #[tokio::test]
@@ -142,7 +162,26 @@ async fn a_filing_the_service_cannot_judge_fails_the_call() {
 }
 
 #[tokio::test]
-async fn the_hook_is_asked_on_the_service_token_alone() {
+async fn agencys_key_asks_the_hook_and_no_other_units_does() {
+  let (world, id, _) = served("room-queue-keyed").await;
+  let ask = json!({ "ask": { "room": 77, "account": 2, "repository": null, "repositories": [] } });
+  let asked = |key: &str| world.ran.call("POST", "/hooks/room-queue", key).json(&ask);
+
+  let placed = answer_to(asked(KEY_AGENCY)).await;
+
+  assert_eq!(
+    placed,
+    json!({ "queueName": format!("project-{id}"), "scope": format!("project:{id}") })
+  );
+  for request in [asked(KEY_WEB), asked(KEY_AGENCY).header("Holder-Name", "u2")] {
+    let (status, body) = answered(request).await;
+
+    assert_eq!(status, StatusCode::FORBIDDEN, "{body}");
+  }
+}
+
+#[tokio::test]
+async fn the_hook_is_refused_to_the_console_and_to_a_holder_on_the_service_token() {
   let world = World::start("room-queue-caller").await;
   let ask = json!({ "ask": { "room": 77, "account": 4, "repository": null, "repositories": [] } });
 

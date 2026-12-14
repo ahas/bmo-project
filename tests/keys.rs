@@ -12,8 +12,8 @@ use serde_json::{Value, json};
 use crate::support::{CONSOLE, TOKEN, answered};
 use crate::world::World;
 
-const KEY_WEB: &str = "key-web";
-const KEY_AGENCY: &str = "key-agency";
+pub const KEY_WEB: &str = "key-web";
+pub const KEY_AGENCY: &str = "key-agency";
 const KEY_TESTBED: &str = "key-testbed";
 /// A unit the account service holds `act_for` for and no line of this unit's.
 const KEY_ACTING: &str = "key-acting";
@@ -37,7 +37,7 @@ fn gives(subject: &str, relation: &str, object: &str) -> bool {
 
 /// The world with its bmo-web answering caller checks, one project of `OWNER`'s standing, and the switch that
 /// fails every check.
-async fn served(name: &str) -> (World, String, Arc<AtomicBool>) {
+pub async fn served(name: &str) -> (World, String, Arc<AtomicBool>) {
   let world = World::start(name).await;
   let failing = Arc::new(AtomicBool::new(false));
   let switch = Arc::clone(&failing);
