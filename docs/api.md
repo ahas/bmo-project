@@ -568,7 +568,8 @@ The service publishes each change on its stream, `GET /events`, as server-sent e
 The unit's own key (`<data root>/env/identity/project.token`) goes first on every call above: as the bearer to the
 receiver, agency, bmo-job and the sources, and as `Caller-Key` beside the token to bmo-web. A unit that answers 401
 or 403 is asked the same once more under the token alone, said once in the journal for each address; the
-declaration is made under the key alone.
+declaration is made under the key alone. The brain is asked under its token alone: a key declares there its own
+unit's holder only, and each routing-rule holder is an account's.
 
 ## The beat
 
@@ -604,7 +605,7 @@ neither the settings folder variable nor the binary's own folder names the setti
 | Key | Holds |
 |---|---|
 | `[server] listen` | Where the service answers, as host and port |
-| `[server] token` | The service token; an empty one lets no caller in |
+| `[server] token` | The service token; an empty one lets no caller in by it |
 | `[server] data_root` | The data root, under which the units' keys stand (`env/identity/`); the deployment's conventional one under the home where empty |
 | `[console] token` | The console credential; an empty one reaches nothing |
 | `[console] folder` | The console bundle's built folder |

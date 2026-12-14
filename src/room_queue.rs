@@ -92,7 +92,8 @@ async fn refusal(app: &App, project: &Row, filing: &Filing) -> Answer<Option<Api
 }
 
 /// Registers `base`'s route at agency's point under `token`, asking again until agency takes it, so the two units
-/// are deployed in either order. An empty token lets no caller in, so nothing is registered under one.
+/// are deployed in either order. The registration hands agency the service token to call back under where its key
+/// is refused, so nothing is registered without one.
 pub async fn register(agency: &Upstream, base: &str, token: &str, first_wait: Duration) {
   if !agency.named() || token.is_empty() {
     eprintln!("bmo-project: the room-queue hook is not registered: agency or the service token is not set");
