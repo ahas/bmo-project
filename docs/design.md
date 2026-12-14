@@ -155,7 +155,8 @@ the supervisors brought into it answer; they file and launch the project's work.
     the project (「Who owns a project」).
 - **Its repositories.** The code repositories the project works in, any number, each a repository agency's
   store holds (agency `docs/repositories.md`), named on the project by its key; a repository not yet held is
-  added through agency's own repository routes first. One repository may stand in several projects.
+  added through agency's own repository routes first. One repository may stand in several projects. An agent that
+  makes or takes up a repository for the project's work adds it to the project itself.
   - **The project's code work goes to them:** an item of the project's queue that changes code is filed to one
     of the project's repositories, and one whose work spans several names them in its `repositories` label as
     agency reads it, so the project's workers work in the project's repositories.

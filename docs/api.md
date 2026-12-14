@@ -453,7 +453,7 @@ tool reads the service's address and token from the data root's `env/project.env
 verb writes at each deployment, and calls the routes above with the session's holder in `Holder-Name`, so each
 call acts for the account agency files that holder under.
 
-The tool is one executable answering eight entries in the `bmo` namespace, each one call of a route above:
+The tool is one executable answering nine entries in the `bmo` namespace, each one call of a route above:
 
 | Entry | Does | Route |
 |---|---|---|
@@ -462,6 +462,7 @@ The tool is one executable answering eight entries in the `bmo` namespace, each 
 | `project_read` | One item's thing as plain text, as its source reads it for the account | `GET /projects/{projectId}/items/{itemId}/text` |
 | `project_link` | Links a thing: `project`, `source`, `kind`, `ref`, `why`, `section?`; with `item`, moves it or writes its line, and with `unlink` true unlinks it | `POST /projects/{projectId}/items`, `PATCH` or `DELETE /projects/{projectId}/items/{itemId}` |
 | `project_todo` | Raises a TODO item; with `item`, changes one, which is how an item is moved into another goal (`goal`) or off every goal (`goal` null) | `POST /projects/{projectId}/todos`, `PATCH` on one |
+| `project_repository` | Lists the project's repositories; with `repository`, includes one agency holds | `GET /projects/{projectId}/repositories`, `PUT` on one |
 | `project_issue` | Raises an issue; with `issue`, changes it, or with `comment` comments on it | `POST /projects/{projectId}/issues`, `PATCH` or `POST .../comments` on one |
 | `project_goal` | Lists the project's goals with their state, repositories and progress; sets one; with `goal`, changes it or, with `delete` true, takes it out, leaving its items under `목표 없음` | `GET` or `POST /projects/{projectId}/goals`, `PATCH` or `DELETE` on one |
 | `project_context` | Reads the context; with `text` and `version`, writes it | `GET` or `PUT /projects/{projectId}/context` |

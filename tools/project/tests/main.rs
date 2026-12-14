@@ -147,6 +147,14 @@ async fn each_entry_calls_its_route_naming_the_holder() {
       "/projects/p1/todos",
       "",
     ),
+    ("project_repository", json!({ "project": "p1" }), "GET", "/projects/p1/repositories", ""),
+    (
+      "project_repository",
+      json!({ "project": "p1", "repository": "app" }),
+      "PUT",
+      "/projects/p1/repositories/app",
+      "",
+    ),
     (
       "project_issue",
       json!({ "project": "p1", "title": "Broken" }),

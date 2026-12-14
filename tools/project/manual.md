@@ -12,6 +12,9 @@ change what they may change. A project is named by its id, which `project_list` 
 - **Link the thing where it already stands** — the note, the artifact, the research run. An answer worth keeping
   that stands only as words is written into a note or an artifact first, and that is linked. A chat message is
   never linked.
+- **A repository made or taken up for a project's work belongs to the project.** Where agency does not hold it yet,
+  add it with `bmo repository add`, then add it to the project with `project_repository` before filing the item that
+  names it. A repository for work outside any project stays global.
 - **Say each filing in the room in one line,** naming the project and the item's id.
 
 ## Entries
@@ -36,6 +39,9 @@ of the role (left out, their global agents of the role take it), `repository`, `
 every goal; its place in the queue and its state stand as they were. An item raised under a goal that chose
 repositories of its own is filed to one of those.
 
+**`project_repository`** — `project` lists the project's repositories, each `repository`, `addedBy`, `addedAt` and
+`resolved`; with `repository`, the key as `bmo repository list` prints it, adds one agency already holds.
+
 **`project_issue`** — `project`, `title`, `body`, `severity`, `labels`, `goal` to raise one; with `issue`, any of
 those and `state` change it; with `issue` and `comment`, a comment.
 
@@ -52,4 +58,6 @@ it, an empty list meaning all of them.
 A refusal comes back with why, who may and the next step. `not-found` is a project or item the person does not
 read; `forbidden` asks a permission they lack; `version-conflict` asks to read the context again before writing.
 `project_link` answers `bad-request` for a source or a kind the deployment does not declare, naming the declared
-ones: link again with one of them.
+ones: link again with one of them. `not-in-project` is a repository the project does not include: add it with
+`project_repository`. `unknown-repository` is one agency does not hold: run `bmo repository add` first. `forbidden`
+on adding a repository asks the `manage` permission.

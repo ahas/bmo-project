@@ -67,6 +67,15 @@ capabilities = ["room.tools"]
 
 [[entry]]
 namespace = "bmo"
+name = "project_repository"
+title = "List or add a project's repositories"
+description = "Lists the project's repositories; with repository adds one agency already holds to the project, which needs the manage permission."
+manual = "manual.md"
+input = "project_repository.json"
+capabilities = ["room.tools"]
+
+[[entry]]
+namespace = "bmo"
 name = "project_issue"
 title = "Raise, change or comment on an issue"
 description = "Raises an issue in the project; with issue changes it, and with comment comments on it."

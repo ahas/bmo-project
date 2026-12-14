@@ -1,0 +1,20 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "project"
+  ],
+  "properties": {
+    "project": {
+      "type": "string",
+      "description": "The project's id."
+    },
+    "repository": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "A repository's key as `bmo repository list` prints it; adds it to the project. Left out, the project's repositories are listed."
+    }
+  }
+}
