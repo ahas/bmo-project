@@ -51,7 +51,8 @@ narrowing the list; `title`, and `why`, `dueAt`, `position` and `repositories` b
 named it go to no goal rather than being closed with it. A goal's `repositories` are the project's own narrowed to
 it, an empty list meaning all of them.
 
-**`project_context`** — `project` reads it; `text` and `version` (the one read) write it.
+**`project_context`** — `project` reads it; `text` and `version` (the one read) write it. The context is written
+in the language the project's people use, never translated into English.
 
 ## Refusals
 

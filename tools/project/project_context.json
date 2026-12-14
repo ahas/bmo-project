@@ -14,7 +14,7 @@
         "string",
         "null"
       ],
-      "description": "The whole context to write."
+      "description": "The whole context to write, in the language the project's people use; an existing context is never translated into English."
     },
     "version": {
       "type": [

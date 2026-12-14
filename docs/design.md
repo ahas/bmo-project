@@ -57,6 +57,8 @@ the next member start from what was already done.
   uses, the people and units it answers to, and how its work is to be done. It is the project's own text, in
   the line grammar bmo-note's documents read as plain text, written by any member with `edit` and kept with
   its versions, each with who wrote it and when.
+- **The context and the description are written in the language the project's people use,** the one its members
+  write in; nothing forces them into English, and neither is ever translated into it.
 - **Every agent working on the project is handed it.** A supervisor's turn in the project's room, a turn that
   carries on a project elsewhere, and every job of the project's queue open with the context ahead of anything
   else the project gives them, so a worker knows what the project is without each brief restating it. They
