@@ -369,9 +369,10 @@ to the agents the account owns.
   pressed there and a share link pressed in the room open inside the panel; without one a document opens at its
   source's path.
 - **Its people view** shows its members, its joined units, the supervisors standing in its room, its workers and its
-  repositories, in that order. The workers stand under their roles, each role marked as the reader's global agents' or
-  as their own workers'. Each supervisor stands with its icon, its name and whose it is; one who may edit
-  brings another in from a list of every supervisor, and one who may take a supervisor out does it on its row.
+  repositories, in that order. The workers stand under their roles, each role marked as default or as the reader's own,
+  and each copy marked default with no key to take it off. Each supervisor stands with its icon, its name and whose it
+  is; one who may edit brings another in from a list of every supervisor, and one who may take a supervisor out does it
+  on its row.
 - **Its items view** shows its sections, called groups on the screen, with their items, each item resolved as the
   reader with its source's icon and kind in the screen's own words, its title, who added it and why, and opens the
   thing at the path its source gave. Documents are left to the artifacts tab, by this view and its picker alike.
@@ -418,9 +419,8 @@ was filed.
 What this design needs of the units it stands on, each that unit's own, stated in its own documents:
 
 - **agency: the place a seat belongs to.** Its role agents carry `place`, the one queue they take work of their own
-  from; a run of a queue that holds no seat of its role takes its account's seats of the global place; and a seat of
-  no place is let in only on a run naming it by its key, never counted as a candidate for a launch naming a model and
-  a role, nor for a run naming no agent.
+  from; a project's queue is served by its own seats alone; and a seat of no place is let in only on a run naming
+  it by its key, never counted as a candidate for a launch naming a model and a role, nor for a run naming no agent.
 - **The sources: the source contract** (「Sources」), answered under `/project-source` of each one's own API: the
   note service for notes, the drive for the files of a person's own space, the calendar for events, the artifact
   service for documents, and the theater for titles. What a research run produces is a document of the artifact

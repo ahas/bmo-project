@@ -204,6 +204,8 @@ export interface Worker {
   agent: string;
   role: string;
   account: string;
+  /** The global seat this one is a copy of, or none where its member declared it. */
+  copiedFrom?: string | null;
   /** The name agency shows the agent by, its key where it answers none. */
   label?: string;
   /** Whether its seat rests: it asks for this project's work of its own no further, and a job named for it still

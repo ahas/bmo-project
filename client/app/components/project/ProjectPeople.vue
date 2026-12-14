@@ -1,8 +1,8 @@
 <template>
   <!-- Who is in the project and what it carries (`docs/design.md`, 「Who owns a project」, 「What a project carries」):
        the members with the permission each holds and how, the units joined whole, the supervisors standing in its
-       room, each role with whose agents work it for the reader and the workers members declared for it, and the
-       repositories it includes. -->
+       room, each role marked as the reader's own or default with its workers, the declared ones and the copies of
+       members' global seats, and the repositories it includes. -->
   <div class="flex flex-col gap-6 p-4 pb-(--bmo-create-room)">
     <section class="flex flex-col gap-2" aria-labelledby="project-members">
       <h2 id="project-members" class="text-sm font-medium text-highlighted">{{ $t("project.heading.members") }}</h2>
@@ -113,11 +113,14 @@
         <template v-for="line in roleLines" :key="line.role">
           <li class="flex min-h-12 items-center gap-3 border-b border-default py-2" :data-role-line="line.role">
             <span class="min-w-0 flex-1 truncate text-sm font-medium text-highlighted">{{ line.label }}</span>
-            <UBadge color="neutral" variant="subtle" size="sm">{{ $t(line.own ? "project.seats.own" : "project.seats.global") }}</UBadge>
+            <UBadge color="neutral" variant="subtle" size="sm">{{ $t(line.own ? "project.seats.own" : "project.seats.default") }}</UBadge>
           </li>
           <li v-for="worker in line.workers" :key="worker.agent" class="flex min-h-12 items-center gap-3 border-b border-default py-2 pl-4">
             <UAvatar v-bind="faceOf(worker.label ?? worker.agent, { icon: AGENT_FACE })" class="shrink-0" />
-            <UBadge color="neutral" variant="outline" size="sm">{{ $t("project.mark.agent") }}</UBadge>
+            <span class="flex shrink-0 gap-1">
+              <UBadge color="neutral" variant="outline" size="sm">{{ $t("project.mark.agent") }}</UBadge>
+              <UBadge v-if="worker.copiedFrom" color="neutral" variant="subtle" size="sm">{{ $t("project.mark.default") }}</UBadge>
+            </span>
             <span class="flex min-w-0 flex-1 flex-col">
               <span class="truncate text-sm text-highlighted">{{ worker.label ?? worker.agent }}</span>
               <span class="truncate text-sm text-muted">{{ people.nameOf(worker.account) }}</span>
@@ -135,7 +138,7 @@
               data-worker-rest
               @update:model-value="(on: boolean) => void rest(worker.agent, on)"
             />
-            <IconButton v-if="editable" :label="$t('project.action.take_off')" icon="i-material-symbols-close" @click="takeOff(worker.agent)" />
+            <IconButton v-if="editable && !worker.copiedFrom" :label="$t('project.action.take_off')" icon="i-material-symbols-close" @click="takeOff(worker.agent)" />
           </li>
         </template>
       </ul>
@@ -225,14 +228,14 @@ const managing = computed(() => live.value && reaches(props.project.access, "man
 const permissionItems = computed(() => (["read", "edit", "manage"] as const).map((value) => ({ label: t(`project.permission.${value}`), value })));
 
 // Every role, and any a worker still stands under that agency answers no more, each with its workers. A role is the
-// reader's own where one of its workers is theirs; their global agents work it otherwise.
+// reader's own where they declared one of its workers; it is default otherwise, their copies not counting.
 const roleLines = computed(() => {
   const labels = new Map(roles.value.map((role) => [role.value, role.label]));
   for (const worker of workers.value) if (!labels.has(worker.role)) labels.set(worker.role, worker.role);
 
   return [...labels].map(([role, label]) => {
     const under = workers.value.filter((worker) => worker.role === role);
-    return { role, label, own: under.some((worker) => worker.mine), workers: under };
+    return { role, label, own: under.some((worker) => worker.mine && !worker.copiedFrom), workers: under };
   });
 });
 

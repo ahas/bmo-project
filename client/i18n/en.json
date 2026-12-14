@@ -110,12 +110,13 @@
       "tag_description": "Which entries the tag goes on"
     },
     "seats": {
-      "global": "Global",
+      "default": "Default",
       "own": "Own"
     },
     "mark": {
       "agent": "Agent",
-      "supervisor": "Supervisor"
+      "supervisor": "Supervisor",
+      "default": "Default"
     },
     "placeholder": {
       "section": "New group name",

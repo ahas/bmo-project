@@ -21,8 +21,8 @@ import type { Host } from "./host";
 // button on a phone and its press returning to the list, and a document marked to open in that panel; the notices count what waits and a check marked done leaves; the artifacts list the
 // project's documents alone; an item stands as its source answered
 // it, its title opening it and one the reader may not open saying so; a worker's own rest switch stands on its row
-// and writes this project's rest on a press; each role stands as global or own and an agent added or taken off
-// switches it; and an issue is raised, worked and moved in the goals view. A press
+// and writes this project's rest on a press; each role stands as default or own, a copy marked default, and an agent
+// added or taken off switches it; and an issue is raised, worked and moved in the goals view. A press
 // is made as a finger makes it, so a press on something another element stands over fails. A dialog closes at once
 // untouched or changed back to what it opened with, and asks before a change is thrown away, the change kept where
 // the question is turned down. A field's own explanation stands under its control, a role's list shows no line
@@ -447,10 +447,10 @@ describe.skipIf(!ready)("the project screens on a phone", () => {
     TEST_MS
   );
 
-  // A project needs no agent of its own: each role says whether the reader's global agents work it here or their own,
-  // and adding an agent of a role or taking it off switches that role between the two.
+  // A project needs no agent declared: the copies of the reader's global seats work it, and each role says whether
+  // the reader declared one of their own, which adding an agent or taking it off switches.
   test(
-    "each role stands as global or own, and adding or taking off an agent switches it",
+    "each role stands as default or own, a copy is marked default and stays, and adding or taking off an agent switches the role",
     async () => {
       const page = await phone();
       await page.goto(`${host.address}/project/${FIRST.id}`);
@@ -459,9 +459,14 @@ describe.skipIf(!ready)("the project screens on a phone", () => {
       const coder = page.locator('[data-role-line="coder"]');
       const scout = page.locator('[data-role-line="scout"]');
       await coder.getByText(say("project.seats.own"), { exact: true }).waitFor();
-      await scout.getByText(say("project.seats.global"), { exact: true }).waitFor();
+      await scout.getByText(say("project.seats.default"), { exact: true }).waitFor();
 
       const section = page.locator("section", { has: page.getByRole("heading", { name: say("project.heading.workers"), exact: true }) });
+      const copy = section.getByRole("listitem").filter({ hasText: "Lookout" });
+      await copy.getByText(say("project.mark.default"), { exact: true }).waitFor();
+      expect(await copy.getByRole("button", { name: say("project.action.take_off") }).count()).toBe(0);
+      const declared = section.getByRole("listitem").filter({ hasText: "Shop hand" });
+      expect(await declared.getByText(say("project.mark.default"), { exact: true }).count()).toBe(0);
       await section.getByRole("button", { name: say("project.label.role"), exact: true }).tap();
       await page.getByRole("option", { name: /Scout/ }).tap();
       await section.getByRole("button", { name: say("project.placeholder.model"), exact: true }).tap();
@@ -472,7 +477,7 @@ describe.skipIf(!ready)("the project screens on a phone", () => {
       const added = section.getByRole("listitem").filter({ hasText: "scout-new" });
       await added.getByRole("button", { name: say("project.action.take_off") }).tap();
       await added.waitFor({ state: "detached" });
-      await scout.getByText(say("project.seats.global"), { exact: true }).waitFor();
+      await scout.getByText(say("project.seats.default"), { exact: true }).waitFor();
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
       await page.close();
     },

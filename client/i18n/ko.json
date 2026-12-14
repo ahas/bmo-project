@@ -110,12 +110,13 @@
       "tag_description": "어떤 항목에 붙이는 태그인지"
     },
     "seats": {
-      "global": "전역",
+      "default": "기본",
       "own": "전용"
     },
     "mark": {
       "agent": "에이전트",
-      "supervisor": "감독관"
+      "supervisor": "감독관",
+      "default": "기본"
     },
     "placeholder": {
       "section": "새 구역 이름",

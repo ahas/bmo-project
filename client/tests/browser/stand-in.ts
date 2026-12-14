@@ -2,8 +2,8 @@ import type { Goal, Issue, Item, Job, Project, Section, StandingSupervisor, Supe
 
 // A stand-in of the project service for the browser tests: the reads the screens make and the writes they press,
 // held in memory, so a test drives the screens without the service and the units it calls. The reader owns one
-// project with a section, a resolved item and one it may not open, one agent declared for it, and two goals with
-// their items, and may edit another person's project, listed as shared with them. Of its three sources the note
+// project with a section, a resolved item and one it may not open, one agent declared for it and one copied into it,
+// and two goals with their items, and may edit another person's project, listed as shared with them. Of its three sources the note
 // answers its find, the drive refuses the reader, as a source that will not search for them does, and the artifact
 // one holds documents. The project's room holds the owner's own supervisor, and three more are offered: another
 // person's and a unit's. Every path it does not know answers 404.
@@ -149,9 +149,12 @@ export function standIn(): {
       progress: { done: own.filter((one) => one.state === "done").length, total: own.filter((one) => STANDING(one.state)).length }
     };
   };
-  // The owner's own agent, declared for the project and at rest, so the people view's agent row is driven and
-  // its own rest switch is read there and pressed.
-  const workers: Worker[] = [{ agent: "a1", role: "coder", account: "1", label: "Shop hand", rest: true, mine: true }];
+  // The owner's own agents: one declared for the project and at rest, so the people view's agent row is driven and
+  // its own rest switch is read there and pressed, and one copy of a global seat.
+  const workers: Worker[] = [
+    { agent: "a1", role: "coder", account: "1", label: "Shop hand", rest: true, mine: true },
+    { agent: "a2", role: "scout", account: "1", copiedFrom: "scout-01", label: "Lookout", rest: false, mine: true }
+  ];
   const page = <T>(list: T[]) => ({ items: list, more: false });
   // Every supervisor agency holds, and those standing in the room, the owner's own first.
   const everySupervisor: Supervisor[] = [
