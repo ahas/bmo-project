@@ -50,7 +50,8 @@ Every code the service answers, with its status:
 | `not-a-member` | 422 | A person named who does not hold what the change needs |
 | `unknown-repository` | 422 | A repository agency does not hold |
 | `not-in-project` | 422 | A repository that is not one of the project's |
-| `unknown-goal`, `unknown-issue` | 422 | A goal or an issue that is not the project's |
+| `unknown-goal`, `unknown-issue`, `unknown-tag` | 422 | A goal, an issue or a tag that is not the project's |
+| `duplicate-tag` | 422 | A tag name the project already holds, whatever its case |
 | `not-in-goal` | 422 | A repository the goal does not concern |
 | `no-text` | 422 | A source's thing that has no text to read |
 | `failed` | 500 | The service failed |
@@ -182,8 +183,8 @@ The text is plain text in the line grammar, at most `[project] max_context_chars
 
 A goal is `id`, `title`, `why`, `dueAt` (null for none), `state`, `position`, `setBy` (a person's account or an
 agent's name), `setAt`, `repositories` (the project repositories it concerns, empty where it concerns all of them),
-`issues` (the ids of the issues that bear on it), `todos` (the TODO items naming it, each `itemId`, `title` and
-`state` as bmo-job holds them) and `progress` (`done` and `total`, counted from those states). An item names the
+`issues` (the ids of the issues that bear on it), `todos` (the TODO items naming it, each `itemId`, `title`,
+`state` as bmo-job holds them and `tags`, the ids of the tags on it) and `progress` (`done` and `total`, counted from those states). An item names the
 goal it belongs to with its `goal` label (「The TODO queue」).
 
 The items, their states and the counts are read from bmo-job at each answer and kept nowhere here, off one
@@ -206,15 +207,42 @@ not the project's, changes nothing else, and leaves every item that named it sta
 | GET | `/projects/{projectId}/issues?state=&severity=&label=&q=&after=&limit=` | Issues, open ones first and the most severe first among them, then newest — `{items, more}` |
 | POST | `/projects/{projectId}/issues` | Raises one: `title`, `body?`, `severity?` (`normal` where left out), `labels?`, `assignee?`, `goal?`, `items?` (the project items it links) — 201; `edit` |
 | GET | `/projects/{projectId}/issues/{issueId}` | One issue with its comments |
-| PATCH | `/projects/{projectId}/issues/{issueId}` | Changes `title`, `body`, `state`, `severity`, `labels`, `assignee`, `goal` or `items` (the whole list) — 200; `edit` |
+| PATCH | `/projects/{projectId}/issues/{issueId}` | Changes `title`, `body`, `state`, `severity`, `labels`, `assignee`, `goal`, `items` or `tags` (each the whole list) — 200; `edit` |
 | POST | `/projects/{projectId}/issues/{issueId}/comments` | Adds a comment: `body` — 201; `edit` |
 | POST | `/projects/{projectId}/issues/{issueId}/todos` | Raises a TODO item from the issue into the project's queue, as `POST /projects/{projectId}/todos` with its `issue` set to this one — 201 the item as bmo-job answers it; `edit` |
 
 An issue is `id`, `number` (from 1 within its project), `title` (1 to 200 characters), `body` (line grammar),
 `state` (`open`, `in-progress`, `resolved`, `closed`), `severity` (`low`, `normal`, `high`, `critical`), `labels`,
 `raisedBy`, `raisedAt`, `assignee` (an account, or null), `goal` (a goal's id, or null), `items` (the
-project items it links) and `todos` (the TODO items raised from it, read from bmo-job as a goal's are). A comment is
+project items it links), `tags` (the ids of the tags on it; an id the project does not hold is 422 `unknown-tag`)
+and `todos` (the TODO items raised from it, read from bmo-job as a goal's are). A comment is
 `id`, `body`, `by`, `at`. An assignee must hold `edit` (422 `not-a-member`).
+
+## Tags
+
+| Method | Path | Does |
+|---|---|---|
+| GET | `/projects/{projectId}/tags` | The project's tags in their order — `{items, more}`; `read` |
+| POST | `/projects/{projectId}/tags` | Makes one: `name`, `description?`, `color` — 201; `manage` |
+| PATCH | `/projects/{projectId}/tags/{tagId}` | Changes `name`, `description`, `color` or `position` — 200; `manage` |
+| DELETE | `/projects/{projectId}/tags/{tagId}` | Deletes it, taking it off every issue and job — 204; `manage` |
+
+A tag is `id`, `name` (1 to 40 characters, unique within the project ignoring case, else 422 `duplicate-tag`),
+`description` (at most 500 characters), `color` (`red`, `orange`, `amber`, `emerald`, `teal`, `sky`, `violet` or
+`pink`, else 400 `bad-request`) and `position`. An id the project no longer holds is left out of every `tags` an
+answer carries.
+
+## Jobs
+
+| Method | Path | Does |
+|---|---|---|
+| GET | `/projects/{projectId}/jobs` | The jobs working the project's TODO items — `{items, more}`; `read` |
+| PUT | `/projects/{projectId}/jobs/{jobId}/tags` | Sets the tags on a job: `tags`, the whole list — 200 the job; `edit`; 404 `not-found` for a job that is not the project's |
+
+A job is `id`, `itemId`, `title` (its item's), `goal` (its item's goal, null where the item names none the project
+holds), `state` (`starting`, `running`, `reviewing`, `ended` or `stopped`), `roleName`, `startedAt`, `endedAt` and
+`tags`. The jobs are read from agency at each answer, its running ones and its newest 500, and those of an item of
+the project's queue are kept; an ended job older than that page is not answered.
 
 ## Items and sections
 
@@ -328,7 +356,7 @@ id of one whose approval is still to be given, as the beat's step (「The beat�
 |---|---|---|
 | GET | `/projects/{projectId}/todos?state=&goal=&issue=&after=&limit=` | The project's TODO items in queue order, as bmo-job answers them — `{items, more}`; `read`. A `goal` of `none` answers the items that name no goal of this project, which this unit picks out of the queue as it reads it; any other `goal` is bmo-job's own label filter |
 | POST | `/projects/{projectId}/todos` | Raises one: `title`, `brief`, `role`, `model?`, `repository?`, `repositories?`, `goal?`, `issue?`, `priority?` — 201 the item as bmo-job answers it; `edit` |
-| PATCH | `/projects/{projectId}/todos/{itemId}` | Changes `title`, `brief`, `priority`, `position`, `goal` or `issue` (null takes it off), or holds it (`held` true, with a `reason`) or releases it (`held` false) — 200; `edit` |
+| PATCH | `/projects/{projectId}/todos/{itemId}` | Changes `title`, `brief`, `priority`, `position`, `goal` or `issue` (null takes it off), or `tags` (the whole list, written as the item's `tags` label; an empty list takes the label off), or holds it (`held` true, with a `reason`) or releases it (`held` false) — 200; `edit` |
 | POST | `/projects/{projectId}/todos/{itemId}/close` | Closes it as dropped, with a `reason`, which is left on the item as a note — 200; `edit` |
 
 An item another queue holds, or one of another project, is 404 `not-found` here. Raising writes the item into
@@ -482,6 +510,7 @@ The service publishes each change on its stream, `GET /events`, as server-sent e
 | `project.members` | A member or a unit added, changed or taken out |
 | `project.context` | The context written |
 | `project.goals` | The project goal or a short-term goal changed |
+| `project.tags` | A tag made, changed or deleted; a job's tags set |
 | `project.issue` | An issue raised, changed or commented on |
 | `project.item` | An item linked, changed or unlinked; a section changed |
 | `project.workers` | A worker declared or taken off |
@@ -500,6 +529,7 @@ The service publishes each change on its stream, `GET /events`, as server-sent e
 | agency | `GET /role-agents`, `POST /role-agents` (with `Owner-Key`), `PATCH /role-agents/{agentName}`, `DELETE /role-agents/{agentName}` | Making a member's worker, checking a declared one, switching it off and on, removing it |
 | agency | `GET /supervisors`, `GET /supervisors/{supervisorName}` | A member's supervisor, by its owner account; every supervisor, for the room's list and its choices; a supervisor's owner; the account a tool's holder acts for |
 | agency | `GET /repositories/{repositoryName}` | Whether a repository is held |
+| agency | `GET /jobs?running=true&limit=500`, `GET /jobs?limit=500` | The jobs of the project's items, the two answers merged by id |
 | agency | `PUT /hooks/room-queue` | Registering this unit's answer for an item filed from a project's room (「The room-queue hook」) |
 | bmo-job | `POST /items`, `GET /items`, `PATCH /items/{itemId}`, `POST /items/{itemId}/notes` | Raising, approving, reading and changing the project's TODO items, as the caller `project` its settings name an approver; reading the items carrying a check |
 | bmo-job | `PATCH /items` (`ids`, `labels`) | Taking a check off, the relabelling that merges: an item's own change replaces its labels whole |

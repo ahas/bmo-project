@@ -26,6 +26,7 @@ pub mod settings;
 pub mod sources;
 pub mod steps;
 pub mod store;
+pub mod tags;
 pub mod todos;
 pub mod tool_env;
 pub mod upstream;

@@ -13,5 +13,6 @@ mod room_queue;
 mod routing;
 mod standin;
 mod support;
+mod tags;
 mod todos;
 mod world;

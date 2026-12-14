@@ -10,7 +10,7 @@ use crate::error::ApiError;
 
 /// The schema's steps, in order; the store's version is how many of them it has taken. A test of what a step moves
 /// brings a store up to the step before it and writes the records that step meets.
-pub const STEPS: [&str; 5] = [
+pub const STEPS: [&str; 6] = [
   // The projects: their own words, who owns them, who else is in them, what they link and track, and the
   // keys of what stands up with them in other units.
   "CREATE TABLE projects (
@@ -265,6 +265,25 @@ pub const STEPS: [&str; 5] = [
      CASE abs(COALESCE(CAST(room AS INTEGER), random()) % 8)
        WHEN 0 THEN 'red' WHEN 1 THEN 'orange' WHEN 2 THEN 'amber' WHEN 3 THEN 'emerald'
        WHEN 4 THEN 'teal' WHEN 5 THEN 'sky' WHEN 6 THEN 'violet' ELSE 'pink' END;",
+
+  // The project's tags (docs/design.md, 「Tags」), and the marks they leave on what keeps no tag of its own.
+  "CREATE TABLE tags (
+     id TEXT PRIMARY KEY,
+     project TEXT NOT NULL REFERENCES projects (id) ON DELETE CASCADE,
+     name TEXT NOT NULL,
+     description TEXT NOT NULL DEFAULT '',
+     color TEXT NOT NULL,
+     position REAL NOT NULL
+   );
+   CREATE INDEX tags_project ON tags (project, position);
+
+   CREATE TABLE tag_marks (
+     tag TEXT NOT NULL REFERENCES tags (id) ON DELETE CASCADE,
+     kind TEXT NOT NULL CHECK (kind IN ('issue', 'job')),
+     ref TEXT NOT NULL,
+     PRIMARY KEY (tag, kind, ref)
+   );
+   CREATE INDEX tag_marks_ref ON tag_marks (kind, ref);",
 ];
 
 /// The open store, shared by every route.

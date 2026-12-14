@@ -26,7 +26,7 @@ the next member start from what was already done.
 ## What a project is
 
 - **A project** has an id, a name, a description of a few lines, an icon, a picture, the colour of its face,
-  its context (「The context」), its goals (「Goals」), its owner (「Who owns a project」), its members where it has them,
+  its context (「The context」), its goals (「Goals」), its tags (「Tags」), its owner (「Who owns a project」), its members where it has them,
   its sections, its items, its issues (「Issues」), and its creation, change and archive moments.
 - **The colour is the project's own value,** one of the console's eight face tones, given when the project is made.
   Where the project has no picture, its letter face in the list and in its room's header stands in that colour: the
@@ -86,6 +86,8 @@ goals. What the project is for stands in its description and its context, not in
   project no longer holds, stands under the project itself as `미분류` until it is moved into a goal; moving an
   item between goals changes its label and nothing else. The project's queue stays the one queue (「What a project
   carries」): a goal keeps no copy of an item and orders nothing of its own outside it.
+- **The jobs that work its items stand under it too:** a job of the project's queue shows under the goal of the
+  item it works, or under `미분류` where that item has none, with its state read from agency and never kept here.
 - **Its progress** is read from those states: its items done over its items that stand, with a dropped or merged
   item counted on neither side. A goal with no items carries no progress and says it has no TODO items yet.
 - **Its repositories** are chosen from the project's own (「What a project carries」); none chosen means all of
@@ -112,6 +114,23 @@ goals. What the project is for stands in its description and its context, not in
   of a problem in the room — through this unit's tools, each told in the project's room in one line.
 - **Open issues are handed to an agent carrying on the project,** the critical and high ones ahead, after the
   context and the goals.
+
+## Tags
+
+A tag says what sort of thing an entry of the goals view is. The entry's kind (Job, to-do, issue) stays what it is;
+a tag classifies it.
+
+- **A tag is the project's own record:** a name of 1 to 40 characters, unique within the project whatever its
+  case; a description of at most 500 characters saying what the tag is for; a colour, one of the eight face tones
+  and no free value; and its place in the list.
+- **Reading the tags asks `read`;** making, changing and deleting them asks `manage`, as the project's other
+  settings do; putting one on an entry or taking it off asks `edit`.
+- **A to-do's tags are bmo-job's `tags` label** on its item, the tag ids joined by commas, so nothing of the item
+  is kept here. A job working the item does not stop it being tagged.
+- **An issue's and a job's tags are kept here,** since agency's job has nowhere to hold one. An issue's free-text
+  labels are another thing and stay.
+- **A tag the project no longer holds is dropped from every reading.** Deleting a tag takes it off the issues and
+  jobs; the id left in a to-do's label is passed over.
 
 ## What a project carries
 
@@ -355,12 +374,18 @@ to the agents the account owns.
   thing at the path its source gave. Documents are left to the artifacts tab, by this view and its picker alike.
 - **Its goals view** is two panes. The list on the left holds the goals grouped by state, `진행 중` first, `계획 중`
   next and `끝남` last and folded, each row carrying its progress, with `목표 추가` at its head and `미분류` at its
-  end; the pane on the right stands for the chosen goal, with its head (title, state, why, due, repositories and
-  progress) above its TODO items in their order and then its issues, each list with its own add: `할 일 추가` raises
-  an item into that goal, its repository chosen from that goal's own, and the issues' add raises an issue under it.
+  end. The pane on the right stands for the chosen goal and has no title row: at its top stand the tabs `전체`,
+  `Job`, `Todo` and `Issue` and a search box matching a title or a number. Under them are the goal's jobs, each
+  with its state, its TODO items in their order and its issues, the TODO items and the issues each with its own
+  add: `할 일 추가` raises an item into that goal, its repository chosen from that goal's own, and the issues' add
+  raises an issue under it. Each entry shows its tags in their colours and takes them on and off.
   One goal stands chosen as the view opens, the first `진행 중`, and the address names it, so a link and the back
   gesture carry the same goal. On a phone the list opens over the body from a button carrying the chosen goal's
   name, and choosing closes it.
+- **Its settings** hold, for one who manages the project, the list of its tags, each made, changed and deleted
+  there.
+- **Its jobs** are those agency answers among its running jobs and its newest 500 whose item stands in the
+  project's queue; an ended job older than that page is not shown.
 - **Its overview** holds the project's description and its context, both drawn as markdown and edited as typed, and
   a line or two about its goals leading to the goals view, and holds no list of them.
 - **Adding** opens one picker over every source the deployment names: a kind chosen by its words and icon, the
