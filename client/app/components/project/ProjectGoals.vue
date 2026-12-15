@@ -219,7 +219,7 @@ import type { ChecklistEntry, Goal, GoalState, Issue, Project, Severity, Tag, To
 
 const props = defineProps<{
   project: Project;
-  /** Bumped on each read of the project, on which the view reads its own again where it stands. */
+  /** Bumped on each read of the project after a change, on which the view reads its own again where it stands. */
   stamp: number;
 }>();
 

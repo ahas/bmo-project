@@ -224,7 +224,7 @@ const project = ref<Project | null>(null);
 const missing = ref(false);
 // Whether the chosen project's first read failed, so its views say so rather than load on.
 const readFailed = ref(false);
-// Bumped on each read of the project, so the view standing reads its own afresh.
+// Bumped on each read of the project after a change, so the view standing reads its own afresh.
 const stamp = ref(0);
 const notices = ref<Notices | null>(null);
 const noticeCount = computed(() => (notices.value === null ? 0 : notices.value.questions.length + notices.value.checks.length));
@@ -324,7 +324,8 @@ function showAskedView(): void {
   if (askedTab.value !== null) choose(askedTab.value);
 }
 
-async function load(): Promise<void> {
+// A `seeded` read follows a project standing from its list row, whose views have only just read their own.
+async function load(seeded = false): Promise<void> {
   const asked = id.value;
   if (asked === "") {
     project.value = null;
@@ -337,7 +338,7 @@ async function load(): Promise<void> {
     project.value = read;
     missing.value = false;
     readFailed.value = false;
-    stamp.value += 1;
+    if (!seeded) stamp.value += 1;
     showAskedView();
   } catch (error) {
     if (asked !== id.value) return;
@@ -429,12 +430,13 @@ function listen(): void {
   for (const kind of EVENT_KINDS) source.addEventListener(`${EVENT_PREFIX}${kind}`, heard);
 }
 
-watch(id, () => {
-  project.value = null;
+watch(id, (chosen) => {
+  const row = [...live.value, ...archived.value].find((one) => one.id === chosen) ?? null;
+  project.value = row;
   notices.value = null;
   missing.value = false;
   readFailed.value = false;
-  void load();
+  void load(row !== null);
   void loadNotices();
   void pickLastTalked();
 });

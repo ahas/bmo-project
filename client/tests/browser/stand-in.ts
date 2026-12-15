@@ -229,7 +229,8 @@ export function standIn(): {
         return Response.json({ project: FIRST, talkedAt: AT });
       }
       if (path === "/projects" && request.method === "POST") {
-        const made = project(`p${projects.length + 1}`, String(body?.name ?? ""));
+        // A room of its own, so a switch to it moves the room's frame.
+        const made = { ...project(`p${projects.length + 1}`, String(body?.name ?? "")), room: String(100 + projects.length) };
         projects.unshift(made);
         return Response.json(made, { status: 201 });
       }

@@ -48,7 +48,7 @@ const props = defineProps<{
   /** None while the chosen project is read. */
   project: Project | null;
   readFailed?: boolean;
-  /** Bumped on each read of the project, so the view standing reads its own afresh. */
+  /** Bumped on each read of the project after a change, so the view standing reads its own afresh. */
   stamp: number;
   notices?: Notices | null;
   /** Whether a share page a link opened is read in the artifacts tab, as the console's panel does. */

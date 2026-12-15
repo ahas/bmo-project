@@ -8,14 +8,15 @@ import { stoodUp } from "./host";
 import { KO, word } from "../words";
 import { CONTEXT, FIRST, PICTURE, SHARED } from "./stand-in";
 
-import type { Browser, BrowserContext, Locator, Page } from "playwright-core";
+import type { Browser, BrowserContext, Frame, Locator, Page } from "playwright-core";
 import type { Host } from "./host";
 
 // The project screens worked by hand at a phone's width (`docs/design.md`, 「The console surface」), over the dev host
 // relaying to a stand-in of the service: a project's row stands by its face, the picture put and deleted in its
 // settings and drawn on the row, a file that is no picture said so; a tag is made, changed and deleted in the
 // settings, its name readable on its colour; the list opens a project's room, and at a desk the bare address opens the
-// project last talked in, the list left of the room and the panel right of it; a project made from the list's create
+// project last talked in, the list left of the room and the panel right of it; a project chosen in the list stands from
+// its row while it is read, its room moved in the same frame; a project made from the list's create
 // key opens at once; the panel's tabs, standing in the room's place on a phone, each reach a view, a console that
 // lends its side panel drawing them instead at every width, with no head over the room, the room asked for its back
 // button on a phone and its press returning to the list, and a document marked to open in that panel; the notices count what waits and a check marked done leaves; the artifacts list the
@@ -55,11 +56,27 @@ let host: Host;
 let browser: Browser;
 
 // The room's own page is the receiver's and stands outside the dev host, so a still page stands in for it: one that
-// navigates on its own would step the shared history the goals view keeps its chosen goal in.
+// navigates on its own would step the shared history the goals view keeps its chosen goal in. It says it takes a move
+// as the console's embedded page does, and keeps every word the screen hands it.
+const ROOM_PAGE = `<!doctype html><title>room</title><script>
+  window.told = [];
+  addEventListener("message", (event) => window.told.push(event.data));
+  parent.postMessage({ kind: "bmo-embed-ready" }, location.origin);
+</script>`;
+
 async function withRoom(context: BrowserContext): Promise<BrowserContext> {
-  await context.route(/\/rooms\/\d+/, (route) => route.fulfill({ contentType: "text/html", body: "<!doctype html><title>room</title>" }));
+  await context.route(/\/rooms\/\d+/, (route) => route.fulfill({ contentType: "text/html", body: ROOM_PAGE }));
   return context;
 }
+
+const roomFrame = async (room: Locator): Promise<Frame> => (await (await room.elementHandle())!.contentFrame())!;
+// Waits for the room's page to be told to go to `path`.
+const toldToGo = async (frame: Frame, path: string): Promise<void> => {
+  await frame.waitForFunction(
+    (to) => (Reflect.get(window, "told") as { kind?: string; path?: string }[] | undefined)?.some((word) => word.kind === "bmo-embed-go" && word.path === to),
+    path
+  );
+};
 
 async function phone(): Promise<Page> {
   const context = await withRoom(await browser.newContext({ viewport: PHONE, hasTouch: true, isMobile: true }));
@@ -180,6 +197,40 @@ describe.skipIf(!ready)("the project screens on a phone", () => {
       await page.waitForURL(/\/project$/);
       await link.waitFor();
       await page.close();
+    },
+    TEST_MS
+  );
+
+  test(
+    "on a phone a project tapped in the list stands from its row, and the read that follows draws nothing anew",
+    async () => {
+      const page = await phone();
+      const held = Promise.withResolvers<void>();
+      await page.route(
+        (url) => url.pathname.endsWith(`/projects/${FIRST.id}`),
+        async (route) => {
+          await held.promise;
+          await route.fulfill({ json: { ...FIRST, description: "Read since." } });
+        }
+      );
+      let contextReads = 0;
+      page.on("request", (request) => {
+        if (request.url().endsWith(`/projects/${FIRST.id}/context`)) contextReads += 1;
+      });
+      await page.goto(`${host.address}/project`);
+      try {
+        await page.getByRole("link", { name: FIRST.name }).tap();
+        await page.locator(`iframe[title="${say("project.view.chat")}"]`).waitFor();
+        await openView(page, "overview");
+        await page.getByText("We build a shop.").waitFor();
+        expect(await page.locator("[data-project-loading]").count()).toBe(0);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
+      } finally {
+        held.resolve();
+      }
+      await page.getByText("Read since.").waitFor();
+      expect(contextReads).toBe(1);
+      await page.context().close();
     },
     TEST_MS
   );
@@ -833,7 +884,7 @@ describe.skipIf(!ready)("the project screens on a phone", () => {
 
       // Narrowed to a phone's width the tabs stay lent, and the screen draws no panel of its own.
       await page.setViewportSize(PHONE);
-      await page.locator(`iframe[src$="back=1"]`).waitFor();
+      await toldToGo(await roomFrame(page.locator(`iframe[title="${say("project.view.chat")}"]`)), "/rooms/77?embed=1&color=teal&back=1");
       expect(await lent.getByRole("tab").count()).toBe(7);
       expect(await page.locator("[data-project-panel]").count()).toBe(0);
       await page.context().close();
@@ -864,7 +915,7 @@ describe.skipIf(!ready)("the project screens on a phone", () => {
   );
 
   test(
-    "the lent tabs stay, on the one chosen, while another project of the list is read",
+    "another project of the list stands from its row while it is read, the lent tabs on the one chosen",
     async () => {
       const page = await desk();
       const made = await page.request.post(`${host.address}/proxy/project/projects`, { data: { name: "Second venture" } });
@@ -877,22 +928,81 @@ describe.skipIf(!ready)("the project screens on a phone", () => {
       const tabs = await lent.getByRole("tab").count();
 
       const release = host.holdProject(second.id);
+      const opened = page.waitForResponse((answer) => answer.url().endsWith(`/projects/${second.id}/open`));
       try {
         await page.getByRole("link", { name: "Second venture" }).click();
         await page.waitForURL(new RegExp(`/project/${second.id}`));
-        await lent.locator("[data-project-loading]").waitFor();
+        // The second project's view reads its own while the project's read is held, and no outline is drawn.
+        await opened;
+        await lent.getByText("Spec note").waitFor();
+        expect(await lent.locator("[data-project-loading]").count()).toBe(0);
         expect(await lent.getByRole("tab").count()).toBe(tabs);
         expect(await items.getAttribute("aria-selected")).toBe("true");
       } finally {
         release(true);
       }
-      // A refused read says so in the tab, which stays; another project chosen is read as ever.
+      // A refused read of a project that stands from its row is said on the pill, the view staying.
+      await page.getByText(say("project.code.forbidden")).waitFor();
+      await lent.getByText("Spec note").waitFor();
+
+      // A project the list has not yet answered for has no row to stand from: its refused read says so in the tab,
+      // which stays, and another project chosen is read as ever.
+      const again = host.holdProject(second.id);
+      try {
+        await page.goto(`${host.address}/project/${second.id}?console-panel`);
+        await lent.locator("[data-project-loading]").waitFor();
+      } finally {
+        again(true);
+      }
       await lent.getByText(say("project.message.failed")).waitFor();
       expect(await lent.getByRole("tab").count()).toBe(tabs);
       await page.getByRole("link", { name: FIRST.name }).click();
+      await items.click();
       await lent.getByText("Spec note").waitFor();
       expect(await lent.getByText(say("project.message.failed")).count()).toBe(0);
       expect(await lent.locator("[data-project-loading]").count()).toBe(0);
+      await page.context().close();
+    },
+    TEST_MS
+  );
+
+  // The room's frame is kept across a switch: the console's page in it is told where to go, and a page not yet
+  // listening is loaded at the new address instead.
+  test(
+    "another project of the list takes the room in the same frame",
+    async () => {
+      const page = await desk();
+      const made = await page.request.post(`${host.address}/proxy/project/projects`, { data: { name: "Other venture" } });
+      const other = (await made.json()) as { id: string; room: string };
+      const theirs = `/rooms/${other.room}?embed=1&color=teal`;
+      await page.goto(`${host.address}/project/${FIRST.id}`);
+      const room = page.locator(`iframe[title="${say("project.view.chat")}"]`);
+      await room.waitFor();
+      const frame = await roomFrame(room);
+      // The first word of its readiness is answered with where the screen already stands.
+      await toldToGo(frame, "/rooms/77?embed=1&color=teal");
+      const steps = await page.evaluate(() => history.length);
+
+      await page.getByRole("link", { name: "Other venture" }).click();
+      await toldToGo(frame, theirs);
+      expect(await room.getAttribute("src")).toBe("/bmo/rooms/77?embed=1&color=teal");
+      // The one step is the chosen project's own.
+      expect(await page.evaluate(() => history.length)).toBe(steps + 1);
+
+      const held = Promise.withResolvers<void>();
+      await page.route(/\/rooms\/77\?/, async (route) => {
+        await held.promise;
+        await route.fallback().catch(() => {});
+      });
+      try {
+        await page.goto(`${host.address}/project/${FIRST.id}`, { waitUntil: "commit" });
+        await room.waitFor({ state: "attached" });
+        const arrived = page.waitForRequest((request) => request.url().endsWith(`/bmo${theirs}`));
+        await page.getByRole("link", { name: "Other venture" }).click();
+        await arrived;
+      } finally {
+        held.resolve();
+      }
       await page.context().close();
     },
     TEST_MS

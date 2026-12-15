@@ -351,7 +351,8 @@ to the agents the account owns.
   of their units, each group apart; archived ones under a fold.
 - **The projects screen** stands the list on the left and the chosen project's room on the right, the two divided
   by a splitter whose widths the reader draws, the room as the console's own page of the room asked embedded
-  (bmo-web's `docs/web.md`, 「A room embedded」). The refresh and the add stand at the right of the first group title's row, or on a title-height row of
+  (bmo-web's `docs/web.md`, 「A room embedded」). The room's frame moves to another project's room in place (the same
+  section). The refresh and the add stand at the right of the first group title's row, or on a title-height row of
   their own when no group shows.
   Opened with no project named at a desk's width, it opens the project whose room spoke last (`docs/api.md`,
   「Projects」), else the first in the list. On a phone the list and the room each fill the screen. Under a console
@@ -363,8 +364,9 @@ to the agents the account owns.
   panel) the tabs are lent to it at every width, so on a phone they open from the console's panel button. Without a
   console the screen draws its own panel: from 1280 pixels beside the room, and below that width opened from the
   room's head, standing in the room's place as a place of the address (`?tab=`), so the back gesture closes it and a
-  goal chosen in it is a step of the history. The tabs stand from the moment a project is chosen, each drawing a
-  loading outline until the project is read, so the console never shows its own tabs between two projects.
+  goal chosen in it is a step of the history. The tabs stand from the moment a project is chosen, so the console never
+  shows its own tabs between two projects. A project chosen from the list stands at once from its row; the loading
+  outline shows only for one the list does not hold.
 - **Its notices tab** holds what waits on the project's people (`docs/api.md`, 「Notices」), its count on the tab:
   the questions its jobs put to a person, each answered where the console answers questions, and the checks left
   on its done items, each marked done by one who may edit.
