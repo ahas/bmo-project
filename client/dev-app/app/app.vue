@@ -68,6 +68,7 @@ if (consolePanel) {
     <div class="flex h-dvh min-h-0 flex-col">
       <div class="flex h-10 shrink-0 items-center gap-2 border-b border-default bg-elevated px-3 text-sm text-muted">
         <NuxtLink to="/project" class="font-medium text-highlighted">bmo-project dev host</NuxtLink>
+        <NuxtLink to="/elsewhere" class="text-primary">another screen</NuxtLink>
         <span>the bundle under a host of its own; the console relays at <code>/proxy/</code></span>
       </div>
 

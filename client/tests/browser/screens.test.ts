@@ -15,7 +15,8 @@ import type { Host } from "./host";
 // relaying to a stand-in of the service: a project's row stands by its face, the picture put and deleted in its
 // settings and drawn on the row, a file that is no picture said so; a tag is made, changed and deleted in the
 // settings, its name readable on its colour; the list opens a project's room, and at a desk the bare address opens the
-// project last talked in, the list left of the room and the panel right of it; a project chosen in the list stands from
+// project last talked in, the list left of the room and the panel right of it, and leaving the screen for another
+// page stays there without asking again for the last-talked project; a project chosen in the list stands from
 // its row while it is read, its room moved in the same frame; a project made from the list's create
 // key opens at once; the panel's tabs, standing in the room's place on a phone, each reach a view, a console that
 // lends its side panel drawing them instead at every width, with no head over the room, the room asked for its back
@@ -790,6 +791,31 @@ describe.skipIf(!ready)("the project screens on a phone", () => {
       await openView(page, "items");
       await page.getByText("Spec note").waitFor();
       expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+      await page.context().close();
+    },
+    TEST_MS
+  );
+
+  test(
+    "leaving the project page for another screen stays there",
+    async () => {
+      const page = await desk();
+      await page.goto(`${host.address}/project`);
+      await page.waitForURL(new RegExp(`/project/${FIRST.id}$`));
+      await page.locator(`iframe[title="${say("project.view.chat")}"]`).waitFor();
+
+      const asked = host.lastTalkedAsked();
+      await page.evaluate(() => {
+        document.documentElement.dataset.stayed = "yes";
+      });
+      await page.getByRole("link", { name: "another screen" }).click();
+      await page.getByText("Another screen of the dev host.").waitFor();
+      // The stand-in's event stream stays open, so the page is given a moment instead of waiting for idle.
+      await page.waitForTimeout(500);
+
+      expect(new URL(page.url()).pathname).toBe("/bmo/elsewhere");
+      expect(await page.evaluate(() => document.documentElement.dataset.stayed)).toBe("yes");
+      expect(host.lastTalkedAsked()).toBe(asked);
       await page.context().close();
     },
     TEST_MS

@@ -384,16 +384,20 @@ async function refresh(): Promise<void> {
   }
 }
 
+// The screen stands at the bare project address or under one of its projects only while the reader is on this
+// screen; once they have left, the redirect back to the last-talked project belongs to no address but this one.
+const onProject = computed(() => route.path === "/project" || route.path.startsWith("/project/"));
+
 // At a desk's width the bare address opens the project last talked in, or the first the list holds where no room
 // has spoken; on a phone it stays the list.
 let picking = false;
 
 async function pickLastTalked(): Promise<void> {
-  if (picking || narrow.value || id.value !== "") return;
+  if (picking || !onProject.value || narrow.value || id.value !== "") return;
   picking = true;
   try {
     const last = await api.lastTalked();
-    if (id.value !== "" || narrow.value) return;
+    if (!onProject.value || id.value !== "" || narrow.value) return;
     const pick = last.project?.id ?? live.value[0]?.id ?? null;
     if (pick !== null) await router.replace(`/project/${encodeURIComponent(pick)}`);
   } catch (error) {
@@ -431,6 +435,7 @@ function listen(): void {
 }
 
 watch(id, (chosen) => {
+  if (!onProject.value) return;
   const row = [...live.value, ...archived.value].find((one) => one.id === chosen) ?? null;
   project.value = row;
   notices.value = null;
