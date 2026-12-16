@@ -237,6 +237,12 @@ pub async fn declare(
   Ok((StatusCode::CREATED, Json(worker)).into_response())
 }
 
+/// Whether agency refused a call because the seat's project use is off: a seat to pass over, not a failure to
+/// record (docs/api.md, 「Workers」).
+fn project_use_off(failed: &crate::upstream::Failed) -> bool {
+  failed.is(reqwest::StatusCode::CONFLICT) && failed.code() == Some("project-use-off")
+}
+
 /// Copies into the project's queue each switched-on global seat of each member that is no declaration and has no
 /// copy standing, through agency's copy route as that member (docs/design.md, 「What a project carries」).
 pub async fn copies(app: &App, project: &str) -> Result<(), String> {
@@ -289,7 +295,7 @@ pub async fn copies(app: &App, project: &str) -> Result<(), String> {
 }
 
 async fn copy(app: &App, project: &str, source: &str, role: &str, account: &str) -> Result<(), String> {
-  let made = app
+  let made = match app
     .agency
     .call_with_body(
       Method::POST,
@@ -298,7 +304,12 @@ async fn copy(app: &App, project: &str, source: &str, role: &str, account: &str)
       &[("Owner-Key", account)],
     )
     .await
-    .map_err(|why| why.to_string())?;
+  {
+    Ok(made) => made,
+    // A seat whose project use is off is not the project's to place: it is skipped, and the rest go on copying.
+    Err(failed) if project_use_off(&failed) => return Ok(()),
+    Err(why) => return Err(why.to_string()),
+  };
   let name = made["name"].as_str().ok_or("Agency answered the copy with no name.")?;
   app
     .store
@@ -393,7 +404,8 @@ pub async fn switch(app: &App, project: &str, on: bool) -> Result<(), String> {
       .await
     {
       Ok(_) => {}
-      Err(failed) if failed.is(reqwest::StatusCode::NOT_FOUND) => {}
+      // A seat agency no longer holds, or one whose project use is off, is passed over and the rest go on.
+      Err(failed) if failed.is(reqwest::StatusCode::NOT_FOUND) || project_use_off(&failed) => {}
       Err(failed) => return Err(failed.to_string()),
     }
   }

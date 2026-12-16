@@ -437,7 +437,7 @@ async fn the_goals_and_the_issues_are_not_read_without_the_queue_they_stand_in()
 fn seat(name: &str, role: &str, owner: i64) -> Value {
   json!({
     "name": name, "role": role, "ownerAccount": owner, "model": "model-a", "label": "Coder", "place": "todo",
-    "rest": false, "enabled": true, "declared": false,
+    "rest": false, "enabled": true, "declared": false, "projectUse": true,
   })
 }
 
@@ -502,6 +502,72 @@ async fn each_member_s_own_global_seats_are_copied_into_the_project_once() {
 
   assert_eq!(copies_asked(&world).len(), 2, "a member who joins has theirs copied at once");
   assert_eq!(copied(&world, &id).await.len(), 2);
+}
+
+/// A seat whose project use is off is put to agency and refused 409 `project-use-off`; the project skips it, copies
+/// the seats after it, and leaves the `worker-copies` step holding rather than failed (docs/api.md, 「Workers」).
+#[tokio::test]
+async fn a_seat_with_project_use_off_is_skipped_and_the_rest_are_copied() {
+  let world = World::start("project-use-off").await;
+  let mut off = seat("coder-u4-off", "coder", 4);
+  off["projectUse"] = json!(false);
+  // The off seat stands first, so the copy made of the seat after it shows the loop went on past the refusal.
+  world.agents.lock().unwrap().extend([off, seat("coder-u4", "coder", 4)]);
+
+  let id = world.project("4", json!({ "name": "Copies" })).await;
+  answered(world.ran.call("POST", "/beats", crate::support::TOKEN)).await;
+
+  let queue = format!("project-{id}");
+  let calls = copies_asked(&world);
+  let asked: Vec<&str> = calls.iter().map(|(path, _, _)| path.as_str()).collect();
+  assert!(
+    asked.contains(&"/role-agents/coder-u4-off/copies"),
+    "the off seat is put to agency rather than filtered out ahead: {asked:?}"
+  );
+  assert!(
+    asked.contains(&"/role-agents/coder-u4/copies"),
+    "and the seat after it is still asked: {asked:?}"
+  );
+  assert_eq!(
+    copied(&world, &id).await,
+    [(format!("coder-u4-{queue}"), "4".to_owned(), json!("coder-u4"))],
+    "only the seat with its project use on is copied in"
+  );
+  assert!(
+    !world.pending_steps(&id).contains(&"worker-copies".to_owned()),
+    "the refusal is a skip, not a failure: {:?}",
+    world.pending_steps(&id)
+  );
+
+  let mut off3 = seat("coder-u3-off", "coder", 3);
+  off3["projectUse"] = json!(false);
+  world.agents.lock().unwrap().extend([off3, seat("coder-u3", "coder", 3)]);
+  answered(
+    world
+      .as_person("PUT", &format!("/projects/{id}/members/3"), "4")
+      .json(&json!({ "permission": "read" })),
+  )
+  .await;
+
+  let calls = copies_asked(&world);
+  let asked: Vec<&str> = calls.iter().map(|(path, _, _)| path.as_str()).collect();
+  assert!(
+    asked.contains(&"/role-agents/coder-u3-off/copies"),
+    "the new member's off seat is put to agency: {asked:?}"
+  );
+  assert_eq!(
+    copied(&world, &id).await,
+    [
+      (format!("coder-u3-{queue}"), "3".to_owned(), json!("coder-u3")),
+      (format!("coder-u4-{queue}"), "4".to_owned(), json!("coder-u4")),
+    ],
+    "a member who joins has their off seat skipped and their on seat copied"
+  );
+  assert!(
+    !world.pending_steps(&id).contains(&"worker-copies".to_owned()),
+    "and the step still holds: {:?}",
+    world.pending_steps(&id)
+  );
 }
 
 #[tokio::test]

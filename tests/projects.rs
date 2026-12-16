@@ -292,6 +292,62 @@ async fn archiving_rests_the_room_queue_and_workers_and_refuses_writes() {
   assert_eq!(world.agency.calls_to("PATCH", "/role-agents/coder-4-new")[1].body["enabled"], true);
 }
 
+/// A restore switches on every worker but passes over a copy whose source's project use has gone off (agency refuses
+/// it 409 `project-use-off`), leaving that copy off and switching the rest on, with `workers-on` holding (docs/api.md,
+/// 「Workers」).
+#[tokio::test]
+async fn restoring_leaves_a_copy_whose_source_s_project_use_is_off_off_and_switches_the_rest_on() {
+  let world = World::start("restore-project-use").await;
+  // The source seat is named first so its copy sorts before the declared worker, and the loop must reach past it.
+  world.agents.lock().unwrap().push(json!({
+    "name": "aaa-u4", "role": "coder", "ownerAccount": 4, "model": "model-a", "label": "Coder",
+    "place": "todo", "rest": false, "enabled": true, "declared": false, "projectUse": true,
+  }));
+  let id = world.project("4", json!({ "name": "Restore" })).await;
+  answered(world.ran.call("POST", "/beats", crate::support::TOKEN)).await;
+  answered(
+    world
+      .as_person("POST", &format!("/projects/{id}/workers"), "4")
+      .json(&json!({ "role": "coder", "settings": { "model": "model-a" } })),
+  )
+  .await;
+  let copy = format!("aaa-u4-project-{id}");
+
+  answered(world.as_person("POST", &format!("/projects/{id}/archive"), "4")).await;
+
+  // The member turns their seat's project use off; agency had switched the existing copy off with it.
+  {
+    let mut held = world.agents.lock().unwrap();
+    for agent in held.iter_mut() {
+      if agent["name"] == "aaa-u4" {
+        agent["projectUse"] = json!(false);
+      }
+      if agent["name"] == copy {
+        agent["enabled"] = json!(false);
+      }
+    }
+  }
+
+  let (restored, _) = answered(world.as_person("POST", &format!("/projects/{id}/restore"), "4")).await;
+  assert_eq!(restored, StatusCode::OK);
+
+  let held = world.agents.lock().unwrap();
+  let enabled_of =
+    |name: &str| held.iter().find(|agent| agent["name"] == name).map(|agent| agent["enabled"].clone());
+  assert_eq!(
+    enabled_of(&copy),
+    Some(json!(false)),
+    "the copy whose source's project use is off stays off"
+  );
+  assert_eq!(enabled_of("coder-4-new"), Some(json!(true)), "and the worker after it is switched on");
+  drop(held);
+  assert!(
+    !world.pending_steps(&id).contains(&"workers-on".to_owned()),
+    "the refusal is a skip, not a failure: {:?}",
+    world.pending_steps(&id)
+  );
+}
+
 #[tokio::test]
 async fn an_empty_project_is_deleted_by_its_owner_and_a_full_one_is_not() {
   let world = World::start("delete").await;

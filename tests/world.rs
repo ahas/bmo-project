@@ -279,6 +279,13 @@ impl World {
             let mut held = agents.lock().unwrap();
             let place = call.body["place"].as_str()?;
 
+            // Agency refuses to copy a seat whose project use is off, before it looks for a copy already standing.
+            if held.iter().any(|agent| agent["name"] == *source && agent["projectUse"] == json!(false)) {
+              return Some(
+                (StatusCode::CONFLICT, json!({ "code": "project-use-off", "error": "The seat's project use is off." })),
+              );
+            }
+
             if let Some(copy) = held.iter().find(|agent| agent["copiedFrom"] == *source && agent["place"] == place) {
               return ok(copy.clone());
             }
@@ -298,6 +305,20 @@ impl World {
           ("PATCH", ["", "role-agents", name]) => {
             // The seat's own fields change; its rest is what the project reads back beside its name.
             let mut held = agents.lock().unwrap();
+
+            // Agency refuses to switch a copy on while its source's project use is off (its `project_use_refused`).
+            if call.body["enabled"] == json!(true) {
+              let refused = held.iter().find(|agent| agent["name"] == *name).is_some_and(|copy| {
+                copy["copiedFrom"].as_str().is_some_and(|source| {
+                  held.iter().any(|agent| agent["name"] == source && agent["projectUse"] == json!(false))
+                })
+              });
+              if refused {
+                return Some(
+                  (StatusCode::CONFLICT, json!({ "code": "project-use-off", "error": "The seat's project use is off." })),
+                );
+              }
+            }
 
             if let Some(one) = held.iter_mut().find(|agent| agent["name"] == *name) {
               for key in ["rest", "enabled"] {
@@ -596,5 +617,13 @@ impl World {
     let (status, made) = answered(request.json(&json!({ "name": name, "color": "sky" }))).await;
     assert_eq!(status, StatusCode::CREATED, "{made}");
     made["id"].as_str().unwrap().to_owned()
+  }
+
+  /// The steps of `project` still waiting, read from the service's store beside it: a step that holds is gone, one
+  /// that failed stays.
+  pub fn pending_steps(&self, project: &str) -> Vec<String> {
+    let store =
+      bmo_project::store::Store::open(&self._scratch.join("project.db")).expect("the store opens");
+    store.pending_steps(project).expect("the steps read")
   }
 }

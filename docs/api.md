@@ -332,6 +332,12 @@ project's queue: one for each switched-on agent of the member's own whose `place
 declaration (`GET /role-agents`). Copies are made when the project is made or restored, when its members change and
 on the beat's members period; one agency no longer holds is made again, and an archived project makes none.
 
+A seat whose project use is off is not the project's to place: agency refuses its copy with 409
+`project-use-off`, which this unit takes as a seat to skip rather than a failure, so the rest go on copying and the
+`worker-copies` step holds. A copy already standing takes no work once its source's project use is switched off
+(agency switches it off with it), and a restore passes over such a copy, leaving it off while it switches the rest
+on.
+
 Taking a declared worker off, a member leaving the project, or the project being deleted asks agency to remove the
 agent,
 under this unit's key, else the service token, as the deployment's own call. Agency refuses that while the agent carries a run (409),

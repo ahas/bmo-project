@@ -153,6 +153,9 @@ the supervisors brought into it answer; they file and launch the project's work.
     no declaration, made by agency's copy route as that member (agency `docs/role-agents.md`, 「A seat copied into
     a place」) when the project is made or restored and when its members change, and by the beat for a seat or a
     member it finds without one. A copy is a snapshot: a later change of its source does not reach it.
+  - **A seat with its project use off is left out:** agency refuses to copy it (409 `project-use-off`), which this
+    unit skips rather than fails, so the member's other seats are still copied; a copy whose source's project use
+    goes off takes no work (agency switches it off with it), and a restore passes over it, leaving it off.
   - **A worker belongs to one member and one project.** Declaring or copying it makes a new agent in agency, owned
     by the member's own account; no other project and no other member holds it, and no work outside the project
     takes it. It is removed from agency when its member leaves the project or the project is deleted, and a
