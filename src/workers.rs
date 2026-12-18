@@ -498,6 +498,15 @@ pub async fn switch(app: &App, project: &str, on: bool) -> Result<(), String> {
         .store
         .set_before_archive(&worker.agent, Some(state))
         .map_err(|failed| failed.error)?;
+      // A copy already off by following its source gets no mark from a switch to the value it holds, so it is
+      // switched on once to have its own off: archived, it stays off while its source is switched on.
+      if state == "follow" && standing["enabled"].as_bool() == Some(false) {
+        match app.agency.send(Method::PATCH, &path, &json!({ "enabled": true })).await {
+          Ok(_) => {}
+          Err(failed) if project_use_off(&failed) || failed.is(reqwest::StatusCode::NOT_FOUND) => {}
+          Err(failed) => return Err(failed.to_string()),
+        }
+      }
     }
     let sent = if !copy || !on {
       app.agency.send(Method::PATCH, &path, &json!({ "enabled": on })).await

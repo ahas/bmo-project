@@ -288,10 +288,6 @@ pub const STEPS: [&str; 9] = [
   // The global seat a worker is a copy of, none where its member declared it.
   "ALTER TABLE workers ADD COLUMN copied_from TEXT;",
 
-  // What a copy's switch stood at before its project was archived: `follow`, `on` or `off`, empty while the project
-  // is not archived (docs/design.md, 「What a project carries」).
-  "ALTER TABLE workers ADD COLUMN before_archive TEXT;",
-
   // The project's checklist (docs/design.md, 「What a project is」).
   "CREATE TABLE checklist (
      id TEXT PRIMARY KEY,
@@ -305,6 +301,10 @@ pub const STEPS: [&str; 9] = [
      changed_at INTEGER NOT NULL
    );
    CREATE INDEX checklist_project ON checklist (project, position);",
+
+  // What a copy's switch stood at before its project was archived: `follow`, `on` or `off`, empty while the project
+  // is not archived (docs/design.md, 「What a project carries」).
+  "ALTER TABLE workers ADD COLUMN before_archive TEXT;",
 ];
 
 /// The open store, shared by every route.

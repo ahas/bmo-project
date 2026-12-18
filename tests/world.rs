@@ -356,8 +356,10 @@ impl World {
             if let Some(one) = held.iter_mut().find(|agent| agent["name"] == *name) {
               for key in ["rest", "enabled"] {
                 if let Some(value) = call.body.get(key) {
+                  let changed = one[key] != *value;
                   one[key] = value.clone();
-                  if key == "enabled" && one["copiedFrom"].is_string() {
+                  // Agency marks a setting as the copy's own only where the value changes.
+                  if changed && key == "enabled" && one["copiedFrom"].is_string() {
                     let mut set: Vec<Value> = one["overrides"].as_array().cloned().unwrap_or_default();
                     if !set.contains(&json!("enabled")) {
                       set.push(json!("enabled"));
@@ -659,8 +661,6 @@ impl World {
     made["id"].as_str().unwrap().to_owned()
   }
 
-  /// The steps of `project` still waiting, read from the service's store beside it: a step that holds is gone, one
-  /// that failed stays.
   /// The agents the project's own store holds a worker row for.
   pub fn worker_rows(&self, project: &str) -> Vec<String> {
     let store =
@@ -673,6 +673,8 @@ impl World {
       .collect()
   }
 
+  /// The steps of `project` still waiting, read from the service's store beside it: a step that holds is gone, one
+  /// that failed stays.
   pub fn pending_steps(&self, project: &str) -> Vec<String> {
     let store =
       bmo_project::store::Store::open(&self._scratch.join("project.db")).expect("the store opens");

@@ -616,3 +616,51 @@ async fn restoring_makes_a_copy_follow_again_and_leaves_one_set_off_off() {
   let followed_calls = world.agency.calls_to("PATCH", &format!("/role-agents/{followed}"));
   assert_eq!(followed_calls.last().unwrap().body["follow"], json!(["enabled"]));
 }
+
+/// Switching the source while the project is archived leaves its copies off, one already off by following its source
+/// among them, and a restore hands them back to following it.
+#[tokio::test]
+async fn a_copy_stays_off_while_archived_whatever_its_source_does() {
+  let world = World::start("archived-source").await;
+  world.agents.lock().unwrap().extend([source_seat("aaa-u4"), source_seat("bbb-u4")]);
+  let id = world.project("4", json!({ "name": "Archived" })).await;
+  answered(world.ran.call("POST", "/beats", crate::support::TOKEN)).await;
+  let already_off = format!("aaa-u4-project-{id}");
+  let on = format!("bbb-u4-project-{id}");
+  {
+    // The source is switched off, and its copy follows it off.
+    let mut held = world.agents.lock().unwrap();
+    for agent in held
+      .iter_mut()
+      .filter(|agent| agent["name"] == "aaa-u4" || agent["name"] == already_off.as_str())
+    {
+      agent["enabled"] = json!(false);
+    }
+  }
+
+  answered(world.as_person("POST", &format!("/projects/{id}/archive"), "4")).await;
+  {
+    // Agency carries a source's switch to the copies that do not hold their own.
+    let mut held = world.agents.lock().unwrap();
+    for source in ["aaa-u4", "bbb-u4"] {
+      let enabled =
+        !held.iter().find(|agent| agent["name"] == source).unwrap()["enabled"].as_bool().unwrap();
+      for agent in held.iter_mut() {
+        if agent["name"] == source || agent["copiedFrom"] == source {
+          let own = agent["overrides"].as_array().is_some_and(|set| set.contains(&json!("enabled")));
+          if agent["name"] == source || !own {
+            agent["enabled"] = json!(enabled);
+          }
+        }
+      }
+    }
+  }
+
+  assert_eq!(copy_state(&world, &already_off).0, json!(false));
+  assert_eq!(copy_state(&world, &on).0, json!(false));
+
+  let (restored, _) = answered(world.as_person("POST", &format!("/projects/{id}/restore"), "4")).await;
+  assert_eq!(restored, StatusCode::OK);
+  assert_eq!(copy_state(&world, &already_off), (json!(true), json!([])));
+  assert_eq!(copy_state(&world, &on), (json!(false), json!([])));
+}

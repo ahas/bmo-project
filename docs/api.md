@@ -615,7 +615,7 @@ the brain did not take. As the service starts it
 leaves every project's room, archived ones among them, to be kept off that list once more. Every `[beat] members_seconds` it reads each joined unit's members anew
 from bmo-web, since a person joins or leaves a unit there with no call here: the room's members follow, and a
 person no longer reached loses their workers as a member leaving does. On the same period it writes every live
-project's routing rules anew removes the copies agency no longer holds and copies each member's global seats that have no copy there. Each step is idempotent, so a beat that
+project's routing rules anew, removes the copies agency no longer holds, and copies each member's global seats that have no copy there. Each step is idempotent, so a beat that
 meets a step already done changes nothing.
 
 | Method | Path | Does |
