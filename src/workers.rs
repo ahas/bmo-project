@@ -126,7 +126,8 @@ pub async fn list(
   // The names agency shows the agents by, and whether each rests; a worker stands by its key where agency answers
   // none, and rests as its own seat does (docs/design.md, 「What a project carries」).
   let answer = app.agency.get("/role-agents").await.map_err(upstream)?;
-  let mut seats: std::collections::HashMap<String, (Option<String>, bool)> = Default::default();
+  let mut seats: std::collections::HashMap<String, (Option<String>, bool, Vec<String>)> =
+    Default::default();
   for agent in answer["items"].as_array().into_iter().flatten() {
     let Some(name) = agent["name"].as_str() else {
       continue;
@@ -134,12 +135,20 @@ pub async fn list(
     let rest = agent["rest"].as_bool().ok_or_else(|| {
       ApiError::of("unreachable", format!("Agency answered the agent {name} with no `rest`."))
     })?;
-    seats.insert(name.to_owned(), (agent["label"].as_str().map(str::to_owned), rest));
+    let overrides = agent["overrides"]
+      .as_array()
+      .into_iter()
+      .flatten()
+      .filter_map(|setting| setting.as_str().map(str::to_owned))
+      .collect();
+    seats.insert(name.to_owned(), (agent["label"].as_str().map(str::to_owned), rest, overrides));
   }
+  // A copy agency holds no longer is left out: the beat removes its row (`copies`).
   let items = workers
     .into_iter()
+    .filter(|worker| worker.copied_from.is_none() || seats.contains_key(&worker.agent))
     .map(|worker| {
-      let (label, rest) = seats.get(&worker.agent).cloned().unwrap_or((None, true));
+      let (label, rest, overrides) = seats.get(&worker.agent).cloned().unwrap_or((None, true, Vec::new()));
       let label = label.unwrap_or_else(|| worker.agent.clone());
 
       ShownWorker {
@@ -147,6 +156,7 @@ pub async fn list(
         worker,
         label,
         rest,
+        overrides,
       }
     })
     .collect();
@@ -162,6 +172,8 @@ pub struct ShownWorker {
   pub worker: Worker,
   pub label: String,
   pub rest: bool,
+  /// The settings of a copy the project set itself, which the global seat's changes leave alone.
+  pub overrides: Vec<String>,
   pub mine: bool,
 }
 
@@ -243,8 +255,9 @@ fn project_use_off(failed: &crate::upstream::Failed) -> bool {
   failed.is(reqwest::StatusCode::CONFLICT) && failed.code() == Some("project-use-off")
 }
 
-/// Copies into the project's queue each switched-on global seat of each member that is no declaration and has no
-/// copy standing, through agency's copy route as that member (docs/design.md, 「What a project carries」).
+/// Removes the copies agency no longer holds, then copies into the project's queue each switched-on global seat of
+/// each member that is no declaration and has no copy standing, through agency's copy route as that member
+/// (docs/design.md, 「What a project carries」).
 pub async fn copies(app: &App, project: &str) -> Result<(), String> {
   let row = app.store.project(project).map_err(|failed| failed.error)?;
   let Some(row) = row.filter(|row| row.archived_at.is_none()) else {
@@ -256,25 +269,40 @@ pub async fn copies(app: &App, project: &str) -> Result<(), String> {
     .into_iter()
     .map(|member| member.account)
     .collect();
+  // The project's own rows are read before agency's list: a copy made between the two reads is then not taken for
+  // one agency lost.
+  let workers = app.store.workers_of(project).map_err(|failed| failed.error)?;
   let found = app.agency.get("/role-agents").await.map_err(|why| why.to_string())?;
   let seats = found["items"].as_array().map(Vec::as_slice).unwrap_or_default();
+  let held: BTreeSet<&str> = seats.iter().filter_map(|seat| seat["name"].as_str()).collect();
+  let mut failed = None;
+  let mut standing = Vec::new();
+  for worker in workers {
+    if worker.copied_from.is_some() && !held.contains(worker.agent.as_str()) {
+      if let Err(why) = remove(app, project, &worker.agent).await {
+        failed.get_or_insert(format!("{} was not removed: {why}", worker.agent));
+      }
+    } else {
+      standing.push(worker);
+    }
+  }
   let queue = queue_of(project);
   let placed: BTreeSet<&str> = seats
     .iter()
     .filter(|seat| seat["place"] == queue.as_str())
     .filter_map(|seat| seat["name"].as_str())
     .collect();
-  let copied: BTreeSet<String> = app
-    .store
-    .workers_of(project)
-    .map_err(|failed| failed.error)?
+  let copied: BTreeSet<String> = standing
     .into_iter()
     .filter(|worker| placed.contains(worker.agent.as_str()))
     .filter_map(|worker| worker.copied_from)
     .collect();
-  let mut failed = None;
   for seat in seats {
-    if seat["place"] != GLOBAL_PLACE || seat["enabled"] != true || seat["declared"] == true {
+    if seat["place"] != GLOBAL_PLACE
+      || seat["enabled"] != true
+      || seat["declared"] == true
+      || !seat["copiedFrom"].is_null()
+    {
       continue;
     }
     let (Some(source), Some(role), Some(account)) = (
@@ -361,7 +389,8 @@ pub async fn take_off(
 }
 
 /// `PATCH /projects/{projectId}/workers/{agent}`: rests the worker, or lets it ask for this project's work of its
-/// own again. Resting stops its asking alone: a job named for it is still launched on it (docs/api.md, 「Workers」).
+/// own again, and hands the settings named in `follow` back to the global seat's values, which only the agent's
+/// owner may. Resting stops its asking alone: a job named for it is still launched on it (docs/api.md, 「Workers」).
 pub async fn rest(
   State(app): State<Arc<App>>,
   headers: HeaderMap,
@@ -371,42 +400,136 @@ pub async fn rest(
 ) -> Answer<Response> {
   let opened = open(&app, &headers, query.account.as_deref(), &id).await?;
   opened.writes(Permission::Edit)?;
-  let Some((project, _)) = app.store.worker(&name)? else {
+  let Some((project, worker)) = app.store.worker(&name)? else {
     return Err(ApiError::of("not-found", format!("No worker {name} stands in the project.")));
   };
 
   if project != id {
     return Err(ApiError::of("not-found", format!("No worker {name} stands in the project.")));
   }
+  if body.rest.is_none() && body.follow.is_none() {
+    return Err(ApiError::of("bad-request", "Name `rest` or `follow`."));
+  }
+  if body.follow.is_some() && worker.account != opened.caller.account {
+    return Err(
+      ApiError::of("forbidden", format!("The worker {name} is another member's."))
+        .who_may("the member whose agent it is")
+        .next("Ask its member to follow the global values again."),
+    );
+  }
 
-  app
-    .agency
-    .send(Method::PATCH, &format!("/role-agents/{name}"), &json!({ "rest": body.rest }))
-    .await
-    .map_err(upstream)?;
+  if let Some(rest) = body.rest {
+    app
+      .agency
+      .send(Method::PATCH, &format!("/role-agents/{name}"), &json!({ "rest": rest }))
+      .await
+      .map_err(upstream)?;
+  }
+  if let Some(follow) = &body.follow {
+    app
+      .agency
+      .call_with_body(
+        Method::PATCH,
+        &format!("/role-agents/{name}"),
+        &json!({ "follow": follow }),
+        &[("Owner-Key", &worker.account)],
+      )
+      .await
+      .map_err(upstream)?;
+  }
   app.events.publish("project.workers", &id, Some(&name));
 
   Ok(StatusCode::NO_CONTENT.into_response())
 }
 
-/// Whether the worker rests.
+/// Whether the worker rests, and the settings it follows the global seat in again.
 #[derive(Debug, Deserialize)]
 pub struct Resting {
-  pub rest: bool,
+  pub rest: Option<bool>,
+  pub follow: Option<Vec<String>>,
 }
 
-/// Switches every worker of the project off or on in agency.
+/// Whether agency refused a switch-on because the copy's source is gone.
+fn source_removed(failed: &crate::upstream::Failed) -> bool {
+  failed.is(reqwest::StatusCode::CONFLICT) && failed.code() == Some("source-removed")
+}
+
+impl crate::store::Store {
+  fn before_archive(&self, agent: &str) -> Result<Option<String>, ApiError> {
+    self.with(|db| {
+      db.query_row("SELECT before_archive FROM workers WHERE agent = ?1", [agent], |row| row.get(0))
+        .optional()
+        .map(Option::flatten)
+    })
+  }
+
+  fn set_before_archive(&self, agent: &str, state: Option<&str>) -> Result<(), ApiError> {
+    self
+      .with(|db| {
+        db.execute("UPDATE workers SET before_archive = ?2 WHERE agent = ?1", params![agent, state])
+      })
+      .map(drop)
+  }
+}
+
+/// Switches every worker of the project off or on in agency. A copy keeps what its own switch stood at: archiving
+/// notes it, once, before switching it off, and a restore gives it back (it follows its source again, or is set as
+/// the project set it) rather than switching it on by hand.
 pub async fn switch(app: &App, project: &str, on: bool) -> Result<(), String> {
   for worker in app.store.workers_of(project).map_err(|failed| failed.error)? {
-    match app
-      .agency
-      .send(Method::PATCH, &format!("/role-agents/{}", worker.agent), &json!({ "enabled": on }))
-      .await
-    {
+    let path = format!("/role-agents/{}", worker.agent);
+    let copy = worker.copied_from.is_some();
+    let noted = if copy {
+      app.store.before_archive(&worker.agent).map_err(|failed| failed.error)?
+    } else {
+      None
+    };
+    if copy && !on && noted.is_none() {
+      let Some(standing) = agent(app, &worker.agent).await.map_err(|why| why.to_string())? else {
+        continue;
+      };
+      let own = standing["overrides"].as_array().into_iter().flatten().any(|name| name == "enabled");
+      let state = match (own, standing["enabled"].as_bool()) {
+        (false, _) => "follow",
+        (true, Some(true)) => "on",
+        (true, _) => "off",
+      };
+      app
+        .store
+        .set_before_archive(&worker.agent, Some(state))
+        .map_err(|failed| failed.error)?;
+    }
+    let sent = if !copy || !on {
+      app.agency.send(Method::PATCH, &path, &json!({ "enabled": on })).await
+    } else {
+      match noted.as_deref() {
+        Some("off") => Ok(Value::Null),
+        Some("on") => app.agency.send(Method::PATCH, &path, &json!({ "enabled": true })).await,
+        _ => {
+          app
+            .agency
+            .call_with_body(
+              Method::PATCH,
+              &path,
+              &json!({ "follow": ["enabled"] }),
+              &[("Owner-Key", &worker.account)],
+            )
+            .await
+        }
+      }
+    };
+    match sent {
       Ok(_) => {}
-      // A seat agency no longer holds, or one whose project use is off, is passed over and the rest go on.
-      Err(failed) if failed.is(reqwest::StatusCode::NOT_FOUND) || project_use_off(&failed) => {}
+      // A seat agency no longer holds, one whose project use is off and a copy whose source is gone are passed
+      // over and the rest go on.
+      Err(failed)
+        if failed.is(reqwest::StatusCode::NOT_FOUND)
+          || project_use_off(&failed)
+          || source_removed(&failed) => {}
       Err(failed) => return Err(failed.to_string()),
+    }
+    if copy && on {
+      app.store.set_before_archive(&worker.agent, None).map_err(|failed| failed.error)?;
     }
   }
   Ok(())

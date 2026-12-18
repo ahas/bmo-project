@@ -311,10 +311,10 @@ once a project: a second link of the same `source`, `kind` and `ref` answers the
 
 | Method | Path | Does |
 |---|---|---|
-| GET | `/projects/{projectId}/workers?member=` | The project's workers, or one member's — each `agent`, `role`, `account`, `copiedFrom` (the global seat it is a copy of, null for a declared one), `label` (the name agency shows the agent by, its key where agency answers none), `rest` (whether its seat rests, the project's own switch) and `mine` (whether it is the reader's) |
+| GET | `/projects/{projectId}/workers?member=` | The project's workers, or one member's — each `agent`, `role`, `account`, `copiedFrom` (the global seat it is a copy of, null for a declared one), `label` (the name agency shows the agent by, its key where agency answers none), `rest` (whether its seat rests, the project's own switch), `overrides` (the settings of a copy the project set itself, empty where agency answers none) and `mine` (whether it is the reader's); a copy agency no longer holds is left out |
 | POST | `/projects/{projectId}/workers` | Makes the caller a worker for the project: `role`, and `settings` the new agent is made with — 201; `edit`. Its seat is placed in this project's queue and starts working, resting only once a member rests it |
 | DELETE | `/projects/{projectId}/workers/{agent}` | Takes a declared one off — 204; its member, or `manage`; 409 `default-worker` for a copy |
-| PATCH | `/projects/{projectId}/workers/{agent}` | Sets whether the worker rests: `rest`. Resting stops its asking for this project's items of its own alone; a job named for it is still launched on it — 204; `edit` |
+| PATCH | `/projects/{projectId}/workers/{agent}` | Sets whether the worker rests (`rest`) and hands settings back to the global seat's values (`follow`, a list of setting names, the agent's own member alone — 403 for another; agency is asked with that member's `Owner-Key`); one of the two at least, else 400. Resting stops its asking for this project's items of its own alone; a job named for it is still launched on it — 204; `edit` |
 
 A worker is an agent this unit makes in agency for its member and for this project alone, declared or copied. A
 declared one is made on agency's
@@ -331,11 +331,14 @@ A copy is made on agency's `POST /role-agents/{agentName}/copies`, acting for th
 project's queue: one for each switched-on agent of the member's own whose `place` is `todo` and that is no
 declaration (`GET /role-agents`). Copies are made when the project is made or restored, when its members change and
 on the beat's members period; one agency no longer holds is made again, and an archived project makes none.
+A copy whose source agency removed goes with it: agency removes the copy (once its run ends), and this unit, reading
+its own rows before agency's list, takes a copy agency's list no longer holds out of the list and, on the next
+`worker-copies` step, relabels the open items naming it and deletes its row.
 
 A seat whose project use is off is not the project's to place: agency refuses its copy with 409
 `project-use-off`, which this unit takes as a seat to skip rather than a failure, so the rest go on copying and the
 `worker-copies` step holds. A copy already standing takes no work once its source's project use is switched off
-(agency switches it off with it), and a restore passes over such a copy, leaving it off while it switches the rest
+(agency switches it off with it), and a restore passes over such a copy (and one whose source is gone, 409 `source-removed`), leaving it off while it switches the rest
 on.
 
 Taking a declared worker off, a member leaving the project, or the project being deleted asks agency to remove the
@@ -351,8 +354,9 @@ to have their items worked, their copies standing for them.
 
 Archiving a project switches its workers off (`PATCH /role-agents/{agentName}` with `enabled` false), which is
 another thing than resting one: a seat switched off takes no run at all, while a seat at rest still takes the run
-named for it. A restore
-switches them on again.
+named for it. A copy's own switch is noted first (`follow`, `on` or `off`, kept until the restore): a restore
+sends a copy that followed its source `follow: ["enabled"]`, switches one set on back on, and leaves one set off
+off; any other worker is switched on.
 
 ## Repositories
 
@@ -611,7 +615,7 @@ the brain did not take. As the service starts it
 leaves every project's room, archived ones among them, to be kept off that list once more. Every `[beat] members_seconds` it reads each joined unit's members anew
 from bmo-web, since a person joins or leaves a unit there with no call here: the room's members follow, and a
 person no longer reached loses their workers as a member leaving does. On the same period it writes every live
-project's routing rules anew and copies each member's global seats that have no copy there. Each step is idempotent, so a beat that
+project's routing rules anew removes the copies agency no longer holds and copies each member's global seats that have no copy there. Each step is idempotent, so a beat that
 meets a step already done changes nothing.
 
 | Method | Path | Does |

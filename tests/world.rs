@@ -320,10 +320,50 @@ impl World {
               }
             }
 
+            let source_enabled = held
+              .iter()
+              .find(|agent| agent["name"] == *name)
+              .and_then(|copy| copy["copiedFrom"].as_str())
+              .and_then(|source| held.iter().find(|agent| agent["name"] == source))
+              .map(|source| (source["enabled"].clone(), source["projectUse"] != json!(false)));
+
+            // A copy handed back to its source's values follows it again; a setting set on a copy is its own.
+            if let Some(follow) = call.body["follow"].as_array() {
+              let follow: Vec<&str> = follow.iter().filter_map(Value::as_str).collect();
+              let Some((enabled, project_use)) = source_enabled else {
+                return Some((StatusCode::CONFLICT, json!({ "code": "source-removed", "error": "The source is gone." })));
+              };
+              if follow.contains(&"enabled") && !project_use {
+                return Some(
+                  (StatusCode::CONFLICT, json!({ "code": "project-use-off", "error": "The seat's project use is off." })),
+                );
+              }
+              if let Some(one) = held.iter_mut().find(|agent| agent["name"] == *name) {
+                if follow.contains(&"enabled") {
+                  one["enabled"] = enabled;
+                }
+                let kept: Vec<Value> = one["overrides"]
+                  .as_array()
+                  .into_iter()
+                  .flatten()
+                  .filter(|setting| !setting.as_str().is_some_and(|setting| follow.contains(&setting)))
+                  .cloned()
+                  .collect();
+                one["overrides"] = json!(kept);
+              }
+            }
+
             if let Some(one) = held.iter_mut().find(|agent| agent["name"] == *name) {
               for key in ["rest", "enabled"] {
                 if let Some(value) = call.body.get(key) {
                   one[key] = value.clone();
+                  if key == "enabled" && one["copiedFrom"].is_string() {
+                    let mut set: Vec<Value> = one["overrides"].as_array().cloned().unwrap_or_default();
+                    if !set.contains(&json!("enabled")) {
+                      set.push(json!("enabled"));
+                    }
+                    one["overrides"] = json!(set);
+                  }
                 }
               }
             }
@@ -621,6 +661,18 @@ impl World {
 
   /// The steps of `project` still waiting, read from the service's store beside it: a step that holds is gone, one
   /// that failed stays.
+  /// The agents the project's own store holds a worker row for.
+  pub fn worker_rows(&self, project: &str) -> Vec<String> {
+    let store =
+      bmo_project::store::Store::open(&self._scratch.join("project.db")).expect("the store opens");
+    store
+      .workers_of(project)
+      .expect("the workers read")
+      .into_iter()
+      .map(|worker| worker.agent)
+      .collect()
+  }
+
   pub fn pending_steps(&self, project: &str) -> Vec<String> {
     let store =
       bmo_project::store::Store::open(&self._scratch.join("project.db")).expect("the store opens");

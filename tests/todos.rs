@@ -640,3 +640,62 @@ async fn a_copy_goes_with_its_member_and_one_agency_lost_is_made_again() {
   assert!(world.agents.lock().unwrap().iter().any(|agent| agent["name"] == kept.as_str()));
   assert_eq!(copied(&world, &id).await, [(kept, "4".to_owned(), json!("coder-u4"))]);
 }
+
+#[tokio::test]
+async fn a_copy_agency_lost_with_its_source_leaves_the_list_and_frees_its_items() {
+  let world = World::start("copy-lost").await;
+  world.agents.lock().unwrap().push(seat("coder-u4", "coder", 4));
+  let id = world.project("4", json!({ "name": "Copies" })).await;
+  let copy = format!("coder-u4-project-{id}");
+  world.items.lock().unwrap().push(json!({
+    "id": "900", "queueName": format!("project-{id}"), "state": "open", "labels": { "agent": copy, "role": "coder" },
+  }));
+  assert_eq!(copied(&world, &id).await.len(), 1);
+
+  world.agents.lock().unwrap().clear();
+
+  assert!(
+    copied(&world, &id).await.is_empty(),
+    "the list leaves out a copy agency no longer holds"
+  );
+  answered(world.ran.call("POST", "/beats", crate::support::TOKEN)).await;
+  assert!(copied(&world, &id).await.is_empty());
+  assert!(world.worker_rows(&id).iter().all(|agent| *agent != copy), "its row is gone");
+  assert!(
+    world.items.lock().unwrap()[0]["labels"].get("agent").is_none(),
+    "its item's label is freed"
+  );
+}
+
+#[tokio::test]
+async fn the_owner_hands_a_setting_back_and_another_member_cannot() {
+  let world = World::start("follow").await;
+  let mut held = seat("coder-u4", "coder", 4);
+  held["overrides"] = json!(["roads"]);
+  world.agents.lock().unwrap().push(held);
+  let id = world.project("4", json!({ "name": "Copies" })).await;
+  answered(
+    world
+      .as_person("PUT", &format!("/projects/{id}/members/3"), "4")
+      .json(&json!({ "permission": "edit" })),
+  )
+  .await;
+  let copy = format!("coder-u4-project-{id}");
+  let path = format!("/projects/{id}/workers/{copy}");
+
+  let (_, listed) = answered(world.as_person("GET", &format!("/projects/{id}/workers"), "4")).await;
+  let (none, _) = answered(world.as_person("PATCH", &path, "4").json(&json!({}))).await;
+  let (other, _) =
+    answered(world.as_person("PATCH", &path, "3").json(&json!({ "follow": ["roads"] }))).await;
+  let (mine, _) =
+    answered(world.as_person("PATCH", &path, "4").json(&json!({ "follow": ["roads"] }))).await;
+
+  assert_eq!(listed["items"][0]["overrides"], json!(["roads"]));
+  assert_eq!(none, StatusCode::BAD_REQUEST);
+  assert_eq!(other, StatusCode::FORBIDDEN);
+  assert_eq!(mine, StatusCode::NO_CONTENT);
+  let sent = world.agency.calls_to("PATCH", &format!("/role-agents/{copy}"));
+  assert_eq!(sent.len(), 1);
+  assert_eq!(sent[0].body["follow"], json!(["roads"]));
+  assert_eq!(sent[0].owner, "4");
+}

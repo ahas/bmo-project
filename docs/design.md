@@ -152,10 +152,14 @@ the supervisors brought into it answer; they file and launch the project's work.
   - **The copies are made for them:** one of each switched-on seat of the member's own in the global place that is
     no declaration, made by agency's copy route as that member (agency `docs/role-agents.md`, 「A seat copied into
     a place」) when the project is made or restored and when its members change, and by the beat for a seat or a
-    member it finds without one. A copy is a snapshot: a later change of its source does not reach it.
+    member it finds without one. A copy follows its source: agency carries the source's settings to it, except those
+    the project set itself, which its `overrides` name and the member can hand back to the global value. A copy whose
+    source agency no longer holds is removed here by the beat, its open items' agent label freed.
   - **A seat with its project use off is left out:** agency refuses to copy it (409 `project-use-off`), which this
     unit skips rather than fails, so the member's other seats are still copied; a copy whose source's project use
-    goes off takes no work (agency switches it off with it), and a restore passes over it, leaving it off.
+    goes off takes no work (agency switches it off with it), and a restore passes over it, leaving it off. Archiving
+    notes a copy's own switch before switching it off, and a restore gives it back: a copy that followed its
+    source follows it again, and one the project set off stays off.
   - **A worker belongs to one member and one project.** Declaring or copying it makes a new agent in agency, owned
     by the member's own account; no other project and no other member holds it, and no work outside the project
     takes it. It is removed from agency when its member leaves the project or the project is deleted, and a

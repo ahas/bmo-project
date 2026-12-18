@@ -574,3 +574,45 @@ async fn an_archived_project_keeps_its_picture_as_it_is() {
   assert_eq!(body["code"], "archived");
   assert_eq!(dropped, StatusCode::UNPROCESSABLE_ENTITY);
 }
+
+fn source_seat(name: &str) -> serde_json::Value {
+  json!({
+    "name": name, "role": "coder", "ownerAccount": 4, "model": "model-a", "label": "Coder",
+    "place": "todo", "rest": false, "enabled": true, "declared": false, "projectUse": true,
+  })
+}
+
+fn copy_state(world: &World, name: &str) -> (serde_json::Value, serde_json::Value) {
+  let held = world.agents.lock().unwrap();
+  let copy = held.iter().find(|agent| agent["name"] == name).expect("the copy stands");
+  (copy["enabled"].clone(), copy["overrides"].clone())
+}
+
+/// A restore hands a copy back to following its source, so archiving does not leave its switch set by hand; one the
+/// project set off stays off (docs/api.md, 「Workers」).
+#[tokio::test]
+async fn restoring_makes_a_copy_follow_again_and_leaves_one_set_off_off() {
+  let world = World::start("restore-follow").await;
+  world.agents.lock().unwrap().extend([source_seat("aaa-u4"), source_seat("bbb-u4")]);
+  let id = world.project("4", json!({ "name": "Follow" })).await;
+  answered(world.ran.call("POST", "/beats", crate::support::TOKEN)).await;
+  let followed = format!("aaa-u4-project-{id}");
+  let set_off = format!("bbb-u4-project-{id}");
+  {
+    let mut held = world.agents.lock().unwrap();
+    let copy = held.iter_mut().find(|agent| agent["name"] == set_off.as_str()).unwrap();
+    copy["enabled"] = json!(false);
+    copy["overrides"] = json!(["enabled"]);
+  }
+
+  answered(world.as_person("POST", &format!("/projects/{id}/archive"), "4")).await;
+  assert_eq!(copy_state(&world, &followed).0, json!(false));
+
+  let (restored, _) = answered(world.as_person("POST", &format!("/projects/{id}/restore"), "4")).await;
+
+  assert_eq!(restored, StatusCode::OK);
+  assert_eq!(copy_state(&world, &followed), (json!(true), json!([])));
+  assert_eq!(copy_state(&world, &set_off), (json!(false), json!(["enabled"])));
+  let followed_calls = world.agency.calls_to("PATCH", &format!("/role-agents/{followed}"));
+  assert_eq!(followed_calls.last().unwrap().body["follow"], json!(["enabled"]));
+}
