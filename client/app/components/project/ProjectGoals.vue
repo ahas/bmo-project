@@ -69,8 +69,11 @@
                 :ui="{ ...TAB_ROW_UI, trigger: `${TAB_ROW_UI.trigger} px-2` }"
                 :aria-label="$t('project.aria.kinds')"
               />
-              <div class="flex h-12 min-w-32 flex-1 items-center">
-                <UInput v-model="words" icon="i-material-symbols-search" class="w-full" :placeholder="$t('project.placeholder.search')" :aria-label="$t('project.placeholder.search')" />
+              <!-- The search shares the row with the kind tabs; where the row leaves it less than a box needs it
+                   stands as the layer's search button, which drops the field at a comfortable width. -->
+              <div ref="searchPlace" class="flex h-12 min-w-32 flex-1 items-center">
+                <SearchButton v-if="searchFolded" v-model="words" :label="$t('project.view.items')" />
+                <UInput v-else v-model="words" icon="i-material-symbols-search" class="w-full" :placeholder="$t('project.placeholder.search')" :aria-label="$t('project.placeholder.search')" />
               </div>
             </div>
           </div>
@@ -196,12 +199,14 @@ import ContentSkeleton from "bmo-ui/app/components/ContentSkeleton.vue";
 import CreateButton from "bmo-ui/app/components/CreateButton.vue";
 import IconButton from "bmo-ui/app/components/IconButton.vue";
 import MovingList from "bmo-ui/app/components/MovingList.vue";
+import SearchButton from "bmo-ui/app/components/SearchButton.vue";
 import SkeletonBar from "bmo-ui/app/components/SkeletonBar.vue";
 import SkeletonLine from "bmo-ui/app/components/SkeletonLine.vue";
 import TabSlide from "bmo-ui/app/components/TabSlide.vue";
 import { askQuestion } from "bmo-ui/app/domain/question";
 import { countLocale, countText } from "bmo-ui/app/domain/numbers";
 import { useNarrow } from "bmo-ui/app/domain/screen";
+import { useSearchFolds } from "bmo-ui/app/domain/search-fold";
 import { TAB_ROW_LINE, TAB_ROW_UI } from "bmo-ui/app/domain/tabs";
 import { filterRecords } from "bmo-ui/shared/search";
 
@@ -229,6 +234,10 @@ const route = useRoute();
 const router = useRouter();
 const rows = useTodoRows();
 const scroller = useTemplateRef<HTMLElement>("scroller");
+const searchPlace = useTemplateRef<HTMLElement>("searchPlace");
+// The row gives the search its room after the opener and the kind tabs, so whether a box fits is read off the
+// search's own place, not off the screen's kind.
+const searchFolded = useSearchFolds(() => searchPlace.value);
 
 const DAY = 86_400_000;
 // The address's word for the items that name no goal, which is what the service answers for `goal` there.

@@ -33,7 +33,8 @@ import type { Host } from "./host";
 // people view draws each person by face, name and organisation with every pick list kept to its field; and the goals
 // view opens on a goal with its progress, keeps the goal chosen in the address so the way back returns to it, shuts
 // its done group until it is opened, ends its list with the items of no goal, sets a goal's state on the goal and
-// adds one from the head of the list. The people view stands the room's supervisors above its agents, brings any
+// adds one from the head of the list, and each of its searches folds to the layer's button where its own place is
+// too narrow for a box. The people view stands the room's supervisors above its agents, brings any
 // supervisor in from its list and takes one out on its row, and the settings hold no room section of their own. At a
 // desk's width and a phone's alike the people view scrolls nothing sideways, keeps its supervisors' add at the right
 // end of a row the list stretches across, stands a supervisor's name and owner whole and centres an empty list's line.
@@ -52,6 +53,13 @@ const say = (key: string): string => word(KO, key) as string;
 
 // A goal's due day is reached by the words the pack gives it, with only the figure filled in.
 const dueLeft = new RegExp(say("project.due.left").replace("{n}", "[\\d,]+"));
+
+// The words a search stands under: the box's own, and the layer's button's, which the pack builds from the noun for
+// what is searched. Where the search's own place is too narrow for a box only the button stands, and the field is
+// reached by a press (`bmo-ux-design-rules`, controls.md 「Search」).
+const SEARCH_BOX = say("project.placeholder.search");
+const searchNamed = (noun: string): string => COMMON.aria.search_named.replace("{name}", noun);
+const ITEMS_BUTTON = searchNamed(say("project.view.items"));
 
 let host: Host;
 let browser: Browser;
@@ -86,9 +94,10 @@ async function phone(): Promise<Page> {
   return page;
 }
 
-// At a desk's width the goals list stands beside its body behind one edge, with no drawer over either.
-async function desk(): Promise<Page> {
-  const context = await withRoom(await browser.newContext({ viewport: DESK }));
+// At a desk's width the goals list stands beside its body behind one edge, with no drawer over either. The width
+// may be given: the room a search is left with is read off its own place, so a narrower desk is another answer.
+async function desk(viewport: { width: number; height: number } = DESK): Promise<Page> {
+  const context = await withRoom(await browser.newContext({ viewport }));
   const page = await context.newPage();
   page.setDefaultTimeout(FOLLOWS_MS);
   return page;
@@ -143,6 +152,23 @@ const checkLine = (page: Page, words: string): Locator => checkLines(page).filte
 const titled = (row: Locator, title: string): Locator => row.getByText(title, { exact: true });
 // The console's job rows stand in as the numbers they are handed.
 const listed = (page: Page, ids: string): Promise<void> => page.locator(`[data-console-todo-rows="${ids}"]`).waitFor({ state: "attached" });
+
+// The items' search field, dropped open where the search's own place is too narrow for a box. A press is made as the
+// context makes one, and the field is opened again after a press elsewhere has watched it away, so the words typed
+// stand whatever kind or view the test moved to in between.
+async function itemsField(page: Page): Promise<Locator> {
+  const finger = await page.evaluate(() => navigator.maxTouchPoints > 0);
+  const field = page.getByRole("textbox", { name: SEARCH_BOX, exact: true }).or(page.getByRole("textbox", { name: ITEMS_BUTTON, exact: true })).first();
+
+  if ((await field.count()) === 0) {
+    const button = page.getByRole("button", { name: ITEMS_BUTTON, exact: true });
+    if (finger) await button.tap();
+    else await button.click();
+    await field.waitFor();
+  }
+
+  return field;
+}
 
 describe.skipIf(!ready)("the project screens on a phone", () => {
   beforeAll(async () => {
@@ -1217,6 +1243,81 @@ describe.skipIf(!ready)("the project screens on a phone", () => {
     TEST_MS
   );
 
+  // Both searches of the goals view stand where the list's column and the tabs' row leave them less than a box
+  // needs, so each is the layer's search button (`bmo-ux-design-rules`, controls.md 「Search」), never a box
+  // squeezed to fit.
+  test(
+    "at a desk's width each search of the goals view folds to the layer's button",
+    async () => {
+      const page = await desk();
+      await page.goto(`${host.address}/project/${FIRST.id}?tab=goals&goal=g1`);
+      await page.locator("[data-goal-head]").waitFor();
+
+      const goalsKey = page.getByRole("button", { name: searchNamed(say("project.heading.goals")), exact: true });
+      const itemsKey = page.getByRole("button", { name: ITEMS_BUTTON, exact: true });
+      await goalsKey.waitFor();
+      await itemsKey.waitFor();
+      expect(await page.locator("[data-choice-sidebar-list] input").count()).toBe(0);
+      expect(await page.getByRole("textbox", { name: SEARCH_BOX, exact: true }).count()).toBe(0);
+
+      // The button is centred on the row's other pieces: the opener, the tabs and it stand on one axis.
+      const keyBox = await settled(itemsKey);
+      const kindBox = await settled(page.getByRole("tab", { name: say("project.entry.all"), exact: true }));
+      expect(keyBox !== null && kindBox !== null && Math.abs(keyBox.y + keyBox.height / 2 - (kindBox.y + kindBox.height / 2)) <= 1).toBe(true);
+
+      // A press drops the field out under the button at a comfortable width, and the focus goes to it.
+      await itemsKey.click();
+      const field = page.getByRole("textbox", { name: ITEMS_BUTTON, exact: true });
+      await field.waitFor();
+      expect(await page.evaluate((name) => document.activeElement?.getAttribute("aria-label") === name, ITEMS_BUTTON)).toBe(true);
+      const box = await settled(field);
+      expect(box !== null && box.width >= 240).toBe(true);
+
+      // The words narrow the goal's jobs, and the button stands marked while they do.
+      await field.fill("sign IN");
+      await listed(page, "101");
+      expect((await itemsKey.getAttribute("class"))?.includes("primary")).toBe(true);
+
+      // Closing the field on Escape keeps the words, and the button still stands marked for them.
+      await page.keyboard.press("Escape");
+      await field.waitFor({ state: "hidden" });
+      expect((await itemsKey.getAttribute("class"))?.includes("primary")).toBe(true);
+      await itemsKey.click();
+      expect(await page.getByRole("textbox", { name: ITEMS_BUTTON, exact: true }).inputValue()).toBe("sign IN");
+      await page.keyboard.press("Escape");
+
+      // The list's own search folds the same way, and its words narrow the goals.
+      await goalsKey.click();
+      const goalField = page.getByRole("textbox", { name: searchNamed(say("project.heading.goals")), exact: true });
+      await goalField.waitFor();
+      await goalField.fill("no such goal");
+      const empty = page.locator("[data-choice-sidebar-empty]");
+      await empty.waitFor();
+      expect(await empty.innerText()).toBe(COMMON.status.no_match);
+      await page.close();
+    },
+    TEST_MS
+  );
+
+  // The fold is read off the search's own place, never off the screen's kind: given the room a box needs, the same
+  // search stands as the full box again.
+  test(
+    "where the row leaves the items' search a box's room it stands as the full box",
+    async () => {
+      const page = await desk({ width: 900, height: 900 });
+      await page.goto(`${host.address}/project/${FIRST.id}?tab=goals&goal=g1`);
+      await page.locator("[data-goal-head]").waitFor();
+
+      expect(await page.getByRole("button", { name: ITEMS_BUTTON, exact: true }).count()).toBe(0);
+      const field = page.getByRole("textbox", { name: SEARCH_BOX, exact: true });
+      await field.waitFor();
+      await field.fill("sign IN");
+      await listed(page, "101");
+      await page.close();
+    },
+    TEST_MS
+  );
+
   // The goal's job list, checklist and issues under one row of kind tabs and a search (`docs/design.md`, 「The console
   // surface」), an issue tagged from its own row and a to-do carrying no tag.
   test(
@@ -1238,7 +1339,12 @@ describe.skipIf(!ready)("the project screens on a phone", () => {
       await openView(page, "goals");
       const entry = (words: string) => page.getByRole("listitem").filter({ hasText: words });
       const kind = (name: string) => page.getByRole("tab", { name: say(`project.entry.${name}`), exact: true });
-      const search = page.getByRole("textbox", { name: say("project.placeholder.search"), exact: true });
+      // The search shares the row with the tabs, so on a phone it stands as the layer's button: each fill drops the
+      // field open, and the field is watched away again, since it floats over the tabs the test turns to next.
+      const fillSearch = async (words: string): Promise<void> => {
+        await (await itemsField(page)).fill(words);
+        await page.keyboard.press("Escape");
+      };
       // A tab's panel slides in while the one before slides out, so the rows are read once that one has gone.
       const turn = async (name: string): Promise<void> => {
         await kind(name).tap();
@@ -1256,7 +1362,7 @@ describe.skipIf(!ready)("the project screens on a phone", () => {
 
       // A change of the project reads the view again where it stands: the tab and the words stand with it.
       await turn("todo");
-      await search.fill("bank");
+      await fillSearch("bank");
       await openView(page, "settings");
       const naming = page.locator("section", { has: page.getByRole("heading", { name: say("project.heading.naming"), exact: true }) });
       await naming.getByRole("textbox", { name: say("project.label.description") }).fill("Ship it");
@@ -1265,16 +1371,18 @@ describe.skipIf(!ready)("the project screens on a phone", () => {
       await openView(page, "goals");
       await todo.waitFor();
       expect(await kind("todo").getAttribute("aria-selected")).toBe("true");
-      expect(await search.inputValue()).toBe("bank");
+      const kept = await (await itemsField(page)).inputValue();
+      await page.keyboard.press("Escape");
+      expect(kept).toBe("bank");
       await turn("all");
-      await search.fill("");
+      await fillSearch("");
       await jobs.waitFor();
 
-      // On a phone the search stands beside the list's opener, and the tabs on the line under them.
+      // On a phone the search's button stands beside the list's opener, and the tabs on the line under them.
       const opener = await settled(page.locator("[data-choice-sidebar-open]"));
-      const field = await settled(search);
+      const key = await settled(page.getByRole("button", { name: ITEMS_BUTTON, exact: true }));
       const tab = await settled(kind("all"));
-      expect(opener !== null && field !== null && tab !== null && field.x >= opener.x + opener.width - 1 && tab.y >= field.y + field.height - 1).toBe(true);
+      expect(opener !== null && key !== null && tab !== null && key.x >= opener.x + opener.width - 1 && tab.y >= key.y + key.height - 1).toBe(true);
 
       // A job is added at the job list's head, a to-do over the checklist.
       await turn("job");
@@ -1298,19 +1406,19 @@ describe.skipIf(!ready)("the project screens on a phone", () => {
       await todo.waitFor();
 
       // A job by its title whatever its case and by its number with or without its mark, a to-do by its words.
-      await search.fill("sign IN");
+      await fillSearch("sign IN");
       await todo.waitFor({ state: "detached" });
       await listed(page, "101");
       for (const number of ["#102", "102"]) {
-        await search.fill(number);
+        await fillSearch(number);
         await listed(page, "102");
       }
-      await search.fill("BANK");
+      await fillSearch("BANK");
       await todo.waitFor();
-      await search.fill("no such words");
+      await fillSearch("no such words");
       await todo.waitFor({ state: "detached" });
       expect(await page.getByText(say("project.message.no_matches")).count()).toBe(3);
-      await search.fill("");
+      await fillSearch("");
 
       // An issue takes a tag from its own row, drawn in the tag's colour on a line under the title; a to-do has none.
       expect(await todo.getByRole("button", { name: say("project.action.tags"), exact: true }).count()).toBe(0);
@@ -1327,10 +1435,10 @@ describe.skipIf(!ready)("the project screens on a phone", () => {
       const drawn = await settled(chip);
       expect(name !== null && drawn !== null && name.width >= 80 && drawn.y >= name.y + name.height - 1).toBe(true);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
-      await search.fill("hotfix");
+      await fillSearch("hotfix");
       await issue.waitFor();
       await todo.waitFor({ state: "detached" });
-      await search.fill("");
+      await fillSearch("");
       await toggle(issue);
       await issue.locator(".bg-red-700").waitFor({ state: "detached" });
       await page.close();
