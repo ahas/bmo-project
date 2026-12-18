@@ -158,7 +158,8 @@ the supervisors brought into it answer; they file and launch the project's work.
   - **A seat with its project use off is left out:** agency refuses to copy it (409 `project-use-off`), which this
     unit skips rather than fails, so the member's other seats are still copied; a copy whose source's project use
     goes off takes no work (agency switches it off with it), and a restore passes over it, leaving it off. Archiving
-    notes a copy's own switch before switching it off, and a restore gives it back: a copy that followed its
+    notes a copy's own switch, then switches it off and marks the switch the copy's own in one request, never
+    switching a copy on; a restore gives it back: a copy that followed its
     source follows it again, and one the project set off stays off.
   - **A worker belongs to one member and one project.** Declaring or copying it makes a new agent in agency, owned
     by the member's own account; no other project and no other member holds it, and no work outside the project

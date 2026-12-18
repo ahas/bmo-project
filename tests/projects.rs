@@ -664,3 +664,83 @@ async fn a_copy_stays_off_while_archived_whatever_its_source_does() {
   assert_eq!(copy_state(&world, &already_off), (json!(true), json!([])));
   assert_eq!(copy_state(&world, &on), (json!(false), json!([])));
 }
+
+/// An archive never switches a copy on: every request it sends to a copy carries `enabled` false with `own`, and a
+/// copy of a source whose project use is off, which is then switched on while the project is archived, stays off.
+#[tokio::test]
+async fn archiving_never_switches_a_copy_on_and_a_source_switched_on_later_leaves_its_copy_off() {
+  let world = World::start("archive-own").await;
+  world.agents.lock().unwrap().extend([source_seat("aaa-u4"), source_seat("bbb-u4")]);
+  let id = world.project("4", json!({ "name": "Own" })).await;
+  answered(world.ran.call("POST", "/beats", crate::support::TOKEN)).await;
+  let off_source = format!("aaa-u4-project-{id}");
+  let on_source = format!("bbb-u4-project-{id}");
+  {
+    // The source's project use is off, and its copy was switched off with it by following.
+    let mut held = world.agents.lock().unwrap();
+    for agent in held.iter_mut() {
+      if agent["name"] == "aaa-u4" {
+        agent["projectUse"] = json!(false);
+      }
+      if agent["name"] == off_source.as_str() {
+        agent["enabled"] = json!(false);
+      }
+    }
+  }
+
+  answered(world.as_person("POST", &format!("/projects/{id}/archive"), "4")).await;
+
+  for copy in [&off_source, &on_source] {
+    let calls = world.agency.calls_to("PATCH", &format!("/role-agents/{copy}"));
+
+    assert!(!calls.is_empty());
+    assert!(
+      calls.iter().all(|call| call.body["enabled"] == json!(false)),
+      "{copy} is never switched on"
+    );
+    assert!(
+      calls.iter().all(|call| call.body["own"] == json!(["enabled"])),
+      "{copy} is marked as the copy's own"
+    );
+  }
+
+  {
+    // The member switches the source's project use on again and agency carries it to the copies that follow.
+    let mut held = world.agents.lock().unwrap();
+    for agent in held.iter_mut() {
+      if agent["name"] == "aaa-u4" {
+        agent["projectUse"] = json!(true);
+      }
+      let own = agent["overrides"].as_array().is_some_and(|set| set.contains(&json!("enabled")));
+      if agent["copiedFrom"] == "aaa-u4" && !own {
+        agent["enabled"] = json!(true);
+      }
+    }
+  }
+
+  assert_eq!(copy_state(&world, &off_source), (json!(false), json!(["enabled"])));
+  assert_eq!(copy_state(&world, &on_source), (json!(false), json!(["enabled"])));
+}
+
+/// A copy whose source is gone is archived without an error and the workers after it are switched off.
+#[tokio::test]
+async fn archiving_passes_a_copy_whose_source_is_gone_and_switches_the_rest_off() {
+  let world = World::start("archive-gone").await;
+  world.agents.lock().unwrap().extend([source_seat("aaa-u4"), source_seat("bbb-u4")]);
+  let id = world.project("4", json!({ "name": "Gone" })).await;
+  answered(world.ran.call("POST", "/beats", crate::support::TOKEN)).await;
+  let orphan = format!("aaa-u4-project-{id}");
+  let after = format!("bbb-u4-project-{id}");
+  world.agents.lock().unwrap().retain(|agent| agent["name"] != "aaa-u4");
+
+  let (archived, body) = answered(world.as_person("POST", &format!("/projects/{id}/archive"), "4")).await;
+
+  assert_eq!(archived, StatusCode::OK, "{body}");
+  assert_eq!(copy_state(&world, &orphan), (json!(false), json!(["enabled"])));
+  assert_eq!(copy_state(&world, &after), (json!(false), json!(["enabled"])));
+  assert!(
+    !world.pending_steps(&id).contains(&"workers-off".to_owned()),
+    "{:?}",
+    world.pending_steps(&id)
+  );
+}

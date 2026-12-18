@@ -370,6 +370,19 @@ impl World {
               }
             }
 
+            // `own` marks the named settings as the copy's own at the value they hold now, whatever its source says.
+            if let Some(own) = call.body["own"].as_array()
+              && let Some(one) = held.iter_mut().find(|agent| agent["name"] == *name)
+            {
+              let mut set: Vec<Value> = one["overrides"].as_array().cloned().unwrap_or_default();
+              for setting in own {
+                if !set.contains(setting) {
+                  set.push(setting.clone());
+                }
+              }
+              one["overrides"] = json!(set);
+            }
+
             ok(json!({}))
           }
           ("DELETE", ["", "role-agents", name]) => {

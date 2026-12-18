@@ -473,8 +473,8 @@ impl crate::store::Store {
 }
 
 /// Switches every worker of the project off or on in agency. A copy keeps what its own switch stood at: archiving
-/// notes it, once, before switching it off, and a restore gives it back (it follows its source again, or is set as
-/// the project set it) rather than switching it on by hand.
+/// notes it, once, and switches it off as the copy's own in one request, never switching it on; a restore gives it
+/// back (it follows its source again, or is set as the project set it) rather than switching it on by hand.
 pub async fn switch(app: &App, project: &str, on: bool) -> Result<(), String> {
   for worker in app.store.workers_of(project).map_err(|failed| failed.error)? {
     let path = format!("/role-agents/{}", worker.agent);
@@ -498,18 +498,15 @@ pub async fn switch(app: &App, project: &str, on: bool) -> Result<(), String> {
         .store
         .set_before_archive(&worker.agent, Some(state))
         .map_err(|failed| failed.error)?;
-      // A copy already off by following its source gets no mark from a switch to the value it holds, so it is
-      // switched on once to have its own off: archived, it stays off while its source is switched on.
-      if state == "follow" && standing["enabled"].as_bool() == Some(false) {
-        match app.agency.send(Method::PATCH, &path, &json!({ "enabled": true })).await {
-          Ok(_) => {}
-          Err(failed) if project_use_off(&failed) || failed.is(reqwest::StatusCode::NOT_FOUND) => {}
-          Err(failed) => return Err(failed.to_string()),
-        }
-      }
     }
-    let sent = if !copy || !on {
+    let sent = if !copy {
       app.agency.send(Method::PATCH, &path, &json!({ "enabled": on })).await
+    } else if !on {
+      // Marked as the copy's own in the same request, so it stays off whatever its source does while archived.
+      app
+        .agency
+        .send(Method::PATCH, &path, &json!({ "enabled": false, "own": ["enabled"] }))
+        .await
     } else {
       match noted.as_deref() {
         Some("off") => Ok(Value::Null),

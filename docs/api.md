@@ -352,7 +352,7 @@ failing at its launch.
 The project's queue is served by its own seats alone, agency's rule for a project queue; a member sets nothing up
 to have their items worked, their copies standing for them.
 
-Archiving a project switches its workers off (`PATCH /role-agents/{agentName}` with `enabled` false), which is
+Archiving a project switches its workers off (`PATCH /role-agents/{agentName}` with `enabled` false, and for a copy `own: ["enabled"]` in the same request, so it never switches a copy on), which is
 another thing than resting one: a seat switched off takes no run at all, while a seat at rest still takes the run
 named for it. A copy's own switch is noted first (`follow`, `on` or `off`, kept until the restore): a restore
 sends a copy that followed its source `follow: ["enabled"]`, switches one set on back on, and leaves one set off
