@@ -148,6 +148,7 @@ export function createProjectApi(raw: Call) {
     handover: (id: string, to: string) => call<Project>(at(id, "/handover"), { method: "POST", body: { to } }),
     takeOffWorker: (id: string, agent: string) => call<null>(at(id, `/workers/${seg(agent)}`), { method: "DELETE" }),
     restWorker: (id: string, agent: string, rest: boolean) => call<null>(at(id, `/workers/${seg(agent)}`), { method: "PATCH", body: { rest } }),
+    followWorker: (id: string, agent: string, follow: string[]) => call<null>(at(id, `/workers/${seg(agent)}`), { method: "PATCH", body: { follow } }),
     repositories: (id: string) => call<ListPage<Repository>>(at(id, "/repositories")),
     include: (id: string, repository: string) => call<Repository>(at(id, `/repositories/${seg(repository)}`), { method: "PUT" }),
     leaveOut: (id: string, repository: string) => call<null>(at(id, `/repositories/${seg(repository)}`), { method: "DELETE" }),

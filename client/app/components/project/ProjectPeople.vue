@@ -124,6 +124,28 @@
             <span class="flex min-w-0 flex-1 flex-col">
               <span class="truncate text-sm text-highlighted">{{ worker.label ?? worker.agent }}</span>
               <span class="truncate text-sm text-muted">{{ people.nameOf(worker.account) }}</span>
+              <span v-if="worker.overrides.length > 0" class="flex flex-col gap-1 pt-1" data-worker-overrides>
+                <span class="text-xs text-muted">{{ $t("project.override.heading") }}</span>
+                <span class="flex flex-wrap gap-1">
+                  <template v-for="setting in worker.overrides" :key="setting">
+                    <UButton
+                      v-if="editable && worker.mine"
+                      color="neutral"
+                      variant="subtle"
+                      size="xs"
+                      icon="i-material-symbols-undo"
+                      :label="$t(`project.override.setting.${setting}`)"
+                      :title="$t('project.override.follow')"
+                      :aria-label="$t('project.override.follow_of', { name: worker.label ?? worker.agent, setting: $t(`project.override.setting.${setting}`) })"
+                      :disabled="busy !== null"
+                      :loading="busy === `follow:${worker.agent}:${setting}`"
+                      data-worker-follow
+                      @click="follow(worker.agent, setting)"
+                    />
+                    <UBadge v-else color="neutral" variant="subtle" size="sm">{{ $t(`project.override.setting.${setting}`) }}</UBadge>
+                  </template>
+                </span>
+              </span>
             </span>
             <!-- This project's own rest switch: resting stops the seat asking for this project's work of its own, and
                  a job named for it still goes out on it. Taking it off is another thing. -->
@@ -344,6 +366,11 @@ const takeOff = (name: string) => act(() => api.takeOffWorker(props.project.id, 
 async function rest(name: string, on: boolean): Promise<void> {
   busy.value = `rest:${name}`;
   await act(() => api.restWorker(props.project.id, name, on), () => {});
+  busy.value = null;
+}
+async function follow(name: string, setting: string): Promise<void> {
+  busy.value = `follow:${name}:${setting}`;
+  await act(() => api.followWorker(props.project.id, name, [setting]), () => {});
   busy.value = null;
 }
 const include = () => act(() => api.include(props.project.id, repository.value), () => (repository.value = ""));

@@ -186,6 +186,8 @@ the supervisors brought into it answer; they file and launch the project's work.
     and the seat rests again when that job ends with the switch untouched. It is another thing than `enabled`,
     which archiving a project switches off, and another thing than the global place's or a second project's switch,
     none of which reaches it.
+  - **The people view shows what a copy sets apart from its global seat** (the `overrides` agency answers) under its
+    name, and its member puts each setting back to the global value by a press, which sends `follow`.
   - **Declaring a worker asks the `edit` permission** on the project; a manager may take a member's worker off
     the project (「Who owns a project」).
 - **Its repositories.** The code repositories the project works in, any number, each a repository agency's

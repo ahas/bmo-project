@@ -109,6 +109,25 @@
       "artifacts": "채팅에서 아티팩트 공유 링크를 누르면 여기에 열립니다.",
       "tag_description": "어떤 항목에 붙이는 태그인지"
     },
+    "override": {
+      "heading": "프로젝트에서 따로 정함",
+      "follow": "전역 값으로 되돌리기",
+      "follow_of": "{name}의 {setting}을(를) 전역 값으로 되돌리기",
+      "setting": {
+        "label": "이름",
+        "homeNode": "실행 노드",
+        "roads": "공급자 경로와 모델",
+        "followsAsker": "요청자 따라가기",
+        "enabled": "켜짐",
+        "prompt": "프롬프트",
+        "bundles": "번들",
+        "skills": "스킬",
+        "mcpOff": "MCP 끄기",
+        "keepsCache": "캐시 유지",
+        "sessions": "세션",
+        "foldRatio": "접기 비율"
+      }
+    },
     "seats": {
       "default": "기본",
       "own": "전용"

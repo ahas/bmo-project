@@ -207,6 +207,8 @@ export interface Worker {
   /** Whether its seat rests: it asks for this project's work of its own no further, and a job named for it still
    * goes out on it. This project's own switch, another thing than taking the worker off. */
   rest: boolean;
+  /** The global seat's settings this copy holds a value of its own for; the rest follow the seat. */
+  overrides: string[];
   /** Whether it is the reader's own. */
   mine: boolean;
 }

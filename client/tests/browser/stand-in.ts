@@ -67,6 +67,7 @@ export function standIn(): {
   address: string;
   linked: unknown[];
   rested: unknown[];
+  followed: unknown[];
   created: unknown[];
   states: unknown[];
   removed: unknown[];
@@ -89,6 +90,8 @@ export function standIn(): {
   const linked: unknown[] = [];
   /** Every rest the screens wrote, each call's body. */
   const rested: unknown[] = [];
+  /** Every return to the global values the screens wrote, each call's body. */
+  const followed: unknown[] = [];
   /** What the goals screen pressed: each goal set, changed state and taken out, and each job raised. */
   const created: unknown[] = [];
   const states: unknown[] = [];
@@ -142,8 +145,8 @@ export function standIn(): {
   // The owner's own agents: one declared for the project and at rest, so the people view's agent row is driven and
   // its own rest switch is read there and pressed, and one copy of a global seat.
   const workers: Worker[] = [
-    { agent: "a1", role: "coder", account: "1", label: "Shop hand", rest: true, mine: true },
-    { agent: "a2", role: "scout", account: "1", copiedFrom: "scout-01", label: "Lookout", rest: false, mine: true }
+    { agent: "a1", role: "coder", account: "1", label: "Shop hand", rest: true, overrides: [], mine: true },
+    { agent: "a2", role: "scout", account: "1", copiedFrom: "scout-01", label: "Lookout", rest: false, overrides: ["roads", "label"], mine: true }
   ];
   const page = <T>(list: T[]) => ({ items: list, more: false });
   // Every supervisor agency holds, and those standing in the room, the owner's own first.
@@ -399,7 +402,7 @@ export function standIn(): {
       if (tail === "/members") return Response.json(page([{ account: "1", permission: "owner", own: "owner", via: [] }]));
       if (tail === "/workers" && request.method === "POST") {
         const role = String(body?.role ?? "");
-        const made: Worker = { agent: `${role}-new`, role, account: "1", label: `${role}-new`, rest: false, mine: true };
+        const made: Worker = { agent: `${role}-new`, role, account: "1", label: `${role}-new`, rest: false, overrides: [], mine: true };
         workers.push(made);
         return Response.json(made, { status: 201 });
       }
@@ -434,6 +437,11 @@ export function standIn(): {
         const worker = workers.find((one) => one.agent === resting[1]);
 
         if (worker === undefined) return Response.json({ code: "not-found", error: "Not found." }, { status: 404 });
+        if (Array.isArray(body?.follow)) {
+          followed.push(body);
+          worker.overrides = worker.overrides.filter((one) => !body.follow.includes(one));
+          return Response.json(null);
+        }
         rested.push(body);
         worker.rest = body?.rest === true;
 
@@ -450,6 +458,7 @@ export function standIn(): {
     address: `http://127.0.0.1:${server.port}`,
     linked,
     rested,
+    followed,
     created,
     states,
     removed,

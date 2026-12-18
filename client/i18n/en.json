@@ -109,6 +109,25 @@
       "artifacts": "An artifact share link pressed in the chat opens here.",
       "tag_description": "Which entries the tag goes on"
     },
+    "override": {
+      "heading": "Set in this project",
+      "follow": "Back to global value",
+      "follow_of": "Put {setting} of {name} back to the global value",
+      "setting": {
+        "label": "Name",
+        "homeNode": "Home node",
+        "roads": "Providers and model",
+        "followsAsker": "Follows asker",
+        "enabled": "Enabled",
+        "prompt": "Prompt",
+        "bundles": "Bundles",
+        "skills": "Skills",
+        "mcpOff": "MCP off",
+        "keepsCache": "Keeps cache",
+        "sessions": "Sessions",
+        "foldRatio": "Fold ratio"
+      }
+    },
     "seats": {
       "default": "Default",
       "own": "Own"

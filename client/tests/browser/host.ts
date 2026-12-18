@@ -23,6 +23,7 @@ export interface Host {
   linked: unknown[];
   /** What the stand-in was told to rest, each call's body. */
   rested: unknown[];
+  followed: unknown[];
   /** What the goals screen pressed: each goal set and taken out, each goal's new state, and each job raised, with
    * the call's body. */
   created: unknown[];
@@ -120,6 +121,7 @@ export async function stoodUp(): Promise<Host> {
       address,
       linked: service.linked,
       rested: service.rested,
+      followed: service.followed,
       created: service.created,
       removed: service.removed,
       states: service.states,

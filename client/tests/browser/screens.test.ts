@@ -532,6 +532,30 @@ describe.skipIf(!ready)("the project screens on a phone", () => {
     TEST_MS
   );
 
+  // A copy shows the settings this project set apart from the global seat, and its member puts one back by a press.
+  test(
+    "a copy's own settings stand on its row, and a press puts one back to the global value",
+    async () => {
+      const page = await phone();
+
+      await page.goto(`${host.address}/project/${FIRST.id}`);
+      await openView(page, "people");
+
+      const row = page.getByRole("listitem").filter({ hasText: "Lookout" });
+
+      await row.waitFor();
+      expect(await row.getByText(say("project.override.heading")).count()).toBe(1);
+      // A worker that sets nothing of its own shows no such line.
+      expect(await page.getByRole("listitem").filter({ hasText: "Shop hand" }).getByText(say("project.override.heading")).count()).toBe(0);
+
+      await row.locator("[data-worker-follow]").filter({ hasText: say("project.override.setting.roads") }).tap();
+      await page.waitForFunction(() => document.querySelectorAll("[data-worker-follow]").length === 1);
+      expect(host.followed).toEqual([{ follow: ["roads"] }]);
+      await page.close();
+    },
+    TEST_MS
+  );
+
   // A project needs no agent declared: the copies of the reader's global seats work it, and each role says whether
   // the reader declared one of their own, which adding an agent or taking it off switches.
   test(
