@@ -63,7 +63,6 @@ Every code the service answers, with its status:
 | `no-route` | 404 | No route answers this method and path |
 | `not-found` | 404 | Nothing stands at the key the path names, or the caller does not read the project it is in |
 | `version-conflict` | 409 | A write made from behind the stored version |
-| `not-empty` | 409 | A delete of a project that still holds something |
 | `default-worker` | 409 | A copy taken off by hand while its member is in the project |
 | `too-large` | 413 | A text or a picture past its limit |
 | `archived` | 422 | A write on an archived project |
@@ -117,7 +116,7 @@ not served and the routes stand without it. `bmo-project console-reach` prints h
 | POST | `/projects/{projectId}/archive` | Archives it — 200; `manage` |
 | POST | `/projects/{projectId}/restore` | Restores it — 200; `manage` |
 | POST | `/projects/{projectId}/handover` | Hands a person's project to another member: `to`, an account — 200; the owner alone |
-| DELETE | `/projects/{projectId}` | Deletes a project holding no item, no issue and no TODO item — 204; the owner alone; 409 `not-empty` otherwise, with `next` saying to archive it |
+| DELETE | `/projects/{projectId}` | Deletes a project whatever it holds — 204; the owner alone. Its items and issues go with it; its jobs, TODO items, room and workers are ended after (「What stands up with a project」) |
 
 A project is `id`, `name` (1 to 120 characters), `description` (at most 1,000), `icon` (at most 16 characters,
 empty for none), `owner` (`{kind: "person", account}` or `{kind: "unit", unit}`), `access` (what the caller holds:
@@ -139,8 +138,13 @@ which are still to be made; the screen shows a pending room as being made, never
 The receiver lets an account in or out of a room, renames and archives it on the word of one that governs it, so
 every such call names, as `by`, the account that made the project, whose supervisor the room names from its
 making. The room is made with that account's supervisor, found among agency's supervisors by its owner account,
-and the account as its first member. Deleting a project archives its room, since a room's removal is the
-administrator's.
+and the account as its first member.
+
+The room is marked as held by this unit, so the receiver refuses a person its removal, and that mark and the
+removal name no account. Deleting a project leaves these steps to the beat, the first taken in the same request:
+the queue is paused, agency's running jobs on its items are stopped, every item of the queue not ended is closed as
+`dropped`, the room is marked held once more and removed, a room already gone being done, and the workers are
+removed.
 
 | Method | Path | Does |
 |---|---|---|
@@ -586,6 +590,7 @@ The service publishes each change on its stream, `GET /events`, as server-sent e
 | bmo-web | `GET /users/{user}/unit`, `GET /users/{user}/person`, `GET /units/{unit}` | A person's company and home unit with its path, and their posts; a unit's path, company, heads, members, post holders and children, walked down for everyone a joined unit reaches |
 | receiver | `POST /rooms` (no `provider`, with `title`, `supervisors`, `openedBy`, and `listed` false) | The project's room |
 | receiver | `PUT /rooms/{roomId}/listed` (with `listed` false) | Keeping the project's room off the console's room list |
+| receiver | `PUT /rooms/{roomId}/holder` (with `holder` `project`), `DELETE /rooms/{roomId}?holder=project` | Holding the project's room, and removing it with the project |
 | receiver | `POST /rooms/{roomId}/accounts`, `DELETE /rooms/{roomId}/accounts/{account}`, `PUT /rooms/{roomId}/title`, `PUT /rooms/{roomId}/archive`, each with `by`, the archive's in its query | Keeping the room's members, title and archive with the project's |
 | receiver | `GET /rooms/{roomId}`, `POST /rooms/{roomId}/supervisors`, `DELETE /rooms/{roomId}/supervisors/{supervisorName}` | Reading the supervisors standing in the room and its `lastMessageAt`, bringing one in and taking one out |
 | receiver | `PUT /rooms/{roomId}/own-program` (with `ownProgram` true), `PUT /rooms/{roomId}/brief` (with `brief`) | The room's program of its own, and the project's brief handed to it |
@@ -593,11 +598,12 @@ The service publishes each change on its stream, `GET /events`, as server-sent e
 | agency | `GET /supervisors`, `GET /supervisors/{supervisorName}` | A member's supervisor, by its owner account; every supervisor, for the room's list and its choices; a supervisor's owner; the account a tool's holder acts for |
 | agency | `GET /repositories/{repositoryName}` | Whether a repository is held |
 | agency | `GET /jobs?running=true&limit=500`, `GET /jobs?limit=500` | The jobs of the project's items, the two answers merged by id |
+| agency | `PATCH /jobs/{jobId}` (`state` `stopped`, `report`) | Stopping a deleted project's running jobs |
 | agency | `PUT /hooks/room-queue` | Registering this unit's answer for an item filed from a project's room (「The room-queue hook」) |
 | bmo-job | `POST /items`, `GET /items`, `PATCH /items/{itemId}`, `POST /items/{itemId}/notes` | Raising, approving, reading and changing the project's TODO items, as the caller `project` its settings name an approver; reading the items carrying a check |
 | bmo-job | `PATCH /items` (`ids`, `labels`) | Taking a check off, the relabelling that merges: an item's own change replaces its labels whole |
 | bmo-job | `GET /questions?addressee=person&state=open,paused` | The questions waiting on a person, for the notices |
-| bmo-job | `PATCH /queues/{queueName}` | Pausing the queue at archiving, opening it at a restore |
+| bmo-job | `PATCH /queues/{queueName}` | Pausing the queue at archiving and at a delete, opening it at a restore |
 | brain | `POST /declarations` (`heldBy` `project-account-<account>`, `within` that account, `memories`), `DELETE /holders/{holderKey}` | An account's routing rules declared whole, and withdrawn where no project is left to name (`docs/design.md`, 「Routing rules」) |
 | sources | `find`, `resolve`, `read` | The source contract, for the tools |
 | bmo-web | `POST /callers/check`, `PUT /relations/designed` | What the unit behind a caller's key holds (「Who calls」), and this unit's own design, declared at start |
@@ -612,9 +618,9 @@ unit's holder only, and each routing-rule holder is an account's.
 
 Every `[beat] seconds` the service finishes what a request left pending: a room not yet made, members not yet
 carried to the room, a member's seat not yet copied, a worker whose removal waited on its run, a queue to pause or release, an approval a
-screen-raised TODO item did not get, a room still to be kept off the console's room list, an account's routing rules
-the brain did not take. As the service starts it
-leaves every project's room, archived ones among them, to be kept off that list once more. Every `[beat] members_seconds` it reads each joined unit's members anew
+screen-raised TODO item did not get, a room still to be kept off the console's room list or held, what a deleted
+project left to end, an account's routing rules the brain did not take. As the service starts it leaves every
+project's room, archived ones among them, to be kept off that list and held once more. Every `[beat] members_seconds` it reads each joined unit's members anew
 from bmo-web, since a person joins or leaves a unit there with no call here: the room's members follow, and a
 person no longer reached loses their workers as a member leaving does. On the same period it writes every live
 project's routing rules anew, removes the copies agency no longer holds, and copies each member's global seats that have no copy there. Each step is idempotent, so a beat that

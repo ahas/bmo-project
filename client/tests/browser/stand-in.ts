@@ -228,7 +228,7 @@ export function standIn(): {
       // The project whose room spoke last: the first, as the stand-in's room holds the only talk.
       if (path === "/projects/last-talked") {
         lastTalkedAsked += 1;
-        if (lastTalkedRefused) return Response.json({ code: "not-empty", error: "Refused." }, { status: 409 });
+        if (lastTalkedRefused) return Response.json({ code: "forbidden", error: "Refused." }, { status: 403 });
         return Response.json({ project: FIRST, talkedAt: AT });
       }
       if (path === "/projects" && request.method === "POST") {

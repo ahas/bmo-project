@@ -813,7 +813,7 @@ describe.skipIf(!ready)("the project screens on a phone", () => {
       host.refuseLastTalked(true);
       try {
         await page.goto(`${host.address}/project`);
-        await page.getByText(say("project.code.not-empty")).waitFor();
+        await page.getByText(say("project.code.forbidden")).waitFor();
         expect(new URL(page.url()).pathname).toBe("/bmo/project");
       } finally {
         host.refuseLastTalked(false);

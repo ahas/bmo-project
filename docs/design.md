@@ -51,8 +51,8 @@ the next member start from what was already done.
   meeting notes, a specification, a write-up — is a note in bmo-note, linked as an item like any other, so the
   platform keeps one editor and one place for writing.
 - **One thing may be linked from any number of projects,** and once in each.
-- **A project is archived, never deleted, while it holds items.** An archived project is read only and leaves
-  the default lists; its owner restores it. An empty project may be deleted.
+- **A project is archived to be put away and deleted to be ended.** An archived project is read only and leaves
+  the default lists; its owner restores it. Its owner may delete it whatever it holds.
 
 ## The context
 
@@ -214,8 +214,9 @@ the supervisors brought into it answer; they file and launch the project's work.
   whenever the brief changes. A project holds this one
   room, and what is made there is filed into the project without being asked (「Agents and projects」). Talk about the project
   happens here rather than scattered over each member's private chat.
-- **Its room is opened from the project alone.** The room is marked unlisted in the receiver, so the console's room
-  list leaves it out and nobody removes it from there taking the project's room with it.
+- **Its room is one with the project.** The room is marked unlisted in the receiver, so the console's room list
+  leaves it out and the project alone opens it, and marked held by this unit, so no person removes it: it goes
+  when the project is deleted.
 
 ### Keeping them in step
 
@@ -224,9 +225,10 @@ the supervisors brought into it answer; they file and launch the project's work.
   room never holds a member the project does not, nor misses one it does.
 - **A name follows the project:** a rename renames the room.
 - **Archiving rests them:** the room is read only, the queue is paused, the project's workers are switched
-  off; a restore brings them back. Deleting an empty project removes the workers made for it through
-  agency's own routes and archives its room, whose removal the receiver leaves to the administrator; the queue,
-  holding no item, has nothing to remove.
+  off; a restore brings them back.
+- **Deleting ends everything the project holds.** Its links, issues and the rest of its own rows go with it; its
+  queue is paused, the jobs at work on its items are stopped and the items not ended are dropped, since bmo-job
+  keeps every item; its room is removed from the receiver and the workers made for it from agency.
 - **A step that fails is retried, never left half done.** The project records which of its four stands and
   which still waits, and its beat finishes what a failed request left, so a project never shows a room it does
   not have.
