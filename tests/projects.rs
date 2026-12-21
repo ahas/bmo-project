@@ -50,7 +50,10 @@ async fn a_person_makes_a_project_and_its_room_stands_up_with_them_in_it() {
 async fn a_project_s_scope_is_bound_to_its_room_and_the_beat_binds_one_bmo_job_did_not_take() {
   let world = World::start("scope-room").await;
   world.job.on(|call| {
-    call.path.starts_with("/scopes/").then_some((StatusCode::NOT_FOUND, serde_json::Value::Null))
+    call
+      .path
+      .starts_with("/scopes/")
+      .then_some((StatusCode::NOT_FOUND, serde_json::Value::Null))
   });
 
   let id = world.project("4", json!({ "name": "Launch" })).await;
