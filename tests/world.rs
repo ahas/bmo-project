@@ -256,7 +256,7 @@ impl World {
           }
           ("PATCH", ["", "jobs", id]) => {
             let mut held = jobs.lock().unwrap();
-            let job = held.iter_mut().find(|job| job["id"].to_string() == *id)?;
+            let job = held.iter_mut().find(|job| job["id"].as_i64() == id.parse().ok())?;
             job["state"] = call.body["state"].clone();
             ok(job.clone())
           }
