@@ -239,7 +239,11 @@ export function standIn(): {
       }
       if (found === undefined) return Response.json({ code: "not-found", error: "Not found." }, { status: 404 });
       if (tail === "") {
-        if (await holds.get(found.id)) return Response.json({ code: "forbidden", error: "Refused." }, { status: 403 });
+        const held = holds.get(found.id);
+        const refused = await held;
+        // A hold ends with the read that takes its answer, so a release before the read arrives still reaches it.
+        if (holds.get(found.id) === held) holds.delete(found.id);
+        if (refused) return Response.json({ code: "forbidden", error: "Refused." }, { status: 403 });
         return Response.json(found);
       }
       if (tail === "/context") return Response.json({ text: CONTEXT, version: 1, writtenBy: "1", writtenAt: AT });
@@ -476,10 +480,7 @@ export function standIn(): {
     holdProject: (id) => {
       const held = Promise.withResolvers<boolean>();
       holds.set(id, held.promise);
-      return (refused = false) => {
-        holds.delete(id);
-        held.resolve(refused);
-      };
+      return (refused = false) => held.resolve(refused);
     },
     stop: () => void server.stop(true)
   };
