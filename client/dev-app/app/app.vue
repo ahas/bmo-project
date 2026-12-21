@@ -5,7 +5,7 @@
 // layers show a cut line whole and name a button the library draws with its name as markup, the calendar's paging
 // buttons among them, as the console stands them.
 import { ko } from "@nuxt/ui/locale";
-import { computed, defineComponent, h, provide, ref, shallowRef } from "vue";
+import { computed, defineComponent, h, provide, reactive, ref, shallowRef, watchEffect } from "vue";
 
 import CutLineTip from "bmo-ui/app/components/CutLineTip.vue";
 import MarkupButtonTip from "bmo-ui/app/components/MarkupButtonTip.vue";
@@ -29,6 +29,20 @@ provide("bmo-console-people", {
   search: async (words: string): Promise<Person[]> => (words.trim() === "" ? [] : findBy(words)),
   person: async (user: string): Promise<Person | null> => COMPANY.find((one) => one.user === user) ?? null,
   me: async (): Promise<Person | null> => COMPANY[0] ?? null
+});
+
+// A stand-in of the console's unread counts of rooms (bmo-ui's `docs/console-bundles.md`, how a bundle mounts): the
+// room the browser tests' first project holds has messages unread, past the number a badge writes out.
+const UNREAD: Record<string, number> = { "77": 120 };
+
+provide("bmo-console-room-unread", {
+  counts: (rooms: () => readonly (number | string)[]) => {
+    const counts = reactive<Record<string, number>>({});
+    watchEffect(() => {
+      for (const room of rooms()) counts[String(room)] = UNREAD[String(room)] ?? 0;
+    });
+    return counts;
+  }
 });
 
 // A stand-in of the console's job queue rows (bmo-ui's `docs/console-bundles.md`, the job queue rows): the numbers

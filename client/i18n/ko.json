@@ -8,7 +8,8 @@
       "check_done": "#{id} 확인 완료",
       "panel": "프로젝트 패널",
       "kinds": "종류",
-      "list": "프로젝트 목록"
+      "list": "프로젝트 목록",
+      "unread": "안읽은 메시지 {count}개"
     },
     "view": {
       "overview": "개요",

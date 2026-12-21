@@ -192,6 +192,13 @@ describe.skipIf(!ready)("the project screens on a phone", () => {
       await link.waitFor();
       expect(await page.locator("iframe").count()).toBe(0);
       expect(await fontSize(link.getByText(FIRST.name, { exact: true }))).toBe("14px");
+      // The room's unread count stands at the row's end, inside the phone's width.
+      const badge = link.locator("[data-unread]");
+      await badge.waitFor();
+      expect(await badge.innerText()).toBe("99+");
+      expect(await link.getAttribute("aria-description")).toBe(say("project.aria.unread").replace("{count}", "120"));
+      const mark = (await badge.boundingBox())!;
+      expect(mark.x + mark.width).toBeLessThanOrEqual(PHONE.width);
 
       await link.tap();
       const room = page.locator(`iframe[title="${say("project.view.chat")}"]`);

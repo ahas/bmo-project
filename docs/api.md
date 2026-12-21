@@ -94,7 +94,8 @@ one answers for itself, and the beat finishes what an unanswered call left (「T
 ## The console face
 
 The service serves its console face through bmo-chat's `bmo-console-face`: the manifest the console reads (its
-name `project`, its screen path `/project`, the `member` role and the owner key), the bundle built into
+name `project`, its screen path `/project`, the `member` role, the owner key and the sidebar count at
+`/projects/rooms`), the bundle built into
 `[console] folder`, and the guard it lays over the routes the screens call, which holds a call carrying the console
 credential, or the console's own key (「Who calls」), to the manifest's role and owner key. The face takes that key
 where bmo-web is named, and the service token is then 403 `forbidden` on the face's own routes. With no console credential set, or no bundle built, the face is
@@ -107,6 +108,7 @@ not served and the routes stand without it. `bmo-project console-reach` prints h
 | GET | `/projects?group=&archived=&room=&after=&limit=` | The projects the caller reads, newest changed first — `{items, more}`; `group` is `own`, `member` or `unit` to read one group alone; `archived=true` answers the archived ones instead of the live; `room` answers the one whose room it is |
 | POST | `/projects` | Makes a project: `name`, `description?`, `icon?`, and `unit?`, the organisation unit that owns it, a person's project where it is left out — 201 the project, its room and its members there `pending` until made (「What stands up with a project」) |
 | GET | `/projects/last-talked` | The live project the caller reads whose room spoke last, `{project, talkedAt}`, both null where none has spoken; the receiver's `lastMessageAt` is read for the newest projects of the caller's company, a room it does not answer passed over |
+| GET | `/projects/rooms` | `{unread: 0, rooms}`: the room of every live project the caller reads whose room is made, which the console counts the reader's unread messages in for the sidebar (「The console face」) |
 | GET | `/projects/{projectId}` | One project |
 | PATCH | `/projects/{projectId}` | Changes `name`, `description` or `icon` as a merge patch — 200 the project; `manage` |
 | GET | `/projects/{projectId}/picture` | The picture's bytes under their media type, with `nosniff`, kept by a browser for a year, so a screen asks with `?v=<pictureAt>`; 404 `not-found` where the project has none; `read` |

@@ -49,6 +49,7 @@ fn screens() -> Router<Arc<App>> {
     .route("/sources/{source}/find", get(sources::find))
     .route("/projects", get(projects::list).post(projects::create))
     .route("/projects/last-talked", get(projects::last_talked))
+    .route("/projects/rooms", get(projects::rooms))
     .route("/projects/{id}", get(projects::show).patch(projects::change).delete(projects::delete))
     .route(
       "/projects/{id}/picture",

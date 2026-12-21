@@ -372,6 +372,21 @@ async fn an_empty_project_is_deleted_by_its_owner_and_a_full_one_is_not() {
 }
 
 #[tokio::test]
+async fn the_sidebar_count_names_the_rooms_of_the_readers_live_projects() {
+  let world = World::start("rooms").await;
+  let own = world.project("4", json!({ "name": "Own" })).await;
+  let gone = world.project("4", json!({ "name": "Gone" })).await;
+  world.project("2", json!({ "name": "Hidden" })).await;
+  answered(world.as_person("POST", &format!("/projects/{gone}/archive"), "4")).await;
+  let (_, held) = answered(world.as_person("GET", &format!("/projects/{own}"), "4")).await;
+
+  let (status, counted) = answered(world.as_person("GET", "/projects/rooms", "4")).await;
+
+  assert_eq!(status, StatusCode::OK, "{counted}");
+  assert_eq!(counted, json!({ "unread": 0, "rooms": [held["room"]] }));
+}
+
+#[tokio::test]
 async fn the_list_holds_what_the_reader_reads_by_group() {
   let world = World::start("list").await;
   let own = world.project("4", json!({ "name": "Own" })).await;

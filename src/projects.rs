@@ -494,6 +494,29 @@ pub async fn last_talked(
   }
 }
 
+/// `GET /projects/rooms`: the room of every live project the caller reads whose room is made, for the console's
+/// sidebar count; the unit itself counts nothing unread.
+pub async fn rooms(
+  State(app): State<Arc<App>>,
+  headers: HeaderMap,
+  Query(query): Query<AccountQuery>,
+) -> Answer<Json<serde_json::Value>> {
+  let caller = caller(&app, &headers, query.account.as_deref()).await?;
+  let directory = app.directory();
+  let mut rooms = Vec::new();
+  if let Some(company) = company_read(&directory, &caller).await? {
+    for row in app.store.projects_in(company.as_deref(), false, None, None)? {
+      let Some(room) = &row.room else {
+        continue;
+      };
+      if permission(&app, &directory, &caller, &row).await?.is_some() {
+        rooms.push(room.clone());
+      }
+    }
+  }
+  Ok(Json(serde_json::json!({ "unread": 0, "rooms": rooms })))
+}
+
 /// The moment of the room's newest message, none where it holds none or the receiver does not answer: a room the
 /// receiver cannot read is passed over rather than failing the read.
 async fn talked_at(app: &App, room: &str) -> Option<i64> {

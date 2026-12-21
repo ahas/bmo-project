@@ -23,6 +23,7 @@ async fn the_served_manifest_is_read_by_the_contract_on_the_vendored_release() {
   assert_eq!(read["role"], "member");
   assert_eq!(read["ownerKey"], true);
   assert_eq!(read["events"], true);
+  assert_eq!(read["sidebarUnread"], json!({ "path": "/projects/rooms", "field": "unread" }));
 
   // The face takes a unit's key, so the service's own token is a bearer it does not admit.
   let (refused, _) = answered(world.ran.call("GET", "/console-manifest", TOKEN)).await;

@@ -8,7 +8,8 @@
       "check_done": "#{id} checked",
       "panel": "Project panel",
       "kinds": "Kind",
-      "list": "Projects"
+      "list": "Projects",
+      "unread": "{count} unread messages"
     },
     "view": {
       "overview": "Overview",

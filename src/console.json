@@ -8,5 +8,9 @@
   "role": "member",
   "ownerKey": true,
   "events": true,
+  "sidebarUnread": {
+    "path": "/projects/rooms",
+    "field": "unread"
+  },
   "websocket": false
 }

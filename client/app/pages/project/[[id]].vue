@@ -52,7 +52,7 @@
                   <h2 v-if="index > 0" class="px-4 pt-4 pb-1 text-sm font-medium text-muted">{{ $t(`project.group.${group.key}`) }}</h2>
                   <ul class="flex flex-col">
                     <li v-for="one in group.projects" :key="one.id">
-                      <ProjectRow :project="one" :chosen="one.id === id" />
+                      <ProjectRow :project="one" :chosen="one.id === id" :unread="unreadOf(one)" />
                     </li>
                   </ul>
                 </section>
@@ -62,7 +62,7 @@
                   <template #content>
                     <ul class="flex flex-col">
                       <li v-for="one in archived" :key="one.id">
-                        <ProjectRow :project="one" :chosen="one.id === id" />
+                        <ProjectRow :project="one" :chosen="one.id === id" :unread="unreadOf(one)" />
                       </li>
                     </ul>
                   </template>
@@ -162,6 +162,7 @@ import ProjectRoom from "../../components/project/ProjectRoom.vue";
 import ProjectRow from "../../components/project/ProjectRow.vue";
 import ProjectTab from "../../components/project/ProjectTab.vue";
 import { SERVICE, useProject } from "../../composables/useProject";
+import { useRoomUnread } from "../../composables/useRoomUnread";
 import { useSidePanel } from "../../composables/useSidePanel";
 import { Refusal } from "../../domain/api";
 import { PROSE } from "../../domain/prose";
@@ -219,6 +220,9 @@ const live = computed(() => [...grouped.value.own, ...grouped.value.member, ...g
 const groups = computed(() =>
   (["own", "member", "unit"] as const).map((key) => ({ key, projects: grouped.value[key] })).filter((group) => group.projects.length > 0)
 );
+
+const unread = useRoomUnread(() => [...live.value, ...archived.value].flatMap((one) => (one.room === null ? [] : [one.room])));
+const unreadOf = (one: Project): number => (one.room === null ? 0 : (unread[one.room] ?? 0));
 
 const project = ref<Project | null>(null);
 const missing = ref(false);
