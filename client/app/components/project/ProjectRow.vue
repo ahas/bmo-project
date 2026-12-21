@@ -5,7 +5,7 @@
   <RouterLink
     :to="`/project/${encodeURIComponent(props.project.id)}`"
     :aria-current="props.chosen ? 'page' : undefined"
-    :aria-description="props.unread ? $t('project.aria.unread', { count: props.unread }) : undefined"
+    :aria-description="props.unread ? $t('project.aria.unread', { count: countText(props.unread) }) : undefined"
     class="flex min-h-14 items-center gap-3 border-b border-default px-4 py-2 transition-colors hover:bg-elevated active:bg-accented focus-inset"
     :class="props.chosen ? 'bg-elevated' : ''"
   >
@@ -21,7 +21,7 @@
 
 <script setup lang="ts">
 import { RouterLink } from "vue-router";
-import { COUNT_BADGE } from "bmo-ui/app/domain/numbers";
+import { COUNT_BADGE, countText } from "bmo-ui/app/domain/numbers";
 
 import { projectFace } from "../../domain/pickers";
 
