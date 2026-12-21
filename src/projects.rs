@@ -177,17 +177,6 @@ impl Store {
       tx.commit()
     })
   }
-
-  /// Whether the project holds anything a delete would lose: an item, an issue or a TODO item it raised.
-  pub fn holds_anything(&self, project: &str) -> Result<bool, ApiError> {
-    self.with(|db| {
-      db.query_row(
-        "SELECT EXISTS (SELECT 1 FROM items WHERE project = ?1) OR EXISTS (SELECT 1 FROM issues WHERE project = ?1)",
-        [project],
-        |row| row.get(0),
-      )
-    })
-  }
 }
 
 /// A project opened for one call: who calls, the project and what they hold on it, and bmo-web as the call reads it.
@@ -872,7 +861,8 @@ pub async fn handover(
   Ok(Json(answer(&app, &row, held)?))
 }
 
-/// `DELETE /projects/{projectId}`: an empty project, by its owner; what it stood up elsewhere is removed after.
+/// `DELETE /projects/{projectId}`: by its owner, whatever it holds. Its items and issues go with its row; what it
+/// stood up elsewhere is ended after: its jobs stopped, its TODO items dropped, its room and workers removed.
 pub async fn delete(
   State(app): State<Arc<App>>,
   headers: HeaderMap,
@@ -881,20 +871,14 @@ pub async fn delete(
 ) -> Answer<StatusCode> {
   let opened = open(&app, &headers, query.account.as_deref(), &id).await?;
   opened.needs(Permission::Owner)?;
-  if app.store.holds_anything(&id)? || crate::todos::any(&app, &id).await? {
-    return Err(
-      ApiError::of("not-empty", format!("The project {id} holds items, issues or TODO items."))
-        .who_may("nobody while it holds them")
-        .next("Archive the project instead."),
-    );
-  }
   let workers = app.store.workers_of(&id)?;
   let room = opened.project.room.clone();
   app.store.with(|db| db.execute("DELETE FROM projects WHERE id = ?1", [&id]))?;
   app.store.forget_steps(&id)?;
   app.store.wait(&id, "routing-spread", "")?;
+  app.store.wait(&id, "queue-clear", "")?;
   if let Some(room) = room {
-    app.store.wait(&id, "room-remove", &format!("{room}@{}", opened.project.made_by))?;
+    app.store.wait(&id, "room-remove", &room)?;
   }
   for worker in workers {
     app.store.wait(&id, "worker-remove", &worker.agent)?;

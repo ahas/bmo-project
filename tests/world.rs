@@ -254,6 +254,12 @@ impl World {
               .collect();
             ok(json!({ "items": listed, "more": false }))
           }
+          ("PATCH", ["", "jobs", id]) => {
+            let mut held = jobs.lock().unwrap();
+            let job = held.iter_mut().find(|job| job["id"].to_string() == *id)?;
+            job["state"] = call.body["state"].clone();
+            ok(job.clone())
+          }
           ("GET", ["", "roles"]) => ok(json!({ "roles": [
             { "name": "coder", "label": "Coder", "description": "Writes code" },
             { "name": "writer", "label": "Writer", "description": "Writes documents" },

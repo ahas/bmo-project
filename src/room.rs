@@ -1,7 +1,8 @@
 //! The project's room in the receiver (`docs/design.md`, 「What a project carries」, 「Keeping them in step」): made
-//! with the project, titled with its name, holding its members, archived with it, the supervisors brought into it,
-//! a program of its own apart from its supervisors' other rooms, and the project's brief. Every call that needs one
-//! names as `by` the account that made the project, whose supervisor the room names.
+//! with the project, titled with its name, holding its members, archived with it and removed with it, the
+//! supervisors brought into it, a program of its own apart from its supervisors' other rooms, and the project's
+//! brief. Every call that needs one names as `by` the account that made the project, whose supervisor the room
+//! names; the room's hold and removal are this unit's own and name no account.
 
 use std::collections::BTreeSet;
 use std::sync::Arc;
@@ -20,6 +21,9 @@ use crate::directory::{Directory, id_text};
 use crate::error::ApiError;
 use crate::model::Permission;
 use crate::projects::{AccountQuery, Row, open};
+
+/// The name the receiver keeps this unit's hold on a room under.
+const HOLDER: &str = "project";
 
 /// The supervisor agency files under `account`, where one is.
 pub async fn supervisor_of(app: &App, account: &str) -> Result<Option<String>, String> {
@@ -79,6 +83,7 @@ pub async fn make(app: &App, id: &str) -> Result<(), String> {
   app.store.add_room_member(id, &row.made_by).map_err(|failed| failed.error)?;
   app.store.wait(id, "members", "").map_err(|failed| failed.error)?;
   app.store.wait(id, "unlist-room", "").map_err(|failed| failed.error)?;
+  app.store.wait(id, "hold-room", "").map_err(|failed| failed.error)?;
   app.store.wait(id, "routing-spread", "").map_err(|failed| failed.error)?;
   keep_own_program(app, &room).await;
   hand_brief(app, id).await;
@@ -127,6 +132,21 @@ pub async fn unlist(app: &App, id: &str) -> Result<(), String> {
     .map_err(|why| why.to_string())
 }
 
+/// Marks the room as this unit's, so no person removes it apart from its project.
+pub async fn hold(app: &App, id: &str) -> Result<(), String> {
+  let row = project(app, id)?;
+  mark_held(app, room_of(&row)?).await
+}
+
+async fn mark_held(app: &App, room: &str) -> Result<(), String> {
+  app
+    .receiver
+    .send(Method::PUT, &format!("/rooms/{room}/holder"), &json!({ "holder": HOLDER }))
+    .await
+    .map(drop)
+    .map_err(|why| why.to_string())
+}
+
 /// Archives the room or brings it back, as the project stands.
 pub async fn archive(app: &App, id: &str) -> Result<(), String> {
   let row = project(app, id)?;
@@ -143,15 +163,15 @@ pub async fn archive(app: &App, id: &str) -> Result<(), String> {
     .map_err(|why| why.to_string())
 }
 
-/// Archives the room of a project deleted since; its maker is read from the room's archive step's subject.
-pub async fn archive_gone(app: &App, _id: &str, subject: &str) -> Result<(), String> {
-  let (room, maker) = subject.split_once('@').ok_or("the step names no room and maker")?;
-  app
-    .receiver
-    .send(Method::PUT, &format!("/rooms/{room}/archive?by={maker}"), &json!({ "archived": true }))
-    .await
-    .map(drop)
-    .map_err(|why| why.to_string())
+/// Removes the room of a project deleted since, named by the step's subject. The hold is set first: the receiver
+/// takes this removal from a room's holder alone, and the project may have gone before its hold was.
+pub async fn remove_gone(app: &App, room: &str) -> Result<(), String> {
+  mark_held(app, room).await?;
+  match app.receiver.call::<Value>(Method::DELETE, &format!("/rooms/{room}?holder={HOLDER}"), None).await {
+    Ok(_) => Ok(()),
+    Err(failed) if failed.code() == Some("not-found") => Ok(()),
+    Err(failed) => Err(failed.to_string()),
+  }
 }
 
 /// Keeps the room's members to the project's: lets in who holds a permission and takes out who no longer does, and

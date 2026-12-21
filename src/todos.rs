@@ -2,6 +2,7 @@
 //! judges the project's permissions over it and raises, reads and changes its items under its own key, else its caller token.
 //! Nothing of an item is kept here but the id of one whose approval is still to be given.
 
+use std::collections::HashSet;
 use std::sync::Arc;
 
 use axum::extract::{Path, Query, State};
@@ -10,6 +11,7 @@ use axum::response::{IntoResponse, Json, Response};
 use reqwest::Method;
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
+use tokio::task::JoinSet;
 
 use crate::access::{Answer, Via, upstream};
 use crate::app::App;
@@ -24,18 +26,6 @@ pub(crate) fn query_text(pairs: &[(&str, &str)]) -> String {
   let mut url = reqwest::Url::parse("http://query.invalid/").expect("a fixed address parses");
   url.query_pairs_mut().extend_pairs(pairs.iter().filter(|(_, value)| !value.is_empty()));
   url.query().map(|query| format!("?{query}")).unwrap_or_default()
-}
-
-/// Whether the project's queue holds any item.
-pub async fn any(app: &App, project: &str) -> Answer<bool> {
-  let found = app
-    .job
-    .get(&format!("/items{}", query_text(&[("queueName", &queue_of(project)), ("limit", "1")])))
-    .await;
-  match found {
-    Ok(page) => Ok(page["items"].as_array().is_some_and(|items| !items.is_empty())),
-    Err(failed) => Err(upstream(failed)),
-  }
 }
 
 /// The project's TODO items that carry `label`, `key=value`, as bmo-job holds them: each `itemId`, `title`, `state`.
@@ -117,6 +107,74 @@ pub async fn queue(app: &App, project: &str, state: &str) -> Result<(), String> 
     Err(failed) if failed.is(reqwest::StatusCode::NOT_FOUND) => Ok(()),
     Err(failed) => Err(failed.to_string()),
   }
+}
+
+/// The states an item stays in for good.
+const ENDED: [&str; 3] = ["done", "dropped", "merged"];
+
+/// Every item of the project's queue bmo-job holds, page after page.
+async fn every_item(app: &App, project: &str) -> Result<Vec<Value>, String> {
+  let queue = queue_of(project);
+  let mut items: Vec<Value> = Vec::new();
+  let mut after = String::new();
+  loop {
+    let query = query_text(&[("queueName", &queue), ("after", &after), ("limit", WHOLE_QUEUE)]);
+    let page = app.job.get(&format!("/items{query}")).await.map_err(|why| why.to_string())?;
+    let listed = page["items"].as_array().cloned().unwrap_or_default();
+    let last = listed.last().and_then(|item| crate::directory::id_text(&item["id"]));
+    items.extend(listed);
+    match last {
+      Some(last) if page["more"] == json!(true) => after = last,
+      _ => return Ok(items),
+    }
+  }
+}
+
+/// Stops every job at work on one of `items`, all at once, since agency answers a stop only once the job's send has
+/// ended; a job ended meanwhile needs no stop.
+async fn stop_jobs(app: &App, items: &[Value]) -> Result<(), String> {
+  let queued: HashSet<String> =
+    items.iter().filter_map(|item| crate::directory::id_text(&item["id"])).collect();
+  let page = app.agency.get("/jobs?running=true&limit=500").await.map_err(|why| why.to_string())?;
+  let mut stops = JoinSet::new();
+  for job in page["items"].as_array().into_iter().flatten() {
+    let Some(id) = crate::directory::id_text(&job["id"]) else {
+      continue;
+    };
+    if !crate::directory::id_text(&job["itemId"]).is_some_and(|item| queued.contains(&item)) {
+      continue;
+    }
+    let agency = app.agency.clone();
+    stops.spawn(async move {
+      let body = json!({ "state": "stopped", "report": "The job's project was deleted." });
+      agency.send(Method::PATCH, &format!("/jobs/{id}"), &body).await
+    });
+  }
+  for stopped in stops.join_all().await {
+    match stopped {
+      Ok(_) => {}
+      Err(failed) if failed.is(reqwest::StatusCode::CONFLICT) => {}
+      Err(failed) => return Err(failed.to_string()),
+    }
+  }
+  Ok(())
+}
+
+/// Ends what a deleted project's queue still has at work: the queue paused so no job starts, its jobs stopped, and
+/// every item not ended dropped. One step, so a failed part is taken again before the parts after it.
+pub async fn clear(app: &App, project: &str) -> Result<(), String> {
+  queue(app, project, "paused").await?;
+  let items = every_item(app, project).await?;
+  stop_jobs(app, &items).await?;
+  let open = items.iter().filter(|item| !item["state"].as_str().is_some_and(|state| ENDED.contains(&state)));
+  for id in open.filter_map(|item| crate::directory::id_text(&item["id"])) {
+    match app.job.send(Method::PATCH, &format!("/items/{id}"), &json!({ "state": "dropped" })).await {
+      Ok(_) => {}
+      Err(failed) if failed.is(reqwest::StatusCode::CONFLICT) => {}
+      Err(failed) => return Err(failed.to_string()),
+    }
+  }
+  Ok(())
 }
 
 /// Gives a screen-raised item its approval; one no longer a draft needs none.

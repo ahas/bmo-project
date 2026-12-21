@@ -5,14 +5,13 @@ use axum::response::{IntoResponse, Response};
 use bmo_app_service::Refusal;
 
 /// Every code the service answers, with its status, as `docs/api.md` 「Codes」 lists them.
-pub const CODES: [(&str, u16); 26] = [
+pub const CODES: [(&str, u16); 25] = [
   ("bad-request", 400),
   ("unauthorized", 401),
   ("forbidden", 403),
   ("no-route", 404),
   ("not-found", 404),
   ("version-conflict", 409),
-  ("not-empty", 409),
   ("default-worker", 409),
   ("too-large", 413),
   ("archived", 422),

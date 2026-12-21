@@ -40,6 +40,9 @@ async fn a_person_makes_a_project_and_its_room_stands_up_with_them_in_it() {
   let unlisted = world.receiver.calls_to("PUT", "/rooms/77/listed");
   assert_eq!(unlisted.len(), 1);
   assert_eq!(unlisted[0].body, json!({ "listed": false }));
+  let held = world.receiver.calls_to("PUT", "/rooms/77/holder");
+  assert_eq!(held.len(), 1);
+  assert_eq!(held[0].body, json!({ "holder": "project" }));
   assert!(world.web.calls().iter().all(|call| call.token == "web.token-value"));
 }
 
@@ -349,26 +352,54 @@ async fn restoring_leaves_a_copy_whose_source_s_project_use_is_off_off_and_switc
 }
 
 #[tokio::test]
-async fn an_empty_project_is_deleted_by_its_owner_and_a_full_one_is_not() {
+async fn a_project_is_deleted_whatever_it_holds_and_its_jobs_items_and_room_end_with_it() {
   let world = World::start("delete").await;
-  let empty = world.project("4", json!({ "name": "Empty" })).await;
-  let full = world.project("4", json!({ "name": "Full" })).await;
+  let id = world.project("4", json!({ "name": "Full" })).await;
   answered(
     world
-      .as_person("POST", &format!("/projects/{full}/items"), "4")
+      .as_person("POST", &format!("/projects/{id}/items"), "4")
       .json(&json!({ "source": "note", "kind": "note", "ref": "n1" })),
   )
   .await;
+  answered(world.as_person("POST", &format!("/projects/{id}/issues"), "4").json(&json!({ "title": "Leak" }))).await;
+  let todo = json!({ "title": "Fix it", "brief": "The leak.", "role": "coder" });
+  let (raised, _) = answered(world.as_person("POST", &format!("/projects/{id}/todos"), "4").json(&todo)).await;
+  assert_eq!(raised, StatusCode::CREATED);
+  world.jobs.lock().unwrap().extend([
+    json!({ "id": 9, "itemId": 501, "state": "running" }),
+    json!({ "id": 10, "itemId": 999, "state": "running" }),
+  ]);
 
-  let (deleted, _) = answered(world.as_person("DELETE", &format!("/projects/{empty}"), "4")).await;
-  let (kept, body) = answered(world.as_person("DELETE", &format!("/projects/{full}"), "4")).await;
+  let (deleted, body) = answered(world.as_person("DELETE", &format!("/projects/{id}"), "4")).await;
 
-  assert_eq!(deleted, StatusCode::NO_CONTENT);
-  assert_eq!(kept, StatusCode::CONFLICT);
-  assert_eq!(body["code"], "not-empty");
-  let (gone, _) = answered(world.as_person("GET", &format!("/projects/{empty}"), "4")).await;
+  assert_eq!(deleted, StatusCode::NO_CONTENT, "{body}");
+  let (gone, _) = answered(world.as_person("GET", &format!("/projects/{id}"), "4")).await;
   assert_eq!(gone, StatusCode::NOT_FOUND);
-  assert_eq!(world.receiver.calls_to("PUT", "/rooms/77/archive").len(), 1);
+  let stopped = world.agency.calls_to("PATCH", "/jobs/9");
+  assert_eq!(stopped.len(), 1);
+  assert_eq!(stopped[0].body["state"], "stopped");
+  assert!(world.agency.calls_to("PATCH", "/jobs/10").is_empty(), "another queue's job runs on");
+  assert_eq!(world.items.lock().unwrap()[0]["state"], "dropped");
+  let removed = world.receiver.calls_to("DELETE", "/rooms/77");
+  assert_eq!(removed.len(), 1);
+  assert_eq!(removed[0].path, "/rooms/77?holder=project");
+  assert_eq!(world.pending_steps(&id), Vec::<String>::new());
+}
+
+#[tokio::test]
+async fn a_room_the_receiver_does_not_remove_is_removed_by_the_beat() {
+  let world = World::start("unremoved-room").await;
+  let id = world.project("4", json!({ "name": "Gone" })).await;
+  world.receiver.answer("DELETE", "/rooms/77", 409, json!({ "code": "room-busy" }));
+  let (deleted, _) = answered(world.as_person("DELETE", &format!("/projects/{id}"), "4")).await;
+  assert_eq!(deleted, StatusCode::NO_CONTENT);
+  assert_eq!(world.pending_steps(&id), vec!["room-remove".to_owned()]);
+
+  world.receiver.forget_last();
+  answered(world.ran.call("POST", "/beats", crate::support::TOKEN)).await;
+
+  assert_eq!(world.receiver.calls_to("DELETE", "/rooms/77").len(), 2);
+  assert!(world.pending_steps(&id).is_empty());
 }
 
 #[tokio::test]

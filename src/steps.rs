@@ -109,10 +109,12 @@ async fn take(app: &App, step: &Step) -> Result<(), String> {
     "room-title" => crate::room::title(app, project).await,
     "room-archive" => crate::room::archive(app, project).await,
     "unlist-room" => crate::room::unlist(app, project).await,
-    "room-remove" => crate::room::archive_gone(app, project, subject).await,
+    "hold-room" => crate::room::hold(app, project).await,
+    "room-remove" => crate::room::remove_gone(app, subject).await,
     "members" => crate::room::members(app, project).await,
     "queue-pause" => crate::todos::queue(app, project, "paused").await,
     "queue-open" => crate::todos::queue(app, project, "open").await,
+    "queue-clear" => crate::todos::clear(app, project).await,
     "workers-off" => crate::workers::switch(app, project, false).await,
     "workers-on" => crate::workers::switch(app, project, true).await,
     "worker-remove" => crate::workers::remove(app, project, subject).await,
@@ -198,22 +200,24 @@ pub async fn beat(app: &App, members: bool, every: bool) {
   take_accounts(app).await;
 }
 
-/// Leaves every project's room to be kept out of the console's room list once more, so a room made before that
-/// mark existed, or one the receiver did not take it for, gets it: the step holds once the receiver takes it.
-fn unlist_every_room(app: &App) {
+/// Leaves every project's room to be kept out of the console's room list and held by this unit once more, so a room
+/// made before either mark existed, or one the receiver did not take it for, gets it: each step holds once the
+/// receiver takes it.
+fn mark_every_room(app: &App) {
   match app.store.projects_with_rooms() {
     Ok(projects) => {
       for project in projects {
         let _ = app.store.wait(&project, "unlist-room", "");
+        let _ = app.store.wait(&project, "hold-room", "");
       }
     }
     Err(failed) => eprintln!("bmo-project: the projects could not be read: {}", failed.error),
   }
 }
 
-/// Runs the beat for as long as the service runs, every project's room first left to be kept off the room list.
+/// Runs the beat for as long as the service runs, every project's room first left to be marked.
 pub async fn run(app: Arc<App>) {
-  unlist_every_room(&app);
+  mark_every_room(&app);
   let every = Duration::from_secs(app.settings.beat.seconds.max(1));
   let members_every = app.settings.beat.members_seconds.max(1) as i64 * 1000;
   let mut members_at = 0_i64;
