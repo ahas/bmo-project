@@ -167,7 +167,11 @@ pub async fn archive(app: &App, id: &str) -> Result<(), String> {
 /// takes this removal from a room's holder alone, and the project may have gone before its hold was.
 pub async fn remove_gone(app: &App, room: &str) -> Result<(), String> {
   mark_held(app, room).await?;
-  match app.receiver.call::<Value>(Method::DELETE, &format!("/rooms/{room}?holder={HOLDER}"), None).await {
+  match app
+    .receiver
+    .call::<Value>(Method::DELETE, &format!("/rooms/{room}?holder={HOLDER}"), None)
+    .await
+  {
     Ok(_) => Ok(()),
     Err(failed) if failed.code() == Some("not-found") => Ok(()),
     Err(failed) => Err(failed.to_string()),

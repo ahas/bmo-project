@@ -355,15 +355,17 @@ async fn restoring_leaves_a_copy_whose_source_s_project_use_is_off_off_and_switc
 async fn a_project_is_deleted_whatever_it_holds_and_its_jobs_items_and_room_end_with_it() {
   let world = World::start("delete").await;
   let id = world.project("4", json!({ "name": "Full" })).await;
-  answered(
-    world
-      .as_person("POST", &format!("/projects/{id}/items"), "4")
-      .json(&json!({ "source": "note", "kind": "note", "ref": "n1" })),
-  )
-  .await;
-  answered(world.as_person("POST", &format!("/projects/{id}/issues"), "4").json(&json!({ "title": "Leak" }))).await;
+  let item = json!({ "source": "note", "kind": "note", "ref": "n1" });
+  let (linked, _) =
+    answered(world.as_person("POST", &format!("/projects/{id}/items"), "4").json(&item)).await;
+  assert_eq!(linked, StatusCode::CREATED);
+  let issue = json!({ "title": "Leak" });
+  let (filed, _) =
+    answered(world.as_person("POST", &format!("/projects/{id}/issues"), "4").json(&issue)).await;
+  assert_eq!(filed, StatusCode::CREATED);
   let todo = json!({ "title": "Fix it", "brief": "The leak.", "role": "coder" });
-  let (raised, _) = answered(world.as_person("POST", &format!("/projects/{id}/todos"), "4").json(&todo)).await;
+  let (raised, _) =
+    answered(world.as_person("POST", &format!("/projects/{id}/todos"), "4").json(&todo)).await;
   assert_eq!(raised, StatusCode::CREATED);
   world.jobs.lock().unwrap().extend([
     json!({ "id": 9, "itemId": 501, "state": "running" }),

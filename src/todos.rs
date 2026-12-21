@@ -166,9 +166,15 @@ pub async fn clear(app: &App, project: &str) -> Result<(), String> {
   queue(app, project, "paused").await?;
   let items = every_item(app, project).await?;
   stop_jobs(app, &items).await?;
-  let open = items.iter().filter(|item| !item["state"].as_str().is_some_and(|state| ENDED.contains(&state)));
-  for id in open.filter_map(|item| crate::directory::id_text(&item["id"])) {
-    match app.job.send(Method::PATCH, &format!("/items/{id}"), &json!({ "state": "dropped" })).await {
+  let unfinished = items
+    .iter()
+    .filter(|item| !item["state"].as_str().is_some_and(|state| ENDED.contains(&state)));
+  for id in unfinished.filter_map(|item| crate::directory::id_text(&item["id"])) {
+    match app
+      .job
+      .send(Method::PATCH, &format!("/items/{id}"), &json!({ "state": "dropped" }))
+      .await
+    {
       Ok(_) => {}
       Err(failed) if failed.is(reqwest::StatusCode::CONFLICT) => {}
       Err(failed) => return Err(failed.to_string()),
