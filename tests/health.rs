@@ -182,6 +182,35 @@ fn a_project_made_before_it_held_a_colour_takes_the_tone_its_room_stood_in() {
   assert!(bmo_project::projects::COLORS.contains(&colour("roomless").as_str()));
 }
 
+#[test]
+fn a_room_made_before_its_scope_was_bound_is_left_for_the_beat_to_bind() {
+  let scratch = Scratch::make("scope-room-step");
+  let path = scratch.join("project.db");
+  let connection = rusqlite::Connection::open(&path).expect("a store opens");
+  for step in &bmo_project::store::STEPS[..9] {
+    connection.execute_batch(step).expect("an earlier step is taken");
+  }
+  connection
+    .pragma_update(None, "user_version", 9)
+    .expect("the store stands before the binding");
+  connection
+    .execute_batch(
+      "INSERT INTO projects (id, name, company, made_by, owner_account, room, created_at, changed_at, archived_at)
+         VALUES ('live','A','c','a','a','15',1,1,NULL),
+                ('shelved','B','c','a','a','16',1,1,2),
+                ('roomless','C','c','a','a',NULL,1,1,NULL);",
+    )
+    .expect("the records of the earlier step are written");
+  drop(connection);
+
+  let store = Store::open(&path).expect("the store takes the binding step");
+
+  let waiting = |id: &str| store.pending_steps(id).expect("the steps read");
+  assert_eq!(waiting("live"), ["scope-room"]);
+  assert_eq!(waiting("shelved"), ["scope-room"]);
+  assert!(waiting("roomless").is_empty());
+}
+
 #[tokio::test]
 async fn a_stop_ends_the_open_event_streams_and_the_service_with_them() {
   let scratch = crate::support::Scratch::make("stop-streams");

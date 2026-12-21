@@ -10,7 +10,7 @@ use crate::error::ApiError;
 
 /// The schema's steps, in order; the store's version is how many of them it has taken. A test of what a step moves
 /// brings a store up to the step before it and writes the records that step meets.
-pub const STEPS: [&str; 9] = [
+pub const STEPS: [&str; 10] = [
   // The projects: their own words, who owns them, who else is in them, what they link and track, and the
   // keys of what stands up with them in other units.
   "CREATE TABLE projects (
@@ -305,6 +305,10 @@ pub const STEPS: [&str; 9] = [
   // What a copy's switch stood at before its project was archived: `follow`, `on` or `off`, empty while the project
   // is not archived (docs/design.md, 「What a project carries」).
   "ALTER TABLE workers ADD COLUMN before_archive TEXT;",
+
+  // Every room made before its project's scope was bound to it in bmo-job is left for the beat to bind.
+  "INSERT OR IGNORE INTO pending (project, step, subject, next_at)
+     SELECT id, 'scope-room', '', 0 FROM projects WHERE room IS NOT NULL;",
 ];
 
 /// The open store, shared by every route.

@@ -20,7 +20,7 @@ use crate::app::App;
 use crate::directory::{Directory, id_text};
 use crate::error::ApiError;
 use crate::model::Permission;
-use crate::projects::{AccountQuery, Row, open};
+use crate::projects::{AccountQuery, Row, open, scope_of};
 
 /// The name the receiver keeps this unit's hold on a room under.
 const HOLDER: &str = "project";
@@ -82,6 +82,7 @@ pub async fn make(app: &App, id: &str) -> Result<(), String> {
     .map_err(|failed| failed.error)?;
   app.store.add_room_member(id, &row.made_by).map_err(|failed| failed.error)?;
   app.store.wait(id, "members", "").map_err(|failed| failed.error)?;
+  app.store.wait(id, "scope-room", "").map_err(|failed| failed.error)?;
   app.store.wait(id, "unlist-room", "").map_err(|failed| failed.error)?;
   app.store.wait(id, "hold-room", "").map_err(|failed| failed.error)?;
   app.store.wait(id, "routing-spread", "").map_err(|failed| failed.error)?;
@@ -101,6 +102,19 @@ pub async fn stand(app: &App, id: &str) {
 /// What a rename does: carries the title now, where the receiver answers.
 pub async fn carry(app: &App, id: &str) {
   crate::steps::run_project(app, id).await;
+}
+
+/// Tells bmo-job the project's scope belongs to its room, so what concerns its items is told there.
+pub async fn bind_scope(app: &App, id: &str) -> Result<(), String> {
+  let row = project(app, id)?;
+  let room = room_of(&row)?;
+  let room: i64 = room.parse().map_err(|why| format!("the room id {room} is no number: {why}"))?;
+  app
+    .job
+    .send(Method::PUT, &format!("/scopes/{}/room", scope_of(id)), &json!({ "roomId": room }))
+    .await
+    .map(drop)
+    .map_err(|why| why.to_string())
 }
 
 /// Titles the room with the project's name.

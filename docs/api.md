@@ -604,6 +604,7 @@ The service publishes each change on its stream, `GET /events`, as server-sent e
 | bmo-job | `PATCH /items` (`ids`, `labels`) | Taking a check off, the relabelling that merges: an item's own change replaces its labels whole |
 | bmo-job | `GET /questions?addressee=person&state=open,paused` | The questions waiting on a person, for the notices |
 | bmo-job | `PATCH /queues/{queueName}` | Pausing the queue at archiving and at a delete, opening it at a restore |
+| bmo-job | `PUT /scopes/{scope}/room` (`roomId`) | Binding the project's scope to its room, so what concerns its items is told there |
 | brain | `POST /declarations` (`heldBy` `project-account-<account>`, `within` that account, `memories`), `DELETE /holders/{holderKey}` | An account's routing rules declared whole, and withdrawn where no project is left to name (`docs/design.md`, 「Routing rules」) |
 | sources | `find`, `resolve`, `read` | The source contract, for the tools |
 | bmo-web | `POST /callers/check`, `PUT /relations/designed` | What the unit behind a caller's key holds (「Who calls」), and this unit's own design, declared at start |
@@ -616,7 +617,7 @@ unit's holder only, and each routing-rule holder is an account's.
 
 ## The beat
 
-Every `[beat] seconds` the service finishes what a request left pending: a room not yet made, members not yet
+Every `[beat] seconds` the service finishes what a request left pending: a room not yet made, a scope not yet bound to its room, members not yet
 carried to the room, a member's seat not yet copied, a worker whose removal waited on its run, a queue to pause or release, an approval a
 screen-raised TODO item did not get, a room still to be kept off the console's room list or held, what a deleted
 project left to end, an account's routing rules the brain did not take. As the service starts it leaves every

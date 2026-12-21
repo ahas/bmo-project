@@ -535,6 +535,7 @@ impl World {
           }
           ("POST", ["", "items", _, "notes"]) => Some((StatusCode::CREATED, json!({}))),
           ("PATCH", ["", "queues", _]) => ok(json!({})),
+          ("PUT", ["", "scopes", _, "room"]) => Some((StatusCode::NO_CONTENT, Value::Null)),
           _ => None,
         }
       });

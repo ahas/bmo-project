@@ -110,6 +110,7 @@ async fn take(app: &App, step: &Step) -> Result<(), String> {
     "room-archive" => crate::room::archive(app, project).await,
     "unlist-room" => crate::room::unlist(app, project).await,
     "hold-room" => crate::room::hold(app, project).await,
+    "scope-room" => crate::room::bind_scope(app, project).await,
     "room-remove" => crate::room::remove_gone(app, subject).await,
     "members" => crate::room::members(app, project).await,
     "queue-pause" => crate::todos::queue(app, project, "paused").await,

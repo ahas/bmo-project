@@ -47,6 +47,26 @@ async fn a_person_makes_a_project_and_its_room_stands_up_with_them_in_it() {
 }
 
 #[tokio::test]
+async fn a_project_s_scope_is_bound_to_its_room_and_the_beat_binds_one_bmo_job_did_not_take() {
+  let world = World::start("scope-room").await;
+  world.job.on(|call| {
+    call.path.starts_with("/scopes/").then_some((StatusCode::NOT_FOUND, serde_json::Value::Null))
+  });
+
+  let id = world.project("4", json!({ "name": "Launch" })).await;
+  let path = format!("/scopes/project:{id}/room");
+  assert!(world.pending_steps(&id).contains(&"scope-room".to_owned()));
+  world.job.forget_last();
+  let before = world.job.calls_to("PUT", &path).len();
+  answered(world.ran.call("POST", "/beats", crate::support::TOKEN)).await;
+
+  let bound = world.job.calls_to("PUT", &path);
+  assert_eq!(bound.len(), before + 1);
+  assert_eq!(bound.last().unwrap().body, json!({ "roomId": 77 }));
+  assert!(!world.pending_steps(&id).contains(&"scope-room".to_owned()));
+}
+
+#[tokio::test]
 async fn a_room_the_receiver_does_not_make_stands_pending() {
   let world = World::start("pending-room").await;
   world.receiver.answer("POST", "/rooms", 503, json!({}));
