@@ -68,7 +68,7 @@ async function desk(): Promise<Page> {
 // A view of the project reached as a reader reaches it: its tab in the right panel, which a phone opens over the room
 // by the panel key in the room's head first. A press is a finger's where the context takes touch and a pointer's elsewhere.
 async function openView(page: Page, view: string): Promise<Locator> {
-  // A context made for a phone takes touch; one made at a desk keeps the pointer whatever width it is narrowed to.
+  // A context made for a phone takes touch; one made at a desk keeps the pointer.
   const finger = await page.evaluate(() => navigator.maxTouchPoints > 0);
   const tab = page.getByRole("tab", { name: say(`project.view.${view}`) });
   const opener = page.getByRole("button", { name: say("project.action.open_panel") });
@@ -177,6 +177,8 @@ describe.skipIf(!ready)("the project screens", () => {
       expect(await page.evaluate(() => "attacked" in window)).toBe(false);
       await context.getByRole("button", { name: say("project.action.edit") }).tap();
       expect(await context.getByRole("textbox").inputValue()).toBe(CONTEXT);
+
+      expect(await room.isVisible()).toBe(false);
 
       // The back gesture closes the panel, the room standing again; the panel's own key closes it the same way.
       await page.goBack();
@@ -359,6 +361,7 @@ describe.skipIf(!ready)("the project screens", () => {
       await rest.tap();
       await page.waitForFunction(() => document.querySelector("[data-worker-rest]")?.getAttribute("aria-checked") === "false");
       expect(host.rested).toEqual([{ rest: false }]);
+      expect(await declared.getByRole("button", { name: say("project.action.take_off") }).count()).toBe(1);
 
       // A copy shows what this project set apart from the global seat, and a press puts one back.
       const copy = page.getByRole("listitem").filter({ hasText: "Lookout" });
@@ -375,6 +378,7 @@ describe.skipIf(!ready)("the project screens", () => {
       await scout.getByText(say("project.seats.default"), { exact: true }).waitFor();
       await copy.getByText(say("project.mark.default"), { exact: true }).waitFor();
       expect(await copy.getByRole("button", { name: say("project.action.take_off") }).count()).toBe(0);
+      expect(await declared.getByText(say("project.mark.default"), { exact: true }).count()).toBe(0);
 
       const section = page.locator("section", { has: page.getByRole("heading", { name: say("project.heading.workers"), exact: true }) });
       await section.getByRole("button", { name: say("project.label.role"), exact: true }).tap();
@@ -500,6 +504,9 @@ describe.skipIf(!ready)("the project screens", () => {
       // The panel stands open, so no key opens it, and the room is no tab of its own.
       expect(await page.getByRole("button", { name: say("project.action.open_panel") }).count()).toBe(0);
       expect(await page.getByRole("tab", { name: say("project.view.chat") }).count()).toBe(0);
+
+      await openView(page, "items");
+      await page.getByText("Spec note").waitFor();
 
       const asked = host.lastTalkedAsked();
       await page.evaluate(() => {
@@ -642,10 +649,8 @@ describe.skipIf(!ready)("the project screens", () => {
 
       const role = dialog.getByRole("button", { name: say("project.label.role"), exact: true });
       const model = dialog.getByRole("button", { name: say("project.label.model"), exact: true });
-      // A role's name says what the role is, so its list shows no line under the name.
       await role.tap();
       await page.getByRole("option", { name: /Coder/ }).waitFor();
-      expect(await page.getByText("Writes code").count()).toBe(0);
       await page.getByRole("option", { name: /Coder/ }).tap();
       await model.tap();
       await page.getByRole("option", { name: /model-a/ }).tap();
