@@ -117,12 +117,21 @@ pub async fn list(
   Query(query): Query<WorkersQuery>,
 ) -> Answer<Json<Page<ShownWorker>>> {
   let caller = open(&app, &headers, query.account.as_deref(), &id).await?.caller;
-  let workers: Vec<Worker> = app
-    .store
-    .workers_of(&id)?
+  let items = shown(&app, &id)
+    .await?
     .into_iter()
-    .filter(|worker| query.member.as_deref().is_none_or(|member| worker.account == member))
+    .filter(|one| query.member.as_deref().is_none_or(|member| one.worker.account == member))
+    .map(|one| ShownWorker {
+      mine: one.worker.account == caller.account,
+      ..one
+    })
     .collect();
+  Ok(Json(Page { items, more: false }))
+}
+
+/// Every worker standing in the project, as agency shows it; `mine` is left false for the reader's own list to set.
+pub(crate) async fn shown(app: &App, project: &str) -> Answer<Vec<ShownWorker>> {
+  let workers = app.store.workers_of(project)?;
   // The names agency shows the agents by, and whether each rests; a worker stands by its key where agency answers
   // none, and rests as its own seat does (docs/design.md, 「What a project carries」).
   let answer = app.agency.get("/role-agents").await.map_err(upstream)?;
@@ -144,23 +153,25 @@ pub async fn list(
     seats.insert(name.to_owned(), (agent["label"].as_str().map(str::to_owned), rest, overrides));
   }
   // A copy agency holds no longer is left out: the beat removes its row (`copies`).
-  let items = workers
-    .into_iter()
-    .filter(|worker| worker.copied_from.is_none() || seats.contains_key(&worker.agent))
-    .map(|worker| {
-      let (label, rest, overrides) = seats.get(&worker.agent).cloned().unwrap_or((None, true, Vec::new()));
-      let label = label.unwrap_or_else(|| worker.agent.clone());
+  Ok(
+    workers
+      .into_iter()
+      .filter(|worker| worker.copied_from.is_none() || seats.contains_key(&worker.agent))
+      .map(|worker| {
+        let (label, rest, overrides) =
+          seats.get(&worker.agent).cloned().unwrap_or((None, true, Vec::new()));
+        let label = label.unwrap_or_else(|| worker.agent.clone());
 
-      ShownWorker {
-        mine: worker.account == caller.account,
-        worker,
-        label,
-        rest,
-        overrides,
-      }
-    })
-    .collect();
-  Ok(Json(Page { items, more: false }))
+        ShownWorker {
+          mine: false,
+          worker,
+          label,
+          rest,
+          overrides,
+        }
+      })
+      .collect(),
+  )
 }
 
 /// A worker as the list answers it: its row, the name agency shows its agent by, whether its seat rests — the

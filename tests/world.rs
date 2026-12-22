@@ -33,6 +33,8 @@ pub struct World {
   pub receiver: Standin,
   pub job: Standin,
   pub brain: Standin,
+  pub pipeline: Standin,
+  pub research: Standin,
   /// The one source, `note`.
   pub note: Standin,
   /// The items bmo-job holds.
@@ -163,21 +165,26 @@ fn ok(body: Value) -> Option<(StatusCode, Value)> {
 
 impl World {
   pub async fn start(name: &str) -> Self {
-    Self::standing(Road::Address, Scratch::make(name)).await
+    Self::standing(Road::Address, Scratch::make(name), &[]).await
+  }
+
+  /// As `start`, but with the units named in `absent`, of `pipeline` and `research`, not installed.
+  pub async fn start_without(name: &str, absent: &[&str]) -> Self {
+    Self::standing(Road::Address, Scratch::make(name), absent).await
   }
 
   /// As `start`, but naming the source by its own settings file, which is how a deployment names a source that
   /// answers the contract under its own `/project-source` (`docs/design.md`, 「Sources」).
   pub async fn start_over_own_settings(name: &str) -> Self {
-    Self::standing(Road::OwnSettings, Scratch::make(name)).await
+    Self::standing(Road::OwnSettings, Scratch::make(name), &[]).await
   }
 
   /// As `start`, but over a data root the test has already laid something in.
   pub async fn start_over(scratch: Scratch) -> Self {
-    Self::standing(Road::Address, scratch).await
+    Self::standing(Road::Address, scratch, &[]).await
   }
 
-  async fn standing(road: Road, scratch: Scratch) -> Self {
+  async fn standing(road: Road, scratch: Scratch, absent: &[&str]) -> Self {
     let web = Standin::start().await;
     web.on(|call| {
       let path = call.path.split('?').next().unwrap_or_default();
@@ -589,6 +596,17 @@ impl World {
         _ => None,
       }
     });
+    // Each answers what a test sets on it and nothing else.
+    let pipeline = Standin::start().await;
+    let research = Standin::start().await;
+    let owning: String = [("pipeline", &pipeline), ("research", &research)]
+      .into_iter()
+      .filter(|(unit, _)| !absent.contains(unit))
+      .map(|(unit, standin)| {
+        format!("[{unit}]\naddress = \"{}\"\ntoken_file = \"web.token\"\n", standin.address)
+      })
+      .collect();
+
     let bundle = crate::support::bundle_folder(&scratch);
     fs::create_dir_all(scratch.join("env")).unwrap();
     for file in ["web.token", "receiver.token", "agency.token", "job-project.token", "brain.token"] {
@@ -604,7 +622,7 @@ impl World {
        [store]\npath = \"{root}/project.db\"\n\
        [web]\naddress = \"{web}\"\n[agency]\naddress = \"{agency}\"\n\
        [receiver]\naddress = \"{receiver}\"\n[job]\naddress = \"{job}\"\n[brain]\naddress = \"{brain}\"\n\
-       {source}\n[sources.drive]\naddress = \"http://127.0.0.1:9\"\ntoken_file = \"web.token\"\nkinds = [\"file\"]\n\
+       {owning}{source}\n[sources.drive]\naddress = \"http://127.0.0.1:9\"\ntoken_file = \"web.token\"\nkinds = [\"file\"]\n\
        [beat]\nseconds = 3600\nmembers_seconds = 3600\n",
       root = scratch.path.display(),
       source = match road {
@@ -642,6 +660,8 @@ impl World {
       receiver,
       job,
       brain,
+      pipeline,
+      research,
       note,
       items,
       agents,

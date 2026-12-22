@@ -62,6 +62,10 @@ Every code the service answers, with its status:
 | `forbidden` | 403 | The caller reads the project but its permission does not reach this |
 | `no-route` | 404 | No route answers this method and path |
 | `not-found` | 404 | Nothing stands at the key the path names, or the caller does not read the project it is in |
+| `not-installed` | 404 | No pipeline or research service is installed here (「Pipelines and presets」) |
+| `no-pipeline`, `pipeline-invalid`, `pipeline-exists`, `default-pipeline`, `pipeline-in-use` | 404, 400, 409, 409, 409 | bmo-pipeline's refusal, in its own sentence |
+| `conflict` | 409 | bmo-research's refusal, in its own sentence |
+| `unknown-agent` | 422 | A pipeline's node naming an agent that is no worker of the project; `nodes` holds the keys of those at fault |
 | `version-conflict` | 409 | A write made from behind the stored version |
 | `default-worker` | 409 | A copy taken off by hand while its member is in the project |
 | `too-large` | 413 | A text or a picture past its limit |
@@ -123,7 +127,8 @@ empty for none), `owner` (`{kind: "person", account}` or `{kind: "unit", unit}`)
 `owner`, `manage`, `edit` or `read`), `room` (the room's id in the receiver, null while pending), `queue` (the queue's
 name in bmo-job), `standing` (each of `room`, `queue` and `members` as `ready` or `pending`), `createdAt`,
 `changedAt`, `archivedAt` (null while live), `pictureAt` (when the picture was last put, null where it has none) and
-`color` (the colour of its face: `red`, `orange`, `amber`, `emerald`, `teal`, `sky`, `violet` or `pink`).
+`color` (the colour of its face: `red`, `orange`, `amber`, `emerald`, `teal`, `sky`, `violet` or `pink`) and
+`offers` (`pipelines` and `presets`, each whether the service keeping them is installed).
 
 A unit's project is made only by a member of that unit (403 otherwise); a unit outside the caller's company is 404.
 An archived project answers every write but `restore` with 422 `archived`.
@@ -397,6 +402,31 @@ line under it or null. Every kind is read for the caller and no one else, as the
 A kind this unit does not know is 404 `not-found`; a unit that does not answer is 502 `unreachable`, and the screen
 offers free entry meanwhile.
 
+## Pipelines and presets
+
+A project's own pipelines stand in bmo-pipeline and its own research presets in bmo-research, each under the label
+`project:{projectId}`. These routes judge the project's permission, `read` to read and `edit` to change, and hand
+the call on; the answers are the other service's. Its refusal of the thing asked keeps its code and sentence, and any
+other failure is `unreachable`. A service that is not installed is `not-installed`.
+
+| Method | Path | Does |
+|---|---|---|
+| GET | `/projects/{projectId}/pipelines` | `{default, pipelines, shared}` |
+| PATCH | `/projects/{projectId}/pipelines` | `default`: a name, or null for the shared default |
+| POST | `/projects/{projectId}/pipelines` | Makes one: `name`, `node`, `edge` — 201 |
+| GET | `/projects/{projectId}/pipelines/{name}?version=` | The project's own, else the shared one, saying which in `shared` |
+| PUT | `/projects/{projectId}/pipelines/{name}` | The next version of the project's own: `node`, `edge` |
+| DELETE | `/projects/{projectId}/pipelines/{name}` | Removes the project's own — 204 |
+| GET | `/projects/{projectId}/pipeline-choices` | `{roles, agents}`, each of `name` and `label`: agency's roles and the project's workers; `read` |
+| GET | `/projects/{projectId}/presets` | `{default, presets, shared}` |
+| PATCH | `/projects/{projectId}/presets` | `default`: a name, or null for none |
+| GET | `/projects/{projectId}/presets/{name}` | The project's own, else the shared one, with `shared` |
+| PUT | `/projects/{projectId}/presets/{name}` | Makes the project's preset or replaces it whole: `purpose`, `map` |
+| DELETE | `/projects/{projectId}/presets/{name}` | Removes the project's own — 204 |
+
+A node's `seat` in a pipeline written here is a worker of the project: its key, the key of the seat it was copied
+from, or its label, case aside. A preset cannot be named `research-runs`.
+
 ## Notices
 
 What waits on the project's people, read from bmo-job as it stands; nothing of it is kept here.
@@ -582,6 +612,8 @@ The service publishes each change on its stream, `GET /events`, as server-sent e
 | `project.item` | An item linked, changed or unlinked; a section changed |
 | `project.workers` | A worker declared, copied or taken off |
 | `project.repositories` | A repository included or left out |
+| `project.pipelines` | A pipeline of the project's made, changed or removed, or its default chosen |
+| `project.presets` | A preset of the project's made, changed or removed, or its default chosen |
 
 ## Calls it makes
 
@@ -606,11 +638,14 @@ The service publishes each change on its stream, `GET /events`, as server-sent e
 | bmo-job | `PATCH /queues/{queueName}` | Pausing the queue at archiving and at a delete, opening it at a restore |
 | bmo-job | `PUT /scopes/{scope}/room` (`roomId`) | Binding the project's scope to its room, so what concerns its items is told there |
 | brain | `POST /declarations` (`heldBy` `project-account-<account>`, `within` that account, `memories`), `DELETE /holders/{holderKey}` | An account's routing rules declared whole, and withdrawn where no project is left to name (`docs/design.md`, 「Routing rules」) |
+| bmo-pipeline | `GET`, `PATCH`, `POST /owned-pipelines/{owner}`; `GET`, `PUT`, `DELETE /owned-pipelines/{owner}/{name}` | The project's own pipelines (「Pipelines and presets」) |
+| bmo-research | `GET`, `PATCH /owned-presets/{owner}`; `GET`, `PUT`, `DELETE /owned-presets/{owner}/{name}` | The project's own presets |
+| agency | `GET /roles` | The roles a pipeline's node may name |
 | sources | `find`, `resolve`, `read` | The source contract, for the tools |
 | bmo-web | `POST /callers/check`, `PUT /relations/designed` | What the unit behind a caller's key holds (「Who calls」), and this unit's own design, declared at start |
 
 The unit's own key (`<data root>/env/identity/project.token`) goes first on every call above: as the bearer to the
-receiver, agency, bmo-job and the sources, and as `Caller-Key` beside the token to bmo-web. A unit that answers 401
+receiver, agency, bmo-job, bmo-pipeline, bmo-research and the sources, and as `Caller-Key` beside the token to bmo-web. A unit that answers 401
 or 403 is asked the same once more under the token alone, said once in the journal for each address; the
 declaration is not asked again without the key. The brain is asked under its token alone: a key declares there its own
 unit's holder only, and each routing-rule holder is an account's.
@@ -639,7 +674,9 @@ the environment overrides both. A unit this one calls is named by its address an
 calls with, a relative token file read under the data root's `env/` folder; an empty address reads the unit's own
 settings files under the data root instead, as its other callers find it — bmo-web's `env/web.toml`, the
 receiver's `env/receiver.toml` and `env/receiver.token`, agency's `env/agency.env`, the brain's `env/brain.env`,
-bmo-job's `env/bmo-job.toml` —
+bmo-job's `env/bmo-job.toml`,
+bmo-pipeline's `env/pipeline.env` (its port; the token is agency's, from `env/agency.env`), bmo-research's
+`research/settings.toml` (`listen` and `token_file`, each at its default where the file names none) —
 and where this unit's key is refused bmo-job is called with this unit's own caller token, `env/job-project.token`, which the install
 generates and bmo-job's settings name as the caller `project`. A unit whose files stand nowhere is not named, and a call to it is `unreachable`; a file
 that stands and cannot be read, holds no address or token, or a named unit whose token file is missing or empty, stops
@@ -658,6 +695,8 @@ neither the settings folder variable nor the binary's own folder names the setti
 | `[receiver] address`, `[receiver] token_file` | The receiver |
 | `[agency] address`, `[agency] token_file` | Agency |
 | `[brain] address`, `[brain] token_file` | The brain |
+| `[pipeline] address`, `[pipeline] token_file` | bmo-pipeline; with no address and no file of its own it is not installed |
+| `[research] address`, `[research] token_file` | bmo-research, likewise |
 | `[job] address`, `[job] token_file` | bmo-job, with the token of this unit's own caller there, which bmo-job's settings name `project` |
 | `[sources.<name>] address`, `[sources.<name>] token_file`, `[sources.<name>] settings`, `[sources.<name>] kinds` | Each source this deployment links from, by the name its items carry as `source`: the address its three reads stand under and the file holding its token, or with no address its own settings file under the data root's `env/`, whose `[server] listen` and `[server] token` are read; and the kinds of its things the picker offers |
 | `[project] max_context_chars` | The context's limit, by default 8,000 |

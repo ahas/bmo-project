@@ -165,7 +165,7 @@ async fn units(app: &App, caller: &Caller) -> Answer<Vec<Choice>> {
   )
 }
 
-async fn roles(app: &App) -> Answer<Vec<Choice>> {
+pub(crate) async fn roles(app: &App) -> Answer<Vec<Choice>> {
   let answer = app.agency.get("/roles").await.map_err(crate::access::upstream)?;
   Ok(
     listed(&answer, "roles")

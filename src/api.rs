@@ -14,8 +14,8 @@ use crate::app::App;
 use crate::error::ApiError;
 use crate::wire::Health;
 use crate::{
-  brief, callers, checklist, choices, events, goals, issues, items, jobs, members, notices, projects,
-  repositories, room, room_queue, sources, tags, todos, workers,
+  brief, callers, checklist, choices, events, goals, issues, items, jobs, members, notices, owned,
+  projects, repositories, research, room, room_queue, sources, tags, todos, workers,
 };
 
 /// Every route, the unknown ones answered `no-route`: the health, the beat and agency's hook, the screens' routes
@@ -110,6 +110,8 @@ fn screens() -> Router<Arc<App>> {
     .route("/projects/{id}/notices/checks/{item}", delete(notices::check_done))
     .route("/projects/{id}/open", get(sources::opening))
     .route("/projects/{id}/items/{item}/text", get(sources::text))
+    .merge(owned::routes())
+    .merge(research::routes())
 }
 
 /// Ready once the store answers; the units the service calls are no part of it (`docs/api.md`, 「Health」).

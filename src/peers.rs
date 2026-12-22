@@ -22,8 +22,8 @@ pub fn address(listen: &str) -> String {
   }
 }
 
-/// Where a peer is named by no setting and no file of its own: no address, no token, so a call to it is `unreachable`.
-fn unnamed() -> (String, String) {
+/// Where a peer is named by no setting and no file of its own: no address, no token, so it is not called.
+pub(crate) fn unnamed() -> (String, String) {
   (String::new(), String::new())
 }
 
@@ -49,7 +49,7 @@ fn env_file(path: &Path) -> Result<Option<BTreeMap<String, String>>, String> {
 }
 
 /// A TOML file's table; none where no file stands there.
-fn toml_file(path: &Path) -> Result<Option<toml::Table>, String> {
+pub(crate) fn toml_file(path: &Path) -> Result<Option<toml::Table>, String> {
   read_file(path)?
     .map(|text| text.parse().map_err(|why| format!("{} does not read as TOML: {why}", path.display())))
     .transpose()
@@ -72,7 +72,7 @@ fn text(table: &toml::Table, section: Option<&str>, key: &str, path: &Path) -> R
 }
 
 /// The token a file holds; why not, where it cannot be read or holds none.
-fn read_token(path: &Path) -> Result<String, String> {
+pub(crate) fn read_token(path: &Path) -> Result<String, String> {
   let text = std::fs::read_to_string(path)
     .map_err(|why| format!("the token file {} could not be read: {why}", path.display()))?;
   match text.trim() {
@@ -83,7 +83,7 @@ fn read_token(path: &Path) -> Result<String, String> {
 
 /// A unit's address and token as the settings name them; the token read from its file. None where the settings
 /// name no address.
-fn named(settings: &Settings, unit: &Unit) -> Result<Option<(String, String)>, String> {
+pub(crate) fn named(settings: &Settings, unit: &Unit) -> Result<Option<(String, String)>, String> {
   if unit.address.is_empty() {
     return Ok(None);
   }
@@ -163,6 +163,33 @@ pub fn agency(settings: &Settings) -> Result<(String, String), String> {
     .filter(|token| !token.is_empty())
     .ok_or_else(|| format!("AGENCY_CONTROL_TOKEN is not set in {}", path.display()))?;
   Ok((address(&format!("127.0.0.1:{port}")), token.clone()))
+}
+
+/// bmo-pipeline: the settings', else the port its own `env/pipeline.env` names, called with the control token of
+/// agency's `env/agency.env`, or with none where that file does not stand.
+pub fn pipeline(settings: &Settings) -> Result<(String, String), String> {
+  if let Some(named) = named(settings, &settings.pipeline)? {
+    return Ok(named);
+  }
+  let root = settings.data_root();
+  let path = root.join("env/pipeline.env");
+  let Some(file) = env_file(&path)? else {
+    return Ok(unnamed());
+  };
+  let port = file
+    .get("AGENCY_PIPELINE_PORT")
+    .filter(|port| !port.is_empty())
+    .ok_or_else(|| format!("AGENCY_PIPELINE_PORT is not set in {}", path.display()))?;
+  let agency = root.join("env/agency.env");
+  let token = match env_file(&agency)? {
+    Some(file) => file
+      .get("AGENCY_CONTROL_TOKEN")
+      .filter(|token| !token.is_empty())
+      .cloned()
+      .ok_or_else(|| format!("AGENCY_CONTROL_TOKEN is not set in {}", agency.display()))?,
+    None => String::new(),
+  };
+  Ok((address(&format!("127.0.0.1:{port}")), token))
 }
 
 /// The brain: the settings', else its own `env/brain.env`.

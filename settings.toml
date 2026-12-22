@@ -42,6 +42,16 @@ token_file = "agency.token"
 address = ""
 token_file = "brain.token"
 
+# bmo-pipeline and bmo-research, which keep what a project owns there. An empty address reads each one's own files
+# under the data root; where neither names it, it is not installed and its part of a project is left out.
+[pipeline]
+address = ""
+token_file = "agency.token"
+
+[research]
+address = ""
+token_file = "research.token"
+
 # bmo-job, called as this unit's own caller there.
 [job]
 address = ""

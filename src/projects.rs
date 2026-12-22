@@ -274,6 +274,13 @@ pub struct Standings {
   pub members: Standing,
 }
 
+/// Which of the units that keep a project's own things are installed here.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+pub struct Offers {
+  pub pipelines: bool,
+  pub presets: bool,
+}
+
 /// A project as a route answers it.
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
@@ -294,6 +301,7 @@ pub struct Project {
   pub picture_at: Option<i64>,
   /// The colour of the project's face, one of `COLORS`.
   pub color: String,
+  pub offers: Offers,
 }
 
 /// The queue in bmo-job a project's TODO items stand in.
@@ -342,6 +350,10 @@ pub fn answer(app: &App, row: &Row, held: Permission) -> Answer<Project> {
     archived_at: row.archived_at,
     picture_at: row.picture_at,
     color: row.color.clone(),
+    offers: Offers {
+      pipelines: app.pipeline.named(),
+      presets: app.research.named(),
+    },
   })
 }
 

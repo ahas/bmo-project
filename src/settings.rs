@@ -31,6 +31,8 @@ pub struct Settings {
   pub agency: Unit,
   pub job: Unit,
   pub brain: Unit,
+  pub pipeline: Unit,
+  pub research: Unit,
   /// The sources this deployment links from, by the name each one's console manifest gives it.
   #[serde(default)]
   pub sources: BTreeMap<String, Source>,

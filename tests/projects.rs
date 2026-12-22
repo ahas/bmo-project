@@ -815,3 +815,24 @@ async fn archiving_passes_a_copy_whose_source_is_gone_and_switches_the_rest_off(
     world.pending_steps(&id)
   );
 }
+
+#[tokio::test]
+async fn a_project_offers_what_is_installed_and_answers_the_rest_as_not_installed() {
+  for (absent, offers, gone, standing) in [
+    ("pipeline", json!({ "pipelines": false, "presets": true }), "pipelines", "presets"),
+    ("research", json!({ "pipelines": true, "presets": false }), "presets", "pipelines"),
+  ] {
+    let world = World::start_without(&format!("without-{absent}"), &[absent]).await;
+    world.pipeline.on(|_| Some((StatusCode::OK, json!({}))));
+    world.research.on(|_| Some((StatusCode::OK, json!({}))));
+    let id = world.project("4", json!({ "name": "Launch" })).await;
+
+    let (_, shown) = answered(world.as_person("GET", &format!("/projects/{id}"), "4")).await;
+    assert_eq!(shown["offers"], offers);
+
+    let (status, refused) = answered(world.as_person("GET", &format!("/projects/{id}/{gone}"), "4")).await;
+    assert_eq!((status.as_u16(), refused["code"].as_str()), (404, Some("not-installed")), "{absent}");
+    let (status, _) = answered(world.as_person("GET", &format!("/projects/{id}/{standing}"), "4")).await;
+    assert_eq!(status, StatusCode::OK, "{absent}");
+  }
+}

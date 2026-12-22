@@ -1,18 +1,27 @@
 //! A refusal or a failure, answered in the platform's refusal shape (`docs/api.md`, 「Codes」).
 
 use axum::http::StatusCode;
-use axum::response::{IntoResponse, Response};
+use axum::response::{IntoResponse, Json, Response};
 use bmo_app_service::Refusal;
+use serde::Serialize;
 
 /// Every code the service answers, with its status, as `docs/api.md` 「Codes」 lists them.
-pub const CODES: [(&str, u16); 25] = [
+pub const CODES: [(&str, u16); 33] = [
   ("bad-request", 400),
   ("unauthorized", 401),
   ("forbidden", 403),
   ("no-route", 404),
   ("not-found", 404),
+  ("not-installed", 404),
+  ("no-pipeline", 404),
   ("version-conflict", 409),
   ("default-worker", 409),
+  ("pipeline-exists", 409),
+  ("default-pipeline", 409),
+  ("pipeline-in-use", 409),
+  ("conflict", 409),
+  ("pipeline-invalid", 400),
+  ("unknown-agent", 422),
   ("too-large", 413),
   ("archived", 422),
   ("owner", 422),
@@ -42,6 +51,16 @@ pub struct ApiError {
   pub error: String,
   pub who_may: Option<String>,
   pub next: Option<String>,
+  /// The keys of a pipeline's nodes at fault, where the refusal is of those.
+  pub nodes: Vec<String>,
+}
+
+/// A refusal with the nodes it names.
+#[derive(Serialize)]
+struct AtNodes {
+  #[serde(flatten)]
+  refusal: Refusal,
+  nodes: Vec<String>,
 }
 
 impl ApiError {
@@ -55,6 +74,7 @@ impl ApiError {
       error: error.into(),
       who_may: None,
       next: None,
+      nodes: Vec::new(),
     }
   }
 
@@ -92,6 +112,13 @@ impl IntoResponse for ApiError {
       who_may: self.who_may,
       next: self.next,
     };
-    bmo_app_service::refusal(status, refusal)
+    if self.nodes.is_empty() {
+      return bmo_app_service::refusal(status, refusal);
+    }
+    let body = AtNodes {
+      refusal,
+      nodes: self.nodes,
+    };
+    (status, Json(body)).into_response()
   }
 }
