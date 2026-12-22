@@ -73,7 +73,9 @@
       "questions": "Decide",
       "checks": "Check",
       "picture": "Project picture",
-      "tags": "Tags"
+      "tags": "Tags",
+      "pipelines": "Pipelines",
+      "presets": "Research presets"
     },
     "label": {
       "name": "Name",
@@ -100,7 +102,15 @@
       "due": "Due",
       "goal_repositories": "Repositories",
       "all_repositories": "Every repository",
-      "color": "Color"
+      "color": "Color",
+      "default_pipeline": "Default pipeline",
+      "default_preset": "Default preset",
+      "shared": "Shared",
+      "shared_default": "Shared default",
+      "default_mark": "Default",
+      "default_choice": "Default",
+      "group_project": "Project",
+      "pipeline": "Pipeline"
     },
     "hint": {
       "unit": "Leave it empty for a project of your own",
@@ -198,7 +208,8 @@
       "remove_picture": "Delete picture",
       "new_tag": "Add tag",
       "remove_tag": "Delete tag",
-      "tags": "Tags"
+      "tags": "Tags",
+      "copy": "Copy"
     },
     "status": {
       "loading": "Loading projects…",
@@ -240,7 +251,10 @@
       "not_a_picture": "This file can't be read as a picture",
       "picture_too_large": "The picture file is too large",
       "no_tags": "No tags",
-      "no_matches": "No matches"
+      "no_matches": "No matches",
+      "no_pipelines": "No pipelines",
+      "no_presets": "No presets",
+      "owned_failed": "Could not be read"
     },
     "question": {
       "archive": "Archive this project?",
@@ -254,7 +268,9 @@
       "remove_goal": "Delete this goal?",
       "remove_goal_effect": "Its jobs, to-dos and issues are kept and move to Uncategorized",
       "remove_tag": "Delete this tag?",
-      "remove_tag_effect": "It is taken off every entry that carries it"
+      "remove_tag_effect": "It is taken off every entry that carries it",
+      "remove_pipeline": "Delete this pipeline?",
+      "remove_preset": "Delete this preset?"
     },
     "code": {
       "not-found": "Not found",
@@ -271,7 +287,13 @@
       "unreachable": "A service it needs does not answer",
       "not-in-goal": "The goal does not concern this repository",
       "duplicate-tag": "A tag of this name already stands",
-      "unknown-tag": "That tag no longer stands"
+      "unknown-tag": "That tag no longer stands",
+      "pipeline-in-use": "A running job uses this pipeline",
+      "default-pipeline": "The default pipeline cannot be deleted",
+      "conflict": "It is the default, or the name is taken",
+      "unknown-pipeline": "The project has no such pipeline",
+      "not-installed": "That service is not installed",
+      "no-pipeline": "No such pipeline"
     },
     "todo_state": {
       "draft": "Draft",

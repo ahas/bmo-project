@@ -413,7 +413,11 @@ to the agents the account owns.
   gesture carry the same goal. On a phone the list opens over the body from a button carrying the chosen goal's
   name, and choosing closes it.
 - **Its settings** hold, for one who manages the project, the list of its tags, each made, changed and deleted
-  there.
+  there. Under the tags stand its pipelines and its research presets, each where that service is installed: the
+  default and every one by name, its own and the shared ones. One who may read the project sees them; one who may edit
+  chooses the default, deletes its own, and makes, edits and copies them in the console's lent editors (bmo-web's
+  `docs/web.md`, 「Lent editors」), which a console that lends none leaves out. A service that does not answer marks its
+  own section alone. `Job 추가` offers the pipeline the job runs, the default where none is chosen.
 - **Its overview** holds the project's description and its context, both drawn as markdown and edited as typed, and
   a line or two about its goals leading to the goals view, and holds no list of them.
 - **Adding** opens one picker over every source the deployment names: a kind chosen by its words and icon, the

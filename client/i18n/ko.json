@@ -73,7 +73,9 @@
       "questions": "결정",
       "checks": "확인",
       "picture": "프로젝트 사진",
-      "tags": "태그"
+      "tags": "태그",
+      "pipelines": "파이프라인",
+      "presets": "리서치 프리셋"
     },
     "label": {
       "name": "이름",
@@ -100,7 +102,15 @@
       "due": "기한",
       "goal_repositories": "저장소",
       "all_repositories": "전체 저장소",
-      "color": "색상"
+      "color": "색상",
+      "default_pipeline": "기본 파이프라인",
+      "default_preset": "기본 프리셋",
+      "shared": "공용",
+      "shared_default": "공용 기본값",
+      "default_mark": "기본",
+      "default_choice": "기본값",
+      "group_project": "프로젝트",
+      "pipeline": "파이프라인"
     },
     "hint": {
       "unit": "선택하지 않으면 내 개인 프로젝트가 됩니다",
@@ -198,7 +208,8 @@
       "remove_picture": "사진 삭제",
       "new_tag": "태그 추가",
       "remove_tag": "태그 삭제",
-      "tags": "태그"
+      "tags": "태그",
+      "copy": "복사"
     },
     "status": {
       "loading": "프로젝트를 불러오는 중…",
@@ -240,7 +251,10 @@
       "not_a_picture": "사진으로 읽을 수 없는 파일입니다",
       "picture_too_large": "사진 파일이 너무 큽니다",
       "no_tags": "태그 없음",
-      "no_matches": "찾은 항목 없음"
+      "no_matches": "찾은 항목 없음",
+      "no_pipelines": "파이프라인이 없습니다",
+      "no_presets": "프리셋이 없습니다",
+      "owned_failed": "불러오지 못했습니다"
     },
     "question": {
       "archive": "이 프로젝트를 보관할까요?",
@@ -254,7 +268,9 @@
       "remove_goal": "이 목표를 삭제할까요?",
       "remove_goal_effect": "Job, 할 일, 이슈는 삭제되지 않고 미분류로 옮깁니다",
       "remove_tag": "이 태그를 삭제할까요?",
-      "remove_tag_effect": "태그를 붙인 모든 항목에서도 삭제됩니다"
+      "remove_tag_effect": "태그를 붙인 모든 항목에서도 삭제됩니다",
+      "remove_pipeline": "이 파이프라인을 삭제할까요?",
+      "remove_preset": "이 프리셋을 삭제할까요?"
     },
     "code": {
       "not-found": "찾을 수 없습니다",
@@ -271,7 +287,13 @@
       "unreachable": "연결된 서비스가 응답하지 않습니다",
       "not-in-goal": "이 목표가 다루지 않는 저장소입니다",
       "duplicate-tag": "같은 이름의 태그가 이미 있습니다",
-      "unknown-tag": "삭제된 태그입니다"
+      "unknown-tag": "삭제된 태그입니다",
+      "pipeline-in-use": "실행 중인 Job이 쓰는 파이프라인입니다",
+      "default-pipeline": "기본 파이프라인은 삭제할 수 없습니다",
+      "conflict": "기본값이거나 같은 이름이 있습니다",
+      "unknown-pipeline": "프로젝트에 없는 파이프라인입니다",
+      "not-installed": "설치되지 않은 서비스입니다",
+      "no-pipeline": "파이프라인을 찾을 수 없습니다"
     },
     "todo_state": {
       "draft": "초안",

@@ -41,6 +41,8 @@ export interface Host {
   refuseLastTalked: (on: boolean) => void;
   emptyProjects: (on: boolean) => void;
   holdProject: (id: string) => (refused?: boolean) => void;
+  ownedWrites: unknown[];
+  stopPipelines: (on: boolean) => void;
   down: () => Promise<void>;
 }
 
@@ -133,6 +135,8 @@ export async function stoodUp(): Promise<Host> {
       refuseLastTalked: service.refuseLastTalked,
       emptyProjects: service.emptyProjects,
       holdProject: service.holdProject,
+      ownedWrites: service.ownedWrites,
+      stopPipelines: service.stopPipelines,
       down
     };
   } catch (why) {

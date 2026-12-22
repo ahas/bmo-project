@@ -2,7 +2,8 @@
   <!-- One of the project's views as a tab of the right panel (`docs/design.md`, 「The console surface」): each read
        afresh as the project changes, kept apart per project. The goals view reads again where it stands, keeping the
        tab and the words it was filtered by; it holds two regions that each scroll on their own, so it keeps no scroller
-       round it, and the others scroll here. -->
+       round it, and the others scroll here. The settings view reads again where it stands too, so a window open over
+       it stays. -->
   <div class="flex min-h-0 flex-1 flex-col" :class="props.view === 'goals' ? 'overflow-hidden' : 'overflow-y-auto'">
     <p v-if="props.project === null && props.readFailed" class="px-4 py-10 text-center text-sm text-muted" :class="PROSE">{{ $t("project.message.failed") }}</p>
     <div v-else-if="props.project === null" class="p-4" data-project-loading>
@@ -22,7 +23,7 @@
       @done="(item: string) => props.onDone?.(item)"
     />
     <ProjectArtifacts v-else-if="props.view === 'artifacts'" :key="key" :project="props.project" :shares="props.shares" />
-    <ProjectSettings v-else :key="key" :project="props.project" @changed="props.onChanged?.()" />
+    <ProjectSettings v-else :key="props.project.id" :project="props.project" :stamp="props.stamp" @changed="props.onChanged?.()" />
   </div>
 </template>
 

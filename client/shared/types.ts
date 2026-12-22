@@ -22,10 +22,32 @@ export interface Project {
   access: Permission;
   room: string | null;
   queue: string;
+  /** Which of the services a project keeps things in are installed. */
+  offers: { pipelines: boolean; presets: boolean };
   standing: { room: "ready" | "pending"; queue: "ready" | "pending"; members: "ready" | "pending" };
   createdAt: number;
   changedAt: number;
   archivedAt: number | null;
+}
+
+/** The default a project chose, and whether it is one of the shared ones; none where the shared default holds. */
+export interface OwnedDefault {
+  name: string;
+  shared: boolean;
+}
+
+/** The pipelines a project's jobs can run (`docs/api.md`, 「Pipelines and presets」). */
+export interface OwnedPipelines {
+  default: OwnedDefault | null;
+  pipelines: { name: string; version: number }[];
+  shared: { name: string; version: number }[];
+}
+
+/** The research presets a project's researches can take. */
+export interface OwnedPresets {
+  default: OwnedDefault | null;
+  presets: { name: string; purpose: string }[];
+  shared: { name: string; purpose: string }[];
 }
 
 export interface Context {

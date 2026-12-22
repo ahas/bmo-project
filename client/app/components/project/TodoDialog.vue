@@ -1,7 +1,7 @@
 <template>
   <!-- A job raised into the project's queue (`docs/api.md`, 「The TODO queue」): what the work is, the role it is
        for, the model where the reader has no worker of that role, the goal it belongs to where it was not raised from
-       one, and the repository it is worked in, offered from among that goal's own. -->
+       one, the repository it is worked in, offered from among that goal's own, and the pipeline it runs. -->
   <SettingsDialog v-model:open="open" :title="$t('project.title_job')" :dirty="changes">
     <UFormField :label="$t('project.label.title')" required>
       <UInput v-model="title" class="w-full" :maxlength="200" />
@@ -17,6 +17,9 @@
         <ChoicePick v-model="model" kind="models" :role="role" :aria-label="$t('project.label.model')" :empty="$t('project.message.no_models')" :none="$t('project.label.any_model')" />
       </UFormField>
     </div>
+    <UFormField v-if="pipelineItems.length > 0" :label="$t('project.label.pipeline')">
+      <ChoiceSelect v-model="pipeline" :items="pipelineItems" :ui="PICKER_LIST" value-key="value" class="w-full" />
+    </UFormField>
     <UFormField v-if="props.goal === undefined && readGoals && goals.length > 0" :label="$t('project.label.goal')">
       <ChoiceSelect v-model="goal" :items="goalItems" :ui="PICKER_LIST" value-key="value" class="w-full" />
     </UFormField>
@@ -43,7 +46,7 @@ import { PICKER_LIST } from "../../domain/pickers";
 import { FIELD_HELP } from "../../domain/prose";
 import ChoicePick from "./ChoicePick.vue";
 
-import type { Goal, Project } from "../../../shared/types";
+import type { Goal, OwnedPipelines, Project } from "../../../shared/types";
 
 // `goal` is the goal the item is raised under, where the screen that opened this already stands for one: a goal's
 // own view passes it, the goal-less pane passes nothing at all, and a screen that lists the whole queue leaves it out
@@ -68,12 +71,15 @@ const role = ref("coder");
 const model = ref("");
 const repository = ref(NONE);
 const goal = ref(NONE);
+// The default, sent as no pipeline at all.
+const pipeline = ref("");
+const pipelines = ref<OwnedPipelines | null>(null);
 const repositories = ref<string[]>([]);
 const goals = ref<Goal[]>([]);
 const readGoals = ref(false);
 const saving = ref(false);
 const changes = useOpenedWith(
-  () => ({ title: title.value, brief: brief.value, role: role.value, model: model.value, repository: repository.value, goal: goal.value }),
+  () => ({ title: title.value, brief: brief.value, role: role.value, model: model.value, repository: repository.value, goal: goal.value, pipeline: pipeline.value }),
   { open }
 );
 
@@ -99,6 +105,18 @@ const goalItems = computed(() => [
   ...goals.value.map((one) => ({ label: one.title, value: one.id }))
 ]);
 
+// The project's own apart from the shared ones; none where bmo-pipeline is not installed or did not answer.
+const pipelineItems = computed(() => {
+  if (pipelines.value === null) return [];
+  const group = (heading: string, list: { name: string }[]) =>
+    list.length === 0 ? [] : [[{ type: "label" as const, label: heading }, ...list.map((one) => ({ label: one.name, value: one.name }))]];
+  return [
+    [{ label: t("project.label.default_choice"), value: "" }],
+    ...group(t("project.label.group_project"), pipelines.value.pipelines),
+    ...group(t("project.label.shared"), pipelines.value.shared)
+  ];
+});
+
 watch(role, () => {
   model.value = "";
 });
@@ -116,6 +134,13 @@ watch(open, async (now) => {
   model.value = "";
   repository.value = NONE;
   goal.value = NONE;
+  pipeline.value = "";
+  if (props.project.offers.pipelines) {
+    void api
+      .pipelines(props.project.id)
+      .then((listed) => (pipelines.value = listed))
+      .catch(failed);
+  }
   try {
     repositories.value = (await api.repositories(props.project.id)).items.map((included) => included.repository);
     if (props.goal === undefined) {
@@ -138,7 +163,8 @@ async function save(): Promise<void> {
       role: role.value.trim(),
       ...(model.value.trim() ? { model: model.value.trim() } : {}),
       ...(repository.value !== NONE ? { repository: repository.value } : {}),
-      ...(held !== null ? { goal: held.id } : {})
+      ...(held !== null ? { goal: held.id } : {}),
+      ...(pipeline.value !== "" ? { pipeline: pipeline.value } : {})
     });
     open.value = false;
     emit("raised");

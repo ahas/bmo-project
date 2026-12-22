@@ -23,6 +23,7 @@ function project(id: string, name: string): Project {
     owner: { kind: "person", account: "1" },
     access: "owner",
     room: "77",
+    offers: { pipelines: true, presets: true },
     queue: `project-${id}`,
     standing: { room: "ready", queue: "ready", members: "ready" },
     createdAt: AT,
@@ -83,6 +84,10 @@ export function standIn(): {
   emptyProjects: (on: boolean) => void;
   /** Holds the read of one project unanswered until the returned release is called, which may refuse it. */
   holdProject: (id: string) => (refused?: boolean) => void;
+  /** Each write made to what a project owns, as its method, path and body. */
+  ownedWrites: unknown[];
+  /** Whether the pipeline service is answered as one that stopped. */
+  stopPipelines: (on: boolean) => void;
   stop: () => void;
 } {
   const projects: Project[] = [FIRST];
@@ -114,6 +119,12 @@ export function standIn(): {
   let lastTalkedRefused = false;
   let projectsEmptied = false;
   const holds = new Map<string, Promise<boolean>>();
+  const ownedWrites: unknown[] = [];
+  let pipelinesStopped = false;
+  // One pipeline and one preset of the project's own beside a shared one of each.
+  const ownPipelines = [{ name: "own-flow", version: 1 }];
+  let chosenPipeline: { name: string; shared: boolean } | null = null;
+  const listedPipelines = () => ({ default: chosenPipeline, pipelines: ownPipelines, shared: [{ name: "shared-flow", version: 1 }] });
   const issues: Issue[] = [];
   const tags: Tag[] = [];
   let tagsMade = 0;
@@ -245,6 +256,19 @@ export function standIn(): {
         if (holds.get(found.id) === held) holds.delete(found.id);
         if (refused) return Response.json({ code: "forbidden", error: "Refused." }, { status: 403 });
         return Response.json(found);
+      }
+      const owned = /^\/(pipelines|presets)(?:\/([^/]+))?$/.exec(tail);
+      if (owned !== null) {
+        const [, kind, name] = owned;
+        if (request.method !== "GET") ownedWrites.push({ method: request.method, path: tail, body });
+        if (kind === "presets") return Response.json({ default: null, presets: [{ name: "own-preset", purpose: "Ours" }], shared: [{ name: "shared-preset", purpose: "Everyone's" }] });
+        if (pipelinesStopped) return Response.json({ code: "unreachable", error: "No answer." }, { status: 502 });
+        if (request.method === "PATCH") chosenPipeline = typeof body?.default === "string" ? { name: body.default, shared: false } : null;
+        if (request.method === "DELETE") {
+          ownPipelines.splice(ownPipelines.findIndex((one) => one.name === name), 1);
+          return new Response(null, { status: 204 });
+        }
+        return Response.json(listedPipelines());
       }
       if (tail === "/context") return Response.json({ text: CONTEXT, version: 1, writtenBy: "1", writtenAt: AT });
       if (tail === "/goals" && request.method === "POST") {
@@ -481,6 +505,10 @@ export function standIn(): {
       const held = Promise.withResolvers<boolean>();
       holds.set(id, held.promise);
       return (refused = false) => held.resolve(refused);
+    },
+    ownedWrites,
+    stopPipelines: (on) => {
+      pipelinesStopped = on;
     },
     stop: () => void server.stop(true)
   };

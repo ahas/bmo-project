@@ -17,6 +17,8 @@ import type {
   Member,
   Notices,
   Opening,
+  OwnedPipelines,
+  OwnedPresets,
   Project,
   Repository,
   Section,
@@ -127,8 +129,21 @@ export function createProjectApi(raw: Call) {
     todos: (id: string, query: Record<string, string> = {}) => call<ListPage<Todo>>(at(id, "/todos"), { query: { limit: "200", ...query } }),
     raiseTodo: (
       id: string,
-      body: { title: string; brief: string; role: string; model?: string; repository?: string; repositories?: string[]; goal?: string; issue?: string }
+      body: { title: string; brief: string; role: string; model?: string; repository?: string; repositories?: string[]; goal?: string; issue?: string; pipeline?: string }
     ) => call<Todo>(at(id, "/todos"), { method: "POST", body }),
+
+    pipelines: (id: string) => call<OwnedPipelines>(at(id, "/pipelines")),
+    choosePipeline: (id: string, name: string | null) => call<OwnedPipelines>(at(id, "/pipelines"), { method: "PATCH", body: { default: name } }),
+    pipeline: (id: string, name: string, version: number | null) =>
+      call<unknown>(at(id, `/pipelines/${seg(name)}`), version === null ? {} : { query: { version: String(version) } }),
+    makePipeline: (id: string, body: object) => call<unknown>(at(id, "/pipelines"), { method: "POST", body }),
+    changePipeline: (id: string, name: string, body: object) => call<unknown>(at(id, `/pipelines/${seg(name)}`), { method: "PUT", body }),
+    removePipeline: (id: string, name: string) => call<null>(at(id, `/pipelines/${seg(name)}`), { method: "DELETE" }),
+    pipelineChoices: (id: string) => call<unknown>(at(id, "/pipeline-choices")),
+    presets: (id: string) => call<OwnedPresets>(at(id, "/presets")),
+    choosePreset: (id: string, name: string | null) => call<OwnedPresets>(at(id, "/presets"), { method: "PATCH", body: { default: name } }),
+    putPreset: (id: string, name: string, body: object) => call<unknown>(at(id, `/presets/${seg(name)}`), { method: "PUT", body }),
+    removePreset: (id: string, name: string) => call<null>(at(id, `/presets/${seg(name)}`), { method: "DELETE" }),
 
     checklist: (id: string) => call<ListPage<ChecklistEntry>>(at(id, "/checklist")),
     addCheck: (id: string, body: { text: string; goal?: string }) => call<ChecklistEntry>(at(id, "/checklist"), { method: "POST", body }),

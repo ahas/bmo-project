@@ -54,6 +54,19 @@ provide("bmo-console-todo-rows", {
   })
 });
 
+// A stand-in of the console's lent pipeline and preset editors (bmo-web's `docs/web.md`, "Lent editors"): each says
+// which it is and what it was opened on. Offered unless the address says `no-editors`.
+if (!new URLSearchParams(window.location.search).has("no-editors")) {
+  for (const kind of ["pipeline", "preset"]) {
+    provide(`bmo-console-${kind}-editor`, {
+      component: defineComponent({
+        props: { api: { type: Object, required: true }, editable: Boolean, pipeline: { type: String, default: "" } },
+        setup: (props) => () => h("p", { class: "p-4", "data-console-editor": kind }, props.pipeline)
+      })
+    });
+  }
+}
+
 // A stand-in of the console's side panel (bmo-ui's `docs/console-bundles.md`, the side panel), offered only where
 // the address asks for it with `console-panel`, so a browser test drives the tabs a screen lends as a console would
 // draw them; without it the screen draws its own panel, as under a console that offers none. A phone's width stands

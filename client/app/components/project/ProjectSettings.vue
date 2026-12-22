@@ -57,6 +57,9 @@
       <TagDialog v-model:open="tagging" :project="props.project.id" :tag="tagged" @saved="loadTags" />
     </section>
 
+    <ProjectPipelines v-if="props.project.offers.pipelines" :project="props.project.id" :editable="writing" :stamp="props.stamp" />
+    <ProjectPresets v-if="props.project.offers.presets" :project="props.project.id" :editable="writing" :stamp="props.stamp" />
+
     <section v-if="handing" class="flex flex-col gap-2" aria-labelledby="project-handover">
       <h2 id="project-handover" class="text-sm font-medium text-highlighted">{{ $t("project.heading.handover") }}</h2>
       <form class="flex gap-2" @submit.prevent="handover">
@@ -94,12 +97,15 @@ import { reaches, useProject } from "../../composables/useProject";
 import { projectFace } from "../../domain/pickers";
 import { PROSE } from "../../domain/prose";
 import ChoicePick from "./ChoicePick.vue";
+import ProjectPipelines from "./ProjectPipelines.vue";
+import ProjectPresets from "./ProjectPresets.vue";
 import TagChip from "./TagChip.vue";
 import TagDialog from "./TagDialog.vue";
 
 import type { Project, Tag } from "../../../shared/types";
 
-const props = defineProps<{ project: Project }>();
+// `stamp` moves on each read of the project after a change, at which the lists are read again.
+const props = defineProps<{ project: Project; stamp: number }>();
 
 const emit = defineEmits<{ changed: [] }>();
 
@@ -123,6 +129,7 @@ async function busied(name: string, run: () => Promise<boolean>): Promise<boolea
 }
 
 const managing = computed(() => props.project.archivedAt === null && reaches(props.project.access, "manage"));
+const writing = computed(() => props.project.archivedAt === null && reaches(props.project.access, "edit"));
 const restorable = computed(() => props.project.archivedAt !== null && reaches(props.project.access, "manage"));
 const heir = ref("");
 const handing = computed(() => props.project.archivedAt === null && props.project.access === "owner" && props.project.owner.kind === "person");
@@ -178,6 +185,22 @@ async function loadTags(): Promise<void> {
     failed(error);
   }
 }
+
+// The tab stands through a change of the project, so what it holds follows: a field nobody typed in takes the new
+// value.
+watch(
+  () => props.stamp,
+  () => {
+    if (managing.value) void loadTags();
+  }
+);
+watch(
+  () => [props.project.name, props.project.description] as const,
+  ([nowName, nowDescription], [wasName, wasDescription]) => {
+    if (name.value === wasName) name.value = nowName;
+    if (description.value === wasDescription) description.value = nowDescription;
+  }
+);
 
 // A restored project's list is first read as its section comes to stand.
 watch(

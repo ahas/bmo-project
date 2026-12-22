@@ -182,6 +182,76 @@ describe.skipIf(!ready)("the project screens on a phone", () => {
   });
 
   test(
+    "what a project owns is changed by those who may edit it, and a job names the pipeline it runs",
+    async () => {
+      const page = await desk();
+      const section = (name: string) => page.locator("section", { has: page.getByRole("heading", { name: say(`project.heading.${name}`), exact: true }) });
+      const pipelines = section("pipelines");
+      const edit = pipelines.getByRole("button", { name: say("project.action.edit"), exact: true });
+      const remove = pipelines.getByRole("button", { name: say("project.action.delete"), exact: true });
+      const chosen = pipelines.getByLabel(say("project.label.default_pipeline"), { exact: true });
+      const settings = async (query = ""): Promise<void> => {
+        await page.goto(`${host.address}/project/${FIRST.id}${query}`);
+        await openView(page, "settings");
+        await section("presets").getByText("own-preset", { exact: true }).waitFor();
+      };
+      try {
+        await settings();
+        await chosen.click();
+        await page.getByRole("option", { name: "own-flow", exact: true }).click();
+        await pipelines.getByText(say("project.label.default_mark"), { exact: true }).waitFor();
+        // A shared one is copied in the editor and never deleted.
+        expect(await remove.count()).toBe(1);
+        await pipelines.getByRole("button", { name: say("project.action.copy"), exact: true }).click();
+        expect(await page.locator('[data-console-editor="pipeline"]').innerText()).toBe("shared-flow");
+        await page.keyboard.press("Escape");
+        await remove.click();
+        await page.getByRole("dialog").getByRole("button", { name: say("project.action.delete"), exact: true }).click();
+        await remove.waitFor({ state: "detached" });
+        expect(host.ownedWrites).toEqual([
+          { method: "PATCH", path: "/pipelines", body: { default: "own-flow" } },
+          { method: "DELETE", path: "/pipelines/own-flow", body: null }
+        ]);
+
+        await openView(page, "goals");
+        await page.getByRole("button", { name: say("project.action.new_job") }).click();
+        const dialog = page.getByRole("dialog", { name: say("project.title_job") });
+        await dialog.getByRole("textbox", { name: say("project.label.title") }).fill("Ship it");
+        await dialog.getByRole("textbox", { name: say("project.label.brief_job") }).fill("All of it.");
+        await dialog.getByLabel(say("project.label.pipeline"), { exact: true }).click();
+        await page.getByRole("option", { name: "shared-flow", exact: true }).click();
+        await dialog.getByRole("button", { name: say("project.action.new_job"), exact: true }).click();
+        await dialog.waitFor({ state: "hidden" });
+        expect((host.raisedTodo.at(-1) as { pipeline?: string }).pipeline).toBe("shared-flow");
+
+        // Under no console that lends the editors, nothing is made or edited here.
+        await settings("?no-editors");
+        expect(await edit.count()).toBe(0);
+
+        FIRST.access = "read";
+        await settings();
+        expect(await edit.count()).toBe(0);
+        expect(await section("presets").getByRole("button", { name: say("project.action.delete"), exact: true }).count()).toBe(0);
+        expect(await chosen.isDisabled()).toBe(true);
+
+        host.stopPipelines(true);
+        await settings();
+        await pipelines.getByText(say("project.message.owned_failed"), { exact: true }).waitFor();
+
+        FIRST.offers = { pipelines: false, presets: true };
+        await settings();
+        expect(await pipelines.count()).toBe(0);
+      } finally {
+        FIRST.access = "owner";
+        FIRST.offers = { pipelines: true, presets: true };
+        host.stopPipelines(false);
+        await page.context().close();
+      }
+    },
+    TEST_MS
+  );
+
+  test(
     "the list opens a project's room, and its views are each reached in the panel",
     async () => {
       const page = await phone();
