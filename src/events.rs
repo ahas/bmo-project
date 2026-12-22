@@ -13,8 +13,9 @@ use futures_util::StreamExt;
 use serde::Serialize;
 use tokio::sync::{broadcast, mpsc, watch};
 
-use crate::access::{Answer, caller, permission};
+use crate::access::{Answer, Credential, caller, credential, permission};
 use crate::app::App;
+use crate::callers::names_nobody;
 use crate::projects::AccountQuery;
 
 /// How many events a slow stream may fall behind before it misses some.
@@ -81,12 +82,17 @@ impl Events {
 }
 
 /// `GET /events`: the changes of the projects the caller reads, as server-sent events, each `type` its data's.
+/// A key naming no one, admitted on the stream itself (`callers::admit`), is sent every change.
 pub async fn stream(
   State(app): State<Arc<App>>,
   headers: HeaderMap,
   Query(query): Query<AccountQuery>,
 ) -> Answer<Response> {
-  let caller = caller(&app, &headers, query.account.as_deref()).await?;
+  let account = query.account.as_deref();
+  let reader = match credential(&app, &headers)? {
+    Credential::Key(_) if names_nobody(&headers, account) => None,
+    _ => Some(caller(&app, &headers, account).await?),
+  };
   let mut changes = app.events.subscribe();
   let stopped = app.events.stopped();
   let (sender, receiver) = mpsc::channel::<Result<Sent, Infallible>>(64);
@@ -98,25 +104,27 @@ pub async fn stream(
         Err(broadcast::error::RecvError::Lagged(_)) => continue,
         Err(broadcast::error::RecvError::Closed) => break,
       };
-      if matches!(event.kind, "project.members" | "project.changed") {
-        reads.remove(&event.project_id);
-      }
-      let readable = match reads.get(&event.project_id) {
-        Some(known) => *known,
-        None => {
-          let judged = match app.store.project(&event.project_id) {
-            Ok(Some(row)) => {
-              let directory = app.directory();
-              permission(&app, &directory, &caller, &row).await.ok().flatten().is_some()
-            }
-            _ => false,
-          };
-          reads.insert(event.project_id.clone(), judged);
-          judged
+      if let Some(reader) = &reader {
+        if matches!(event.kind, "project.members" | "project.changed") {
+          reads.remove(&event.project_id);
         }
-      };
-      if !readable {
-        continue;
+        let readable = match reads.get(&event.project_id) {
+          Some(known) => *known,
+          None => {
+            let judged = match app.store.project(&event.project_id) {
+              Ok(Some(row)) => {
+                let directory = app.directory();
+                permission(&app, &directory, reader, &row).await.ok().flatten().is_some()
+              }
+              _ => false,
+            };
+            reads.insert(event.project_id.clone(), judged);
+            judged
+          }
+        };
+        if !readable {
+          continue;
+        }
       }
       let data = serde_json::to_string(&event).unwrap_or_default();
       if sender.send(Ok(Sent::default().event(event.kind).data(data))).await.is_err() {

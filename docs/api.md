@@ -40,12 +40,15 @@ unit's design (`relations.toml`, declared at each start under the project unit's
 | the console face | `editor` on `project/console:root` | the face's own reading of the call |
 | `POST /beats` | nothing: a key is 403 | none |
 | `POST /hooks/room-queue` | `editor` on `project/hook:room-queue`, agency's line | none: the hook judges the ask's `account` on the project |
-| every other route | on `project/screen:*`, `viewer` to read and `editor` to change | the account in `Owner-Key`, else the holder's in `Holder-Name`, else the `account` query |
+| `GET /events` naming no one | `viewer` on `project/stream:events`, the console's line | none: every event is sent |
+| every other route, and `GET /events` naming anyone | on `project/screen:*`, `viewer` to read and `editor` to change | the account in `Owner-Key`, else the holder's in `Holder-Name`, else the `account` query |
 
 - **A key naming a person is asked twice,** and both must hold: the unit's own line on the object, and the
   person's right, which bmo-web judges with whether the unit acts for them (`act_for`).
 - **A key naming no person is never the platform:** a route of a person refuses it, as it does an account that is
-  no account id. What the person holds on a project is judged as for any caller.
+  no account id. What the person holds on a project is judged as for any caller. The one exception is
+  `GET /events`: a call with no `Owner-Key`, `Owner-Role` or `Holder-Name` header and no `account` query is judged
+  on the stream itself; one sent empty still names, and is refused.
 - **`Owner-Role` is read only from the console's key,** the one holding `editor` on `project/console:root`; a
   call of that key naming its reader in `Owner-Key` is the console's call.
 - **A refusal** is 403 `forbidden`, for a key bmo-web does not know or without the relation; 503
@@ -101,7 +104,8 @@ name `project`, its screen path `/project`, the `member` role, the owner key and
 `/projects/rooms`), the bundle built into
 `[console] folder`, and the guard it lays over the routes the screens call, which holds a call carrying the console
 credential, or the console's own key (「Who calls」), to the manifest's role and owner key. The face takes that key
-where bmo-web is named, and the service token is then 403 `forbidden` on the face's own routes. With no console credential set, or no bundle built, the face is
+where bmo-web is named, and the service token is then 403 `forbidden` on the face's own routes. `GET /events`
+stands outside the guard. With no console credential set, or no bundle built, the face is
 not served and the routes stand without it. `bmo-project console-reach` prints how a console reaches the service.
 
 ## Projects
@@ -607,7 +611,8 @@ line naming the project, as `docs/design.md` 「Agents and projects」 asks.
 ## Events
 
 The service publishes each change on its stream, `GET /events`, as server-sent events, each `type` with
-`projectId` and the changed object's id; a reader is sent only the events of projects it reads.
+`projectId` and the changed object's id; a reader is sent only the events of projects it reads, and the console's
+key naming no one is sent every event (「Who calls」).
 
 | Type | When |
 |---|---|

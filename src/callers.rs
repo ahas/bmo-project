@@ -5,8 +5,8 @@
 use std::sync::Arc;
 
 use axum::extract::{Query, Request, State};
-use axum::http::Method;
 use axum::http::request::Parts;
+use axum::http::{HeaderMap, Method};
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
 use serde_json::json;
@@ -23,6 +23,8 @@ const EDITOR: &str = "editor";
 /// Every route of the screens and the tool.
 const SCREENS: &str = "project/screen:*";
 const HEALTH: &str = "project/health:root";
+/// The event stream read with no person named.
+const STREAM: &str = "project/stream:events";
 /// What the console's unit alone holds.
 const CONSOLE: &str = "project/console:root";
 /// Agency's `room-queue` hook.
@@ -47,14 +49,16 @@ async fn judged(app: &App, key: &str, request: &Parts) -> Answer<()> {
   }
 
   let changing = if matches!(request.method, Method::GET | Method::HEAD) { VIEWER } else { EDITOR };
+  let query = Query::<AccountQuery>::try_from_uri(&request.uri).ok();
+  let account = query.as_ref().and_then(|query| query.account.as_deref());
   let (relation, object, person) = if path == "/health" {
     (VIEWER, HEALTH, None)
   } else if path == room_queue::PATH {
     // The hook's account comes in its body, and the hook judges it on the project.
     (changing, ROOM_QUEUE, None)
+  } else if path == "/events" && names_nobody(&request.headers, account) {
+    (VIEWER, STREAM, None)
   } else {
-    let query = Query::<AccountQuery>::try_from_uri(&request.uri).ok();
-    let account = query.as_ref().and_then(|query| query.account.as_deref());
     (changing, SCREENS, Some(named(app, &request.headers, account).await?.account))
   };
 
@@ -63,6 +67,14 @@ async fn judged(app: &App, key: &str, request: &Parts) -> Answer<()> {
   } else {
     Err(refused(&format!("{relation} on {object}")))
   }
+}
+
+/// Whether a call names no one at all: a header or query that is sent but empty still names.
+pub(crate) fn names_nobody(headers: &HeaderMap, account: Option<&str>) -> bool {
+  account.is_none()
+    && ["owner-key", "owner-role", "holder-name"]
+      .iter()
+      .all(|name| !headers.contains_key(*name))
 }
 
 /// Whether the key's unit is the console, the one unit whose word on a person's role is read.

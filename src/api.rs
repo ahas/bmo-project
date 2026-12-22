@@ -18,13 +18,15 @@ use crate::{
   pictures, projects, repositories, research, room_queue, sources, supervisors, tags, todos, workers,
 };
 
-/// Every route, the unknown ones answered `no-route`: the health, the beat and agency's hook, the screens' routes
-/// under the console face's guard, and the face's own, where a face stands (`docs/api.md`, 「The console face」).
+/// Every route, the unknown ones answered `no-route`: the health, the beat, the event stream and agency's hook,
+/// the screens' routes under the console face's guard, and the face's own, where a face stands (`docs/api.md`,
+/// 「The console face」).
 pub fn router(app: Arc<App>, face: Option<bmo_console_face::ConsoleFace>) -> Router {
   let screens = screens();
   let routes = Router::new()
     .route("/health", get(health))
     .route("/beats", post(beat))
+    .route("/events", get(events::stream))
     .route(room_queue::PATH, post(room_queue::ask));
   let guarded = match &face {
     Some(face) => face.guard_screens(screens),
@@ -43,7 +45,6 @@ pub fn router(app: Arc<App>, face: Option<bmo_console_face::ConsoleFace>) -> Rou
 /// The routes the screens call, which the console face guards where one stands.
 fn screens() -> Router<Arc<App>> {
   Router::new()
-    .route("/events", get(events::stream))
     .route("/sources", get(sources::list))
     .route("/choices/{kind}", get(choices::list))
     .route("/sources/{source}/find", get(sources::find))

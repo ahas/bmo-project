@@ -1,8 +1,8 @@
 # What this unit's own design allows, declared to the account service under the unit's key every time it starts
 # (docs/api.md, 「Who calls」). Each line's object stands in this unit's own namespace. The classes of route a key
-# is judged on are `project/screen:*` (every route of the screens and the tool), `project/health:root`, the
-# console's own standing and agency's `room-queue` hook; what a person holds on one project is judged by this unit
-# on that project.
+# is judged on are `project/screen:*` (every route of the screens and the tool), `project/health:root`,
+# `project/stream:events` (the event stream read with no person named), the console's own standing and agency's
+# `room-queue` hook; what a person holds on one project is judged by this unit on that project.
 
 # The console acts for every signed-in person.
 [[relation]]
@@ -22,6 +22,12 @@ subject = "service:web"
 relation = "editor"
 object = "project/console:root"
 why = "The console is the unit whose screens the console face guards; no other unit holds this."
+
+[[relation]]
+subject = "service:web"
+relation = "viewer"
+object = "project/stream:events"
+why = "The console reads the event stream naming no person."
 
 # The hosted tool, run by the agency's tool host, acts for the person its holder stands for.
 [[relation]]
@@ -59,6 +65,8 @@ why = "The testbed probes the unit's health."
 
 # no relation: the operator's `health`, `console-reach` and `tool-env` commands run on this machine and use the
 #   service token of the deployment's settings.
+# no relation: `system:root` reads no stream: the console asks again under its old token only where its key is
+#   refused.
 # no relation: the client's dev app relays to the service with `BMO_DEV_PROJECT_TOKEN` on a developer's machine.
 # no relation: the beat (`POST /beats`) is run by the operator with the service token; no unit calls it.
 # no relation: the calls of the account service, agency, the receiver, bmo-job and the sources are calls on those

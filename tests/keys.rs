@@ -4,10 +4,12 @@
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Duration;
 
 use axum::http::StatusCode;
 use bmo_project::declared::lines;
 use serde_json::{Value, json};
+use tokio::time::timeout;
 
 use crate::support::{CONSOLE, TOKEN, answered};
 use crate::world::World;
@@ -140,6 +142,80 @@ async fn a_key_naming_no_person_is_never_the_platform_and_runs_no_beat() {
   assert_eq!(status(&world, "GET", "/projects?account=2", KEY_WEB, None).await, 403);
   assert_eq!(status(&world, "GET", "/projects", KEY_WEB, Some("someone")).await, 403);
   assert_eq!(status(&world, "POST", "/beats", KEY_WEB, Some(OWNER)).await, 403);
+}
+
+const PATIENCE: Duration = Duration::from_secs(10);
+
+/// The service's answer to `request`, whose body is left unread: a stream's never ends.
+async fn headed(request: reqwest::RequestBuilder) -> reqwest::Response {
+  timeout(PATIENCE, request.send())
+    .await
+    .expect("answered in time")
+    .expect("the service answered")
+}
+
+/// The data of the first event `stream` sends.
+async fn first_event(stream: &mut reqwest::Response) -> Value {
+  assert_eq!(stream.status(), StatusCode::OK);
+  let read = async {
+    let mut text = String::new();
+    loop {
+      let chunk = stream.chunk().await.expect("the stream reads").expect("the stream stays open");
+      text.push_str(std::str::from_utf8(&chunk).expect("the stream is text"));
+      if let Some(data) = text
+        .split_inclusive('\n')
+        .find_map(|line| line.strip_prefix("data:")?.strip_suffix('\n'))
+      {
+        return serde_json::from_str(data.trim()).expect("an event's data is JSON");
+      }
+    }
+  };
+
+  timeout(PATIENCE, read).await.expect("an event in time")
+}
+
+async fn rename(world: &World, id: &str, account: &str) {
+  let path = format!("/projects/{id}");
+  let (status, body) = world.call("PATCH", &path, account, json!({ "name": "Renamed" })).await;
+  assert_eq!(status, StatusCode::OK, "{body}");
+}
+
+#[tokio::test]
+async fn the_consoles_key_reads_the_stream_naming_no_one() {
+  let (world, id, _) = served("keys-stream").await;
+  let mut stream = headed(world.ran.call("GET", "/events", KEY_WEB)).await;
+
+  rename(&world, &id, OWNER).await;
+
+  assert_eq!(first_event(&mut stream).await["projectId"], id.as_str());
+}
+
+#[tokio::test]
+async fn no_other_call_naming_no_one_reads_the_stream() {
+  let (world, _, _) = served("keys-stream-refused").await;
+
+  for bearer in [KEY_AGENCY, KEY_TESTBED, KEY_UNKNOWN, CONSOLE, TOKEN] {
+    let answer = headed(world.ran.call("GET", "/events", bearer)).await;
+    assert_eq!(answer.status(), StatusCode::FORBIDDEN, "{bearer}");
+  }
+  for header in ["Owner-Key", "Owner-Role", "Holder-Name"] {
+    let answer = headed(world.ran.call("GET", "/events", KEY_WEB).header(header, "")).await;
+    assert_eq!(answer.status(), StatusCode::FORBIDDEN, "{header}");
+  }
+  let answer = headed(world.ran.call("GET", "/events?account=", KEY_WEB)).await;
+  assert_eq!(answer.status(), StatusCode::FORBIDDEN);
+}
+
+#[tokio::test]
+async fn a_person_the_consoles_key_names_is_sent_only_what_they_read() {
+  let (world, id, _) = served("keys-stream-named").await;
+  let theirs = world.project(OUTSIDER, json!({ "name": "Elsewhere" })).await;
+  let mut stream = headed(call(&world, "GET", "/events", KEY_WEB, Some(OUTSIDER))).await;
+
+  rename(&world, &id, OWNER).await;
+  rename(&world, &theirs, OUTSIDER).await;
+
+  assert_eq!(first_event(&mut stream).await["projectId"], theirs.as_str());
 }
 
 #[tokio::test]
