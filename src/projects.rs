@@ -535,6 +535,11 @@ pub struct NewProject {
   pub unit: Option<String>,
 }
 
+fn clean_description(text: &str) -> Answer<String> {
+  crate::model::lines(text, "description", 1000)
+    .map_err(|refused| ApiError::of("bad-request", refused.error))
+}
+
 fn clean_icon(icon: &str) -> Answer<String> {
   let icon = icon.trim();
   if icon.chars().count() > 16 || icon.chars().any(char::is_control) {
@@ -552,8 +557,7 @@ pub async fn create(
 ) -> Answer<Response> {
   let caller = caller(&app, &headers, query.account.as_deref()).await?;
   let name = line(&body.name, "name", 1, 120)?;
-  let description = crate::model::lines(&body.description, "description", 1000)
-    .map_err(|refused| ApiError::of("bad-request", refused.error))?;
+  let description = clean_description(&body.description)?;
   let icon = clean_icon(&body.icon)?;
   let directory = app.directory();
   let person = directory.person(&caller.account).await.map_err(upstream)?.ok_or_else(|| {
@@ -617,7 +621,7 @@ pub async fn create(
   app.store.wait(&id, "room", "")?;
   app.store.wait(&id, "routing-spread", "")?;
   app.store.wait(&id, "worker-copies", "")?;
-  crate::room::stand(&app, &id).await;
+  crate::steps::run_project(&app, &id).await;
   app.events.publish("project.changed", &id, None);
   let row = app.store.project(&id)?.ok_or_else(|| ApiError::failed("The project made is gone."))?;
   let held = permission(&app, &directory, &caller, &row).await?.unwrap_or(Permission::Read);
@@ -653,14 +657,7 @@ pub async fn change(
   let opened = open(&app, &headers, query.account.as_deref(), &id).await?;
   opened.writes(Permission::Manage)?;
   let name = patch.name.as_deref().map(|name| line(name, "name", 1, 120)).transpose()?;
-  let description = patch
-    .description
-    .as_deref()
-    .map(|text| {
-      crate::model::lines(text, "description", 1000)
-        .map_err(|refused| ApiError::of("bad-request", refused.error))
-    })
-    .transpose()?;
+  let description = patch.description.as_deref().map(clean_description).transpose()?;
   let icon = patch.icon.as_deref().map(clean_icon).transpose()?;
   app.store.with(|db| {
     db.execute(
@@ -674,7 +671,7 @@ pub async fn change(
   }
   if name.is_some() || description.is_some() {
     app.store.wait(&id, "routing-spread", "")?;
-    crate::room::carry(&app, &id).await;
+    crate::steps::run_project(&app, &id).await;
     crate::room::hand_brief(&app, &id).await;
   }
   app.events.publish("project.changed", &id, None);
@@ -834,12 +831,7 @@ pub async fn handover(
   if body.to == from {
     return Ok(Json(answer(&app, &opened.project, opened.held)?));
   }
-  let new_owner = Caller {
-    account: body.to.clone(),
-    administrator: false,
-    holder: None,
-    via: crate::access::Via::Unit,
-  };
+  let new_owner = Caller::unit(body.to.clone());
   let reaches = permission(&app, &opened.directory, &new_owner, &opened.project).await?;
   if reaches.is_none() {
     return Err(

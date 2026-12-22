@@ -49,27 +49,8 @@ fn written(goal: &Goal) -> String {
 }
 
 fn open_issues(app: &App, project: &str) -> Answer<Vec<Issue>> {
-  let mut issues = Vec::new();
-  for state in ["open", "in-progress"] {
-    issues.extend(app.store.issues(
-      project,
-      &IssuesQuery {
-        state: Some(state.into()),
-        ..IssuesQuery::default()
-      },
-    )?);
-  }
-  let rank = |severity: &str| match severity {
-    "critical" => 0,
-    "high" => 1,
-    "normal" => 2,
-    _ => 3,
-  };
-  issues.sort_by(|one, other| {
-    rank(&one.severity)
-      .cmp(&rank(&other.severity))
-      .then(other.raised_at.cmp(&one.raised_at))
-  });
+  let mut issues = app.store.issues(project, &IssuesQuery::default())?;
+  issues.retain(|issue| matches!(issue.state.as_str(), "open" | "in-progress"));
   Ok(issues)
 }
 
@@ -80,12 +61,7 @@ pub async fn of(app: &App, project: &Row, goal: Option<&str>) -> Answer<Brief> {
   let id = project.id.as_str();
   let context = app.store.context(id)?;
   let held = match goal {
-    Some(goal) => Some(
-      app
-        .store
-        .goal_row_of(id, goal)?
-        .ok_or_else(|| ApiError::of("unknown-goal", format!("No goal {goal} stands in the project.")))?,
-    ),
+    Some(goal) => Some(app.store.goal_row_of(id, goal)?.ok_or_else(|| crate::goals::unknown(goal))?),
     None => None,
   };
   let mut goals = app.store.goals(id, Some("active"))?;

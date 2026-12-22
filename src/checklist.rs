@@ -60,7 +60,7 @@ fn missing(entry: &str) -> ApiError {
 
 fn checked_goal(app: &App, project: &str, goal: &str) -> Result<(), ApiError> {
   if !app.store.goal_in(project, goal)? {
-    return Err(ApiError::of("unknown-goal", format!("No goal {goal} stands in the project.")));
+    return Err(crate::goals::unknown(goal));
   }
   Ok(())
 }

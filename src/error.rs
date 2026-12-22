@@ -104,6 +104,13 @@ impl ApiError {
   }
 }
 
+/// The sentence alone, for work that keeps why it failed as words.
+impl From<ApiError> for String {
+  fn from(failed: ApiError) -> Self {
+    failed.error
+  }
+}
+
 impl IntoResponse for ApiError {
   fn into_response(self) -> Response {
     let status = StatusCode::from_u16(self.status).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR);

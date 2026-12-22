@@ -170,12 +170,7 @@ fn checked_labels(labels: &[String]) -> Answer<Vec<String>> {
 }
 
 async fn assignable(opened: &Opened, app: &App, assignee: &str) -> Answer<()> {
-  let caller = crate::access::Caller {
-    account: assignee.to_owned(),
-    administrator: false,
-    holder: None,
-    via: crate::access::Via::Unit,
-  };
+  let caller = crate::access::Caller::unit(assignee.to_owned());
   let held = crate::access::permission(app, &opened.directory, &caller, &opened.project).await?;
   if held.is_none_or(|held| held < Permission::Edit) {
     return Err(ApiError::of(
@@ -189,7 +184,7 @@ async fn assignable(opened: &Opened, app: &App, assignee: &str) -> Answer<()> {
 fn check_items(app: &App, project: &str, items: &[String]) -> Answer<()> {
   for item in items {
     if !app.store.item_in(project, item)? {
-      return Err(ApiError::of("not-found", format!("No item {item} stands in the project.")));
+      return Err(crate::items::missing_item(item));
     }
   }
   Ok(())
@@ -256,7 +251,7 @@ pub async fn raise(app: &App, opened: &Opened, body: NewIssue) -> Answer<Issue> 
   if let Some(goal) = &body.goal
     && !app.store.goal_in(id, goal)?
   {
-    return Err(ApiError::of("unknown-goal", format!("No goal {goal} stands in the project.")));
+    return Err(crate::goals::unknown(goal));
   }
   check_items(app, id, &body.items)?;
   let issue = fresh_id();
@@ -296,6 +291,11 @@ pub async fn create(
   let opened = open(&app, &headers, query.account.as_deref(), &id).await?;
   let issue = raise(&app, &opened, body).await?;
   Ok((StatusCode::CREATED, Json(issue)).into_response())
+}
+
+/// The refusal of a body that names an issue the project does not hold.
+pub(crate) fn unknown(issue: &str) -> ApiError {
+  ApiError::of("unknown-issue", format!("No issue {issue} stands in the project."))
 }
 
 fn missing(issue: &str) -> ApiError {
@@ -364,7 +364,7 @@ pub async fn amend(app: &App, opened: &Opened, issue: &str, patch: IssuePatch) -
   if let Some(Some(goal)) = goal
     && !app.store.goal_in(id, goal)?
   {
-    return Err(ApiError::of("unknown-goal", format!("No goal {goal} stands in the project.")));
+    return Err(crate::goals::unknown(goal));
   }
   if let Some(items) = &patch.items {
     check_items(app, id, items)?;

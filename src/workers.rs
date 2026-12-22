@@ -19,6 +19,7 @@ use crate::app::App;
 use crate::error::ApiError;
 use crate::model::{Permission, now_ms};
 use crate::projects::{AccountQuery, Page, open, queue_of};
+use crate::upstream::query_text;
 
 /// The place of the seats a person holds outside any project (agency `docs/role-agents.md`, 「The place a seat
 /// belongs to」).
@@ -89,8 +90,18 @@ impl crate::store::Store {
   }
 }
 
+/// The worker `name` of `project`, or 404.
+fn standing_worker(app: &App, project: &str, name: &str) -> Answer<Worker> {
+  app
+    .store
+    .worker(name)?
+    .filter(|(held, _)| held == project)
+    .map(|(_, worker)| worker)
+    .ok_or_else(|| ApiError::of("not-found", format!("No worker {name} stands in the project.")))
+}
+
 /// The role agent `name` as agency holds it, or none where it holds none.
-async fn agent(app: &App, name: &str) -> Result<Option<Value>, crate::upstream::Failed> {
+pub(crate) async fn agent(app: &App, name: &str) -> Result<Option<Value>, crate::upstream::Failed> {
   let found = app.agency.get("/role-agents").await?;
   Ok(
     found["items"]
@@ -270,20 +281,19 @@ fn project_use_off(failed: &crate::upstream::Failed) -> bool {
 /// each member that is no declaration and has no copy standing, through agency's copy route as that member
 /// (docs/design.md, 「What a project carries」).
 pub async fn copies(app: &App, project: &str) -> Result<(), String> {
-  let row = app.store.project(project).map_err(|failed| failed.error)?;
+  let row = app.store.project(project)?;
   let Some(row) = row.filter(|row| row.archived_at.is_none()) else {
     return Ok(());
   };
   let members: BTreeSet<String> = crate::members::everyone(app, &app.directory(), &row)
-    .await
-    .map_err(|failed| failed.error)?
+    .await?
     .into_iter()
     .map(|member| member.account)
     .collect();
   // The project's own rows are read before agency's list: a copy made between the two reads is then not taken for
   // one agency lost.
-  let workers = app.store.workers_of(project).map_err(|failed| failed.error)?;
-  let found = app.agency.get("/role-agents").await.map_err(|why| why.to_string())?;
+  let workers = app.store.workers_of(project)?;
+  let found = app.agency.get("/role-agents").await?;
   let seats = found["items"].as_array().map(Vec::as_slice).unwrap_or_default();
   let held: BTreeSet<&str> = seats.iter().filter_map(|seat| seat["name"].as_str()).collect();
   let mut failed = None;
@@ -350,20 +360,17 @@ async fn copy(app: &App, project: &str, source: &str, role: &str, account: &str)
     Err(why) => return Err(why.to_string()),
   };
   let name = made["name"].as_str().ok_or("Agency answered the copy with no name.")?;
-  app
-    .store
-    .with(|db| {
-      let tx = db.unchecked_transaction()?;
-      // A copy agency no longer holds leaves its row behind, which the one made anew replaces.
-      tx.execute("DELETE FROM workers WHERE project = ?1 AND copied_from = ?2", [project, source])?;
-      tx.execute(
-        "INSERT OR REPLACE INTO workers (project, agent, role, account, declared_at, copied_from)
+  app.store.with(|db| {
+    let tx = db.unchecked_transaction()?;
+    // A copy agency no longer holds leaves its row behind, which the one made anew replaces.
+    tx.execute("DELETE FROM workers WHERE project = ?1 AND copied_from = ?2", [project, source])?;
+    tx.execute(
+      "INSERT OR REPLACE INTO workers (project, agent, role, account, declared_at, copied_from)
          VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
-        params![project, name, role, account, now_ms(), source],
-      )?;
-      tx.commit()
-    })
-    .map_err(|failed| failed.error)?;
+      params![project, name, role, account, now_ms(), source],
+    )?;
+    tx.commit()
+  })?;
   app.events.publish("project.workers", project, Some(name));
   Ok(())
 }
@@ -377,9 +384,7 @@ pub async fn take_off(
   Query(query): Query<AccountQuery>,
 ) -> Answer<StatusCode> {
   let opened = open(&app, &headers, query.account.as_deref(), &id).await?;
-  let Some((project, worker)) = app.store.worker(&name)?.filter(|(project, _)| *project == id) else {
-    return Err(ApiError::of("not-found", format!("No worker {name} stands in the project.")));
-  };
+  let worker = standing_worker(&app, &id, &name)?;
   if worker.account != opened.caller.account {
     opened.needs(Permission::Manage)?;
   }
@@ -393,8 +398,8 @@ pub async fn take_off(
       .next("Rest it instead."),
     );
   }
-  app.store.wait(&project, "worker-remove", &name)?;
-  crate::steps::run_project(&app, &project).await;
+  app.store.wait(&id, "worker-remove", &name)?;
+  crate::steps::run_project(&app, &id).await;
   app.events.publish("project.workers", &id, Some(&name));
   Ok(StatusCode::NO_CONTENT)
 }
@@ -411,13 +416,7 @@ pub async fn rest(
 ) -> Answer<Response> {
   let opened = open(&app, &headers, query.account.as_deref(), &id).await?;
   opened.writes(Permission::Edit)?;
-  let Some((project, worker)) = app.store.worker(&name)? else {
-    return Err(ApiError::of("not-found", format!("No worker {name} stands in the project.")));
-  };
-
-  if project != id {
-    return Err(ApiError::of("not-found", format!("No worker {name} stands in the project.")));
-  }
+  let worker = standing_worker(&app, &id, &name)?;
   if body.rest.is_none() && body.follow.is_none() {
     return Err(ApiError::of("bad-request", "Name `rest` or `follow`."));
   }
@@ -487,16 +486,12 @@ impl crate::store::Store {
 /// notes it, once, and switches it off as the copy's own in one request, never switching it on; a restore gives it
 /// back (it follows its source again, or is set as the project set it) rather than switching it on by hand.
 pub async fn switch(app: &App, project: &str, on: bool) -> Result<(), String> {
-  for worker in app.store.workers_of(project).map_err(|failed| failed.error)? {
+  for worker in app.store.workers_of(project)? {
     let path = format!("/role-agents/{}", worker.agent);
     let copy = worker.copied_from.is_some();
-    let noted = if copy {
-      app.store.before_archive(&worker.agent).map_err(|failed| failed.error)?
-    } else {
-      None
-    };
+    let noted = if copy { app.store.before_archive(&worker.agent)? } else { None };
     if copy && !on && noted.is_none() {
-      let Some(standing) = agent(app, &worker.agent).await.map_err(|why| why.to_string())? else {
+      let Some(standing) = agent(app, &worker.agent).await? else {
         continue;
       };
       let own = standing["overrides"].as_array().into_iter().flatten().any(|name| name == "enabled");
@@ -505,10 +500,7 @@ pub async fn switch(app: &App, project: &str, on: bool) -> Result<(), String> {
         (true, Some(true)) => "on",
         (true, _) => "off",
       };
-      app
-        .store
-        .set_before_archive(&worker.agent, Some(state))
-        .map_err(|failed| failed.error)?;
+      app.store.set_before_archive(&worker.agent, Some(state))?;
     }
     let sent = if !copy {
       app.agency.send(Method::PATCH, &path, &json!({ "enabled": on })).await
@@ -546,7 +538,7 @@ pub async fn switch(app: &App, project: &str, on: bool) -> Result<(), String> {
       Err(failed) => return Err(failed.to_string()),
     }
     if copy && on {
-      app.store.set_before_archive(&worker.agent, None).map_err(|failed| failed.error)?;
+      app.store.set_before_archive(&worker.agent, None)?;
     }
   }
   Ok(())
@@ -556,10 +548,10 @@ pub async fn switch(app: &App, project: &str, on: bool) -> Result<(), String> {
 /// declared for the role, else its role and the model it ran; agency then removes it, and refuses while it carries a
 /// run, which leaves the step for the beat.
 pub async fn remove(app: &App, project: &str, name: &str) -> Result<(), String> {
-  let declared = app.store.worker(name).map_err(|failed| failed.error)?;
-  let standing = agent(app, name).await.map_err(|why| why.to_string())?;
+  let declared = app.store.worker(name)?;
+  let standing = agent(app, name).await?;
   if let Some((_, worker)) = &declared {
-    let other = app.store.workers_of(project).map_err(|failed| failed.error)?.into_iter().find(|other| {
+    let other = app.store.workers_of(project)?.into_iter().find(|other| {
       other.agent != name
         && other.account == worker.account
         && other.role == worker.role
@@ -589,22 +581,16 @@ pub async fn remove(app: &App, project: &str, name: &str) -> Result<(), String> 
       Err(failed) => return Err(failed.to_string()),
     }
   }
-  app
-    .store
-    .with(|db| db.execute("DELETE FROM workers WHERE agent = ?1", [name]))
-    .map_err(|failed| failed.error)?;
+  app.store.with(|db| db.execute("DELETE FROM workers WHERE agent = ?1", [name]))?;
   Ok(())
 }
 
 async fn relabel(app: &App, project: &str, name: &str, labels: Value) -> Result<(), String> {
-  let mut url = reqwest::Url::parse("http://query.invalid/items").expect("a fixed address parses");
-  url
-    .query_pairs_mut()
-    .append_pair("queueName", &queue_of(project))
-    .append_pair("label", &format!("agent={name}"))
-    .append_pair("open", "1");
-  let path = format!("/items?{}", url.query().unwrap_or_default());
-  let found = app.job.get(&path).await.map_err(|why| why.to_string())?;
+  let path = format!(
+    "/items{}",
+    query_text(&[("queueName", &queue_of(project)), ("label", &format!("agent={name}")), ("open", "1")])
+  );
+  let found = app.job.get(&path).await?;
   let ids: Vec<Value> = found["items"]
     .as_array()
     .into_iter()
@@ -615,10 +601,6 @@ async fn relabel(app: &App, project: &str, name: &str, labels: Value) -> Result<
   if ids.is_empty() {
     return Ok(());
   }
-  app
-    .job
-    .send(Method::PATCH, "/items", &json!({ "ids": ids, "labels": labels }))
-    .await
-    .map(drop)
-    .map_err(|why| why.to_string())
+  app.job.send(Method::PATCH, "/items", &json!({ "ids": ids, "labels": labels })).await?;
+  Ok(())
 }

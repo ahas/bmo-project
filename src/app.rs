@@ -65,11 +65,6 @@ impl App {
     }))
   }
 
-  /// A stream of the changes published from now on.
-  pub fn subscribe_events(&self) -> tokio::sync::broadcast::Receiver<crate::events::Event> {
-    self.events.subscribe()
-  }
-
   /// bmo-web as one request reads it.
   pub fn directory(&self) -> Directory {
     Directory::new(self.web.clone())

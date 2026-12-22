@@ -15,6 +15,14 @@ use crate::error::ApiError;
 use crate::model::{Permission, fresh_id, given, line, now_ms};
 use crate::projects::{AccountQuery, Opened, Page, limit_of, open};
 
+pub(crate) fn missing_item(item: &str) -> ApiError {
+  ApiError::of("not-found", format!("No item {item} stands in the project."))
+}
+
+fn missing_section(section: &str) -> ApiError {
+  ApiError::of("not-found", format!("No section {section} stands in the project."))
+}
+
 /// One link.
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
@@ -197,7 +205,7 @@ pub async fn link(app: &App, opened: &Opened, body: NewItem) -> Answer<(Item, bo
   if let Some(section) = &body.section
     && !app.store.section_in(id, section)?
   {
-    return Err(ApiError::of("not-found", format!("No section {section} stands in the project.")));
+    return Err(missing_section(section));
   }
   let standing: Option<String> = app.store.with(|db| {
     db.query_row(
@@ -273,14 +281,14 @@ pub async fn change(
   let opened = open(&app, &headers, query.account.as_deref(), &id).await?;
   opened.writes(Permission::Edit)?;
   if !app.store.item_in(&id, &item)? {
-    return Err(ApiError::of("not-found", format!("No item {item} stands in the project.")));
+    return Err(missing_item(&item));
   }
   let why = patch.why.as_deref().map(|why| line(why, "why", 0, 500)).transpose()?;
   let section = given(&patch.section);
   if let Some(Some(section)) = section
     && !app.store.section_in(&id, section)?
   {
-    return Err(ApiError::of("not-found", format!("No section {section} stands in the project.")));
+    return Err(missing_section(section));
   }
   app.store.with(|db| {
     db.execute(
@@ -308,7 +316,7 @@ pub async fn unlink(app: &App, opened: &Opened, item: &str) -> Answer<()> {
     .store
     .with(|db| db.execute("DELETE FROM items WHERE project = ?1 AND id = ?2", [id, item]))?;
   if gone == 0 {
-    return Err(ApiError::of("not-found", format!("No item {item} stands in the project.")));
+    return Err(missing_item(item));
   }
   app.store.touch(id)?;
   app.events.publish("project.item", id, Some(item));
@@ -396,7 +404,7 @@ pub async fn change_section(
     )
   })?;
   if changed == 0 {
-    return Err(ApiError::of("not-found", format!("No section {section} stands in the project.")));
+    return Err(missing_section(&section));
   }
   app.store.touch(&id)?;
   app.events.publish("project.item", &id, Some(&section));
@@ -417,7 +425,7 @@ pub async fn delete_section(
     .store
     .with(|db| db.execute("DELETE FROM sections WHERE project = ?1 AND id = ?2", [&id, &section]))?;
   if gone == 0 {
-    return Err(ApiError::of("not-found", format!("No section {section} stands in the project.")));
+    return Err(missing_section(&section));
   }
   app.store.touch(&id)?;
   app.events.publish("project.item", &id, Some(&section));

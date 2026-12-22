@@ -27,11 +27,7 @@ const HOLDER: &str = "project";
 
 /// The supervisor agency files under `account`, where one is.
 pub async fn supervisor_of(app: &App, account: &str) -> Result<Option<String>, String> {
-  let found = app
-    .agency
-    .get(&format!("/supervisors?ownerAccount={account}"))
-    .await
-    .map_err(|why| why.to_string())?;
+  let found = app.agency.get(&format!("/supervisors?ownerAccount={account}")).await?;
   Ok(
     found["items"]
       .as_array()
@@ -44,11 +40,7 @@ pub async fn supervisor_of(app: &App, account: &str) -> Result<Option<String>, S
 }
 
 fn project(app: &App, id: &str) -> Result<Row, String> {
-  app
-    .store
-    .project(id)
-    .map_err(|failed| failed.error)?
-    .ok_or_else(|| format!("the project {id} is gone"))
+  app.store.project(id)?.ok_or_else(|| format!("the project {id} is gone"))
 }
 
 fn room_of(row: &Row) -> Result<&str, String> {
@@ -62,47 +54,31 @@ pub async fn make(app: &App, id: &str) -> Result<(), String> {
     return Ok(());
   }
   let supervisors: Vec<String> = supervisor_of(app, &row.made_by).await?.into_iter().collect();
-  let opened_by: Value =
-    row.made_by.parse::<i64>().map(Value::from).unwrap_or(Value::from(row.made_by.clone()));
   let room = app
     .receiver
     .send(
       Method::POST,
       "/rooms",
-      &json!({ "title": row.name, "supervisors": supervisors, "openedBy": opened_by, "listed": false }),
+      &json!({ "title": row.name, "supervisors": supervisors, "openedBy": by(&row.made_by), "listed": false }),
     )
-    .await
-    .map_err(|why| why.to_string())?;
+    .await?;
   let room = crate::directory::id_text(&room["id"]).ok_or("the receiver answered no room id")?;
-  app
-    .store
-    .with(|db| {
-      db.execute("UPDATE projects SET room = ?2 WHERE id = ?1 AND room IS NULL", params![id, room])
-    })
-    .map_err(|failed| failed.error)?;
-  app.store.add_room_member(id, &row.made_by).map_err(|failed| failed.error)?;
-  app.store.wait(id, "members", "").map_err(|failed| failed.error)?;
-  app.store.wait(id, "scope-room", "").map_err(|failed| failed.error)?;
-  app.store.wait(id, "preset-room", "").map_err(|failed| failed.error)?;
-  app.store.wait(id, "unlist-room", "").map_err(|failed| failed.error)?;
-  app.store.wait(id, "hold-room", "").map_err(|failed| failed.error)?;
-  app.store.wait(id, "routing-spread", "").map_err(|failed| failed.error)?;
+  app.store.with(|db| {
+    db.execute("UPDATE projects SET room = ?2 WHERE id = ?1 AND room IS NULL", params![id, room])
+  })?;
+  app.store.add_room_member(id, &row.made_by)?;
+  app.store.wait(id, "members", "")?;
+  app.store.wait(id, "scope-room", "")?;
+  app.store.wait(id, "preset-room", "")?;
+  app.store.wait(id, "unlist-room", "")?;
+  app.store.wait(id, "hold-room", "")?;
+  app.store.wait(id, "routing-spread", "")?;
   keep_own_program(app, &room).await;
   hand_brief(app, id).await;
   if row.archived_at.is_some() {
-    app.store.wait(id, "room-archive", "").map_err(|failed| failed.error)?;
+    app.store.wait(id, "room-archive", "")?;
   }
   Ok(())
-}
-
-/// What a request that made a project does: makes its room and carries its members now, where the receiver answers.
-pub async fn stand(app: &App, id: &str) {
-  crate::steps::run_project(app, id).await;
-}
-
-/// What a rename does: carries the title now, where the receiver answers.
-pub async fn carry(app: &App, id: &str) {
-  crate::steps::run_project(app, id).await;
 }
 
 /// Tells bmo-job the project's scope belongs to its room, so what concerns its items is told there.
@@ -113,9 +89,8 @@ pub async fn bind_scope(app: &App, id: &str) -> Result<(), String> {
   app
     .job
     .send(Method::PUT, &format!("/scopes/{}/room", scope_of(id)), &json!({ "roomId": room }))
-    .await
-    .map(drop)
-    .map_err(|why| why.to_string())
+    .await?;
+  Ok(())
 }
 
 /// Titles the room with the project's name.
@@ -125,13 +100,13 @@ pub async fn title(app: &App, id: &str) -> Result<(), String> {
   app
     .receiver
     .send(Method::PUT, &format!("/rooms/{room}/title"), &json!({ "title": row.name }))
-    .await
-    .map(drop)
-    .map_err(|why| why.to_string())
+    .await?;
+  Ok(())
 }
 
-fn by(row: &Row) -> Value {
-  row.made_by.parse::<i64>().map(Value::from).unwrap_or(Value::from(row.made_by.clone()))
+/// An account as the receiver takes it: a number where it reads as one.
+fn by(account: &str) -> Value {
+  account.parse::<i64>().map(Value::from).unwrap_or(Value::from(account))
 }
 
 /// Keeps the room out of the console's room list: it is opened from the project's screen, where it stands beside the
@@ -142,9 +117,8 @@ pub async fn unlist(app: &App, id: &str) -> Result<(), String> {
   app
     .receiver
     .send(Method::PUT, &format!("/rooms/{room}/listed"), &json!({ "listed": false }))
-    .await
-    .map(drop)
-    .map_err(|why| why.to_string())
+    .await?;
+  Ok(())
 }
 
 /// Marks the room as this unit's, so no person removes it apart from its project.
@@ -157,9 +131,8 @@ async fn mark_held(app: &App, room: &str) -> Result<(), String> {
   app
     .receiver
     .send(Method::PUT, &format!("/rooms/{room}/holder"), &json!({ "holder": HOLDER }))
-    .await
-    .map(drop)
-    .map_err(|why| why.to_string())
+    .await?;
+  Ok(())
 }
 
 /// Archives the room or brings it back, as the project stands.
@@ -173,9 +146,8 @@ pub async fn archive(app: &App, id: &str) -> Result<(), String> {
       &format!("/rooms/{room}/archive?by={}", row.made_by),
       &json!({ "archived": row.archived_at.is_some() }),
     )
-    .await
-    .map(drop)
-    .map_err(|why| why.to_string())
+    .await?;
+  Ok(())
 }
 
 /// Removes the room of a project deleted since, named by the step's subject. The hold is set first: the receiver
@@ -200,29 +172,23 @@ pub async fn members(app: &App, id: &str) -> Result<(), String> {
   let room = room_of(&row)?.to_owned();
   let directory = app.directory();
   let wanted: BTreeSet<String> = crate::members::everyone(app, &directory, &row)
-    .await
-    .map_err(|failed| failed.error)?
+    .await?
     .into_iter()
     .map(|member| member.account)
     .collect();
-  let standing: BTreeSet<String> =
-    app.store.room_members(id).map_err(|failed| failed.error)?.into_iter().collect();
-  let coming: Vec<Value> = wanted
-    .difference(&standing)
-    .map(|account| account.parse::<i64>().map(Value::from).unwrap_or(Value::from(account.clone())))
-    .collect();
+  let standing: BTreeSet<String> = app.store.room_members(id)?.into_iter().collect();
+  let coming: Vec<Value> = wanted.difference(&standing).map(|account| by(account)).collect();
   if !coming.is_empty() {
     app
       .receiver
       .send(
         Method::POST,
         &format!("/rooms/{room}/accounts"),
-        &json!({ "accounts": coming, "by": by(&row) }),
+        &json!({ "accounts": coming, "by": by(&row.made_by) }),
       )
-      .await
-      .map_err(|why| why.to_string())?;
+      .await?;
     for account in wanted.difference(&standing) {
-      app.store.add_room_member(id, account).map_err(|failed| failed.error)?;
+      app.store.add_room_member(id, account)?;
     }
   }
   for account in standing.difference(&wanted) {
@@ -231,7 +197,7 @@ pub async fn members(app: &App, id: &str) -> Result<(), String> {
       .call(
         Method::DELETE,
         &format!("/rooms/{room}/accounts/{account}"),
-        Some(&json!({ "by": by(&row) })),
+        Some(&json!({ "by": by(&row.made_by) })),
       )
       .await;
     match taken {
@@ -239,14 +205,13 @@ pub async fn members(app: &App, id: &str) -> Result<(), String> {
       Err(failed) if failed.is(reqwest::StatusCode::NOT_FOUND) => {}
       Err(failed) => return Err(failed.to_string()),
     }
-    app
-      .store
-      .with(|db| db.execute("DELETE FROM room_members WHERE project = ?1 AND account = ?2", [id, account]))
-      .map_err(|failed| failed.error)?;
+    app.store.with(|db| {
+      db.execute("DELETE FROM room_members WHERE project = ?1 AND account = ?2", [id, account])
+    })?;
   }
-  for worker in app.store.workers_of(id).map_err(|failed| failed.error)? {
+  for worker in app.store.workers_of(id)? {
     if !wanted.contains(&worker.account) {
-      app.store.wait(id, "worker-remove", &worker.agent).map_err(|failed| failed.error)?;
+      app.store.wait(id, "worker-remove", &worker.agent)?;
     }
   }
   Ok(())

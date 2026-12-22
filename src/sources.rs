@@ -18,7 +18,7 @@ use crate::brief::Brief;
 use crate::error::ApiError;
 use crate::items::{Item, ItemsQuery, Section};
 use crate::projects::{AccountQuery, open};
-use crate::upstream::Failed;
+use crate::upstream::{Failed, query_text};
 
 /// An item with what its source answers of it for the reader: `state` `ok` with the source's fields, `gone`,
 /// `refused`, or `unreachable` where the source is not named or does not answer.
@@ -137,16 +137,11 @@ pub async fn text(
   Query(query): Query<AccountQuery>,
 ) -> Answer<Json<Value>> {
   let opened = open(&app, &headers, query.account.as_deref(), &id).await?;
-  let item = app
-    .store
-    .item(&id, &item)?
-    .ok_or_else(|| ApiError::of("not-found", format!("No item {item} stands in the project.")))?;
+  let item = app.store.item(&id, &item)?.ok_or_else(|| crate::items::missing_item(&item))?;
   let source = app.sources.get(&item.source).ok_or_else(|| {
     ApiError::of("unreachable", format!("This deployment names no source {}.", item.source))
   })?;
-  let mut url = reqwest::Url::parse("http://query.invalid/read").expect("a fixed address parses");
-  url.query_pairs_mut().append_pair("ref", &item.reference);
-  let path = format!("/read?{}", url.query().unwrap_or_default());
+  let path = format!("/read{}", query_text(&[("ref", &item.reference)]));
   match source.call_with(Method::GET, &path, &[("Owner-Key", &opened.caller.account)]).await {
     Ok(read) => Ok(Json(
       json!({ "text": read["text"], "truncated": read["truncated"].as_bool().unwrap_or(false) }),

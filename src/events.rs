@@ -1,8 +1,21 @@
 //! The stream of what changed (`docs/api.md`, 「Events」): each change published once to every open stream, which
 //! sends a reader only the events of the projects it reads.
 
+use std::collections::HashMap;
+use std::convert::Infallible;
+use std::sync::Arc;
+
+use axum::extract::{Query, State};
+use axum::http::HeaderMap;
+use axum::response::sse::{Event as Sent, KeepAlive, Sse};
+use axum::response::{IntoResponse, Response};
+use futures_util::StreamExt;
 use serde::Serialize;
-use tokio::sync::{broadcast, watch};
+use tokio::sync::{broadcast, mpsc, watch};
+
+use crate::access::{Answer, caller, permission};
+use crate::app::App;
+use crate::projects::AccountQuery;
 
 /// How many events a slow stream may fall behind before it misses some.
 const BACKLOG: usize = 256;
@@ -69,18 +82,14 @@ impl Events {
 
 /// `GET /events`: the changes of the projects the caller reads, as server-sent events, each `type` its data's.
 pub async fn stream(
-  axum::extract::State(app): axum::extract::State<std::sync::Arc<crate::app::App>>,
-  headers: axum::http::HeaderMap,
-  axum::extract::Query(query): axum::extract::Query<crate::projects::AccountQuery>,
-) -> crate::access::Answer<axum::response::Response> {
-  use axum::response::IntoResponse;
-  use axum::response::sse::{Event as Sent, KeepAlive, Sse};
-  use std::collections::HashMap;
-
-  let caller = crate::access::caller(&app, &headers, query.account.as_deref()).await?;
-  let mut changes = app.subscribe_events();
+  State(app): State<Arc<App>>,
+  headers: HeaderMap,
+  Query(query): Query<AccountQuery>,
+) -> Answer<Response> {
+  let caller = caller(&app, &headers, query.account.as_deref()).await?;
+  let mut changes = app.events.subscribe();
   let stopped = app.events.stopped();
-  let (sender, receiver) = tokio::sync::mpsc::channel::<Result<Sent, std::convert::Infallible>>(64);
+  let (sender, receiver) = mpsc::channel::<Result<Sent, Infallible>>(64);
   tokio::spawn(async move {
     let mut reads: HashMap<String, bool> = HashMap::new();
     loop {
@@ -98,11 +107,7 @@ pub async fn stream(
           let judged = match app.store.project(&event.project_id) {
             Ok(Some(row)) => {
               let directory = app.directory();
-              crate::access::permission(&app, &directory, &caller, &row)
-                .await
-                .ok()
-                .flatten()
-                .is_some()
+              permission(&app, &directory, &caller, &row).await.ok().flatten().is_some()
             }
             _ => false,
           };
@@ -110,8 +115,6 @@ pub async fn stream(
           judged
         }
       };
-      let readable =
-        readable || (event.kind == "project.deleted" && reads.get(&event.project_id) == Some(&true));
       if !readable {
         continue;
       }
@@ -121,12 +124,12 @@ pub async fn stream(
       }
     }
   });
-  let stream = futures_util::StreamExt::take_until(tokio_stream_of(receiver), stopped);
+  let stream = received(receiver).take_until(stopped);
   Ok(Sse::new(stream).keep_alive(KeepAlive::default()).into_response())
 }
 
-fn tokio_stream_of<T: Send + 'static>(
-  mut receiver: tokio::sync::mpsc::Receiver<T>,
+fn received<T: Send + 'static>(
+  mut receiver: mpsc::Receiver<T>,
 ) -> impl futures_util::Stream<Item = T> + Send {
   futures_util::stream::poll_fn(move |context| receiver.poll_recv(context))
 }

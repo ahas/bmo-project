@@ -14,6 +14,7 @@ use serde_json::{Value, json};
 use crate::access::{Answer, Caller, caller};
 use crate::app::App;
 use crate::error::ApiError;
+use crate::upstream::query_text;
 
 /// How many choices one answer holds where the call names no limit, and at most.
 const DEFAULT_LIMIT: usize = 50;
@@ -86,19 +87,20 @@ fn as_caller(caller: &Caller) -> [(&'static str, &str); 2] {
   [("Owner-Key", caller.account.as_str()), ("Owner-Role", role)]
 }
 
-fn query_path(path: &str, pairs: &[(&str, &str)]) -> String {
-  let mut url = reqwest::Url::parse("http://query.invalid/").expect("a fixed address parses");
-  for (key, value) in pairs.iter().filter(|(_, value)| !value.is_empty()) {
-    url.query_pairs_mut().append_pair(key, value);
-  }
-  match url.query() {
-    Some(query) => format!("{path}?{query}"),
-    None => path.to_owned(),
-  }
-}
-
 fn text(value: &Value, key: &str) -> String {
   value[key].as_str().unwrap_or_default().to_owned()
+}
+
+/// The name a thing is shown by: its label, the one its owner gave it, and its key where it has none.
+fn shown(thing: &Value) -> String {
+  Some(text(thing, "label"))
+    .filter(|label| !label.is_empty())
+    .unwrap_or_else(|| text(thing, "name"))
+}
+
+/// The parts that hold something, as one line.
+fn joined(parts: [String; 2]) -> String {
+  parts.into_iter().filter(|part| !part.is_empty()).collect::<Vec<_>>().join(" · ")
 }
 
 fn listed<'a>(answer: &'a Value, key: &str) -> impl Iterator<Item = &'a Value> {
@@ -106,7 +108,7 @@ fn listed<'a>(answer: &'a Value, key: &str) -> impl Iterator<Item = &'a Value> {
 }
 
 async fn people(app: &App, caller: &Caller, q: &str, limit: usize) -> Answer<Vec<Choice>> {
-  let path = query_path("/users/search", &[("q", q), ("limit", &limit.to_string())]);
+  let path = format!("/users/search{}", query_text(&[("q", q), ("limit", &limit.to_string())]));
   let answer = app
     .web
     .call_with(Method::GET, &path, &as_caller(caller))
@@ -115,11 +117,7 @@ async fn people(app: &App, caller: &Caller, q: &str, limit: usize) -> Answer<Vec
   Ok(
     listed(&answer, "people")
       .map(|person| {
-        let line = [text(person, "organization"), text(person, "jobTitle")]
-          .into_iter()
-          .filter(|part| !part.is_empty())
-          .collect::<Vec<_>>()
-          .join(" · ");
+        let line = joined([text(person, "organization"), text(person, "jobTitle")]);
         Choice::new(text(person, "user"), text(person, "name"), Some(line))
       })
       .filter(|choice| !choice.value.is_empty())
@@ -169,12 +167,7 @@ pub(crate) async fn roles(app: &App) -> Answer<Vec<Choice>> {
   let answer = app.agency.get("/roles").await.map_err(crate::access::upstream)?;
   Ok(
     listed(&answer, "roles")
-      .map(|role| {
-        let label = Some(text(role, "label"))
-          .filter(|label| !label.is_empty())
-          .unwrap_or_else(|| text(role, "name"));
-        Choice::new(text(role, "name"), label, Some(text(role, "description")))
-      })
+      .map(|role| Choice::new(text(role, "name"), shown(role), Some(text(role, "description"))))
       .filter(|choice| !choice.value.is_empty())
       .collect(),
   )
@@ -182,7 +175,7 @@ pub(crate) async fn roles(app: &App) -> Answer<Vec<Choice>> {
 
 // The agents the caller reaches, switched on, of `role` where one is given.
 async fn reached_agents(app: &App, caller: &Caller, role: Option<&str>) -> Answer<Vec<Value>> {
-  let path = query_path("/role-agents", &[("role", role.unwrap_or_default())]);
+  let path = format!("/role-agents{}", query_text(&[("role", role.unwrap_or_default())]));
   let answer = app
     .agency
     .call_with(Method::GET, &path, &as_caller(caller))
@@ -233,10 +226,7 @@ async fn models(app: &App, caller: &Caller, role: Option<&str>) -> Answer<Vec<Ch
       if name.is_empty() || choices.iter().any(|choice| choice.value == name) {
         continue;
       }
-      let label = Some(text(model, "label"))
-        .filter(|label| !label.is_empty())
-        .unwrap_or_else(|| name.clone());
-      choices.push(Choice::new(name, label, Some(text(model, "provider"))));
+      choices.push(Choice::new(name, shown(model), Some(text(model, "provider"))));
     }
   }
   Ok(choices)
@@ -252,9 +242,7 @@ async fn repositories(app: &App, caller: &Caller) -> Answer<Vec<Choice>> {
     listed(&answer, "items")
       .map(|repository| {
         let name = text(repository, "name");
-        let label = Some(text(repository, "label"))
-          .filter(|label| !label.is_empty())
-          .unwrap_or_else(|| name.clone());
+        let label = shown(repository);
         let line = (label != name).then(|| name.clone());
         Choice::new(name, label, line)
       })
@@ -269,17 +257,8 @@ async fn agents(app: &App, caller: &Caller, role: Option<&str>) -> Answer<Vec<Ch
       .await?
       .iter()
       .map(|agent| {
-        let line = [text(agent, "role"), text(agent, "model")]
-          .into_iter()
-          .filter(|part| !part.is_empty())
-          .collect::<Vec<_>>()
-          .join(" · ");
-        // An agent is shown by its label, the name its owner gave it, and by its key where it has none.
-        let name = text(agent, "name");
-        let label = Some(text(agent, "label"))
-          .filter(|label| !label.is_empty())
-          .unwrap_or_else(|| name.clone());
-        Choice::new(name, label, Some(line))
+        let line = joined([text(agent, "role"), text(agent, "model")]);
+        Choice::new(text(agent, "name"), shown(agent), Some(line))
       })
       .filter(|choice| !choice.value.is_empty())
       .collect(),

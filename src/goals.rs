@@ -183,15 +183,26 @@ impl crate::store::Store {
   }
 
   /// Takes `repository` out of every goal's choice, which is what its leaving the project does.
-  pub fn repository_leaves_goals(&self, project: &str, repository: &str) -> Result<usize, ApiError> {
+  pub fn repository_leaves_goals(&self, project: &str, repository: &str) -> Result<(), ApiError> {
     self.with(|db| {
       db.execute(
         "DELETE FROM goal_repositories WHERE repository = ?2
          AND goal IN (SELECT id FROM goals WHERE project = ?1)",
         params![project, repository],
-      )
+      )?;
+      Ok(())
     })
   }
+}
+
+/// The refusal of a body that names a goal the project does not hold.
+pub(crate) fn unknown(goal: &str) -> ApiError {
+  ApiError::of("unknown-goal", format!("No goal {goal} stands in the project."))
+}
+
+/// The refusal of an address that names one.
+fn missing(goal: &str) -> ApiError {
+  ApiError::of("not-found", format!("No goal {goal} stands in the project."))
 }
 
 fn conflict(what: &str, current: i64) -> ApiError {
@@ -328,10 +339,7 @@ pub async fn show(
 
 /// The one goal of `project`, with its items, or 404.
 async fn standing_of(app: &App, project: &str, goal: &str) -> Answer<Goal> {
-  let stored = app
-    .store
-    .goal_row_of(project, goal)?
-    .ok_or_else(|| ApiError::of("not-found", format!("No goal {goal} stands in the project.")))?;
+  let stored = app.store.goal_row_of(project, goal)?.ok_or_else(|| missing(goal))?;
   Ok(answered(app, project, vec![stored]).await?.remove(0))
 }
 
@@ -426,7 +434,7 @@ pub async fn change(
   let opened = open(&app, &headers, query.account.as_deref(), &id).await?;
   opened.writes(Permission::Edit)?;
   if !app.store.goal_in(&id, &goal)? {
-    return Err(ApiError::of("not-found", format!("No goal {goal} stands in the project.")));
+    return Err(missing(&goal));
   }
   let title = patch.title.as_deref().map(|title| line(title, "title", 1, 200)).transpose()?;
   let why = patch.why.as_deref().map(|why| line(why, "why", 0, 1000)).transpose()?;
@@ -483,7 +491,7 @@ pub async fn remove(
     .store
     .with(|db| db.execute("DELETE FROM goals WHERE project = ?1 AND id = ?2", [&id, &goal]))?;
   if gone == 0 {
-    return Err(ApiError::of("not-found", format!("No goal {goal} stands in the project.")));
+    return Err(missing(&goal));
   }
   app.store.touch(&id)?;
   app.events.publish("project.goals", &id, Some(&goal));

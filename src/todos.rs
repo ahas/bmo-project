@@ -20,13 +20,8 @@ use crate::model::{Permission, given};
 use crate::projects::{AccountQuery, Opened, open, queue_of, scope_of};
 use crate::repositories::not_in_project;
 use crate::tags::Tag;
+use crate::upstream::query_text;
 use bmo_app_service::Patch;
-
-pub(crate) fn query_text(pairs: &[(&str, &str)]) -> String {
-  let mut url = reqwest::Url::parse("http://query.invalid/").expect("a fixed address parses");
-  url.query_pairs_mut().extend_pairs(pairs.iter().filter(|(_, value)| !value.is_empty()));
-  url.query().map(|query| format!("?{query}")).unwrap_or_default()
-}
 
 /// The project's TODO items that carry `label`, `key=value`, as bmo-job holds them: each `itemId`, `title`, `state`.
 pub async fn labelled(app: &App, project: &str, label: &str) -> Answer<Vec<Value>> {
@@ -119,7 +114,7 @@ async fn every_item(app: &App, project: &str) -> Result<Vec<Value>, String> {
   let mut after = String::new();
   loop {
     let query = query_text(&[("queueName", &queue), ("after", &after), ("limit", WHOLE_QUEUE)]);
-    let page = app.job.get(&format!("/items{query}")).await.map_err(|why| why.to_string())?;
+    let page = app.job.get(&format!("/items{query}")).await?;
     let listed = page["items"].as_array().cloned().unwrap_or_default();
     let last = listed.last().and_then(|item| crate::directory::id_text(&item["id"]));
     items.extend(listed);
@@ -135,7 +130,7 @@ async fn every_item(app: &App, project: &str) -> Result<Vec<Value>, String> {
 async fn stop_jobs(app: &App, items: &[Value]) -> Result<(), String> {
   let queued: HashSet<String> =
     items.iter().filter_map(|item| crate::directory::id_text(&item["id"])).collect();
-  let page = app.agency.get("/jobs?running=true&limit=500").await.map_err(|why| why.to_string())?;
+  let page = app.agency.get("/jobs?running=true&limit=500").await?;
   let mut stops = JoinSet::new();
   for job in page["items"].as_array().into_iter().flatten() {
     let Some(id) = crate::directory::id_text(&job["id"]) else {
@@ -185,7 +180,7 @@ pub async fn clear(app: &App, project: &str) -> Result<(), String> {
 
 /// Gives a screen-raised item its approval; one no longer a draft needs none.
 pub async fn approve(app: &App, item: &str) -> Result<(), String> {
-  let standing = app.job.get(&format!("/items/{item}")).await.map_err(|why| why.to_string())?;
+  let standing = app.job.get(&format!("/items/{item}")).await?;
   if standing["state"].as_str() != Some("draft") {
     return Ok(());
   }
@@ -195,9 +190,8 @@ pub async fn approve(app: &App, item: &str) -> Result<(), String> {
   app
     .job
     .send(Method::PATCH, &format!("/items/{item}"), &json!({ "approval": {} }))
-    .await
-    .map(drop)
-    .map_err(|why| why.to_string())
+    .await?;
+  Ok(())
 }
 
 /// The item `item` where it stands in the project's queue, else 404.
@@ -319,7 +313,7 @@ pub async fn raise(app: &App, opened: &Opened, todo: NewTodo) -> Answer<Value> {
   let goal = match &todo.goal {
     Some(goal) if app.store.goal_in(id, goal)? => Some(goal.clone()),
     Some(goal) => {
-      return Err(ApiError::of("unknown-goal", format!("No goal {goal} stands in the project.")));
+      return Err(crate::goals::unknown(goal));
     }
     None => None,
   };
@@ -347,7 +341,7 @@ pub async fn raise(app: &App, opened: &Opened, todo: NewTodo) -> Answer<Value> {
   if let Some(issue) = &todo.issue
     && !app.store.issue_in(id, issue)?
   {
-    return Err(ApiError::of("unknown-issue", format!("No issue {issue} stands in the project.")));
+    return Err(crate::issues::unknown(issue));
   }
   if let Some(pipeline) = &todo.pipeline {
     crate::owned::runnable(app, id, pipeline).await?;
@@ -496,7 +490,7 @@ pub async fn change(
   if let Some(goal) = given(&patch.goal) {
     if let Some(goal) = goal {
       if !app.store.goal_in(&id, goal)? {
-        return Err(ApiError::of("unknown-goal", format!("No goal {goal} stands in the project.")));
+        return Err(crate::goals::unknown(goal));
       }
       if !item_works_in_goal(&app, goal, &standing)? {
         return Err(
@@ -514,7 +508,7 @@ pub async fn change(
     if let Some(issue) = issue
       && !app.store.issue_in(&id, issue)?
     {
-      return Err(ApiError::of("unknown-issue", format!("No issue {issue} stands in the project.")));
+      return Err(crate::issues::unknown(issue));
     }
     labels.insert("issue".into(), json!(issue));
   }

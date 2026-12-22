@@ -63,6 +63,23 @@ impl std::fmt::Display for Failed {
   }
 }
 
+impl From<Failed> for String {
+  fn from(failed: Failed) -> Self {
+    failed.to_string()
+  }
+}
+
+/// The query of an address, `?` and all, over the pairs that hold a value; empty where none does.
+pub(crate) fn query_text(pairs: &[(&str, &str)]) -> String {
+  let mut url = reqwest::Url::parse("http://query.invalid/").expect("a fixed address parses");
+  url.query_pairs_mut().extend_pairs(pairs.iter().filter(|(_, value)| !value.is_empty()));
+  url
+    .query()
+    .filter(|query| !query.is_empty())
+    .map(|query| format!("?{query}"))
+    .unwrap_or_default()
+}
+
 /// One unit as this one calls it.
 #[derive(Clone)]
 pub struct Upstream {

@@ -13,25 +13,18 @@ use serde_json::{Value, json};
 
 use crate::access::{Answer, upstream};
 use crate::app::App;
+use crate::directory::id_text;
 use crate::error::ApiError;
 use crate::model::Permission;
 use crate::projects::{AccountQuery, open, queue_of};
-use crate::todos::{item_of, query_text};
+use crate::todos::item_of;
+use crate::upstream::query_text;
 
 /// The label a supervisor leaves a check under on an item whose work is done, the check its value.
 pub const OWNER_CHECK: &str = "owner-check";
 
 /// How many checks and questions one read takes: a handful wait at a time.
 const READ_MAX: &str = "500";
-
-/// An item's or a question's number as text: bmo-job answers it as a number, and a string is read as it stands.
-fn id_text(id: &Value) -> Option<String> {
-  match id {
-    Value::String(text) => Some(text.clone()),
-    Value::Number(number) => Some(number.to_string()),
-    _ => None,
-  }
-}
 
 /// The checks left on the project's items, newest item first: each `itemId`, `title` and `check`.
 async fn checks(app: &App, project: &str) -> Answer<Vec<Value>> {

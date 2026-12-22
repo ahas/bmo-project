@@ -204,12 +204,10 @@ async fn holder_account(app: &App, holder: &str) -> Answer<String> {
     Err(failed) if failed.is(reqwest::StatusCode::NOT_FOUND) => {}
     Err(failed) => return Err(upstream(failed)),
   }
-  let agents = app.agency.get("/role-agents").await.map_err(upstream)?;
-  agents["items"]
-    .as_array()
-    .into_iter()
-    .flatten()
-    .find(|agent| agent["name"].as_str() == Some(holder))
+  crate::workers::agent(app, holder)
+    .await
+    .map_err(upstream)?
+    .as_ref()
     .and_then(owner_account)
     .ok_or_else(refused)
 }

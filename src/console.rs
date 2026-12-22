@@ -13,7 +13,7 @@ use crate::app::App;
 use crate::callers;
 use crate::settings::Settings;
 
-/// The manifest fields the attendance unit decides, as bmo-ui's console plugin contract names them.
+/// The manifest fields this service decides, as bmo-ui's console plugin contract names them.
 pub const DECLARATION: &str = include_str!("console.json");
 
 // What the bundle's build writes into its folder.

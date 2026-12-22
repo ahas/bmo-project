@@ -89,7 +89,7 @@ async fn filed_into(app: &App, account: &str) -> Result<Vec<(Row, Permission)>, 
 
 /// Writes `account`'s set as it stands now: declared whole where it names a project, withdrawn where it names none.
 pub async fn write(app: &App, account: &str) -> Result<(), String> {
-  let projects = filed_into(app, account).await.map_err(|failed| failed.error)?;
+  let projects = filed_into(app, account).await?;
   let written = if projects.is_empty() {
     app
       .brain
@@ -106,18 +106,18 @@ pub async fn write(app: &App, account: &str) -> Result<(), String> {
       json!({ "heldBy": holder(account), "within": { "accountKey": account }, "memories": memories });
     app.brain.send(Method::POST, "/declarations", &declaration).await
   };
-  written.map_err(|why| why.to_string())?;
-  app.store.set_routed(account, &projects).map_err(|failed| failed.error)
+  written?;
+  app.store.set_routed(account, &projects)?;
+  Ok(())
 }
 
 /// Leaves the set of every account a change of the project touches to be written anew: those whose standing set
 /// names it and, while it is live, those who may file into it.
 pub async fn spread(app: &App, id: &str) -> Result<(), String> {
-  let mut accounts: BTreeSet<String> =
-    app.store.routed_to(id).map_err(|failed| failed.error)?.into_iter().collect();
-  let project = app.store.project(id).map_err(|failed| failed.error)?;
+  let mut accounts: BTreeSet<String> = app.store.routed_to(id)?.into_iter().collect();
+  let project = app.store.project(id)?;
   if let Some(project) = project.filter(|project| project.archived_at.is_none()) {
-    let members = everyone(app, &app.directory(), &project).await.map_err(|failed| failed.error)?;
+    let members = everyone(app, &app.directory(), &project).await?;
     accounts.extend(
       members
         .into_iter()
@@ -126,7 +126,7 @@ pub async fn spread(app: &App, id: &str) -> Result<(), String> {
     );
   }
   for account in accounts {
-    app.store.wait("", "routing", &account).map_err(|failed| failed.error)?;
+    app.store.wait("", "routing", &account)?;
   }
   Ok(())
 }
