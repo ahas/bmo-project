@@ -27,8 +27,7 @@ const findBy = (words: string): Person[] => COMPANY.filter((one) => `${one.name}
 
 provide("bmo-console-people", {
   search: async (words: string): Promise<Person[]> => (words.trim() === "" ? [] : findBy(words)),
-  person: async (user: string): Promise<Person | null> => COMPANY.find((one) => one.user === user) ?? null,
-  me: async (): Promise<Person | null> => COMPANY[0] ?? null
+  person: async (user: string): Promise<Person | null> => COMPANY.find((one) => one.user === user) ?? null
 });
 
 // A stand-in of the console's unread counts of rooms (bmo-ui's `docs/console-bundles.md`, how a bundle mounts): the

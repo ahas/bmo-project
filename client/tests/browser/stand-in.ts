@@ -3,10 +3,10 @@ import type { ChecklistEntry, Goal, Issue, Item, Project, Section, StandingSuper
 // A stand-in of the project service for the browser tests: the reads the screens make and the writes they press,
 // held in memory, so a test drives the screens without the service and the units it calls. The reader owns one
 // project with a section, a resolved item and one it may not open, one agent declared for it and one copied into it,
-// and two goals with their items, and may edit another person's project, listed as shared with them. Of its three sources the note
-// answers its find, the drive refuses the reader, as a source that will not search for them does, and the artifact
-// one holds documents. The project's room holds the owner's own supervisor, and three more are offered: another
-// person's and a unit's. Every path it does not know answers 404.
+// and two goals with their items. Of its three sources the note answers its find, the drive refuses the reader, as a
+// source that will not search for them does, and the artifact one holds documents. The project's room holds the
+// owner's own supervisor, and two more are offered: another person's and a unit's. Every path it does not know
+// answers 404.
 
 const AT = Date.UTC(2030, 4, 1);
 // A picture of one pixel, answered for every project that has one.
@@ -33,11 +33,8 @@ function project(id: string, name: string): Project {
 }
 
 export const FIRST = project("p1", "Shop launch");
-// Another person's project the reader may edit, answered to the list's member group alone.
-export const SHARED: Project = { ...project("p2", "Partner shop"), owner: { kind: "person", account: "7" }, access: "edit" };
 
-// The context in markdown: each element the overview draws, a code line and a table wider than a phone, and markup
-// that must not survive the rendering.
+// The context in markdown: a heading, a link, and markup that must not survive the rendering.
 export const CONTEXT = [
   "We build a shop.",
   "",
@@ -47,14 +44,6 @@ export const CONTEXT = [
   "- the `cart` next",
   "",
   "See [the plan](https://example.com/plan).",
-  "",
-  "```",
-  `run ${"--a-very-long-flag ".repeat(12)}`,
-  "```",
-  "",
-  `| ${"column | ".repeat(8)}`,
-  `| ${"--- | ".repeat(8)}`,
-  `| ${"value | ".repeat(8)}`,
   "",
   "<script>window.attacked = true</script>",
   "",
@@ -71,7 +60,6 @@ export function standIn(): {
   followed: unknown[];
   created: unknown[];
   states: unknown[];
-  removed: unknown[];
   raisedTodo: unknown[];
   supervisorCalls: unknown[];
   checksDone: string[];
@@ -80,14 +68,6 @@ export function standIn(): {
   lastTalkedAsked: () => number;
   /** Whether the last-talked project is refused, as a service that broke would. */
   refuseLastTalked: (on: boolean) => void;
-  /** Whether the list of projects is answered empty, as to a reader with none. */
-  emptyProjects: (on: boolean) => void;
-  /** Holds the read of one project unanswered until the returned release is called, which may refuse it. */
-  holdProject: (id: string) => (refused?: boolean) => void;
-  /** Each write made to what a project owns, as its method, path and body. */
-  ownedWrites: unknown[];
-  /** Whether the pipeline service is answered as one that stopped. */
-  stopPipelines: (on: boolean) => void;
   stop: () => void;
 } {
   const projects: Project[] = [FIRST];
@@ -97,10 +77,9 @@ export function standIn(): {
   const rested: unknown[] = [];
   /** Every return to the global values the screens wrote, each call's body. */
   const followed: unknown[] = [];
-  /** What the goals screen pressed: each goal set, changed state and taken out, and each job raised. */
+  /** What the goals screen pressed: each goal set and changed state, and each job raised. */
   const created: unknown[] = [];
   const states: unknown[] = [];
-  const removed: unknown[] = [];
   const raisedTodo: unknown[] = [];
   const items: Item[] = [
     { id: "i1", source: "note", kind: "note", ref: "n1", why: "The spec", section: "s1", position: 1, addedBy: "1", addedAt: AT, resolved: { state: "ok", title: "Spec note", path: "/note/n1", sharePath: "/note/n1/share" } },
@@ -117,8 +96,6 @@ export function standIn(): {
   const pictures: { type: string; bytes: Buffer }[] = [];
   let lastTalkedAsked = 0;
   let lastTalkedRefused = false;
-  let projectsEmptied = false;
-  const holds = new Map<string, Promise<boolean>>();
   const ownedWrites: unknown[] = [];
   let pipelinesStopped = false;
   // One pipeline and one preset of the project's own beside a shared one of each.
@@ -220,10 +197,7 @@ export function standIn(): {
             { value: "coder", label: "Coder", description: "Writes code" },
             { value: "scout", label: "Scout", description: "Looks first" }
           ],
-          models: [{ value: "opus-x", label: "opus-x", description: "claude-code" }],
-          people: [{ value: "7", label: "Bo Builder", description: "Development · Engineer" }],
-          // A line longer than any picker field at any width, so a browser check sees the list cut it, not widen.
-          units: [{ value: "10", label: "Development", description: "Company · Global commerce platform rebuilding programme, infrastructure and payments division" }]
+          models: [{ value: "model-a", label: "model-a", description: "registered" }]
         };
         const q = (url.searchParams.get("q") ?? "").toLowerCase();
         const kind = path.slice("/choices/".length);
@@ -232,9 +206,7 @@ export function standIn(): {
       if (path === "/projects" && request.method === "GET") {
         const group = url.searchParams.get("group");
         const archived = url.searchParams.get("archived") === "true";
-        if (projectsEmptied || archived) return Response.json(page([]));
-        if (group === "member") return Response.json(page([SHARED]));
-        return Response.json(page(group !== null && group !== "own" ? [] : projects));
+        return Response.json(page(archived || (group !== null && group !== "own") ? [] : projects));
       }
       // The project whose room spoke last: the first, as the stand-in's room holds the only talk.
       if (path === "/projects/last-talked") {
@@ -249,14 +221,7 @@ export function standIn(): {
         return Response.json(made, { status: 201 });
       }
       if (found === undefined) return Response.json({ code: "not-found", error: "Not found." }, { status: 404 });
-      if (tail === "") {
-        const held = holds.get(found.id);
-        const refused = await held;
-        // A hold ends with the read that takes its answer, so a release before the read arrives still reaches it.
-        if (holds.get(found.id) === held) holds.delete(found.id);
-        if (refused) return Response.json({ code: "forbidden", error: "Refused." }, { status: 403 });
-        return Response.json(found);
-      }
+      if (tail === "") return Response.json(found);
       const owned = /^\/(pipelines|presets)(?:\/([^/]+))?$/.exec(tail);
       if (owned !== null) {
         const [, kind, name] = owned;
@@ -289,33 +254,17 @@ export function standIn(): {
         return Response.json(answered(made), { status: 201 });
       }
       if (tail === "/goals") {
-        const state = url.searchParams.get("state");
-        return Response.json(page(goals.filter((one) => state === null || one.state === state).map(answered)));
+        return Response.json(page(goals.map(answered)));
       }
       const oneGoal = /^\/goals\/([^/]+)$/.exec(tail);
       if (oneGoal !== null && request.method === "PATCH") {
         const standing = goals.find((one) => one.id === oneGoal[1]);
         if (standing === undefined) return Response.json({ code: "not-found", error: "Not found." }, { status: 404 });
-        if (typeof body?.title === "string") standing.title = body.title;
-        if (typeof body?.why === "string") standing.why = body.why;
-        if ("dueAt" in (body ?? {})) standing.dueAt = typeof body?.dueAt === "number" ? body.dueAt : null;
-        if (Array.isArray(body?.repositories)) standing.repositories = body.repositories.map(String);
         if (typeof body?.state === "string") {
           standing.state = body.state as Goal["state"];
           states.push({ id: standing.id, state: body.state });
         }
         return Response.json(answered(standing));
-      }
-      if (oneGoal !== null && request.method === "DELETE") {
-        const at = goals.findIndex((one) => one.id === oneGoal[1]);
-        if (at < 0) return Response.json({ code: "not-found", error: "Not found." }, { status: 404 });
-        goals.splice(at, 1);
-        // The items that named it are kept, standing under no goal as the service leaves them.
-        for (const one of todos) if (one.labels?.goal === oneGoal[1]) one.labels = { ...one.labels, goal: undefined };
-        for (const one of issues) if (one.goal === oneGoal[1]) one.goal = null;
-        for (const one of checklist) if (one.goal === oneGoal[1]) one.goal = null;
-        removed.push(oneGoal[1]);
-        return Response.json(null, { status: 204 });
       }
       const oneCheck = /^\/checklist(?:\/([^/]+))?$/.exec(tail);
       if (oneCheck !== null) {
@@ -489,7 +438,6 @@ export function standIn(): {
     followed,
     created,
     states,
-    removed,
     raisedTodo,
     supervisorCalls,
     checksDone,
@@ -497,14 +445,6 @@ export function standIn(): {
     lastTalkedAsked: () => lastTalkedAsked,
     refuseLastTalked: (on) => {
       lastTalkedRefused = on;
-    },
-    emptyProjects: (on) => {
-      projectsEmptied = on;
-    },
-    holdProject: (id) => {
-      const held = Promise.withResolvers<boolean>();
-      holds.set(id, held.promise);
-      return (refused = false) => held.resolve(refused);
     },
     ownedWrites,
     stopPipelines: (on) => {

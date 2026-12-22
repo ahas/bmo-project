@@ -17,34 +17,10 @@ const ASK_EVERY_MS = 500;
 // How much of what the dev host said is kept to quote when it fails.
 const QUOTED_CHARS = 4_000;
 
-export interface Host {
+export type Host = Omit<ReturnType<typeof standIn>, "address" | "stop"> & {
   address: string;
-  /** What the stand-in was asked to link, each call's body. */
-  linked: unknown[];
-  /** What the stand-in was told to rest, each call's body. */
-  rested: unknown[];
-  followed: unknown[];
-  /** What the goals screen pressed: each goal set and taken out, each goal's new state, and each job raised, with
-   * the call's body. */
-  created: unknown[];
-  removed: unknown[];
-  states: unknown[];
-  raisedTodo: unknown[];
-  /** Each supervisor the people view brought into the room or took out. */
-  supervisorCalls: unknown[];
-  /** Each item whose check the notices tab marked done. */
-  checksDone: string[];
-  /** Each picture put, as the content type and the bytes the service was handed. */
-  pictures: { type: string; bytes: Buffer }[];
-  /** How many times the screen asked which project was talked in last. */
-  lastTalkedAsked: () => number;
-  refuseLastTalked: (on: boolean) => void;
-  emptyProjects: (on: boolean) => void;
-  holdProject: (id: string) => (refused?: boolean) => void;
-  ownedWrites: unknown[];
-  stopPipelines: (on: boolean) => void;
   down: () => Promise<void>;
-}
+};
 
 async function freePort(): Promise<number> {
   return new Promise((resolve, reject) => {
@@ -81,7 +57,7 @@ export async function stoodUp(): Promise<Host> {
   const address = `http://127.0.0.1:${port}/bmo`;
   const child = spawn("bun", ["x", "nuxt", "dev", "--host", "127.0.0.1", "--port", String(port)], {
     cwd: DEV_APP,
-    env: { ...process.env, BMO_DEV_PROJECT_ADDRESS: service.address, BMO_DEV_PROJECT_TOKEN: "test-token", BMO_DEV_MEMBERS: "[]" },
+    env: { ...process.env, BMO_DEV_PROJECT_ADDRESS: service.address, BMO_DEV_PROJECT_TOKEN: "test-token" },
     detached: true,
     stdio: ["ignore", "pipe", "pipe"]
   });
@@ -119,26 +95,7 @@ export async function stoodUp(): Promise<Host> {
       await Bun.sleep(ASK_EVERY_MS);
     }
 
-    return {
-      address,
-      linked: service.linked,
-      rested: service.rested,
-      followed: service.followed,
-      created: service.created,
-      removed: service.removed,
-      states: service.states,
-      raisedTodo: service.raisedTodo,
-      supervisorCalls: service.supervisorCalls,
-      checksDone: service.checksDone,
-      pictures: service.pictures,
-      lastTalkedAsked: service.lastTalkedAsked,
-      refuseLastTalked: service.refuseLastTalked,
-      emptyProjects: service.emptyProjects,
-      holdProject: service.holdProject,
-      ownedWrites: service.ownedWrites,
-      stopPipelines: service.stopPipelines,
-      down
-    };
+    return { ...service, address, down };
   } catch (why) {
     await down();
     throw why;
