@@ -11,7 +11,7 @@
       <div class="flex flex-wrap gap-2" role="radiogroup" :aria-label="$t('project.label.color')">
         <HintTip v-for="tone in TONES" :key="tone" class="inline-flex" :text="$t(`project.color.${tone}`)" press>
           <UButton role="radio" color="neutral" variant="ghost" square :aria-checked="color === tone" :aria-label="$t(`project.color.${tone}`)" @click="color = tone">
-            <span class="flex size-6 items-center justify-center rounded-full" :class="TAG_TONES[tone]">
+            <span class="flex size-6 items-center justify-center rounded-full text-white" :class="COLOR_TONES[tone]">
               <UIcon v-if="color === tone" name="i-material-symbols-check" class="size-4" />
             </span>
           </UButton>
@@ -34,7 +34,7 @@ import { useOpenedWith } from "bmo-ui/app/domain/form-save";
 
 import { useProject } from "../../composables/useProject";
 import { Refusal } from "../../domain/api";
-import { TAG_TONES } from "../../domain/pickers";
+import { COLOR_TONES } from "../../domain/pickers";
 import { FIELD_HELP } from "../../domain/prose";
 
 import type { ProjectColor, Tag } from "../../../shared/types";
@@ -47,7 +47,7 @@ const emit = defineEmits<{ saved: [] }>();
 
 const { api, failed } = useProject();
 
-const TONES = Object.keys(TAG_TONES) as ProjectColor[];
+const TONES = Object.keys(COLOR_TONES) as ProjectColor[];
 
 const name = ref("");
 const description = ref("");

@@ -137,7 +137,7 @@ export interface Issue {
   comments?: Comment[];
 }
 
-/** What sort of thing an entry of the goals view is (`docs/api.md`, 「Tags」). */
+/** A tag of the project, put on an entry of the goals view (`docs/api.md`, 「Tags」). */
 export interface Tag {
   id: string;
   name: string;

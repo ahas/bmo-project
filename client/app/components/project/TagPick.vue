@@ -19,7 +19,7 @@
       @update:open="follow"
     >
       <template #default><span class="sr-only">{{ $t("project.action.tags") }}</span></template>
-      <template #item-leading="{ item }"><span class="size-3 shrink-0 self-center rounded-full" :class="TAG_TONES[(item as Choice).color]" /></template>
+      <template #item-leading="{ item }"><span class="size-3 shrink-0 self-center rounded-full" :class="COLOR_TONES[(item as Choice).color]" /></template>
     </ChoiceSelect>
   </HintTip>
 </template>
@@ -29,7 +29,7 @@ import { computed, ref } from "vue";
 import ChoiceSelect from "bmo-ui/app/components/ChoiceSelect.vue";
 import HintTip from "bmo-ui/app/components/HintTip.vue";
 
-import { TAG_TONES } from "../../domain/pickers";
+import { COLOR_TONES } from "../../domain/pickers";
 
 import type { ProjectColor, Tag } from "../../../shared/types";
 

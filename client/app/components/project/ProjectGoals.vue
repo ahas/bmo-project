@@ -329,16 +329,9 @@ const foundIssues = computed(() =>
 
 const severityItems = computed(() => (["low", "normal", "high", "critical"] as const).map((value) => ({ label: t(`project.severity.${value}`), value })));
 
-const percent = computed(() => {
-  const held = goal.value?.progress;
-  return held === undefined || held.total === 0 ? 0 : Math.round((held.done / held.total) * 100);
-});
+const percent = computed(() => (goal.value === null ? 0 : percentOf(goal.value.progress)));
 
-const shown = computed(() => {
-  const held = goal.value?.progress;
-  if (held === undefined) return "";
-  return `${countText(held.done)}/${countText(held.total)} ${countText(percent.value)}%`;
-});
+const shown = computed(() => (goal.value === null ? "" : progressText(goal.value.progress)));
 
 function stateWord(state: string): string {
   return t(`project.goal_state.${state}`);
@@ -373,7 +366,7 @@ const entries = computed<SideEntry[]>(() => {
     if (group.length === 0) continue;
     if (state === "done" && folded.value) continue;
     rows.push({ type: "label", label: stateWord(state) });
-    rows.push(...group.map((one) => ({ value: one.id, label: one.title, line: lineOf(one) })));
+    rows.push(...group.map((one) => ({ value: one.id, label: one.title, line: one.progress.total === 0 ? undefined : progressText(one.progress) })));
   }
   rows.push({
     value: NONE,
@@ -388,10 +381,12 @@ const entries = computed<SideEntry[]>(() => {
 
 const done = computed(() => (goals.value ?? []).filter((one) => one.state === "done"));
 
-function lineOf(standing: Goal): string | undefined {
-  if (standing.progress.total === 0) return undefined;
-  const { done, total } = standing.progress;
-  return `${countText(done)}/${countText(total)} ${countText(Math.round((done / total) * 100))}%`;
+function percentOf({ done, total }: Goal["progress"]): number {
+  return total === 0 ? 0 : Math.round((done / total) * 100);
+}
+
+function progressText(progress: Goal["progress"]): string {
+  return `${countText(progress.done)}/${countText(progress.total)} ${countText(percentOf(progress))}%`;
 }
 
 function choose(value: string | number): void {
@@ -402,18 +397,18 @@ async function load(): Promise<void> {
   reading.value = goals.value === null;
   failure.value = "";
   try {
-    const [held, held2, held3, held4, held5] = await Promise.all([
+    const [ofGoals, ofNoGoal, ofIssues, ofTags, ofChecklist] = await Promise.all([
       api.goals(props.project.id),
       api.todos(props.project.id, { goal: NONE }),
       api.issues(props.project.id),
       api.tags(props.project.id),
       api.checklist(props.project.id)
     ]);
-    tags.value = held4.items;
-    goals.value = held.items;
-    goalless.value = held2.items;
-    issues.value = held3.items;
-    checklist.value = held5.items;
+    tags.value = ofTags.items;
+    goals.value = ofGoals.items;
+    goalless.value = ofNoGoal.items;
+    issues.value = ofIssues.items;
+    checklist.value = ofChecklist.items;
     await stand();
   } catch (error) {
     failure.value = t("project.message.failed");

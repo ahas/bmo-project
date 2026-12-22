@@ -34,13 +34,12 @@ export type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 
 export type Call = <T>(path: string, options?: { method?: Method; body?: unknown; query?: Record<string, string> }) => Promise<T>;
 
-/** A call the service answered with a refusal: its status, its code and the body it sent. */
+/** A call the service answered with a refusal: its status, its code and its words. */
 export class Refusal extends Error {
   constructor(
     readonly status: number,
     readonly code: string,
-    message: string,
-    readonly data: Record<string, unknown> = {}
+    message: string
   ) {
     super(message);
   }
@@ -59,7 +58,7 @@ export function sorted(error: unknown): Error {
     const code = typeof data.code === "string" ? data.code : "failed";
     const message = typeof data.error === "string" ? data.error : String(status);
 
-    return new Refusal(status, code, message, data);
+    return new Refusal(status, code, message);
   }
 
   return new Unreachable(error instanceof Error ? error.message : String(error));
@@ -98,14 +97,14 @@ export function createProjectApi(raw: Call) {
     open: (id: string) => call<Opening>(at(id, "/open")),
     context: (id: string) => call<Context>(at(id, "/context")),
     writeContext: (id: string, text: string, version: number) => call<Context>(at(id, "/context"), { method: "PUT", body: { text, version } }),
-    goals: (id: string, state = "") => call<ListPage<Goal>>(at(id, "/goals"), { query: state ? { state } : {} }),
+    goals: (id: string) => call<ListPage<Goal>>(at(id, "/goals")),
     setGoal: (id: string, body: { title: string; why?: string; dueAt?: number; repositories?: string[] }) =>
       call<Goal>(at(id, "/goals"), { method: "POST", body }),
     changeGoal: (id: string, goal: string, body: Record<string, unknown>) =>
       call<Goal>(at(id, `/goals/${seg(goal)}`), { method: "PATCH", body }),
     removeGoal: (id: string, goal: string) => call<null>(at(id, `/goals/${seg(goal)}`), { method: "DELETE" }),
 
-    issues: (id: string, query: Record<string, string> = {}) => call<ListPage<Issue>>(at(id, "/issues"), { query: { limit: "200", ...query } }),
+    issues: (id: string) => call<ListPage<Issue>>(at(id, "/issues"), { query: { limit: "200" } }),
     issue: (id: string, issue: string) => call<Issue>(at(id, `/issues/${seg(issue)}`)),
     raiseIssue: (id: string, body: { title: string; body?: string; severity?: string; goal?: string }) => call<Issue>(at(id, "/issues"), { method: "POST", body }),
     changeIssue: (id: string, issue: string, body: Record<string, unknown>) => call<Issue>(at(id, `/issues/${seg(issue)}`), { method: "PATCH", body }),
@@ -116,7 +115,6 @@ export function createProjectApi(raw: Call) {
     changeTag: (id: string, tag: string, body: TagFields) => call<Tag>(at(id, `/tags/${seg(tag)}`), { method: "PATCH", body }),
     removeTag: (id: string, tag: string) => call<null>(at(id, `/tags/${seg(tag)}`), { method: "DELETE" }),
 
-    sections: (id: string) => call<ListPage<Section>>(at(id, "/sections")),
     addSection: (id: string, name: string) => call<Section>(at(id, "/sections"), { method: "POST", body: { name } }),
     removeSection: (id: string, section: string) => call<null>(at(id, `/sections/${seg(section)}`), { method: "DELETE" }),
     link: (id: string, body: { source: string; kind: string; ref: string; why?: string; section?: string | null }) =>
@@ -129,7 +127,7 @@ export function createProjectApi(raw: Call) {
     todos: (id: string, query: Record<string, string> = {}) => call<ListPage<Todo>>(at(id, "/todos"), { query: { limit: "200", ...query } }),
     raiseTodo: (
       id: string,
-      body: { title: string; brief: string; role: string; model?: string; repository?: string; repositories?: string[]; goal?: string; issue?: string; pipeline?: string }
+      body: { title: string; brief: string; role: string; model?: string; repository?: string; goal?: string; issue?: string; pipeline?: string }
     ) => call<Todo>(at(id, "/todos"), { method: "POST", body }),
 
     pipelines: (id: string) => call<OwnedPipelines>(at(id, "/pipelines")),
@@ -154,7 +152,6 @@ export function createProjectApi(raw: Call) {
     members: (id: string) => call<ListPage<Member>>(at(id, "/members"), { query: { limit: "200" } }),
     setMember: (id: string, account: string, permission: string) =>
       call<Member>(at(id, `/members/${seg(account)}`), { method: "PUT", body: { permission } }),
-    unsetMember: (id: string, account: string) => call<null>(at(id, `/members/${seg(account)}`), { method: "DELETE" }),
     units: (id: string) => call<ListPage<JoinedUnit>>(at(id, "/units")),
     joinUnit: (id: string, unit: string, permission: string) => call<JoinedUnit>(at(id, `/units/${seg(unit)}`), { method: "PUT", body: { permission } }),
     leaveUnit: (id: string, unit: string) => call<null>(at(id, `/units/${seg(unit)}`), { method: "DELETE" }),
@@ -175,5 +172,3 @@ export function createProjectApi(raw: Call) {
       call<{ supervisors: string[] }>(at(id, `/room/supervisors/${seg(supervisor)}`), { method: "DELETE" })
   };
 }
-
-export type ProjectApi = ReturnType<typeof createProjectApi>;

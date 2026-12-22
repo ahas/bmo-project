@@ -14,7 +14,6 @@
     :placeholder="props.placeholder"
     :aria-label="props.ariaLabel"
     :empty="props.empty"
-    :disabled="props.disabled"
     class="w-full"
   />
 </template>
@@ -38,12 +37,11 @@ interface Props {
   placeholder?: string;
   ariaLabel?: string;
   empty?: string;
-  disabled?: boolean;
   /** The words of a choice of nothing, listed first, for a pick that may be left empty. */
   none?: string;
 }
 
-const props = withDefaults(defineProps<Props>(), { role: undefined, without: () => [], placeholder: undefined, ariaLabel: undefined, empty: undefined, disabled: false, none: undefined });
+const props = withDefaults(defineProps<Props>(), { role: undefined, without: () => [], placeholder: undefined, ariaLabel: undefined, empty: undefined, none: undefined });
 
 const value = defineModel<string>({ default: "" });
 
