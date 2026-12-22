@@ -4,7 +4,7 @@ use axum::http::StatusCode;
 use serde_json::{Value, json};
 
 use crate::support::answered;
-use crate::world::World;
+use crate::world::{World, seat};
 
 async fn setup(name: &str) -> (World, String) {
   let world = World::start(name).await;
@@ -112,7 +112,7 @@ async fn an_approval_bmo_job_does_not_take_is_left_for_the_beat() {
   assert_eq!(world.items.lock().unwrap()[0]["state"], "draft");
 
   world.job.forget_last();
-  answered(world.ran.call("POST", "/beats", crate::support::TOKEN)).await;
+  world.beat().await;
   assert_eq!(world.items.lock().unwrap()[0]["state"], "open");
 }
 
@@ -128,7 +128,7 @@ async fn an_approval_bmo_job_takes_as_a_recommendation_is_not_asked_again() {
     "title": "T", "brief": "B", "role": "coder", "model": "m"
   })))
   .await;
-  answered(world.ran.call("POST", "/beats", crate::support::TOKEN)).await;
+  world.beat().await;
 
   let approvals = world
     .job
@@ -159,12 +159,7 @@ async fn taking_a_worker_off_relabels_its_items_and_removes_it_from_agency() {
   let (_, listed) = answered(world.as_person("GET", &path, "4")).await;
   assert_eq!(listed["items"][0]["label"], "coder-4-new");
   assert_eq!(listed["items"][0]["mine"], true);
-  answered(
-    world
-      .as_person("PUT", &format!("/projects/{id}/members/3"), "4")
-      .json(&json!({ "permission": "read" })),
-  )
-  .await;
+  world.member(&id, "4", "3", "read").await;
   let (_, seen) = answered(world.as_person("GET", &path, "3")).await;
   assert_eq!(seen["items"][0]["mine"], false);
 
@@ -434,13 +429,6 @@ async fn the_goals_and_the_issues_are_not_read_without_the_queue_they_stand_in()
   }
 }
 
-fn seat(name: &str, role: &str, owner: i64) -> Value {
-  json!({
-    "name": name, "role": role, "ownerAccount": owner, "model": "model-a", "label": "Coder", "place": "todo",
-    "rest": false, "enabled": true, "declared": false, "projectUse": true,
-  })
-}
-
 async fn copied(world: &World, id: &str) -> Vec<(String, String, Value)> {
   let (_, listed) = answered(world.as_person("GET", &format!("/projects/{id}/workers"), "4")).await;
   listed["items"]
@@ -482,7 +470,7 @@ async fn each_member_s_own_global_seats_are_copied_into_the_project_once() {
   ]);
 
   let id = world.project("4", json!({ "name": "Copies" })).await;
-  answered(world.ran.call("POST", "/beats", crate::support::TOKEN)).await;
+  world.beat().await;
 
   let queue = format!("project-{id}");
   assert_eq!(
@@ -493,12 +481,7 @@ async fn each_member_s_own_global_seats_are_copied_into_the_project_once() {
   let copy = format!("coder-u4-{queue}");
   assert_eq!(copied(&world, &id).await, [(copy, "4".to_owned(), json!("coder-u4"))]);
 
-  answered(
-    world
-      .as_person("PUT", &format!("/projects/{id}/members/3"), "4")
-      .json(&json!({ "permission": "read" })),
-  )
-  .await;
+  world.member(&id, "4", "3", "read").await;
 
   assert_eq!(copies_asked(&world).len(), 2, "a member who joins has theirs copied at once");
   assert_eq!(copied(&world, &id).await.len(), 2);
@@ -515,7 +498,7 @@ async fn a_seat_with_project_use_off_is_skipped_and_the_rest_are_copied() {
   world.agents.lock().unwrap().extend([off, seat("coder-u4", "coder", 4)]);
 
   let id = world.project("4", json!({ "name": "Copies" })).await;
-  answered(world.ran.call("POST", "/beats", crate::support::TOKEN)).await;
+  world.beat().await;
 
   let queue = format!("project-{id}");
   let calls = copies_asked(&world);
@@ -542,12 +525,7 @@ async fn a_seat_with_project_use_off_is_skipped_and_the_rest_are_copied() {
   let mut off3 = seat("coder-u3-off", "coder", 3);
   off3["projectUse"] = json!(false);
   world.agents.lock().unwrap().extend([off3, seat("coder-u3", "coder", 3)]);
-  answered(
-    world
-      .as_person("PUT", &format!("/projects/{id}/members/3"), "4")
-      .json(&json!({ "permission": "read" })),
-  )
-  .await;
+  world.member(&id, "4", "3", "read").await;
 
   let calls = copies_asked(&world);
   let asked: Vec<&str> = calls.iter().map(|(path, _, _)| path.as_str()).collect();
@@ -624,18 +602,17 @@ async fn a_copy_goes_with_its_member_and_one_agency_lost_is_made_again() {
     .unwrap()
     .extend([seat("coder-u4", "coder", 4), seat("coder-u3", "coder", 3)]);
   let id = world.project("4", json!({ "name": "Copies" })).await;
-  let member = format!("/projects/{id}/members/3");
-  answered(world.as_person("PUT", &member, "4").json(&json!({ "permission": "read" }))).await;
+  world.member(&id, "4", "3", "read").await;
   let gone = format!("coder-u3-project-{id}");
   let kept = format!("coder-u4-project-{id}");
 
-  answered(world.as_person("DELETE", &member, "4")).await;
+  answered(world.as_person("DELETE", &format!("/projects/{id}/members/3"), "4")).await;
 
   assert_eq!(world.agency.calls_to("DELETE", &format!("/role-agents/{gone}")).len(), 1);
   assert_eq!(copied(&world, &id).await, [(kept.clone(), "4".to_owned(), json!("coder-u4"))]);
 
   world.agents.lock().unwrap().retain(|agent| agent["name"] != kept.as_str());
-  answered(world.ran.call("POST", "/beats", crate::support::TOKEN)).await;
+  world.beat().await;
 
   assert!(world.agents.lock().unwrap().iter().any(|agent| agent["name"] == kept.as_str()));
   assert_eq!(copied(&world, &id).await, [(kept, "4".to_owned(), json!("coder-u4"))]);
@@ -658,7 +635,7 @@ async fn a_copy_agency_lost_with_its_source_leaves_the_list_and_frees_its_items(
     copied(&world, &id).await.is_empty(),
     "the list leaves out a copy agency no longer holds"
   );
-  answered(world.ran.call("POST", "/beats", crate::support::TOKEN)).await;
+  world.beat().await;
   assert!(copied(&world, &id).await.is_empty());
   assert!(world.worker_rows(&id).iter().all(|agent| *agent != copy), "its row is gone");
   assert!(
@@ -674,12 +651,7 @@ async fn the_owner_hands_a_setting_back_and_another_member_cannot() {
   held["overrides"] = json!(["roads"]);
   world.agents.lock().unwrap().push(held);
   let id = world.project("4", json!({ "name": "Copies" })).await;
-  answered(
-    world
-      .as_person("PUT", &format!("/projects/{id}/members/3"), "4")
-      .json(&json!({ "permission": "edit" })),
-  )
-  .await;
+  world.member(&id, "4", "3", "edit").await;
   let copy = format!("coder-u4-project-{id}");
   let path = format!("/projects/{id}/workers/{copy}");
 

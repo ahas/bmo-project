@@ -112,6 +112,12 @@ pub async fn answered(request: reqwest::RequestBuilder) -> (StatusCode, Value) {
   (status, value)
 }
 
+/// A call that sets a test up, which the service must take.
+pub async fn done(request: reqwest::RequestBuilder) {
+  let (status, body) = answered(request).await;
+  assert!(status.is_success(), "{status} {body}");
+}
+
 /// The settings of a test service: the repository's defaults with its port, tokens, data root and store replaced,
 /// read the way a deployment reads them. The data root is the scratch folder, so no unit of the machine is found.
 pub fn settings(scratch: &Scratch, listen: SocketAddr) -> Settings {

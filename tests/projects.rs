@@ -4,7 +4,7 @@ use axum::http::StatusCode;
 use serde_json::json;
 
 use crate::support::answered;
-use crate::world::World;
+use crate::world::{World, seat};
 
 #[tokio::test]
 async fn a_person_makes_a_project_and_its_room_stands_up_with_them_in_it() {
@@ -61,7 +61,7 @@ async fn a_project_s_scope_is_bound_to_its_room_and_the_beat_binds_one_bmo_job_d
   assert!(world.pending_steps(&id).contains(&"scope-room".to_owned()));
   world.job.forget_last();
   let before = world.job.calls_to("PUT", &path).len();
-  answered(world.ran.call("POST", "/beats", crate::support::TOKEN)).await;
+  world.beat().await;
 
   let bound = world.job.calls_to("PUT", &path);
   assert_eq!(bound.len(), before + 1);
@@ -82,10 +82,9 @@ async fn a_room_the_receiver_does_not_make_stands_pending() {
   assert_eq!(made["standing"]["room"], "pending");
 
   world.receiver.forget_last();
-  let (beaten, _) = answered(world.ran.call("POST", "/beats", crate::support::TOKEN)).await;
+  world.beat().await;
   let id = made["id"].as_str().unwrap();
   let (_, after) = answered(world.as_person("GET", &format!("/projects/{id}"), "4")).await;
-  assert_eq!(beaten, StatusCode::NO_CONTENT);
   assert_eq!(after["room"], "77");
   assert_eq!(after["standing"]["room"], "ready");
 }
@@ -102,8 +101,8 @@ async fn a_room_the_receiver_does_not_unlist_stands_ready_and_the_beat_unlists_i
   assert_eq!(made["standing"]["room"], "ready");
 
   world.receiver.forget_last();
-  answered(world.ran.call("POST", "/beats", crate::support::TOKEN)).await;
-  answered(world.ran.call("POST", "/beats", crate::support::TOKEN)).await;
+  world.beat().await;
+  world.beat().await;
   let unlisted = world.receiver.calls_to("PUT", "/rooms/77/listed");
   assert_eq!(unlisted.len(), 2, "the beat tries again until the receiver takes it, then stops");
 }
@@ -166,18 +165,8 @@ async fn a_permission_set_for_one_person_stands_over_their_unit() {
   )
   .await;
 
-  answered(
-    world
-      .as_person("PUT", &format!("/projects/{id}/members/3"), "4")
-      .json(&json!({ "permission": "none" })),
-  )
-  .await;
-  answered(
-    world
-      .as_person("PUT", &format!("/projects/{id}/members/2"), "4")
-      .json(&json!({ "permission": "manage" })),
-  )
-  .await;
+  world.member(&id, "4", "3", "none").await;
+  world.member(&id, "4", "2", "manage").await;
 
   let (out, _) = answered(world.as_person("GET", &format!("/projects/{id}"), "3")).await;
   let (_, raised) = answered(world.as_person("GET", &format!("/projects/{id}"), "2")).await;
@@ -257,12 +246,7 @@ async fn only_a_member_of_a_unit_makes_its_project() {
 async fn a_reader_cannot_rename_and_says_who_may() {
   let world = World::start("rename").await;
   let id = world.project("4", json!({ "name": "Old" })).await;
-  answered(
-    world
-      .as_person("PUT", &format!("/projects/{id}/members/2"), "4")
-      .json(&json!({ "permission": "read" })),
-  )
-  .await;
+  world.member(&id, "4", "2", "read").await;
 
   let (refused, body) = answered(
     world
@@ -325,12 +309,9 @@ async fn archiving_rests_the_room_queue_and_workers_and_refuses_writes() {
 async fn restoring_leaves_a_copy_whose_source_s_project_use_is_off_off_and_switches_the_rest_on() {
   let world = World::start("restore-project-use").await;
   // The source seat is named first so its copy sorts before the declared worker, and the loop must reach past it.
-  world.agents.lock().unwrap().push(json!({
-    "name": "aaa-u4", "role": "coder", "ownerAccount": 4, "model": "model-a", "label": "Coder",
-    "place": "todo", "rest": false, "enabled": true, "declared": false, "projectUse": true,
-  }));
+  world.agents.lock().unwrap().push(seat("aaa-u4", "coder", 4));
   let id = world.project("4", json!({ "name": "Restore" })).await;
-  answered(world.ran.call("POST", "/beats", crate::support::TOKEN)).await;
+  world.beat().await;
   answered(
     world
       .as_person("POST", &format!("/projects/{id}/workers"), "4")
@@ -457,7 +438,7 @@ async fn a_room_the_receiver_does_not_remove_is_removed_by_the_beat() {
   assert_eq!(world.pending_steps(&id), vec!["room-remove".to_owned()]);
 
   world.receiver.forget_last();
-  answered(world.ran.call("POST", "/beats", crate::support::TOKEN)).await;
+  world.beat().await;
 
   assert_eq!(world.receiver.calls_to("DELETE", "/rooms/77").len(), 2);
   assert!(world.pending_steps(&id).is_empty());
@@ -481,14 +462,9 @@ async fn the_sidebar_count_names_the_rooms_of_the_readers_live_projects() {
 #[tokio::test]
 async fn the_list_holds_what_the_reader_reads_by_group() {
   let world = World::start("list").await;
-  let own = world.project("4", json!({ "name": "Own" })).await;
+  world.project("4", json!({ "name": "Own" })).await;
   let other = world.project("2", json!({ "name": "Theirs" })).await;
-  answered(
-    world
-      .as_person("PUT", &format!("/projects/{other}/members/4"), "2")
-      .json(&json!({ "permission": "edit" })),
-  )
-  .await;
+  world.member(&other, "2", "4", "edit").await;
   world.project("2", json!({ "name": "Hidden" })).await;
 
   let (_, all) = answered(world.as_person("GET", "/projects", "4")).await;
@@ -506,7 +482,6 @@ async fn the_list_holds_what_the_reader_reads_by_group() {
   assert_eq!(names(&all), vec!["Theirs", "Own"]);
   assert_eq!(names(&mine), vec!["Own"]);
   assert_eq!(names(&member), vec!["Theirs"]);
-  let _ = own;
 }
 
 #[tokio::test]
@@ -525,7 +500,7 @@ async fn an_agent_acts_for_the_account_its_holder_is_filed_under() {
 }
 
 #[tokio::test]
-async fn the_room_finds_its_project_and_the_beat_carries_members_left_pending() {
+async fn the_room_finds_its_project() {
   let world = World::start("room-find").await;
   let id = world.project("4", json!({ "name": "Roomed" })).await;
 
@@ -574,7 +549,7 @@ async fn an_answer_of_bmo_web_it_cannot_read_takes_nobody_out() {
   world.web.answer("GET", "/units/10", 200, json!({ "id": 10 }));
   world.web.answer("GET", "/units/11", 200, json!({ "id": 11 }));
 
-  answered(world.ran.call("POST", "/beats", crate::support::TOKEN)).await;
+  world.beat().await;
 
   assert!(
     world.receiver.calls().iter().all(|call| call.method != "DELETE"),
@@ -627,12 +602,7 @@ async fn a_reader_sees_a_picture_and_cannot_change_it() {
   let world = World::start("picture-reader").await;
   let id = world.project("4", json!({ "name": "Faced" })).await;
   let path = format!("/projects/{id}/picture");
-  answered(
-    world
-      .as_person("PUT", &format!("/projects/{id}/members/2"), "4")
-      .json(&json!({ "permission": "read" })),
-  )
-  .await;
+  world.member(&id, "4", "2", "read").await;
   answered(put_picture(&world, &id, "4", PNG.to_vec())).await;
 
   let seen = world.as_person("GET", &path, "2").send().await.expect("the service answered");
@@ -682,13 +652,6 @@ async fn an_archived_project_keeps_its_picture_as_it_is() {
   assert_eq!(dropped, StatusCode::UNPROCESSABLE_ENTITY);
 }
 
-fn source_seat(name: &str) -> serde_json::Value {
-  json!({
-    "name": name, "role": "coder", "ownerAccount": 4, "model": "model-a", "label": "Coder",
-    "place": "todo", "rest": false, "enabled": true, "declared": false, "projectUse": true,
-  })
-}
-
 fn copy_state(world: &World, name: &str) -> (serde_json::Value, serde_json::Value) {
   let held = world.agents.lock().unwrap();
   let copy = held.iter().find(|agent| agent["name"] == name).expect("the copy stands");
@@ -700,9 +663,13 @@ fn copy_state(world: &World, name: &str) -> (serde_json::Value, serde_json::Valu
 #[tokio::test]
 async fn restoring_makes_a_copy_follow_again_and_leaves_one_set_off_off() {
   let world = World::start("restore-follow").await;
-  world.agents.lock().unwrap().extend([source_seat("aaa-u4"), source_seat("bbb-u4")]);
+  world
+    .agents
+    .lock()
+    .unwrap()
+    .extend([seat("aaa-u4", "coder", 4), seat("bbb-u4", "coder", 4)]);
   let id = world.project("4", json!({ "name": "Follow" })).await;
-  answered(world.ran.call("POST", "/beats", crate::support::TOKEN)).await;
+  world.beat().await;
   let followed = format!("aaa-u4-project-{id}");
   let set_off = format!("bbb-u4-project-{id}");
   {
@@ -729,9 +696,13 @@ async fn restoring_makes_a_copy_follow_again_and_leaves_one_set_off_off() {
 #[tokio::test]
 async fn a_copy_stays_off_while_archived_whatever_its_source_does() {
   let world = World::start("archived-source").await;
-  world.agents.lock().unwrap().extend([source_seat("aaa-u4"), source_seat("bbb-u4")]);
+  world
+    .agents
+    .lock()
+    .unwrap()
+    .extend([seat("aaa-u4", "coder", 4), seat("bbb-u4", "coder", 4)]);
   let id = world.project("4", json!({ "name": "Archived" })).await;
-  answered(world.ran.call("POST", "/beats", crate::support::TOKEN)).await;
+  world.beat().await;
   let already_off = format!("aaa-u4-project-{id}");
   let on = format!("bbb-u4-project-{id}");
   {
@@ -777,9 +748,13 @@ async fn a_copy_stays_off_while_archived_whatever_its_source_does() {
 #[tokio::test]
 async fn archiving_never_switches_a_copy_on_and_a_source_switched_on_later_leaves_its_copy_off() {
   let world = World::start("archive-own").await;
-  world.agents.lock().unwrap().extend([source_seat("aaa-u4"), source_seat("bbb-u4")]);
+  world
+    .agents
+    .lock()
+    .unwrap()
+    .extend([seat("aaa-u4", "coder", 4), seat("bbb-u4", "coder", 4)]);
   let id = world.project("4", json!({ "name": "Own" })).await;
-  answered(world.ran.call("POST", "/beats", crate::support::TOKEN)).await;
+  world.beat().await;
   let off_source = format!("aaa-u4-project-{id}");
   let on_source = format!("bbb-u4-project-{id}");
   {
@@ -833,9 +808,13 @@ async fn archiving_never_switches_a_copy_on_and_a_source_switched_on_later_leave
 #[tokio::test]
 async fn archiving_passes_a_copy_whose_source_is_gone_and_switches_the_rest_off() {
   let world = World::start("archive-gone").await;
-  world.agents.lock().unwrap().extend([source_seat("aaa-u4"), source_seat("bbb-u4")]);
+  world
+    .agents
+    .lock()
+    .unwrap()
+    .extend([seat("aaa-u4", "coder", 4), seat("bbb-u4", "coder", 4)]);
   let id = world.project("4", json!({ "name": "Gone" })).await;
-  answered(world.ran.call("POST", "/beats", crate::support::TOKEN)).await;
+  world.beat().await;
   let orphan = format!("aaa-u4-project-{id}");
   let after = format!("bbb-u4-project-{id}");
   world.agents.lock().unwrap().retain(|agent| agent["name"] != "aaa-u4");

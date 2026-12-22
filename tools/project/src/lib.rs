@@ -279,8 +279,7 @@ pub fn service(session: &Session) -> Result<Service, String> {
     .ok()
     .map(|key| key.trim().to_owned())
     .filter(|key| !key.is_empty());
-  let variable =
-    |name: &str| file.get(name).map(|value| value.trim().to_owned()).filter(|value| !value.is_empty());
+  let variable = |name: &str| file.get(name).filter(|value| !value.is_empty()).cloned();
   match (variable("PROJECT_ADDRESS"), variable("PROJECT_TOKEN")) {
     (Some(url), Some(token)) => Ok(Service {
       url: url.trim_end_matches('/').to_owned(),

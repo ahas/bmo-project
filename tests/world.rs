@@ -99,17 +99,11 @@ fn unit(id: &str) -> Option<Value> {
     members,
     concurrent,
   } = shape(id)?;
-  let parent_of = |unit: &str| match unit {
-    "10" => Some("1"),
-    "11" => Some("10"),
-    "20" => Some("2"),
-    _ => None,
-  };
   let mut path = Vec::new();
   let mut step = Some(id);
   while let Some(at) = step {
     path.insert(0, json!({ "id": at.parse::<i64>().unwrap() }));
-    step = parent_of(at);
+    step = shape(at).and_then(|shape| shape.parent);
   }
   Some(json!({
     "id": id.parse::<i64>().unwrap(),
@@ -123,6 +117,14 @@ fn unit(id: &str) -> Option<Value> {
     "left": [],
     "concurrent": concurrent,
   }))
+}
+
+/// A switched-on seat of `role` that `owner` holds, as agency answers one.
+pub fn seat(name: &str, role: &str, owner: i64) -> Value {
+  json!({
+    "name": name, "role": role, "ownerAccount": owner, "model": "model-a", "label": "Coder", "place": "todo",
+    "rest": false, "enabled": true, "declared": false, "projectUse": true,
+  })
 }
 
 fn home_unit(account: &str) -> Option<&'static str> {
@@ -701,6 +703,26 @@ impl World {
     let (status, made) = answered(self.as_person("POST", "/projects", account).json(&body)).await;
     assert_eq!(status, StatusCode::CREATED, "{made}");
     made["id"].as_str().unwrap().to_owned()
+  }
+
+  /// A call `account` makes on the console, with `body` where it is not null.
+  pub async fn call(&self, method: &str, path: &str, account: &str, body: Value) -> (StatusCode, Value) {
+    let request = self.as_person(method, path, account);
+    let request = if body.is_null() { request } else { request.json(&body) };
+    answered(request).await
+  }
+
+  /// Gives `account` the `permission` on `project`, as `by`.
+  pub async fn member(&self, project: &str, by: &str, account: &str, permission: &str) {
+    let path = format!("/projects/{project}/members/{account}");
+    let (status, body) = self.call("PUT", &path, by, json!({ "permission": permission })).await;
+    assert!(status.is_success(), "{status} {body}");
+  }
+
+  /// One beat, as the service's own timer asks for it.
+  pub async fn beat(&self) {
+    let (status, body) = answered(self.ran.call("POST", "/beats", TOKEN)).await;
+    assert_eq!(status, StatusCode::NO_CONTENT, "{body}");
   }
 
   /// Makes a tag of `project` as `account`, answering its id.

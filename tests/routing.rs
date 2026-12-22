@@ -3,7 +3,7 @@
 use axum::http::StatusCode;
 use serde_json::{Value, json};
 
-use crate::support::{TOKEN, answered};
+use crate::support::{answered, done};
 use crate::world::World;
 
 /// The lines `account`'s set stands as after the brain's last call about it, the two rules left out; none where the set was
@@ -17,11 +17,6 @@ fn standing(world: &World, account: &str) -> Option<Vec<String>> {
     .rfind(|call| call.body["heldBy"] == holder.as_str() || call.path == format!("/holders/{holder}"))?;
   let rows = last.body["memories"].as_array()?;
   Some(rows[2..].iter().map(|row| row["text"].as_str().unwrap().to_owned()).collect())
-}
-
-async fn done(request: reqwest::RequestBuilder) {
-  let (status, body) = answered(request).await;
-  assert!(status.is_success(), "{status} {body}");
 }
 
 #[tokio::test]
@@ -100,15 +95,13 @@ async fn only_one_who_may_file_holds_a_line_and_only_the_owner_reads_the_descrip
     .project("4", json!({ "name": "Shared", "description": "The owner's words" }))
     .await;
   assert!(standing(&world, "4").unwrap()[0].ends_with(": The owner's words"));
-  let member = format!("/projects/{id}/members/3");
-
-  done(world.as_person("PUT", &member, "4").json(&json!({ "permission": "read" }))).await;
+  world.member(&id, "4", "3", "read").await;
   assert_eq!(standing(&world, "3"), None);
 
-  done(world.as_person("PUT", &member, "4").json(&json!({ "permission": "edit" }))).await;
+  world.member(&id, "4", "3", "edit").await;
   assert_eq!(standing(&world, "3"), Some(vec![format!("\"Shared\" is project {id}, room 77")]));
 
-  done(world.as_person("DELETE", &member, "4")).await;
+  done(world.as_person("DELETE", &format!("/projects/{id}/members/3"), "4")).await;
   assert_eq!(standing(&world, "3"), None);
 
   let unit = format!("/projects/{id}/units/10");
@@ -127,8 +120,7 @@ async fn a_handover_moves_the_description_to_the_new_owners_line() {
   let id = world
     .project("4", json!({ "name": "Handed", "description": "The owner's words" }))
     .await;
-  let member = format!("/projects/{id}/members/3");
-  done(world.as_person("PUT", &member, "4").json(&json!({ "permission": "edit" }))).await;
+  world.member(&id, "4", "3", "edit").await;
 
   let handover = format!("/projects/{id}/handover");
   done(world.as_person("POST", &handover, "4").json(&json!({ "to": "3" }))).await;
@@ -150,7 +142,7 @@ async fn the_beat_takes_the_line_from_one_who_left_a_joined_unit() {
     "children": [], "heads": [], "members": [], "concurrent": [] });
   world.web.answer("GET", "/units/11", 200, emptied);
   world.web.answer("GET", "/users/3/unit", 404, json!({ "code": "not-found" }));
-  done(world.ran.call("POST", "/beats", TOKEN)).await;
+  world.beat().await;
 
   assert_eq!(standing(&world, "3"), None);
   assert_eq!(standing(&world, "4").map(|lines| lines.len()), Some(1));
@@ -168,7 +160,7 @@ async fn a_set_the_brain_does_not_take_fails_no_request_and_the_beat_writes_it()
 
   world.brain.forget_last();
   let refused = world.brain.calls_to("POST", "/declarations").len();
-  done(world.ran.call("POST", "/beats", TOKEN)).await;
+  world.beat().await;
 
   assert!(world.brain.calls_to("POST", "/declarations").len() > refused);
   assert_eq!(standing(&world, "4").map(|lines| lines.len()), Some(1));

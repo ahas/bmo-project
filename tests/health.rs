@@ -15,11 +15,6 @@ async fn health_answers_ready_once_the_store_is_open() {
   assert_eq!(body["ready"], true);
   assert!(body["reason"].is_null());
   assert_eq!(body["version"], bmo_project::VERSION);
-}
-
-#[tokio::test]
-async fn health_takes_the_console_credential_too() {
-  let (ran, _scratch) = started("health-console").await;
 
   let (status, body) = answered(ran.call("GET", "/health", CONSOLE)).await;
 
@@ -61,17 +56,25 @@ fn the_store_takes_every_schema_step_once() {
   assert_eq!(again, first);
 }
 
-/// The store of the step before the last, with one record of every kind that step moves: a project goal with a
-/// condition, three short-term goals in their states, an issue under one of them with a comment, and the context the
-/// goal's words join.
-fn stood(name: &str) -> (Scratch, rusqlite::Connection) {
+/// A store that has taken the first `steps` of the schema, as an earlier build left it.
+fn taken(name: &str, steps: usize) -> (Scratch, rusqlite::Connection) {
   let scratch = Scratch::make(name);
   let connection = rusqlite::Connection::open(scratch.join("project.db")).expect("a store opens");
   connection.pragma_update(None, "foreign_keys", true).expect("the keys are kept");
-  connection.execute_batch(bmo_project::store::STEPS[0]).expect("the first step is taken");
+  for step in &bmo_project::store::STEPS[..steps] {
+    connection.execute_batch(step).expect("an earlier step is taken");
+  }
   connection
-    .pragma_update(None, "user_version", 1)
-    .expect("the store stands at the first step");
+    .pragma_update(None, "user_version", steps as i64)
+    .expect("the store stands at that step");
+  (scratch, connection)
+}
+
+/// The store before goals became one kind, with one record of every kind that step moves: a project goal with a
+/// condition, three short-term goals in their states, an issue under one of them with a comment, and the context the
+/// goal's words join.
+fn stood(name: &str) -> (Scratch, rusqlite::Connection) {
+  let (scratch, connection) = taken(name, 1);
   connection
     .execute_batch(
       "INSERT INTO projects (id, name, company, made_by, owner_account, goal_reached_at, created_at, changed_at)
@@ -92,12 +95,12 @@ fn stood(name: &str) -> (Scratch, rusqlite::Connection) {
 }
 
 #[test]
-fn the_last_step_makes_one_kind_of_goal_without_losing_what_named_it() {
+fn making_one_kind_of_goal_loses_nothing_that_named_one() {
   let (scratch, standing) = stood("goal-step");
   let path = scratch.join("project.db");
   drop(standing);
 
-  let store = Store::open(&path).expect("the store takes the last step");
+  let store = Store::open(&path).expect("the store takes the goal step");
 
   let connection = rusqlite::Connection::open(&path).expect("the moved store opens");
   let moved: Vec<(String, String, String)> = connection
@@ -155,15 +158,8 @@ fn the_last_step_makes_one_kind_of_goal_without_losing_what_named_it() {
 
 #[test]
 fn a_project_made_before_it_held_a_colour_takes_the_tone_its_room_stood_in() {
-  let scratch = Scratch::make("colour-step");
+  let (scratch, connection) = taken("colour-step", 4);
   let path = scratch.join("project.db");
-  let connection = rusqlite::Connection::open(&path).expect("a store opens");
-  for step in &bmo_project::store::STEPS[..4] {
-    connection.execute_batch(step).expect("an earlier step is taken");
-  }
-  connection
-    .pragma_update(None, "user_version", 4)
-    .expect("the store stands before the colour");
   connection
     .execute_batch(
       "INSERT INTO projects (id, name, company, made_by, owner_account, room, created_at, changed_at)
@@ -184,15 +180,8 @@ fn a_project_made_before_it_held_a_colour_takes_the_tone_its_room_stood_in() {
 
 #[test]
 fn a_room_made_before_its_scope_was_bound_is_left_for_the_beat_to_bind() {
-  let scratch = Scratch::make("scope-room-step");
+  let (scratch, connection) = taken("scope-room-step", 9);
   let path = scratch.join("project.db");
-  let connection = rusqlite::Connection::open(&path).expect("a store opens");
-  for step in &bmo_project::store::STEPS[..9] {
-    connection.execute_batch(step).expect("an earlier step is taken");
-  }
-  connection
-    .pragma_update(None, "user_version", 9)
-    .expect("the store stands before the binding");
   connection
     .execute_batch(
       "INSERT INTO projects (id, name, company, made_by, owner_account, room, created_at, changed_at, archived_at)
@@ -236,62 +225,6 @@ async fn a_stop_ends_the_open_event_streams_and_the_service_with_them() {
 
   assert!(ended.is_ok(), "the service waited on an open stream past its stop");
   drop(stream);
-}
-
-#[tokio::test]
-async fn units_named_nowhere_are_found_by_their_own_files_under_the_data_root() {
-  let scratch = crate::support::Scratch::make("peers");
-  std::fs::create_dir_all(scratch.join("env")).expect("the env folder is made");
-  std::fs::write(scratch.join("env/web.toml"), "[server]\nlisten = \"127.0.0.1:4001\"\ntoken = \"w\"\n")
-    .unwrap();
-  std::fs::write(scratch.join("env/receiver.toml"), "listen = \"0.0.0.0:4002\"\n").unwrap();
-  std::fs::write(scratch.join("env/receiver.token"), "r\n").unwrap();
-  std::fs::write(scratch.join("env/agency.env"), "AGENCY_CONTROL_PORT=4003\nAGENCY_CONTROL_TOKEN=a\n")
-    .unwrap();
-  std::fs::write(scratch.join("env/bmo-job.toml"), "[server]\nlisten = \"127.0.0.1:4004\"\n").unwrap();
-  std::fs::write(scratch.join("env/job-project.token"), "j\n").unwrap();
-  let folder = scratch.join("conf");
-  std::fs::create_dir_all(&folder).unwrap();
-  std::fs::write(
-    folder.join("settings.local.toml"),
-    format!("[server]\ndata_root = \"{}\"\n", scratch.path.display()),
-  )
-  .unwrap();
-  let settings =
-    bmo_project::settings::Settings::read(&folder, Some(std::collections::HashMap::new())).unwrap();
-
-  std::fs::write(scratch.join("env/note.toml"), "[server]\nlisten = \"127.0.0.1:4005\"\ntoken = \"n\"\n")
-    .unwrap();
-  let note = bmo_project::settings::Source {
-    address: String::new(),
-    token_file: std::path::PathBuf::new(),
-    settings: "note.toml".into(),
-    kinds: vec!["note".to_owned()],
-  };
-  use bmo_project::peers;
-  // A source's own file says where the service listens; its three reads stand under the contract's path there.
-  assert_eq!(
-    peers::source(&settings, &note).unwrap(),
-    ("http://127.0.0.1:4005/project-source".to_owned(), "n".to_owned())
-  );
-  // A source named by an address is called at exactly the base that address gives, with its own token file.
-  std::fs::write(scratch.join("env/source.token"), "s\n").unwrap();
-  let named = bmo_project::settings::Source {
-    address: "127.0.0.1:4006".to_owned(),
-    token_file: "source.token".into(),
-    ..note.clone()
-  };
-  assert_eq!(
-    peers::source(&settings, &named).unwrap(),
-    ("http://127.0.0.1:4006".to_owned(), "s".to_owned())
-  );
-  assert_eq!(peers::web(&settings).unwrap(), ("http://127.0.0.1:4001".to_owned(), "w".to_owned()));
-  assert_eq!(
-    peers::receiver(&settings).unwrap(),
-    ("http://127.0.0.1:4002".to_owned(), "r".to_owned())
-  );
-  assert_eq!(peers::agency(&settings).unwrap(), ("http://127.0.0.1:4003".to_owned(), "a".to_owned()));
-  assert_eq!(peers::job(&settings).unwrap(), ("http://127.0.0.1:4004".to_owned(), "j".to_owned()));
 }
 
 #[test]

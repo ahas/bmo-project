@@ -1,9 +1,9 @@
 # bmo-project
 
 The space one undertaking is carried on in. A project gathers links to what other BMO units keep — notes,
-files, schedules, repositories, research and the rest — beside its own context, its project goal and short-term
-goals, and its issues; it carries the workers its members declare for it, its repositories, its TODO queue in
-bmo-job and one chat room in the receiver.
+files, schedules, repositories, research and the rest — beside its own context, its goals and its issues; it
+carries the workers its members declare for it, its repositories, its TODO queue in bmo-job and one chat room in
+the receiver.
 
 | Folder | Holds |
 |---|---|

@@ -49,7 +49,7 @@ async fn roles_models_repositories_and_agents_are_offered_as_agency_answers_the_
   let (status, _) = answered(
     world
       .as_person("POST", &format!("/projects/{project}/workers"), "4")
-      .json(&json!({ "role": "coder", "settings": { "provider": "claude-code", "model": "opus-x" } })),
+      .json(&json!({ "role": "coder", "settings": { "provider": "registered", "model": "model-b" } })),
   )
   .await;
 
@@ -62,7 +62,7 @@ async fn roles_models_repositories_and_agents_are_offered_as_agency_answers_the_
 
   let (_, models) = answered(world.as_person("GET", "/choices/models", "4")).await;
 
-  assert_eq!(values(&models), ["opus-x", "local-flash"]);
+  assert_eq!(values(&models), ["model-b", "local-flash"]);
 
   let (_, of_role) = answered(world.as_person("GET", "/choices/models?role=writer", "4")).await;
 
@@ -92,7 +92,7 @@ async fn an_agent_agency_answers_with_no_switch_is_no_offer_but_a_failure_naming
     "GET",
     "/role-agents",
     200,
-    json!({ "items": [{ "name": "coder-4-old", "role": "coder", "model": "opus-x" }] }),
+    json!({ "items": [{ "name": "coder-4-old", "role": "coder", "model": "model-b" }] }),
   );
 
   let (status, refused) = answered(world.as_person("GET", "/choices/agents", "4")).await;

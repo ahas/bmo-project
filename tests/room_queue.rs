@@ -12,7 +12,7 @@ use tokio::time::{sleep, timeout};
 
 use crate::keys::{KEY_AGENCY, KEY_WEB, served};
 use crate::standin::Standin;
-use crate::support::{CONSOLE, TOKEN, answered};
+use crate::support::{CONSOLE, TOKEN, answered, done};
 use crate::world::World;
 
 /// The bound on a wait for what is due at once.
@@ -30,11 +30,6 @@ async fn answer_to(request: reqwest::RequestBuilder) -> Value {
   let (status, body) = answered(request).await;
   assert_eq!(status, StatusCode::OK, "{body}");
   body["answer"].clone()
-}
-
-async fn done(request: reqwest::RequestBuilder) {
-  let (status, body) = answered(request).await;
-  assert!(status.is_success(), "{status} {body}");
 }
 
 #[tokio::test]
@@ -125,8 +120,7 @@ async fn a_room_of_no_live_project_is_answered_null() {
 async fn an_account_without_edit_is_refused() {
   let world = World::start("room-queue-forbidden").await;
   let id = world.project("4", json!({ "name": "Platform" })).await;
-  let member = format!("/projects/{id}/members/3");
-  done(world.as_person("PUT", &member, "4").json(&json!({ "permission": "read" }))).await;
+  world.member(&id, "4", "3", "read").await;
 
   for account in [json!(3), json!(9), Value::Null] {
     let refused = answer_to(filing(&world, 77, account.clone(), json!([]))).await;

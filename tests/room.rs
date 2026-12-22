@@ -16,13 +16,7 @@ use crate::world::World;
 async fn shared(world: &World) -> String {
   let id = world.project("4", json!({ "name": "Launch" })).await;
   for (account, permission) in [("3", "edit"), ("2", "read")] {
-    let (status, body) = answered(
-      world
-        .as_person("PUT", &format!("/projects/{id}/members/{account}"), "4")
-        .json(&json!({ "permission": permission })),
-    )
-    .await;
-    assert_eq!(status, StatusCode::OK, "{body}");
+    world.member(&id, "4", account, permission).await;
   }
   id
 }

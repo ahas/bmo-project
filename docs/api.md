@@ -164,8 +164,8 @@ gives it, or null where agency answers no owner or no such supervisor. The room'
 each name in it is read against agency's every supervisor, on the deployment's own call, which reaches every row;
 the choices are that same list. A supervisor's owner is the person it is filed under, or a head of the unit it is
 filed under or of a unit above it. A name the receiver does not know is 404 `not-found`. Where agency does not
-answer, the room's list stands each supervisor by its name alone, and where bmo-web cannot tell whether the reader
-heads a supervisor's unit, that supervisor is not `removable` to them.
+answer, the room's list is 502 `unreachable`; a supervisor agency holds no row of stands by its name alone. Where
+bmo-web cannot tell whether the reader heads a supervisor's unit, that supervisor is not `removable` to them.
 
 The room keeps a program of its own, so its turns run in sessions apart from the ones its supervisors answer their
 other rooms in: the room is set to it as it is made and again whenever a supervisor is brought in, which covers a
@@ -400,7 +400,7 @@ line under it or null. Every kind is read for the caller and no one else, as the
 | `agents` | agency's role agents, as the caller | the agent's key | the switched-on agents the caller reaches, narrowed to `role` where it is given, each read by its label, its key where it has none, with its role and model |
 
 A kind this unit does not know is 404 `not-found`; a unit that does not answer is 502 `unreachable`, and the screen
-offers free entry meanwhile.
+says so, with no entry typed by hand.
 
 ## Pipelines and presets
 
@@ -615,7 +615,7 @@ The service publishes each change on its stream, `GET /events`, as server-sent e
 | `project.deleted` | Deleted |
 | `project.members` | A member or a unit added, changed or taken out |
 | `project.context` | The context written |
-| `project.goals` | The project goal or a short-term goal changed |
+| `project.goals` | A goal set, changed or deleted |
 | `project.tags` | A tag made, changed or deleted; a job's tags set |
 | `project.checklist` | A checklist line written, changed or taken out |
 | `project.issue` | An issue raised, changed or commented on |

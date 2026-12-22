@@ -14,8 +14,8 @@ use crate::app::App;
 use crate::error::ApiError;
 use crate::wire::Health;
 use crate::{
-  brief, callers, checklist, choices, events, goals, issues, items, jobs, members, notices, owned,
-  projects, repositories, research, room, room_queue, sources, tags, todos, workers,
+  brief, callers, checklist, choices, context, events, goals, issues, items, jobs, members, notices, owned,
+  pictures, projects, repositories, research, room_queue, sources, supervisors, tags, todos, workers,
 };
 
 /// Every route, the unknown ones answered `no-route`: the health, the beat and agency's hook, the screens' routes
@@ -53,10 +53,10 @@ fn screens() -> Router<Arc<App>> {
     .route("/projects/{id}", get(projects::show).patch(projects::change).delete(projects::delete))
     .route(
       "/projects/{id}/picture",
-      get(projects::picture)
-        .put(projects::set_picture)
-        .delete(projects::drop_picture)
-        .layer(DefaultBodyLimit::max(projects::PICTURE_MAX)),
+      get(pictures::picture)
+        .put(pictures::set_picture)
+        .delete(pictures::drop_picture)
+        .layer(DefaultBodyLimit::max(pictures::PICTURE_MAX)),
     )
     .route("/projects/{id}/archive", post(projects::archive))
     .route("/projects/{id}/restore", post(projects::restore))
@@ -65,11 +65,11 @@ fn screens() -> Router<Arc<App>> {
     .route("/projects/{id}/members/{account}", put(members::set).delete(members::unset))
     .route("/projects/{id}/units", get(members::units))
     .route("/projects/{id}/units/{unit}", put(members::join).delete(members::leave))
-    .route("/projects/{id}/room/supervisors", get(room::standing).post(room::bring))
-    .route("/projects/{id}/room/supervisors/{supervisor}", delete(room::take_out))
-    .route("/projects/{id}/room/supervisor-choices", get(room::choices))
-    .route("/projects/{id}/context", get(goals::context).put(goals::write_context))
-    .route("/projects/{id}/context/versions", get(goals::context_versions))
+    .route("/projects/{id}/room/supervisors", get(supervisors::standing).post(supervisors::bring))
+    .route("/projects/{id}/room/supervisors/{supervisor}", delete(supervisors::take_out))
+    .route("/projects/{id}/room/supervisor-choices", get(supervisors::choices))
+    .route("/projects/{id}/context", get(context::context).put(context::write_context))
+    .route("/projects/{id}/context/versions", get(context::context_versions))
     .route("/projects/{id}/goals", get(goals::list).post(goals::create))
     .route(
       "/projects/{id}/goals/{goal}",

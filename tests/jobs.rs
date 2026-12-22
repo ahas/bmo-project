@@ -29,12 +29,7 @@ async fn the_jobs_of_the_projects_items_are_read_from_agency_and_tagged() {
   let world = World::start("jobs").await;
   let id = world.project("4", json!({ "name": "Jobs" })).await;
   let other = world.project("4", json!({ "name": "Other" })).await;
-  answered(
-    world
-      .as_person("PUT", &format!("/projects/{id}/members/3"), "4")
-      .json(&json!({ "permission": "read" })),
-  )
-  .await;
+  world.member(&id, "4", "3", "read").await;
   let (_, goal) = answered(
     world
       .as_person("POST", &format!("/projects/{id}/goals"), "4")
