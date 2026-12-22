@@ -12,7 +12,6 @@ use serde::{Deserialize, Serialize};
 
 use crate::access::Answer;
 use crate::app::App;
-use crate::error::ApiError;
 use crate::goals::{Context, Goal};
 use crate::issues::{Issue, IssuesQuery};
 use crate::projects::{Row, open};
