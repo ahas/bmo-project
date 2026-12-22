@@ -681,7 +681,9 @@ and where this unit's key is refused bmo-job is called with this unit's own call
 generates and bmo-job's settings name as the caller `project`. A unit whose files stand nowhere is not named, and a call to it is `unreachable`; a file
 that stands and cannot be read, holds no address or token, or a named unit whose token file is missing or empty, stops
 the service at start, naming the file and the key. Where neither `[server] data_root` nor `HOME` names a data root, or
-neither the settings folder variable nor the binary's own folder names the settings folder, the service does not start.
+neither the settings folder variable nor the binary's own folder names the settings folder, the service does not start. A
+token file bmo-research has not yet written, where its own settings name the unit, stops nothing: it is called under
+this unit's key.
 
 | Key | Holds |
 |---|---|

@@ -50,8 +50,9 @@ pub(crate) fn installed(unit: &Upstream, what: &str) -> Answer<()> {
 
 /// The path of what `project` owns under `base`, or of one thing there by its name.
 pub(crate) fn path(base: &str, project: &str, name: Option<&str>) -> Answer<String> {
-  // A URL drops these two as segments, which would leave the path of everything the project owns.
-  if matches!(name, Some("." | "..")) {
+  // A URL drops dot segments, and drops tabs and newlines before reading one, either of which would leave the path
+  // of everything the project owns.
+  if name.is_some_and(|name| matches!(name, "" | "." | "..") || name.chars().any(char::is_control)) {
     return Err(ApiError::of("not-found", "Nothing stands under that name."));
   }
   let mut url = reqwest::Url::parse("http://path.invalid/").expect("a fixed address parses");

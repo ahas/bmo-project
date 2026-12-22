@@ -98,7 +98,14 @@ async fn each_call_reaches_the_project_s_own_under_its_scope_and_no_wider() {
 
   // A dot segment would be dropped from the URL, leaving the removal of everything the project owns.
   let before = world.pipeline.calls().len() + world.research.calls().len();
-  for tail in ["pipelines/%2E", "pipelines/%2E%2E", "presets/%2E"] {
+  for tail in [
+    "pipelines/%2E",
+    "pipelines/%2E%2E",
+    "pipelines/%2E%09",
+    "pipelines/%2E%2E%0A",
+    "pipelines/%09",
+    "presets/%2E%09",
+  ] {
     let (status, _) = answered(world.as_person("DELETE", &at(tail), "4")).await;
     assert!(!status.is_success(), "{tail} {status}");
   }
