@@ -223,7 +223,13 @@ async function removeTag(tag: Tag): Promise<void> {
 
 async function save(): Promise<void> {
   saving.value = true;
-  if (await attempt(() => api.change(props.project.id, { name: name.value.trim(), description: description.value }), t("project.message.saved"))) emit("changed");
+  const write = async (): Promise<void> => {
+    // The fields take what was saved, since the tab stands and the name was trimmed on the way.
+    const saved = await api.change(props.project.id, { name: name.value.trim(), description: description.value });
+    name.value = saved.name;
+    description.value = saved.description;
+  };
+  if (await attempt(write, t("project.message.saved"))) emit("changed");
   saving.value = false;
 }
 

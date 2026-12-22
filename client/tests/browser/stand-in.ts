@@ -263,7 +263,7 @@ export function standIn(): {
         if (request.method !== "GET") ownedWrites.push({ method: request.method, path: tail, body });
         if (kind === "presets") return Response.json({ default: null, presets: [{ name: "own-preset", purpose: "Ours" }], shared: [{ name: "shared-preset", purpose: "Everyone's" }] });
         if (pipelinesStopped) return Response.json({ code: "unreachable", error: "No answer." }, { status: 502 });
-        if (request.method === "PATCH") chosenPipeline = typeof body?.default === "string" ? { name: body.default, shared: false } : null;
+        if (request.method === "PATCH") chosenPipeline = typeof body?.default === "string" ? { name: body.default, shared: !ownPipelines.some((one) => one.name === body.default) } : null;
         if (request.method === "DELETE") {
           ownPipelines.splice(ownPipelines.findIndex((one) => one.name === name), 1);
           return new Response(null, { status: 204 });
