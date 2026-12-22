@@ -69,6 +69,13 @@
       ],
       "description": "The issue it was raised from."
     },
+    "pipeline": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "The pipeline the item's job runs, a name from project_pipeline; left out, the project's default."
+    },
     "priority": {
       "type": [
         "integer",

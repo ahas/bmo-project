@@ -159,6 +159,13 @@ fn supervisor(name: &str) -> Value {
   }
 }
 
+/// A call of one of `methods` on all an owner keeps under `base`, taken.
+fn owner_call(call: &Call, base: &str, methods: &[&str]) -> Option<(StatusCode, Value)> {
+  let parts: Vec<&str> = call.path.split('/').collect();
+  let owner = matches!(parts.as_slice(), ["", first, _] if *first == base);
+  (owner && methods.contains(&call.method.as_str())).then(|| (StatusCode::OK, json!({})))
+}
+
 fn ok(body: Value) -> Option<(StatusCode, Value)> {
   Some((StatusCode::OK, body))
 }
@@ -599,6 +606,9 @@ impl World {
     // Each answers what a test sets on it and nothing else.
     let pipeline = Standin::start().await;
     let research = Standin::start().await;
+    // But for what a project's own life sends them, which each takes.
+    pipeline.on(|call| owner_call(call, "owned-pipelines", &["DELETE"]));
+    research.on(|call| owner_call(call, "owned-presets", &["PATCH", "DELETE"]));
     let owning: String = [("pipeline", &pipeline), ("research", &research)]
       .into_iter()
       .filter(|(unit, _)| !absent.contains(unit))

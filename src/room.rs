@@ -83,6 +83,7 @@ pub async fn make(app: &App, id: &str) -> Result<(), String> {
   app.store.add_room_member(id, &row.made_by).map_err(|failed| failed.error)?;
   app.store.wait(id, "members", "").map_err(|failed| failed.error)?;
   app.store.wait(id, "scope-room", "").map_err(|failed| failed.error)?;
+  app.store.wait(id, "preset-room", "").map_err(|failed| failed.error)?;
   app.store.wait(id, "unlist-room", "").map_err(|failed| failed.error)?;
   app.store.wait(id, "hold-room", "").map_err(|failed| failed.error)?;
   app.store.wait(id, "routing-spread", "").map_err(|failed| failed.error)?;

@@ -214,6 +214,9 @@ the supervisors brought into it answer; they file and launch the project's work.
   whenever the brief changes. A project holds this one
   room, and what is made there is filed into the project without being asked (「Agents and projects」). Talk about the project
   happens here rather than scattered over each member's private chat.
+- **Its own pipelines and research presets.** bmo-pipeline and bmo-research keep them under the owner label
+  `project:{projectId}`; neither knows what a project is. The project's permissions guard them here, its TODO items
+  name its pipelines, its supervisors send research out with its presets, and they are removed with the project.
 - **Its room is one with the project.** The room is marked unlisted in the receiver, so the console's room list
   leaves it out and the project alone opens it, and marked held by this unit, so no person removes it: it goes
   when the project is deleted.

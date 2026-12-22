@@ -874,7 +874,8 @@ pub async fn handover(
 }
 
 /// `DELETE /projects/{projectId}`: by its owner, whatever it holds. Its items and issues go with its row; what it
-/// stood up elsewhere is ended after: its jobs stopped, its TODO items dropped, its room and workers removed.
+/// stood up elsewhere is ended after: its jobs stopped, its TODO items dropped, its pipelines, presets, room and
+/// workers removed.
 pub async fn delete(
   State(app): State<Arc<App>>,
   headers: HeaderMap,
@@ -889,6 +890,9 @@ pub async fn delete(
   app.store.forget_steps(&id)?;
   app.store.wait(&id, "routing-spread", "")?;
   app.store.wait(&id, "queue-clear", "")?;
+  // After the queue's: bmo-pipeline keeps a pipeline a job still runs, and the step is taken again.
+  app.store.wait(&id, "pipelines-remove", "")?;
+  app.store.wait(&id, "presets-remove", "")?;
   if let Some(room) = room {
     app.store.wait(&id, "room-remove", &room)?;
   }

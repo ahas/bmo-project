@@ -100,3 +100,32 @@ description = "Reads the project's context; with text and version writes it, in 
 manual = "manual.md"
 input = "project_context.json"
 capabilities = ["room.tools"]
+
+[[entry]]
+namespace = "bmo"
+name = "project_pipeline"
+title = "List a project's pipelines"
+description = "The pipelines a project's TODO items can run, the project's own and the shared ones, with the project's default."
+manual = "manual.md"
+input = "project_pipeline.json"
+hints = { read_only = true }
+capabilities = ["room.tools"]
+
+[[entry]]
+namespace = "bmo"
+name = "project_preset"
+title = "List a project's research presets"
+description = "The mind-map presets a project's research can use, the project's own and the shared ones, with the project's default."
+manual = "manual.md"
+input = "project_preset.json"
+hints = { read_only = true }
+capabilities = ["room.tools"]
+
+[[entry]]
+namespace = "bmo"
+name = "project_research"
+title = "Send a research out for a project"
+description = "A web research with the project's presets, for a question worth a document; the result comes back to the room once it ends."
+manual = "manual.md"
+input = "project_research.json"
+capabilities = ["room.tools"]

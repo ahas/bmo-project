@@ -19,7 +19,7 @@ use crate::app::App;
 use crate::error::ApiError;
 use crate::model::Permission;
 use crate::projects::{AccountQuery, open, scope_of};
-use crate::upstream::Upstream;
+use crate::upstream::{Failed, Upstream};
 
 /// The refusals of bmo-pipeline's that are the caller's to read.
 const PIPELINE_REFUSALS: &[&str] = &[
@@ -66,6 +66,41 @@ pub(crate) fn path(base: &str, project: &str, name: Option<&str>) -> Answer<Stri
   Ok(url.path().to_owned())
 }
 
+/// Refused where `name` is no pipeline the project's jobs can run, its own or a shared one.
+pub(crate) async fn runnable(app: &App, project: &str, name: &str) -> Answer<()> {
+  installed(&app.pipeline, "pipeline")?;
+  let unknown = || ApiError::of("unknown-pipeline", format!("No pipeline {name} stands in the project."));
+  let path = path("owned-pipelines", project, Some(name)).map_err(|_| unknown())?;
+  match app.pipeline.get(&path).await {
+    Ok(_) => Ok(()),
+    Err(failed) if matches!(failed.code(), Some("no-pipeline" | "bad-request")) => Err(unknown()),
+    Err(failed) => Err(upstream(failed)),
+  }
+}
+
+/// Takes away every pipeline a deleted project owned; where bmo-pipeline is not installed there is none.
+pub(crate) async fn remove_all(app: &App, project: &str) -> Result<(), String> {
+  if !app.pipeline.named() {
+    return Ok(());
+  }
+  let path = path("owned-pipelines", project, None).map_err(|refused| refused.error)?;
+  app
+    .pipeline
+    .call::<Value>(Method::DELETE, &path, None)
+    .await
+    .map(drop)
+    .map_err(|why| why.to_string())
+}
+
+/// A unit's refusal of one of the `passed` codes in its own sentence; any other failure, a refusal of this unit's
+/// own credential among them, is `unreachable`.
+pub(crate) fn handed_on(failed: Failed, passed: &[&'static str]) -> ApiError {
+  match failed.code().and_then(|code| passed.iter().find(|one| **one == code)) {
+    Some(code) => ApiError::of(code, failed.said()),
+    None => upstream(failed),
+  }
+}
+
 /// Calls `unit`, handing on a refusal of one of the `passed` codes in the unit's own sentence; any other failure,
 /// a refusal of this unit's own credential among them, is `unreachable`.
 pub(crate) async fn relay(
@@ -75,12 +110,7 @@ pub(crate) async fn relay(
   body: Option<&Value>,
   passed: &[&'static str],
 ) -> Answer<Value> {
-  unit.call(method, path, body).await.map_err(|failed| {
-    match failed.code().and_then(|code| passed.iter().find(|one| **one == code)) {
-      Some(code) => ApiError::of(code, failed.said()),
-      None => upstream(failed),
-    }
-  })
+  unit.call(method, path, body).await.map_err(|failed| handed_on(failed, passed))
 }
 
 /// The body of a change of what a project runs where nothing is named: a name, or null to take the choice back.

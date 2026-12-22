@@ -423,6 +423,11 @@ other failure is `unreachable`. A service that is not installed is `not-installe
 | GET | `/projects/{projectId}/presets/{name}` | The project's own, else the shared one, with `shared` |
 | PUT | `/projects/{projectId}/presets/{name}` | Makes the project's preset or replaces it whole: `purpose`, `map` |
 | DELETE | `/projects/{projectId}/presets/{name}` | Removes the project's own — 204 |
+| POST | `/projects/{projectId}/research-runs` | A search with the project's presets for the caller: `query`, `language`, `preset?`, `options?`, `roomId?` (the project's room where left out) — 202 the run; `edit`. An agent's call names it as `askedBy` |
+
+The project's room is named to bmo-research as the project's as it is made, and every room again as the service
+starts, so a research asked there takes the project's presets. A deleted project's pipelines, presets and rooms are
+removed from both services after its queue is emptied; archiving and handing a project over leave them.
 
 A node's `seat` in a pipeline written here is a worker of the project: its key, the key of the seat it was copied
 from, or its label, case aside. A preset cannot be named `research-runs`.
@@ -449,8 +454,8 @@ id of one whose approval is still to be given, as the beat's step (「The beat�
 | Method | Path | Does |
 |---|---|---|
 | GET | `/projects/{projectId}/todos?state=&goal=&issue=&after=&limit=` | The project's TODO items in queue order, as bmo-job answers them — `{items, more}`; `read`. A `goal` of `none` answers the items that name no goal of this project, which this unit picks out of the queue as it reads it; any other `goal` is bmo-job's own label filter |
-| POST | `/projects/{projectId}/todos` | Raises one: `title`, `brief`, `role`, `model?`, `repository?`, `repositories?`, `goal?`, `issue?`, `priority?` — 201 the item as bmo-job answers it; `edit` |
-| PATCH | `/projects/{projectId}/todos/{itemId}` | Changes `title`, `brief`, `priority`, `position`, `goal` or `issue` (null takes it off), or `tags` (the whole list, written as the item's `tags` label; an empty list takes the label off), or holds it (`held` true, with a `reason`) or releases it (`held` false) — 200; `edit` |
+| POST | `/projects/{projectId}/todos` | Raises one: `title`, `brief`, `role`, `model?`, `repository?`, `repositories?`, `goal?`, `issue?`, `pipeline?`, `priority?` — 201 the item as bmo-job answers it; `edit` |
+| PATCH | `/projects/{projectId}/todos/{itemId}` | Changes `title`, `brief`, `priority`, `position`, `goal`, `issue` or `pipeline` (null takes it off), or `tags` (the whole list, written as the item's `tags` label; an empty list takes the label off), or holds it (`held` true, with a `reason`) or releases it (`held` false) — 200; `edit` |
 | POST | `/projects/{projectId}/todos/{itemId}/close` | Closes it as dropped, with a `reason`, which is left on the item as a note — 200; `edit` |
 
 An item another queue holds, or one of another project, is 404 `not-found` here. Raising writes the item into
@@ -471,6 +476,8 @@ bmo-job with the project's queue and scope and:
   names is one of that goal's;
 - the `goal` and `issue` labels — the goal the item belongs to and the issue it was raised from, where given. An
   item raised with no `goal` carries neither label and reads under `미분류` until it is moved into a goal;
+- the `pipeline` label, where the call names a `pipeline`: one the project runs, its own or a shared one, else 422
+  `unknown-pipeline`; an item naming none runs the project's default;
 - its `brief` with the project's brief laid ahead of the caller's words, that brief holding the item's own goal
   ahead of the project's other goals (「The turn's brief」).
 
@@ -577,7 +584,7 @@ verb writes at each deployment, and calls the routes above with the session's ho
 call acts for the account agency files that holder under. It calls under the tool host's key
 (`env/identity/agency.token`) first, and under the token where there is no key or the service refuses it.
 
-The tool is one executable answering nine entries in the `bmo` namespace, each one call of a route above:
+The tool is one executable answering twelve entries in the `bmo` namespace, each one call of a route above:
 
 | Entry | Does | Route |
 |---|---|---|
@@ -590,6 +597,9 @@ The tool is one executable answering nine entries in the `bmo` namespace, each o
 | `project_issue` | Raises an issue; with `issue`, changes it, or with `comment` comments on it | `POST /projects/{projectId}/issues`, `PATCH` or `POST .../comments` on one |
 | `project_goal` | Lists the project's goals with their state, repositories and progress; sets one; with `goal`, changes it or, with `delete` true, takes it out, leaving its items under `미분류` | `GET` or `POST /projects/{projectId}/goals`, `PATCH` or `DELETE` on one |
 | `project_context` | Reads the context; with `text` and `version`, writes it | `GET` or `PUT /projects/{projectId}/context` |
+| `project_pipeline` | Lists the pipelines the project's TODO items can name, with its default | `GET /projects/{projectId}/pipelines` |
+| `project_preset` | Lists the project's research presets, with its default | `GET /projects/{projectId}/presets` |
+| `project_research` | Sends a search out with the project's presets | `POST /projects/{projectId}/research-runs` |
 
 A filing by `project_link`, `project_todo` or `project_issue` is told in the room the agent is answering in by the agent itself, in one
 line naming the project, as `docs/design.md` 「Agents and projects」 asks.
@@ -638,8 +648,8 @@ The service publishes each change on its stream, `GET /events`, as server-sent e
 | bmo-job | `PATCH /queues/{queueName}` | Pausing the queue at archiving and at a delete, opening it at a restore |
 | bmo-job | `PUT /scopes/{scope}/room` (`roomId`) | Binding the project's scope to its room, so what concerns its items is told there |
 | brain | `POST /declarations` (`heldBy` `project-account-<account>`, `within` that account, `memories`), `DELETE /holders/{holderKey}` | An account's routing rules declared whole, and withdrawn where no project is left to name (`docs/design.md`, 「Routing rules」) |
-| bmo-pipeline | `GET`, `PATCH`, `POST /owned-pipelines/{owner}`; `GET`, `PUT`, `DELETE /owned-pipelines/{owner}/{name}` | The project's own pipelines (「Pipelines and presets」) |
-| bmo-research | `GET`, `PATCH /owned-presets/{owner}`; `GET`, `PUT`, `DELETE /owned-presets/{owner}/{name}` | The project's own presets |
+| bmo-pipeline | `GET`, `PATCH`, `POST /owned-pipelines/{owner}`; `GET`, `PUT`, `DELETE /owned-pipelines/{owner}/{name}`; `DELETE /owned-pipelines/{owner}` | The project's own pipelines (「Pipelines and presets」), and their removal with a deleted project |
+| bmo-research | `GET`, `PATCH /owned-presets/{owner}`; `GET`, `PUT`, `DELETE /owned-presets/{owner}/{name}`; `DELETE /owned-presets/{owner}`; `POST /owned-presets/{owner}/research-runs` | The project's own presets, its room (`PATCH` `rooms`), their removal with a deleted project, and a research asked with them |
 | agency | `GET /roles` | The roles a pipeline's node may name |
 | sources | `find`, `resolve`, `read` | The source contract, for the tools |
 | bmo-web | `POST /callers/check`, `PUT /relations/designed` | What the unit behind a caller's key holds (「Who calls」), and this unit's own design, declared at start |
@@ -652,11 +662,12 @@ unit's holder only, and each routing-rule holder is an account's.
 
 ## The beat
 
-Every `[beat] seconds` the service finishes what a request left pending: a room not yet made, a scope not yet bound to its room, members not yet
+Every `[beat] seconds` the service finishes what a request left pending: a room not yet made, a scope not yet bound
+to its room, a room not yet named to bmo-research, a deleted project's pipelines and presets not yet removed, members not yet
 carried to the room, a member's seat not yet copied, a worker whose removal waited on its run, a queue to pause or release, an approval a
 screen-raised TODO item did not get, a room still to be kept off the console's room list or held, what a deleted
 project left to end, an account's routing rules the brain did not take. As the service starts it leaves every
-project's room, archived ones among them, to be kept off that list and held once more. Every `[beat] members_seconds` it reads each joined unit's members anew
+project's room, archived ones among them, to be kept off that list and held once more, and named to bmo-research. Every `[beat] members_seconds` it reads each joined unit's members anew
 from bmo-web, since a person joins or leaves a unit there with no call here: the room's members follow, and a
 person no longer reached loses their workers as a member leaving does. On the same period it writes every live
 project's routing rules anew, removes the copies agency no longer holds, and copies each member's global seats that have no copy there. Each step is idempotent, so a beat that

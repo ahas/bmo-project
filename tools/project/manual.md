@@ -35,9 +35,10 @@ with `item` and `unlink` true, it is unlinked.
 
 **`project_todo`** — `project`, `title`, `brief`, `role`, and `model` if wanted where the person declared no worker
 of the role (left out, any of their project seats of the role takes it), `repository`, `repositories`, `goal`, `issue`,
-`priority` to raise one. The item waits as a draft for the person's supervisor to approve. With `item`, `goal` moves it into another goal, and `ungoal` true takes it off
+`pipeline`, `priority` to raise one. The item waits as a draft for the person's supervisor to approve. With `item`, `goal` moves it into another goal, and `ungoal` true takes it off
 every goal; its place in the queue and its state stand as they were. An item raised under a goal that chose
-repositories of its own is filed to one of those.
+repositories of its own is filed to one of those. `pipeline` is a name `project_pipeline` lists: leave it out unless
+there is a specific reason, so the item runs the default.
 
 **`project_repository`** — `project` lists the project's repositories, each `repository`, `addedBy`, `addedAt` and
 `resolved`; with `repository`, the key as `bmo repository list` prints it, adds one agency already holds.
@@ -54,11 +55,22 @@ it, an empty list meaning all of them.
 **`project_context`** — `project` reads it; `text` and `version` (the one read) write it. The context is written
 in the language the project's people use, never translated into English.
 
+**`project_pipeline`** and **`project_preset`** — `project`. Answer: `default` (null where the project chose none, and
+the shared default runs), the project's own (`pipelines` or `presets`) and `shared`.
+
+**`project_research`** — `project`, `query`, `language`, and `preset`, `options`, `roomId` if wanted: sends a web
+research out with the project's presets; it asks the edit permission. Use it for a project's question that needs
+digging into; a question a search or two settles you answer yourself. Read the preset's name off `project_preset`, and
+leave `preset` out unless there is a specific reason, so the research takes the project's default. `roomId` is the room
+the result comes back to, the project's room where left out. The answer is the run's id and road; the document comes to
+the room on its own.
+
 ## Refusals
 
 A refusal comes back with why, who may and the next step. `not-found` is a project or item the person does not
 read; `forbidden` asks a permission they lack; `version-conflict` asks to read the context again before writing.
 `project_link` answers `bad-request` for a source or a kind the deployment does not declare, naming the declared
 ones: link again with one of them. `not-in-project` is a repository the project does not include: add it with
-`project_repository`. `unknown-repository` is one agency does not hold: run `bmo repository add` first. `forbidden`
+`project_repository`. `unknown-pipeline` is a name
+`project_pipeline` does not list. `unknown-repository` is one agency does not hold: run `bmo repository add` first. `forbidden`
 on adding a repository asks the `manage` permission.

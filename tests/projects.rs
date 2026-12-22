@@ -408,7 +408,43 @@ async fn a_project_is_deleted_whatever_it_holds_and_its_jobs_items_and_room_end_
   let removed = world.receiver.calls_to("DELETE", "/rooms/77");
   assert_eq!(removed.len(), 1);
   assert_eq!(removed[0].path, "/rooms/77?holder=project");
+  assert_eq!(world.pipeline.calls_to("DELETE", &format!("/owned-pipelines/project:{id}")).len(), 1);
+  assert_eq!(world.research.calls_to("DELETE", &format!("/owned-presets/project:{id}")).len(), 1);
   assert_eq!(world.pending_steps(&id), Vec::<String>::new());
+}
+
+#[tokio::test]
+async fn what_a_project_owns_elsewhere_outlives_its_archive_and_handover_and_goes_with_it_alone() {
+  let world = World::start("owned-removal").await;
+  let id = world.project("4", json!({ "name": "Kept" })).await;
+  let pipelines = format!("/owned-pipelines/project:{id}");
+  let presets = format!("/owned-presets/project:{id}");
+  let member = format!("/projects/{id}/members/3");
+  answered(world.as_person("PUT", &member, "4").json(&json!({ "permission": "manage" }))).await;
+  let at = |tail: &str| format!("/projects/{id}/{tail}");
+  let (handed, said) =
+    answered(world.as_person("POST", &at("handover"), "4").json(&json!({ "to": "3" }))).await;
+  assert!(handed.is_success(), "{said}");
+  answered(world.as_person("POST", &at("archive"), "3")).await;
+  let removals = || {
+    (
+      world.pipeline.calls_to("DELETE", &pipelines).len(),
+      world.research.calls_to("DELETE", &presets).len(),
+    )
+  };
+  assert_eq!(removals(), (0, 0));
+
+  // A pipeline a job still runs stays, and the step is taken again.
+  world.pipeline.answer("DELETE", &pipelines, 409, json!({ "code": "pipeline-in-use" }));
+  let (deleted, _) = answered(world.as_person("DELETE", &format!("/projects/{id}"), "3")).await;
+  assert_eq!(deleted, StatusCode::NO_CONTENT);
+  assert_eq!(world.pending_steps(&id), vec!["pipelines-remove".to_owned()]);
+
+  world.pipeline.forget_last();
+  answered(world.ran.call("POST", "/beats", crate::support::TOKEN)).await;
+
+  assert_eq!(removals(), (2, 1));
+  assert!(world.pending_steps(&id).is_empty());
 }
 
 #[tokio::test]

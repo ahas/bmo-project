@@ -92,6 +92,8 @@ async fn each_call_reaches_the_project_s_own_under_its_scope_and_no_wider() {
   let owned = format!("/owned-pipelines/project:{id}");
   let presets = format!("/owned-presets/project:{id}");
   let at = |tail: &str| format!("/projects/{id}/{tail}");
+  // The room the project was made with was paired as it was made.
+  let paired = world.research.calls_to("PATCH", &presets).len();
 
   answered(world.as_person("GET", &at("pipelines/a%20b%25%3F%2F?version=2"), "4")).await;
   assert_eq!(world.pipeline.calls().last().unwrap().path, format!("{owned}/a%20b%25%3F%2F?version=2"));
@@ -117,10 +119,13 @@ async fn each_call_reaches_the_project_s_own_under_its_scope_and_no_wider() {
     let (status, _) = answered(world.as_person("PATCH", &at("presets"), "4").json(&body)).await;
     assert!(status.is_client_error(), "{body} {status}");
   }
-  assert!(world.research.calls_to("PATCH", &presets).is_empty());
+  assert_eq!(world.research.calls_to("PATCH", &presets).len(), paired);
 
   answered(world.as_person("PATCH", &at("presets"), "4").json(&json!({ "default": null }))).await;
-  assert_eq!(world.research.calls_to("PATCH", &presets)[0].body, json!({ "default": null }));
+  assert_eq!(
+    world.research.calls_to("PATCH", &presets).last().unwrap().body,
+    json!({ "default": null })
+  );
 }
 
 #[tokio::test]
@@ -203,4 +208,45 @@ async fn a_node_s_seat_is_one_of_the_project_s_workers_by_key_source_or_label() 
     assert_eq!(body["nodes"], json!(["n1"]));
   }
   assert_eq!(world.pipeline.calls().len(), before);
+}
+
+#[tokio::test]
+async fn a_research_is_asked_with_the_project_s_presets_for_the_caller() {
+  let world = World::start("owned-research").await;
+  let id = read_by_another(&world).await;
+  let asked = format!("/owned-presets/project:{id}/research-runs");
+  world.research.answer("POST", &asked, 202, json!({ "runId": 12 }));
+  let path = format!("/projects/{id}/research-runs");
+  let ask = json!({ "query": "Which?", "language": "en", "askedBy": "someone" });
+
+  let (status, run) = answered(world.as_person("POST", &path, "4").json(&ask)).await;
+  assert_eq!((status, &run["runId"]), (StatusCode::ACCEPTED, &json!(12)), "{run}");
+  let named = json!({
+    "query": "Which?", "language": "en", "preset": "market", "options": "brief", "roomId": 5
+  });
+  let (status, said) = answered(world.as_agent("POST", &path, "u4").json(&named)).await;
+  assert_eq!(status, StatusCode::ACCEPTED, "{said}");
+
+  let calls = world.research.calls_to("POST", &asked);
+  assert_eq!(calls[0].owner, "4");
+  assert_eq!(
+    calls[0].body,
+    json!({ "key": "search", "query": "Which?", "language": "en", "roomId": 77 })
+  );
+  assert_eq!(
+    calls[1].body,
+    json!({
+      "key": "search", "query": "Which?", "language": "en", "preset": "market", "options": "brief",
+      "roomId": 5, "askedBy": "u4"
+    })
+  );
+
+  let (status, code, _) = refused(world.as_person("POST", &path, "3").json(&ask)).await;
+  assert_eq!((status, code.as_str()), (403, "forbidden"));
+  world
+    .research
+    .answer("POST", &asked, 400, json!({ "code": "bad-request", "error": "no preset x" }));
+  let (status, code, body) = refused(world.as_person("POST", &path, "4").json(&ask)).await;
+  assert_eq!((status, code.as_str(), &body["error"]), (400, "bad-request", &json!("no preset x")));
+  assert_eq!(world.research.calls_to("POST", &asked).len(), 3);
 }

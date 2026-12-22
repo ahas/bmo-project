@@ -225,6 +225,22 @@ impl Upstream {
     self.made(path, request).await
   }
 
+  /// A call with `body` carrying `headers`, given `wait` to be answered rather than a call's usual time.
+  pub async fn call_within(
+    &self,
+    method: Method,
+    path: &str,
+    body: &Value,
+    headers: &[(&str, &str)],
+    wait: Duration,
+  ) -> Result<Value, Failed> {
+    let mut request = self.request(method, path)?.timeout(wait).json(body);
+    for (name, value) in headers {
+      request = request.header(*name, *value);
+    }
+    self.made(path, request).await
+  }
+
   pub async fn get(&self, path: &str) -> Result<Value, Failed> {
     self.call::<Value>(Method::GET, path, None).await
   }

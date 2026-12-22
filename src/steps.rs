@@ -111,6 +111,9 @@ async fn take(app: &App, step: &Step) -> Result<(), String> {
     "unlist-room" => crate::room::unlist(app, project).await,
     "hold-room" => crate::room::hold(app, project).await,
     "scope-room" => crate::room::bind_scope(app, project).await,
+    "preset-room" => crate::research::pair_room(app, project).await,
+    "pipelines-remove" => crate::owned::remove_all(app, project).await,
+    "presets-remove" => crate::research::remove_all(app, project).await,
     "room-remove" => crate::room::remove_gone(app, subject).await,
     "members" => crate::room::members(app, project).await,
     "queue-pause" => crate::todos::queue(app, project, "paused").await,
@@ -201,15 +204,16 @@ pub async fn beat(app: &App, members: bool, every: bool) {
   take_accounts(app).await;
 }
 
-/// Leaves every project's room to be kept out of the console's room list and held by this unit once more, so a room
-/// made before either mark existed, or one the receiver did not take it for, gets it: each step holds once the
-/// receiver takes it.
+/// Leaves every project's room to be kept out of the console's room list, held by this unit and paired with the
+/// project's presets once more, so a room made before any of these existed, or one a unit did not take it for, gets
+/// it: each step holds once that unit takes it.
 fn mark_every_room(app: &App) {
   match app.store.projects_with_rooms() {
     Ok(projects) => {
       for project in projects {
         let _ = app.store.wait(&project, "unlist-room", "");
         let _ = app.store.wait(&project, "hold-room", "");
+        let _ = app.store.wait(&project, "preset-room", "");
       }
     }
     Err(failed) => eprintln!("bmo-project: the projects could not be read: {}", failed.error),

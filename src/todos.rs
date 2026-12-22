@@ -304,6 +304,8 @@ pub struct NewTodo {
   pub repositories: Vec<String>,
   pub goal: Option<String>,
   pub issue: Option<String>,
+  /// The pipeline the item's job runs; left out, the project's default.
+  pub pipeline: Option<String>,
   pub priority: Option<i64>,
 }
 
@@ -347,6 +349,9 @@ pub async fn raise(app: &App, opened: &Opened, todo: NewTodo) -> Answer<Value> {
   {
     return Err(ApiError::of("unknown-issue", format!("No issue {issue} stands in the project.")));
   }
+  if let Some(pipeline) = &todo.pipeline {
+    crate::owned::runnable(app, id, pipeline).await?;
+  }
   let account = opened.caller.account.as_str();
   let mut labels = Map::new();
   labels.insert("account".into(), json!(account));
@@ -369,6 +374,9 @@ pub async fn raise(app: &App, opened: &Opened, todo: NewTodo) -> Answer<Value> {
   }
   if let Some(issue) = &todo.issue {
     labels.insert("issue".into(), json!(issue));
+  }
+  if let Some(pipeline) = &todo.pipeline {
+    labels.insert("pipeline".into(), json!(pipeline));
   }
   let requester = crate::room::supervisor_of(app, account)
     .await
@@ -450,6 +458,9 @@ pub struct TodoPatch {
   pub goal: Patch<String>,
   #[serde(default)]
   pub issue: Patch<String>,
+  /// A pipeline's name, or null to give the item back to the default.
+  #[serde(default)]
+  pub pipeline: Patch<String>,
   /// The whole set of the project's tags on the item.
   pub tags: Option<Vec<String>>,
   /// True holds it, false releases it.
@@ -506,6 +517,12 @@ pub async fn change(
       return Err(ApiError::of("unknown-issue", format!("No issue {issue} stands in the project.")));
     }
     labels.insert("issue".into(), json!(issue));
+  }
+  if let Some(pipeline) = given(&patch.pipeline) {
+    if let Some(pipeline) = pipeline {
+      crate::owned::runnable(&app, &id, pipeline).await?;
+    }
+    labels.insert("pipeline".into(), json!(pipeline));
   }
   if let Some(tags) = &patch.tags {
     let tags = app.store.chosen_tags(&id, tags)?;

@@ -699,3 +699,45 @@ async fn the_owner_hands_a_setting_back_and_another_member_cannot() {
   assert_eq!(sent[0].body["follow"], json!(["roads"]));
   assert_eq!(sent[0].owner, "4");
 }
+
+#[tokio::test]
+async fn an_item_names_a_pipeline_the_project_runs_and_gives_it_back_with_null() {
+  let (world, id) = setup("pipeline-label").await;
+  let owned = format!("/owned-pipelines/project:{id}");
+  world.pipeline.answer("GET", &format!("{owned}/ship"), 200, json!({ "name": "ship" }));
+  world
+    .pipeline
+    .answer("GET", &format!("{owned}/gone"), 404, json!({ "code": "no-pipeline" }));
+  let todos = format!("/projects/{id}/todos");
+  let todo = |pipeline: Option<&str>| {
+    let mut todo = json!({ "title": "T", "brief": "B", "role": "coder" });
+    if let Some(pipeline) = pipeline {
+      todo["pipeline"] = json!(pipeline);
+    }
+    world.as_person("POST", &todos, "4").json(&todo)
+  };
+
+  let (status, _) = answered(todo(None)).await;
+  assert_eq!(status, StatusCode::CREATED);
+  assert!(world.job.calls_to("POST", "/items")[0].body["labels"].get("pipeline").is_none());
+  assert!(world.pipeline.calls().is_empty(), "an item naming none needs no pipeline service");
+
+  let (status, item) = answered(todo(Some("ship"))).await;
+  assert_eq!(status, StatusCode::CREATED, "{item}");
+  assert_eq!(world.job.calls_to("POST", "/items")[1].body["labels"]["pipeline"], "ship");
+  for unknown in ["gone", ".."] {
+    let (status, why) = answered(todo(Some(unknown))).await;
+    assert_eq!((status.as_u16(), why["code"].as_str()), (422, Some("unknown-pipeline")), "{unknown}");
+  }
+  assert_eq!(world.job.calls_to("POST", "/items").len(), 2);
+
+  let path = format!("{todos}/{}", item["id"].as_str().unwrap());
+  let patch = |body: Value| answered(world.as_person("PATCH", &path, "4").json(&body));
+  let (status, why) = patch(json!({ "pipeline": "gone" })).await;
+  assert_eq!((status.as_u16(), why["code"].as_str()), (422, Some("unknown-pipeline")));
+  let (_, kept) = patch(json!({ "title": "Renamed" })).await;
+  assert_eq!(kept["labels"]["pipeline"], "ship", "{kept}");
+  let (_, given_back) = patch(json!({ "pipeline": null })).await;
+  assert!(given_back["labels"].get("pipeline").is_none(), "{given_back}");
+  assert_eq!(given_back["labels"]["role"], "coder");
+}
