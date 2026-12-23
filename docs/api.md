@@ -525,8 +525,8 @@ says a person decided the place.
 
 ### Items standing unsorted
 
-An item is unsorted where it names no goal or a deleted one, and where it has not ended and was raised under a goal
-after that goal was last changed to or while `done`. An item dropped, merged, labelled `goal=none` or placed by a
+An item is unsorted where it names no goal or a deleted one, and where it has not ended, its goal stands `done` and
+it was raised after that goal's last change. An item dropped, merged, labelled `goal=none` or placed by a
 person is not. Every `[beat] sorting_seconds` the service reads each live project's whole queue:
 
 - an unsorted item whose `raisedBy` item stands under a goal not done that concerns its repositories takes that goal;

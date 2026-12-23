@@ -84,15 +84,12 @@ async fn inherit<'a>(
   }
   let mut moved = HashSet::new();
   for (goal, ids) in moving {
-    let body = json!({ "ids": ids, "labels": { "goal": goal, "goal-by": null } });
-    let answer = app.job.send(Method::PATCH, "/items", &body).await.map_err(upstream)?;
-    moved.extend(
-      answer["changed"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .filter_map(|item| id_text(&item["id"])),
-    );
+    for ids in ids.chunks(MOVE_MAX) {
+      let body = json!({ "ids": ids, "labels": { "goal": goal, "goal-by": null } });
+      let answer = app.job.send(Method::PATCH, "/items", &body).await.map_err(upstream)?;
+      let changed = answer["changed"].as_array().into_iter().flatten();
+      moved.extend(changed.filter_map(|item| id_text(&item["id"])));
+    }
   }
   Ok(
     found
