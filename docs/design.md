@@ -98,8 +98,9 @@ goals. What the project is for stands in its description and its context, not in
   item raised under a goal is worked in one of that goal's repositories.
 - **A goal no longer wanted is deleted,** and the items that named it go to `미분류`; they are never closed with
   it, since an item of the queue stands or falls on its own.
-- **Every agent working on the project is handed the goals** (「The turn's brief」): the ones not done, `active` before `planned`,
-  after the context, and ahead of all of them the goal of the item it works, whatever that goal's state is.
+- **Every agent working on the project is handed the goals** (「The turn's brief」): the ones not done,
+  `active` before `planned`, after the context, and ahead of all of them the goal of the item it works, whatever that
+  goal's state is.
 
 ## Issues
 

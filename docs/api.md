@@ -682,8 +682,8 @@ to its room, an owner record bmo-web did not take, a deleted project's pipelines
 carried to the room, a member's seat not yet copied, a worker whose removal waited on its run, a queue to pause or release, an approval a
 screen-raised TODO item did not get, a room still to be kept off the console's room list or held, what a deleted
 project left to end, an account's routing rules the brain did not take. As the service starts it leaves every
-project's owner record to be stated, and every project's room, archived ones among them, to be kept off that list and
-held once more. Every `[beat] members_seconds` it reads each joined unit's members anew
+project's owner record to be stated, and every project's room, archived ones among them, to be kept off that list,
+held once more and handed its brief. Every `[beat] members_seconds` it reads each joined unit's members anew
 from bmo-web, since a person joins or leaves a unit there with no call here: the room's members follow, and a
 person no longer reached loses their workers as a member leaving does. On the same period it states every live
 project's owner record, writes its routing rules anew, removes the copies agency no longer holds, and copies each member's global seats that have no copy there. Each step is idempotent, so a beat that
