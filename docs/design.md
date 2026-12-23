@@ -79,7 +79,7 @@ goals. What the project is for stands in its description and its context, not in
 
 - **A goal holds** a title, a line of why, a due moment where it has one, its state, the project repositories it
   concerns, its place in the members' order, who set it and when, and the issues that bear on it.
-- **Its state** is `planned` (계획 중), `active` (진행 중) or `done` (끝남), set by a member with `edit` or by an
+- **Its state** is `planned` (계획 중), `active` (진행 중) or `done` (완료), set by a member with `edit` or by an
   agent through its tool; a new goal stands `planned`. The state is a word about the outcome, never read off the
   items: a goal set `done` with items still standing says how many are left before it is set, and all its items
   closing sets no state of itself.
@@ -401,7 +401,7 @@ to the agents the account owns.
   the thing at the path its source gave. A kind with a tab of its own is left to that tab, by this view and its
   picker alike. An item whose service is not attached stands here saying so, its keys in the kind's place.
 - **Its goals view** is two panes. The list on the left holds the goals grouped by state, `진행 중` first, `계획 중`
-  next and `끝남` last and folded, each row carrying its progress, with `목표 추가` at its head and `미분류` at its
+  next and `완료` last and folded, each row carrying its progress, with `목표 추가` at its head and `미분류` at its
   end. The pane on the right stands for the chosen goal and has no title row: at its top stand the tabs `전체`,
   `Job`, `Todo` and `Issue` and a search box matching the words an entry shows, its title and number among them.
   Under them are the goal's job list, its checklist and its issues. The job list is the console's job queue rows
@@ -413,7 +413,8 @@ to the agents the account owns.
   drags into order, the drag off while a search is typed. The checklist and the issues each have their own add:
   `할 일 추가` writes a line under that goal, and the issues' add raises an issue under it. An issue shows its tags in
   their colours and takes them on and off.
-  One goal stands chosen as the view opens, the first `진행 중`, and the address names it, so a link and the back
+  One goal still open stands chosen as the view opens, the first `진행 중`, else the first `계획 중`, else `미분류`, and
+  the address names it, so a link and the back
   gesture carry the same goal. On a phone the list opens over the body from a button carrying the chosen goal's
   name, and choosing closes it.
 - **Its settings** hold, for one who manages the project, the list of its tags, each made, changed and deleted

@@ -418,13 +418,13 @@ async function load(): Promise<void> {
   }
 }
 
-// The view opens on a goal: the first one under way, else the first standing, else the items of no goal. A goal taken
-// out from under the address lands the same way.
+// The view opens on a goal still open: the first one under way, else the first planned, else the items of no goal; never
+// a done one. A goal taken out from under the address lands the same way.
 async function stand(): Promise<void> {
   const held = goals.value ?? [];
   const here = chosen.value;
   if (here !== "" && (here === NONE || held.some((one) => one.id === here))) return;
-  const first = held.find((one) => one.state === "active") ?? held[0];
+  const first = held.find((one) => one.state === "active") ?? held.find((one) => one.state === "planned");
   await router.replace({ query: { ...route.query, goal: first?.id ?? NONE } });
 }
 

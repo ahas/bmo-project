@@ -194,8 +194,8 @@
       "new_goal": "목표 추가",
       "remove_goal": "목표 삭제",
       "move_goal": "목표로 옮기기",
-      "unfold_done": "끝남 {n}건 펼치기",
-      "fold_done": "끝남 {n}건 접기",
+      "unfold_done": "완료 {n}건 펼치기",
+      "fold_done": "완료 {n}건 접기",
       "bring_supervisor": "추가",
       "answer": "답하기",
       "check_done": "확인 완료",
@@ -211,7 +211,7 @@
     "status": {
       "loading": "프로젝트를 불러오는 중…",
       "reading": "불러오는 중…",
-      "goals_count": "{n}건 · 끝남 {done}건"
+      "goals_count": "{n}건 · 완료 {done}건"
     },
     "message": {
       "none": "아직 프로젝트가 없습니다",
@@ -301,7 +301,7 @@
     "goal_state": {
       "planned": "계획 중",
       "active": "진행 중",
-      "done": "끝남"
+      "done": "완료"
     },
     "due": {
       "left": "{n}일 남음",
