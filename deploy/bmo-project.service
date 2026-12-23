@@ -10,6 +10,8 @@ ConditionPathExists=%h/.local/share/bmo/data/env/project.toml
 [Service]
 Type=simple
 WorkingDirectory=%h/.local/share/bmo-project/deploy
+# What the service states it offers as it starts (bmo-app-sdk's docs/attach.md).
+Environment=BMO_ATTACH_MANIFEST=%h/.local/share/bmo-project/deploy/bmo-app.toml
 ExecStart=%h/.local/share/bmo-project/deploy/bin/bmo-project serve
 Restart=always
 RestartSec=2

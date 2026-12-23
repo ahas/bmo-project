@@ -73,3 +73,107 @@ why = "The testbed probes the unit's health."
 #   units' objects, which they declare and judge.
 # no relation: the routing rules are declared to the brain under its token: a key declares there its own unit's
 #   holder alone, and each holder here is an account's (`project-account-<account>`).
+
+# What the core gives this service today, asked for by itself (bmo-app-sdk's docs/attach.md).
+
+[[relation]]
+subject = "service:project"
+relation = "member"
+object = "web/account-service:root"
+why = "project calls the account service under its own key"
+
+[[relation]]
+subject = "service:project"
+relation = "viewer"
+object = "web/account-model:root"
+why = "project reads the account model on a call that names no person"
+
+[[relation]]
+subject = "service:project"
+relation = "act_for"
+object = "web/user:*"
+why = "project acts for the people it names in Owner-Key"
+
+[[relation]]
+subject = "service:project"
+relation = "editor"
+object = "receiver/room:*"
+why = "The project unit reads and changes the rooms its projects stand in."
+
+[[relation]]
+subject = "service:project"
+relation = "act_for"
+object = "receiver/user:*"
+why = "The project unit calls for the person it names."
+
+[[relation]]
+subject = "service:project"
+relation = "editor"
+object = "agency/route:role-agents"
+why = "The project unit registers and ends the role agents of its projects."
+
+[[relation]]
+subject = "service:project"
+relation = "viewer"
+object = "agency/route:supervisors"
+why = "The project unit reads what a project's agents are chosen from."
+
+[[relation]]
+subject = "service:project"
+relation = "viewer"
+object = "agency/route:roles"
+why = "The project unit reads what a project's agents are chosen from."
+
+[[relation]]
+subject = "service:project"
+relation = "viewer"
+object = "agency/route:models"
+why = "The project unit reads what a project's agents are chosen from."
+
+[[relation]]
+subject = "service:project"
+relation = "viewer"
+object = "agency/route:repositories"
+why = "The project unit reads what a project's agents are chosen from."
+
+[[relation]]
+subject = "service:project"
+relation = "editor"
+object = "agency/route:hooks"
+why = "The project unit registers the room-queue hook it answers."
+
+[[relation]]
+subject = "service:project"
+relation = "viewer"
+object = "agency/route:jobs"
+why = "The project unit reads the jobs at work beside a project's queue."
+
+[[relation]]
+subject = "service:project"
+relation = "editor"
+object = "agency/route:owned-pipelines"
+why = "The project unit keeps the pipelines its projects own."
+
+[[relation]]
+subject = "service:project"
+relation = "act_for"
+object = "agency/user:*"
+why = "The project unit calls for the person it names with Owner-Key."
+
+[[relation]]
+subject = "service:project"
+relation = "editor"
+object = "brain/declaration:*"
+why = "The project unit declares and withdraws its own standing set in every agent's brain; a key stands for its own unit's set alone."
+
+[[relation]]
+subject = "service:project"
+relation = "editor"
+object = "job/item:*"
+why = "The project unit files the items of its projects, changes and drops them, writes their notes and reads the items and questions standing on them."
+
+[[relation]]
+subject = "service:project"
+relation = "editor"
+object = "job/queue:*"
+why = "The project unit holds and releases the queue of each of its projects."

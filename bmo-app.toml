@@ -20,6 +20,12 @@ extension = "bmo-extension.toml"
 base_libraries = ["bmo-app-attach", "bmo-app-transport", "bmo-console-face", "bmo-ui"]
 shared_versions = "bmo-chat"
 
+# What the service tells the account service it offers (bmo-app-sdk's docs/attach.md); the skeleton states it as
+# the service starts.
+[attach]
+name = { en = "Project" }
+icon = "i-material-symbols-folder-managed-outline"
+
 [console]
 project = "client"
 install = "bun install --frozen-lockfile"
