@@ -458,7 +458,8 @@ The project's TODO items are bmo-job's items in the queue `project-<projectId>`,
 `project:<projectId>`. bmo-job judges no person's reach, so the project's permissions hold over its queue only
 where this unit stands in front of it: the screen and the tools read and write the project's TODO items on the
 routes below, and this unit calls bmo-job under its own key, else its own caller token. Nothing of an item is kept here but the
-id of one whose approval is still to be given, as the beat's step (「The beat」).
+id of one whose approval is still to be given, as the beat's step (「The beat」), and the ids of those whose room has
+been told they stand unsorted (「Items standing unsorted」).
 
 | Method | Path | Does |
 |---|---|---|
@@ -466,6 +467,7 @@ id of one whose approval is still to be given, as the beat's step (「The beat�
 | POST | `/projects/{projectId}/todos` | Raises one: `title`, `goalText`, `background?`, `role`, `model?`, `repository?`, `repositories?`, `goal?`, `issue?`, `pipeline?`, `priority?` — 201 the item as bmo-job answers it; `edit` |
 | PATCH | `/projects/{projectId}/todos/{itemId}` | Changes `title`, `goalText`, `background` (a rewrite in bmo-job, refused 409 once the item has ended), `priority`, `position`, `goal` (with `asked?`), `issue` or `pipeline` (null takes it off), or `tags` (the whole list, written as the item's `tags` label; an empty list takes the label off), or holds it (`held` true, with a `reason`) or releases it (`held` false) — 200; `edit` |
 | PATCH | `/projects/{projectId}/todos` | Moves several at once: `items` (1 to 200 ids), `goal` (null takes them off), `asked?` — 200 `{changed, refused}`, each refused one `itemId`, `code`, `error` and where it has them `whoMay` and `next`; `edit` |
+| GET | `/projects/{projectId}/unsorted` | The items standing unsorted (「Items standing unsorted」), each `itemId`, `title`, `state` and `repository` — `{items, more}`, `more` false; `read` |
 | POST | `/projects/{projectId}/todos/{itemId}/close` | Closes it as dropped, with a `reason`, which is left on the item as a note — 200; `edit` |
 
 An item another queue holds, or one of another project, is 404 `not-found` here. Raising writes the item into
@@ -520,6 +522,20 @@ says a person decided the place.
 - An agent moving an item with `goal-by` is 409 `placed-by-person`, unless `asked` is true, which says a person
   asked for the move and leaves `goal-by` set. A mark beside a goal since deleted holds nothing.
 - A move to where the item already stands writes nothing.
+
+### Items standing unsorted
+
+An item is unsorted where it names no goal or a deleted one, and where it has not ended and was raised under a goal
+after that goal was last changed to or while `done`. An item dropped, merged, labelled `goal=none` or placed by a
+person is not. Every `[beat] sorting_seconds` the service reads each live project's whole queue:
+
+- an unsorted item whose `raisedBy` item stands under a goal not done that concerns its repositories takes that goal;
+- where any of the rest is one the room has not been told of, one quiet instruction goes to the room
+  (`publisher` `project`, `kind` `project-unsorted`, `agentOnly`, `cause` `housekeeping`) with the number of
+  unsorted items, the numbers and titles of up to 20 new ones, and how to list and move them.
+
+The store keeps the numbers of the items told of, and lets one go once it is sorted; a notice the receiver does not
+take is not recorded, so the next pass sends it again.
 
 ## The room-queue hook
 
@@ -651,6 +667,7 @@ key naming no one is sent every event (「Who calls」).
 | receiver | `POST /rooms/{roomId}/accounts`, `DELETE /rooms/{roomId}/accounts/{account}`, `PUT /rooms/{roomId}/title`, `PUT /rooms/{roomId}/archive`, each with `by`, the archive's in its query | Keeping the room's members, title and archive with the project's |
 | receiver | `GET /rooms/{roomId}`, `POST /rooms/{roomId}/supervisors`, `DELETE /rooms/{roomId}/supervisors/{supervisorName}` | Reading the supervisors standing in the room and its `lastMessageAt`, bringing one in and taking one out |
 | receiver | `PUT /rooms/{roomId}/own-program` (with `ownProgram` true), `PUT /rooms/{roomId}/brief` (with `brief`) | The room's program of its own, and the project's goal guide handed to it as its brief |
+| receiver | `POST /instructions` | Telling a project's room of the items standing unsorted |
 | agency | `GET /role-agents`, `POST /role-agents` (with `Owner-Key`), `PATCH /role-agents/{agentName}`, `DELETE /role-agents/{agentName}`, `POST /role-agents/{agentName}/copies` (with `Owner-Key`) | Making a member's worker, declared or copied, checking a declared one, switching it off and on, removing it |
 | agency | `GET /supervisors`, `GET /supervisors/{supervisorName}` | A member's supervisor, by its owner account; every supervisor, for the room's list and its choices; a supervisor's owner; the account a tool's holder acts for |
 | agency | `GET /repositories/{repositoryName}` | Whether a repository is held |
@@ -686,12 +703,12 @@ project's owner record to be stated, and every project's room, archived ones amo
 held once more and handed its brief. Every `[beat] members_seconds` it reads each joined unit's members anew
 from bmo-web, since a person joins or leaves a unit there with no call here: the room's members follow, and a
 person no longer reached loses their workers as a member leaving does. On the same period it states every live
-project's owner record, writes its routing rules anew, removes the copies agency no longer holds, and copies each member's global seats that have no copy there. Each step is idempotent, so a beat that
-meets a step already done changes nothing.
+project's owner record, writes its routing rules anew, removes the copies agency no longer holds, and copies each member's global seats that have no copy there. Every `[beat] sorting_seconds` each live project's queue is sorted (「Items standing
+unsorted」). Each step is idempotent, so a beat that meets a step already done changes nothing.
 
 | Method | Path | Does |
 |---|---|---|
-| POST | `/beats` | Runs one beat now, taking every waiting step whatever its next try says and reading the members anew — 204; the service token alone, with no account |
+| POST | `/beats` | Runs one beat now, taking every waiting step whatever its next try says, reading the members anew and sorting the queues — 204; the service token alone, with no account |
 
 ## Settings
 
@@ -726,4 +743,5 @@ neither the settings folder variable nor the binary's own folder names the setti
 | `[project] max_context_chars` | The context's limit, by default 8,000 |
 | `[project] max_brief_chars` | The brief's limit, by default 16,000 |
 | `[beat] seconds` | How often the beat runs, by default 30 |
+| `[beat] sorting_seconds` | How often the queues are read for unsorted items, by default 300 |
 | `[beat] members_seconds` | How often the joined units' members are read anew, by default 300 |

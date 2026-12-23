@@ -65,3 +65,5 @@ max_brief_chars = 16000
 seconds = 30
 # How often the joined units' members are read anew, in seconds.
 members_seconds = 300
+# How often each project's queue is read for items standing under no goal, in seconds.
+sorting_seconds = 300

@@ -182,8 +182,9 @@ pub async fn run_project(app: &App, project: &str) {
 }
 
 /// One beat: every step due — every step waiting, where `every` is true — and where `members` is true, every live
-/// project's record stated and members carried, their seats copied and routing lines written anew.
-pub async fn beat(app: &App, members: bool, every: bool) {
+/// project's record stated and members carried, their seats copied and routing lines written anew; where `sorting`
+/// is true, every live project's queue sorted after the steps.
+pub async fn beat(app: &App, members: bool, sorting: bool, every: bool) {
   if members {
     match app.store.projects_in(None, false, None, None) {
       Ok(projects) => {
@@ -204,6 +205,23 @@ pub async fn beat(app: &App, members: bool, every: bool) {
     Err(failed) => eprintln!("bmo-project: the steps could not be read: {}", failed.error),
   }
   take_accounts(app).await;
+  if sorting {
+    sort(app).await;
+  }
+}
+
+/// Runs a sorting pass over every live project; one that fails is logged and taken again the next time.
+async fn sort(app: &App) {
+  match app.store.projects_in(None, false, None, None) {
+    Ok(projects) => {
+      for project in projects {
+        if let Err(why) = crate::sorting::pass(app, &project).await {
+          eprintln!("bmo-project: the queue of {} could not be sorted: {why}", project.id);
+        }
+      }
+    }
+    Err(failed) => eprintln!("bmo-project: the projects could not be read: {}", failed.error),
+  }
 }
 
 /// Leaves every project's record to be stated, archived ones and those with no room among them, and every room to be
@@ -231,6 +249,8 @@ pub async fn run(app: Arc<App>) {
   let every = Duration::from_secs(app.settings.beat.seconds.max(1));
   let members_every = app.settings.beat.members_seconds.max(1) as i64 * 1000;
   let mut members_at = 0_i64;
+  let sorting_every = app.settings.beat.sorting_seconds.max(1) as i64 * 1000;
+  let mut sorted_at = 0_i64;
   let mut ticks = tokio::time::interval(every);
   loop {
     ticks.tick().await;
@@ -239,7 +259,11 @@ pub async fn run(app: Arc<App>) {
     if members {
       members_at = now;
     }
-    beat(&app, members, false).await;
+    let sorting = now - sorted_at >= sorting_every;
+    if sorting {
+      sorted_at = now;
+    }
+    beat(&app, members, sorting, false).await;
   }
 }
 

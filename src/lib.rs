@@ -32,6 +32,7 @@ pub mod room;
 pub mod room_queue;
 pub mod routing;
 pub mod settings;
+pub mod sorting;
 pub mod sources;
 pub mod steps;
 pub mod store;

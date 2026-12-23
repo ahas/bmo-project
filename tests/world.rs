@@ -678,7 +678,7 @@ impl World {
        [web]\naddress = \"{web}\"\n[agency]\naddress = \"{agency}\"\n\
        [receiver]\naddress = \"{receiver}\"\n[job]\naddress = \"{job}\"\n[brain]\naddress = \"{brain}\"\n\
        {owning}\
-       [beat]\nseconds = 3600\nmembers_seconds = 3600\n",
+       [beat]\nseconds = 3600\nmembers_seconds = 3600\nsorting_seconds = 3600\n",
       root = scratch.path.display(),
       bundle = bundle.display(),
       web = web.address,

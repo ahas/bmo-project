@@ -17,6 +17,7 @@ mod road;
 mod room;
 mod room_queue;
 mod routing;
+mod sorting;
 mod standin;
 mod support;
 mod tags;

@@ -1,6 +1,7 @@
 //! The project's TODO queue in bmo-job (`docs/api.md`, 「The TODO queue」): this unit stands in front of the queue,
 //! judges the project's permissions over it and raises, reads and changes its items under its own key, else its caller token.
-//! Nothing of an item is kept here but the id of one whose approval is still to be given.
+//! Nothing of an item is kept here but the id of one whose approval is still to be given, or whose room has been
+//! told it stands unsorted.
 
 use std::collections::HashSet;
 use std::sync::Arc;
@@ -108,10 +109,10 @@ pub async fn queue(app: &App, project: &str, state: &str) -> Result<(), String> 
 }
 
 /// The states an item stays in for good.
-const ENDED: [&str; 3] = ["done", "dropped", "merged"];
+pub(crate) const ENDED: [&str; 3] = ["done", "dropped", "merged"];
 
 /// Every item of the project's queue bmo-job holds, page after page.
-async fn every_item(app: &App, project: &str) -> Result<Vec<Value>, String> {
+pub(crate) async fn every_item(app: &App, project: &str) -> Result<Vec<Value>, String> {
   let queue = queue_of(project);
   let mut items: Vec<Value> = Vec::new();
   let mut after = String::new();
@@ -438,7 +439,13 @@ pub async fn raise(app: &App, opened: &Opened, todo: NewTodo) -> Answer<Value> {
 
 /// Whether an item filed to the repositories `filed` may be put under `goal`: the goal is the project's, concerns
 /// those repositories, and is not done unless the item has `ended`.
-fn may_stand_under(app: &App, project: &str, goal: &str, filed: &[&str], ended: bool) -> Answer<()> {
+pub(crate) fn may_stand_under(
+  app: &App,
+  project: &str,
+  goal: &str,
+  filed: &[&str],
+  ended: bool,
+) -> Answer<()> {
   let held = app.store.goal_row_of(project, goal)?.ok_or_else(|| crate::goals::unknown(goal))?;
   if !held.repositories.is_empty()
     && let Some(outside) = filed.iter().find(|one| !held.repositories.iter().any(|chose| chose == *one))
@@ -458,7 +465,7 @@ fn may_stand_under(app: &App, project: &str, goal: &str, filed: &[&str], ended: 
 }
 
 /// Whether a person decided where `standing` is and that still holds: a goal deleted since holds nothing.
-fn placed_by_person(app: &App, project: &str, standing: &Value) -> Answer<bool> {
+pub(crate) fn placed_by_person(app: &App, project: &str, standing: &Value) -> Answer<bool> {
   if standing["labels"][PLACED_BY].as_str() != Some(PERSON) {
     return Ok(false);
   }
@@ -466,6 +473,16 @@ fn placed_by_person(app: &App, project: &str, standing: &Value) -> Answer<bool> 
     Some(goal) if goal != NO_GOAL => app.store.goal_in(project, goal),
     _ => Ok(true),
   }
+}
+
+/// The repositories `standing` is filed to.
+pub(crate) fn filed_to(standing: &Value) -> Vec<&str> {
+  standing["assigneeName"]
+    .as_str()
+    .into_iter()
+    .chain(standing["labels"]["repositories"].as_str().unwrap_or_default().split(','))
+    .filter(|repository| !repository.is_empty())
+    .collect()
 }
 
 /// Who moves an item, and whether a person asked an agent for the move.
@@ -513,14 +530,8 @@ impl Mover {
       );
     }
     if let Some(goal) = label.filter(|goal| *goal != NO_GOAL) {
-      let filed: Vec<&str> = standing["assigneeName"]
-        .as_str()
-        .into_iter()
-        .chain(standing["labels"]["repositories"].as_str().unwrap_or_default().split(','))
-        .filter(|repository| !repository.is_empty())
-        .collect();
       let ended = standing["state"].as_str().is_some_and(|state| ENDED.contains(&state));
-      may_stand_under(app, project, goal, &filed, ended)?;
+      may_stand_under(app, project, goal, &filed_to(standing), ended)?;
     }
     Ok(true)
   }

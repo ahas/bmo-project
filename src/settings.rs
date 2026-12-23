@@ -85,6 +85,7 @@ pub struct Project {
 pub struct Beat {
   pub seconds: u64,
   pub members_seconds: u64,
+  pub sorting_seconds: u64,
 }
 
 impl Settings {

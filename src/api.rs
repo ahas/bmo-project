@@ -15,7 +15,7 @@ use crate::error::ApiError;
 use crate::wire::Health;
 use crate::{
   brief, callers, checklist, choices, context, events, goals, issues, items, jobs, members, notices, owned,
-  pictures, projects, repositories, room_queue, sources, supervisors, tags, todos, workers,
+  pictures, projects, repositories, room_queue, sorting, sources, supervisors, tags, todos, workers,
 };
 
 /// Every route, the unknown ones answered `no-route`: the health, the beat, the event stream and agency's hook,
@@ -105,6 +105,7 @@ fn screens() -> Router<Arc<App>> {
     )
     .route("/projects/{id}/todos", get(todos::list).post(todos::create).patch(todos::move_items))
     .route("/projects/{id}/todos/{item}", axum::routing::patch(todos::change))
+    .route("/projects/{id}/unsorted", get(sorting::list))
     .route("/projects/{id}/todos/{item}/close", post(todos::close))
     .route("/projects/{id}/brief", get(brief::show))
     .route("/projects/{id}/notices", get(notices::list))
@@ -134,6 +135,6 @@ async fn beat(State(app): State<Arc<App>>, headers: HeaderMap) -> Answer<axum::h
         .next("Wait for the next beat."),
     );
   }
-  crate::steps::beat(&app, true, true).await;
+  crate::steps::beat(&app, true, true, true).await;
   Ok(axum::http::StatusCode::NO_CONTENT)
 }

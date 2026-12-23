@@ -10,7 +10,7 @@ use crate::error::ApiError;
 
 /// The schema's steps, in order; the store's version is how many of them it has taken. A test of what a step moves
 /// brings a store up to the step before it and writes the records that step meets.
-pub const STEPS: [&str; 11] = [
+pub const STEPS: [&str; 12] = [
   // The projects: their own words, who owns them, who else is in them, what they link and track, and the
   // keys of what stands up with them in other units.
   "CREATE TABLE projects (
@@ -315,6 +315,14 @@ pub const STEPS: [&str; 11] = [
   "INSERT OR IGNORE INTO pending (project, step, subject, next_at)
      SELECT project, 'owner-gone', '', 0 FROM pending WHERE step = 'presets-remove';
    DELETE FROM pending WHERE step IN ('preset-room', 'presets-remove');",
+
+  // The TODO items a project's room has been told stand under no goal, by number alone (docs/api.md, 「Items
+  // standing unsorted」).
+  "CREATE TABLE sorting_told (
+     project TEXT NOT NULL REFERENCES projects (id) ON DELETE CASCADE,
+     item TEXT NOT NULL,
+     PRIMARY KEY (project, item)
+   );",
 ];
 
 /// The open store, shared by every route.
