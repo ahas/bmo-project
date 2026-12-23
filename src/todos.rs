@@ -294,7 +294,12 @@ fn goal_words(text: &str) -> Answer<&str> {
 }
 
 /// An item's background: the writer's own words ahead of the project's brief, where its goal stands first.
-async fn background_of(app: &App, project: &Row, goal: Option<&str>, written: Option<&str>) -> Answer<String> {
+async fn background_of(
+  app: &App,
+  project: &Row,
+  goal: Option<&str>,
+  written: Option<&str>,
+) -> Answer<String> {
   let brief = crate::brief::of(app, project, goal).await?.text;
   Ok(match written.map(str::trim).filter(|written| !written.is_empty()) {
     Some(written) => format!("{written}\n\n---\n\n{brief}"),

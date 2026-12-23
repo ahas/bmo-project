@@ -238,7 +238,9 @@ async fn an_edit_of_the_words_is_a_rewrite_that_lays_the_project_s_brief_once() 
   let approved = changes(&world, &item);
 
   let (status, changed) = answered(
-    world.as_person("PATCH", &path, "4").json(&json!({ "goalText": "New goal", "background": "New why" })),
+    world
+      .as_person("PATCH", &path, "4")
+      .json(&json!({ "goalText": "New goal", "background": "New why" })),
   )
   .await;
 
@@ -252,7 +254,9 @@ async fn an_edit_of_the_words_is_a_rewrite_that_lays_the_project_s_brief_once() 
   assert_eq!(background.matches("# Project:").count(), 1);
 
   let (status, both) = answered(
-    world.as_person("PATCH", &path, "4").json(&json!({ "title": "Renamed", "goalText": "Newer goal" })),
+    world
+      .as_person("PATCH", &path, "4")
+      .json(&json!({ "title": "Renamed", "goalText": "Newer goal" })),
   )
   .await;
 
@@ -283,15 +287,11 @@ async fn the_words_of_an_ended_item_or_blank_ones_write_nothing() {
   let (item, path) = raised(&world, &id, None).await;
   let approved = changes(&world, &item);
 
-  let (blank, _) = answered(
-    world.as_person("PATCH", &path, "4").json(&json!({ "title": "X", "goalText": "  " })),
-  )
-  .await;
+  let (blank, _) =
+    answered(world.as_person("PATCH", &path, "4").json(&json!({ "title": "X", "goalText": "  " }))).await;
   world.items.lock().unwrap()[0]["state"] = json!("done");
-  let (ended, why) = answered(
-    world.as_person("PATCH", &path, "4").json(&json!({ "title": "X", "goalText": "Late" })),
-  )
-  .await;
+  let (ended, why) =
+    answered(world.as_person("PATCH", &path, "4").json(&json!({ "title": "X", "goalText": "Late" }))).await;
 
   assert_eq!(blank, StatusCode::BAD_REQUEST);
   assert_eq!((ended, why["code"].as_str()), (StatusCode::CONFLICT, Some("version-conflict")), "{why}");

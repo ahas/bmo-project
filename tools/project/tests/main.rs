@@ -274,7 +274,12 @@ async fn each_entry_calls_its_route_naming_the_holder() {
     .unwrap();
   assert_eq!(comment.3, json!({ "body": "Seen" }));
   assert!(
-    stand.asked.lock().unwrap().iter().any(|asked| asked.3 == json!({ "goalText": "G", "background": "W" })),
+    stand
+      .asked
+      .lock()
+      .unwrap()
+      .iter()
+      .any(|asked| asked.3 == json!({ "goalText": "G", "background": "W" })),
     "an edit of the words reaches the service"
   );
   // A missing path argument, and a session naming no holder, are refused before any call.

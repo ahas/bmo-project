@@ -478,7 +478,10 @@ impl World {
         match (call.method.as_str(), parts.as_slice()) {
           ("POST", ["", "items"]) => {
             if call.body.get("brief").is_some() || blank(&call.body["goal"]) {
-              return Some((StatusCode::BAD_REQUEST, json!({"error": "an item takes a goal and no brief"})));
+              return Some((
+                StatusCode::BAD_REQUEST,
+                json!({"error": "an item takes a goal and no brief"}),
+              ));
             }
             let mut item = call.body.clone();
             item["id"] = json!(format!("{}", 500 + held.len() + 1));
@@ -527,7 +530,10 @@ impl World {
           },
           ("PATCH", ["", "items", id]) => {
             let item = held.iter_mut().find(|item| item["id"] == *id)?;
-            if ["brief", "goal", "background", "conversation"].iter().any(|key| call.body.get(key).is_some()) {
+            if ["brief", "goal", "background", "conversation"]
+              .iter()
+              .any(|key| call.body.get(key).is_some())
+            {
               return Some((StatusCode::BAD_REQUEST, json!({"error": "only a rewrite changes the words"})));
             }
             if call.body.get("approval").is_some() {
@@ -564,7 +570,10 @@ impl World {
               || given.is_empty()
               || given.iter().any(|key| blank(&call.body[key]))
             {
-              return Some((StatusCode::BAD_REQUEST, json!({"error": "a rewrite names its actor and words"})));
+              return Some((
+                StatusCode::BAD_REQUEST,
+                json!({"error": "a rewrite names its actor and words"}),
+              ));
             }
             if ["done", "dropped", "merged"].iter().any(|state| item["state"] == *state) {
               return Some((StatusCode::CONFLICT, json!({"error": "the item has ended"})));
