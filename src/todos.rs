@@ -484,7 +484,7 @@ impl Mover {
   }
 
   /// The `goal` label a move to `goal` leaves: a person takes it off, an agent says it found none.
-  fn goal_label<'a>(self, goal: Option<&'a str>) -> Option<&'a str> {
+  fn goal_label(self, goal: Option<&str>) -> Option<&str> {
     match goal.filter(|goal| *goal != NO_GOAL) {
       Some(goal) => Some(goal),
       None => (!self.by_person).then_some(NO_GOAL),
