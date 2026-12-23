@@ -401,7 +401,8 @@ to the agents the account owns.
   the thing at the path its source gave. A kind with a tab of its own is left to that tab, by this view and its
   picker alike. An item whose service is not attached stands here saying so, its keys in the kind's place.
 - **Its goals view** is two panes. The list on the left holds the goals grouped by state, `진행 중` first, `계획 중`
-  next and `완료` last and folded, each row carrying its progress, with `목표 추가` at its head and `미분류` at its
+  next and `완료` last and folded, each row carrying its progress, with `목표 추가` at its head, `전체` (everything
+  the project holds, whatever its goal) first among the rows and `미분류` at its
   end. The pane on the right stands for the chosen goal and has no title row: at its top stand the tabs `전체`,
   `Job`, `Todo` and `Issue` and a search box matching the words an entry shows, its title and number among them.
   Under them are the goal's job list, its checklist and its issues. The job list is the console's job queue rows
@@ -413,7 +414,7 @@ to the agents the account owns.
   drags into order, the drag off while a search is typed. The checklist and the issues each have their own add:
   `할 일 추가` writes a line under that goal, and the issues' add raises an issue under it. An issue shows its tags in
   their colours and takes them on and off.
-  One goal still open stands chosen as the view opens, the first `진행 중`, else the first `계획 중`, else `미분류`, and
+  One goal still open stands chosen as the view opens, the first `진행 중`, else the first `계획 중`, else `전체`, and
   the address names it, so a link and the back
   gesture carry the same goal. On a phone the list opens over the body from a button carrying the chosen goal's
   name, and choosing closes it.

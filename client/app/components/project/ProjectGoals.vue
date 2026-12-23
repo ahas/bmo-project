@@ -1,6 +1,7 @@
 <template>
   <!-- The project's goals and the work of each one (`docs/design.md`, 「Goals」, 「The console surface」): the goals
-       on the left in their states with their progress and, at its end, what belongs to no goal, and on the right the
+       on the left in their states with their progress, the whole project ahead of them and what belongs to no goal at
+       the end, and on the right the
        kind tabs and the search over the chosen goal's head, its jobs as the console's job queue rows, its checklist
        and its issues, those naming no goal standing under that last row. The chosen goal stands in the address, so a
        link and the back gesture carry it. -->
@@ -186,7 +187,8 @@
   </ChoiceSidebar>
 
   <GoalDialog v-model:open="editing" :project="project.id" :goal="edited" @saved="afterSave" />
-  <TodoDialog v-model:open="raising" :project="project" :goal="goal" @raised="load" />
+  <!-- Under the whole project no goal is settled, so the form asks for one. -->
+  <TodoDialog v-model:open="raising" :project="project" :goal="chosen === ALL ? undefined : goal" @raised="load" />
 </template>
 
 <script setup lang="ts">
@@ -242,12 +244,15 @@ const searchFolded = useSearchFolds(() => searchPlace.value);
 const DAY = 86_400_000;
 // The address's word for the items that name no goal, which is what the service answers for `goal` there.
 const NONE = "none";
+// The address's word for everything the project holds, whatever its goal.
+const ALL = "all";
 const STATES: GoalState[] = ["active", "planned", "done"];
 const KINDS = ["all", "job", "todo", "issue"] as const;
 type Kind = (typeof KINDS)[number];
 
 const goals = ref<Goal[] | null>(null);
 const goalless = ref<Todo[] | null>(null);
+const everyJob = ref<Todo[] | null>(null);
 const checklist = ref<ChecklistEntry[] | null>(null);
 const issues = ref<Issue[] | null>(null);
 const tags = ref<Tag[]>([]);
@@ -277,12 +282,13 @@ function shows(one: Kind): boolean {
   return kind.value === "all" || kind.value === one;
 }
 
-// The jobs on the right: a goal's own, or the queue's that name no goal.
+// The jobs on the right: a goal's own, the whole queue's, or the queue's that name no goal.
 const jobs = computed<Todo[] | null>(() => {
   if (goal.value !== null) {
     const under = goal.value.id;
     return goal.value.todos.map((held) => ({ id: held.itemId, title: held.title, state: held.state, labels: { goal: under, tags: (held.tags ?? []).join(",") } }));
   }
+  if (chosen.value === ALL) return everyJob.value;
   return chosen.value === NONE ? goalless.value : null;
 });
 
@@ -298,6 +304,7 @@ function underChosen<T extends { goal: string | null }>(list: T[] | null): T[] |
     const under = goal.value.id;
     return list.filter((one) => one.goal === under);
   }
+  if (chosen.value === ALL) return list;
   return chosen.value === NONE ? unfiled(list) : null;
 }
 
@@ -357,10 +364,10 @@ const stateMenu = computed(() => {
   }));
 });
 
-// The list on the left: the goals by state with their progress, the done group shut until it is opened, and what
-// has no goal at its end.
+// The list on the left: the whole project, the goals by state with their progress, the done group shut until it is
+// opened, and what has no goal at its end.
 const entries = computed<SideEntry[]>(() => {
-  const rows: SideEntry[] = [];
+  const rows: SideEntry[] = [{ value: ALL, label: t("project.entry.all"), line: countLine(everyJob.value, checklist.value ?? [], issues.value ?? []) }];
   for (const state of STATES) {
     const group = (goals.value ?? []).filter((one) => one.state === state);
     if (group.length === 0) continue;
@@ -371,13 +378,15 @@ const entries = computed<SideEntry[]>(() => {
   rows.push({
     value: NONE,
     label: t("project.label.no_goal"),
-    line:
-      goalless.value === null
-        ? undefined
-        : t("project.message.item_count", { n: countText(goalless.value.length + unfiled(checklist.value ?? []).length + unfiled(issues.value ?? []).length) })
+    line: countLine(goalless.value, unfiled(checklist.value ?? []), unfiled(issues.value ?? []))
   });
   return rows;
 });
+
+function countLine(jobs: Todo[] | null, ...others: unknown[][]): string | undefined {
+  if (jobs === null) return undefined;
+  return t("project.message.item_count", { n: countText(others.reduce((sum, list) => sum + list.length, jobs.length)) });
+}
 
 const done = computed(() => (goals.value ?? []).filter((one) => one.state === "done"));
 
@@ -397,8 +406,9 @@ async function load(): Promise<void> {
   reading.value = goals.value === null;
   failure.value = "";
   try {
-    const [ofGoals, ofNoGoal, ofIssues, ofTags, ofChecklist] = await Promise.all([
+    const [ofGoals, ofEvery, ofNoGoal, ofIssues, ofTags, ofChecklist] = await Promise.all([
       api.goals(props.project.id),
+      api.todos(props.project.id),
       api.todos(props.project.id, { goal: NONE }),
       api.issues(props.project.id),
       api.tags(props.project.id),
@@ -406,6 +416,7 @@ async function load(): Promise<void> {
     ]);
     tags.value = ofTags.items;
     goals.value = ofGoals.items;
+    everyJob.value = ofEvery.items;
     goalless.value = ofNoGoal.items;
     issues.value = ofIssues.items;
     checklist.value = ofChecklist.items;
@@ -418,14 +429,14 @@ async function load(): Promise<void> {
   }
 }
 
-// The view opens on a goal still open: the first one under way, else the first planned, else the items of no goal; never
-// a done one. A goal taken out from under the address lands the same way.
+// The view opens on a goal still open: the first one under way, else the first planned, else the whole project; never a
+// done one. A goal taken out from under the address lands the same way.
 async function stand(): Promise<void> {
   const held = goals.value ?? [];
   const here = chosen.value;
-  if (here !== "" && (here === NONE || held.some((one) => one.id === here))) return;
+  if (here !== "" && (here === NONE || here === ALL || held.some((one) => one.id === here))) return;
   const first = held.find((one) => one.state === "active") ?? held.find((one) => one.state === "planned");
-  await router.replace({ query: { ...route.query, goal: first?.id ?? NONE } });
+  await router.replace({ query: { ...route.query, goal: first?.id ?? ALL } });
 }
 
 function openEditor(standing: Goal | null): void {

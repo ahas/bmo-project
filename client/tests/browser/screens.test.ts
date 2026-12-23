@@ -621,6 +621,14 @@ describe.skipIf(!ready)("the project screens", () => {
       await chosen("g1").waitFor();
       expect(page.url()).toContain("goal=g1");
 
+      // The whole project shows every job, the done goals' among them.
+      await list.locator('[data-choice-sidebar-row="all"]').click();
+      await chosen("all").waitFor();
+      expect(page.url()).toContain("goal=all");
+      await listed(page, "101,102,103,104");
+      await page.goBack();
+      await chosen("g1").waitFor();
+
       await page.getByRole("button", { name: say("project.goal_state.active") }).click();
       await page.getByRole("menuitem", { name: say("project.goal_state.planned") }).click();
       await page.getByRole("button", { name: say("project.goal_state.planned") }).waitFor();
