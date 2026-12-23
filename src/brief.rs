@@ -50,10 +50,13 @@ fn written(goal: &Goal) -> String {
 
 /// How much of a goal's `why` the guide carries.
 const GUIDE_WHY_CHARS: usize = 160;
+/// How many of the goals done last the guide names, so one whose work starts again can be reopened.
+const GUIDE_DONE_GOALS: usize = 5;
 
-/// The goals an item may be put under, active before planned, and how one is put under them.
-pub fn goal_guide(app: &App, project: &str) -> Answer<String> {
-  let mut guide = String::from("Goals of this project:\n");
+/// The goals an item may be put under, active before planned, those done last, and how one is put under them.
+pub fn goal_guide(app: &App, project: &Row) -> Answer<String> {
+  let mut guide = format!("Goals of the project {} ({}):\n", project.name, project.id);
+  let project = project.id.as_str();
   let mut open = app.store.goals(project, Some("active"))?;
   open.extend(app.store.goals(project, Some("planned"))?);
   if open.is_empty() {
@@ -63,6 +66,13 @@ pub fn goal_guide(app: &App, project: &str) -> Answer<String> {
     let why: String = goal.why.chars().take(GUIDE_WHY_CHARS).collect();
     let why = if why.is_empty() { why } else { format!(" — {why}") };
     let _ = writeln!(guide, "- {} [{}] {}{why}", goal.title, goal.id, goal.state);
+  }
+  let done = app.store.goals_done_last(project, GUIDE_DONE_GOALS)?;
+  if !done.is_empty() {
+    guide.push_str("Done lately, taking no unfinished item:\n");
+    for goal in &done {
+      let _ = writeln!(guide, "- {} [{}]", goal.title, goal.id);
+    }
   }
   guide.push_str(
     "How to place an item: project_todo takes a goal's id as `goal`; file_item takes it in `labels.goal`, its \

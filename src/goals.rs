@@ -88,6 +88,14 @@ impl crate::store::Store {
     )
   }
 
+  /// The goals of `project` done last, the latest first, at most `count`.
+  pub fn goals_done_last(&self, project: &str, count: usize) -> Result<Vec<Goal>, ApiError> {
+    self.read_goals(
+      "g.project = ?1 AND g.state = 'done' ORDER BY g.changed_at DESC, g.id LIMIT ?2",
+      params![project, count],
+    )
+  }
+
   /// The one goal of `project` by its id, or nothing where it is none of the project's.
   pub fn goal_row_of(&self, project: &str, goal: &str) -> Result<Option<Goal>, ApiError> {
     let mut found = self.read_goals("g.project = ?1 AND g.id = ?2", params![project, goal])?;

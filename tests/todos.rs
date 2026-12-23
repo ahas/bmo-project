@@ -331,7 +331,8 @@ async fn an_agent_is_refused_a_raise_with_no_goal_or_a_done_one_and_nothing_is_w
     (StatusCode::UNPROCESSABLE_ENTITY, Some("goal-needed"))
   );
   let next = why["next"].as_str().unwrap();
-  assert!(next.contains(&open) && !next.contains(&done), "{next}");
+  let lately = next.find("Done lately").unwrap();
+  assert!(next[..lately].contains(&open) && next[lately..].contains(&done), "{next}");
   assert_eq!((ended, said["code"].as_str()), (StatusCode::UNPROCESSABLE_ENTITY, Some("goal-done")));
   assert!(world.job.calls_to("POST", "/items").is_empty());
 }
@@ -346,6 +347,11 @@ async fn a_place_a_person_chose_is_kept_from_agents_unless_one_asked() {
 
   let (moved, why) = agent(json!({ "goal": other })).await;
   let (renamed, _) = agent(json!({ "title": "Renamed" })).await;
+  let item = path.rsplit('/').next().unwrap();
+  let written = changes(&world, item);
+  let (stayed, same) = agent(json!({ "goal": mine })).await;
+  assert_eq!((stayed, same["labels"]["goal"].as_str()), (StatusCode::OK, Some(&*mine)), "{same}");
+  assert_eq!(changes(&world, item), written, "a move to where it stands writes nothing");
   let (asked, now) = agent(json!({ "goal": other, "asked": true })).await;
 
   assert_eq!((moved, why["code"].as_str()), (StatusCode::CONFLICT, Some("placed-by-person")), "{why}");
@@ -451,10 +457,11 @@ async fn a_to_do_is_tagged_by_its_label_and_its_goal_shows_the_tags_still_held()
 #[tokio::test]
 async fn an_issue_raises_a_todo_that_names_it() {
   let (world, id) = setup("issue-todo").await;
+  let goal = goal_in_state(&world, &id, "Ship", "active").await;
   let (_, issue) = answered(
     world
       .as_person("POST", &format!("/projects/{id}/issues"), "4")
-      .json(&json!({ "title": "Broken" })),
+      .json(&json!({ "title": "Broken", "goal": goal })),
   )
   .await;
   let issue_id = issue["id"].as_str().unwrap();
@@ -470,6 +477,9 @@ async fn an_issue_raises_a_todo_that_names_it() {
 
   assert_eq!(status, StatusCode::CREATED);
   assert_eq!(shown["todos"][0]["title"], "Fix");
+  let labels = &world.job.calls_to("POST", "/items")[0].body["labels"];
+  assert_eq!(labels["goal"], goal);
+  assert!(labels.get("goal-by").is_none(), "{labels}");
 }
 
 #[tokio::test]

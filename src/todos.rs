@@ -358,7 +358,7 @@ pub async fn raise(app: &App, opened: &Opened, todo: NewTodo) -> Answer<Value> {
   } else if todo.goal.is_none() && !by_person {
     return Err(
       ApiError::of("goal-needed", "An agent raises a TODO item under a goal, or with a `goal` of `none`.")
-        .next(crate::brief::goal_guide(app, id)?),
+        .next(crate::brief::goal_guide(app, &opened.project)?),
     );
   }
   if let Some(issue) = &todo.issue
@@ -659,8 +659,8 @@ pub async fn change(
     let background = background_of(&app, &opened.project, goal, Some(written)).await?;
     words.insert("background".into(), json!(background));
   }
-  let mut changed = Value::Null;
-  if !rewrites || !body.is_empty() {
+  let mut changed = standing;
+  if !body.is_empty() {
     changed = app
       .job
       .send(Method::PATCH, &format!("/items/{item}"), &Value::Object(body))
