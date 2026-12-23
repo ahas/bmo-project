@@ -86,7 +86,8 @@ goals. What the project is for stands in its description and its context, not in
   belongs to with its `goal` label, and the goal lists them with their states read from bmo-job, never kept here,
   so it shows what is waiting, under way, held and done as bmo-job holds it. An item naming no goal, or one the
   project no longer holds, stands under the project itself as `미분류` until it is moved into a goal; moving an
-  item between goals changes its label and nothing else. The project's queue stays the one queue (「What a project
+  item between goals changes its labels and nothing else. An agent places what it raises and leaves where it is
+  what a person placed (`docs/api.md`, 「Where an item stands」). The project's queue stays the one queue (「What a project
   carries」): a goal keeps no copy of an item and orders nothing of its own outside it.
 - **Its job list** is its items as the console's job queue shows them, drawn by the console's own component
   (「The console surface」).

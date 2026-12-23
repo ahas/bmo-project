@@ -550,8 +550,15 @@ impl World {
             let ids = call.body["ids"].as_array().cloned().unwrap_or_default();
             // bmo-job names its items by number; an item standing here under its number as text is the same one.
             let named = |id: &Value| id.as_str().map(str::to_owned).unwrap_or_else(|| id.to_string());
+            let (mut changed, mut refused) = (Vec::new(), Vec::new());
             for item in held.iter_mut().filter(|item| ids.iter().any(|id| named(id) == named(&item["id"])))
             {
+              // A leased item stands here for one bmo-job refuses to relabel.
+              if item["state"] == "leased" {
+                refused
+                  .push(json!({ "itemId": item["id"], "code": "item-frozen", "error": "a job holds it" }));
+                continue;
+              }
               for (key, value) in call.body["labels"].as_object().unwrap() {
                 if value.is_null() {
                   item["labels"].as_object_mut().unwrap().remove(key);
@@ -559,8 +566,9 @@ impl World {
                   item["labels"][key] = value.clone();
                 }
               }
+              changed.push(item.clone());
             }
-            ok(json!({ "changed": [], "refused": [] }))
+            ok(json!({ "changed": changed, "refused": refused }))
           }
           ("POST", ["", "items", id, "rewrites"]) => {
             let item = held.iter_mut().find(|item| item["id"] == *id)?;

@@ -83,7 +83,10 @@ pub async fn queue_items(app: &App, project: &str) -> Answer<Vec<QueueItem>> {
           item: id,
           title: item["title"].as_str().unwrap_or_default().to_owned(),
           state: item["state"].as_str().unwrap_or_default().to_owned(),
-          goal: item["labels"]["goal"].as_str().filter(|goal| !goal.is_empty()).map(str::to_owned),
+          goal: item["labels"]["goal"]
+            .as_str()
+            .filter(|goal| !goal.is_empty() && *goal != NO_GOAL)
+            .map(str::to_owned),
           tags: tags_on(item, &held),
         })
       })
@@ -230,8 +233,13 @@ pub struct TodosQuery {
   pub limit: Option<usize>,
 }
 
-/// The `goal` a caller writes for the items that name no goal of the project (`docs/api.md`, 「The TODO queue」).
+/// The `goal` a caller writes, or an item's label holds, for no goal of the project (`docs/api.md`, 「The TODO
+/// queue」).
 pub const NO_GOAL: &str = "none";
+
+/// The label that says a person decided where the item stands, and its one value.
+const PLACED_BY: &str = "goal-by";
+const PERSON: &str = "person";
 
 /// Whether the item belongs to no goal of this project: its label names none, or one this unit no longer holds.
 fn names_nothing_held(item: &Value, held: &[String]) -> bool {
@@ -320,6 +328,9 @@ pub struct NewTodo {
   #[serde(default)]
   pub repositories: Vec<String>,
   pub goal: Option<String>,
+  /// The `goal` was taken from the issue the item is raised from, not chosen by the caller.
+  #[serde(skip)]
+  pub goal_inherited: bool,
   pub issue: Option<String>,
   /// The pipeline the item's job runs; left out, the project's default.
   pub pipeline: Option<String>,
@@ -334,33 +345,21 @@ pub async fn raise(app: &App, opened: &Opened, todo: NewTodo) -> Answer<Value> {
   let role = crate::model::line(&todo.role, "role", 1, 64)?;
   let goal_text = goal_words(&todo.goal_text)?;
   let held = app.store.repositories_of(id)?;
-  let goal = match &todo.goal {
-    Some(goal) if app.store.goal_in(id, goal)? => Some(goal.clone()),
-    Some(goal) => {
-      return Err(crate::goals::unknown(goal));
-    }
-    None => None,
-  };
-  // The goal an item belongs to works in its own repositories, which are the project's own narrowed to it. None
-  // chosen there means the project's whole set, so the check below asks the goal only where it chose.
-  let chosen = goal
-    .as_deref()
-    .map(|goal| app.store.goal_repositories(goal))
-    .transpose()?
-    .unwrap_or_default();
   for repository in todo.repository.iter().chain(&todo.repositories) {
     if !held.contains(repository) {
       return Err(not_in_project(repository));
     }
-    if !chosen.is_empty() && !chosen.contains(repository) {
-      return Err(
-        ApiError::of(
-          "not-in-goal",
-          format!("The goal this item belongs to does not concern the repository {repository}."),
-        )
-        .next("Choose one of the goal's repositories, or add it to the goal."),
-      );
-    }
+  }
+  let by_person = opened.caller.via == Via::Console;
+  let goal = todo.goal.as_deref().filter(|goal| *goal != NO_GOAL);
+  if let Some(goal) = goal {
+    let filed: Vec<&str> = todo.repository.iter().chain(&todo.repositories).map(String::as_str).collect();
+    may_stand_under(app, id, goal, &filed, false)?;
+  } else if todo.goal.is_none() && !by_person {
+    return Err(
+      ApiError::of("goal-needed", "An agent raises a TODO item under a goal, or with a `goal` of `none`.")
+        .next(crate::brief::goal_guide(app, id)?),
+    );
   }
   if let Some(issue) = &todo.issue
     && !app.store.issue_in(id, issue)?
@@ -387,8 +386,11 @@ pub async fn raise(app: &App, opened: &Opened, todo: NewTodo) -> Answer<Value> {
   if !todo.repositories.is_empty() {
     labels.insert("repositories".into(), json!(todo.repositories.join(",")));
   }
-  if let Some(goal) = &goal {
-    labels.insert("goal".into(), json!(goal));
+  if let Some(chosen) = &todo.goal {
+    labels.insert("goal".into(), json!(chosen));
+    if by_person && !todo.goal_inherited {
+      labels.insert(PLACED_BY.into(), json!(PERSON));
+    }
   }
   if let Some(issue) = &todo.issue {
     labels.insert("issue".into(), json!(issue));
@@ -399,7 +401,7 @@ pub async fn raise(app: &App, opened: &Opened, todo: NewTodo) -> Answer<Value> {
   let requester = crate::room::supervisor_of(app, account)
     .await
     .map_err(|why| ApiError::of("unreachable", why))?;
-  let background = background_of(app, &opened.project, goal.as_deref(), todo.background.as_deref()).await?;
+  let background = background_of(app, &opened.project, goal, todo.background.as_deref()).await?;
   let mut body = json!({
     "title": title,
     "goal": goal_text,
@@ -418,7 +420,7 @@ pub async fn raise(app: &App, opened: &Opened, todo: NewTodo) -> Answer<Value> {
     body["priority"] = json!(priority);
   }
   let mut item = app.job.send(Method::POST, "/items", &body).await.map_err(carried)?;
-  if opened.caller.via == Via::Console
+  if by_person
     && item["state"].as_str() == Some("draft")
     && let Some(item_id) = crate::directory::id_text(&item["id"])
   {
@@ -434,20 +436,94 @@ pub async fn raise(app: &App, opened: &Opened, todo: NewTodo) -> Answer<Value> {
   Ok(item)
 }
 
-/// Whether the item `standing` may belong to `goal`: the goal concerns none of the repositories, or holds every
-/// repository the item is filed to.
-fn item_works_in_goal(app: &App, goal: &str, standing: &Value) -> Result<bool, ApiError> {
-  let chosen = app.store.goal_repositories(goal)?;
-  if chosen.is_empty() {
-    return Ok(true);
+/// Whether an item filed to the repositories `filed` may be put under `goal`: the goal is the project's, concerns
+/// those repositories, and is not done unless the item has `ended`.
+fn may_stand_under(app: &App, project: &str, goal: &str, filed: &[&str], ended: bool) -> Answer<()> {
+  let held = app.store.goal_row_of(project, goal)?.ok_or_else(|| crate::goals::unknown(goal))?;
+  if !held.repositories.is_empty()
+    && let Some(outside) = filed.iter().find(|one| !held.repositories.iter().any(|chose| chose == *one))
+  {
+    return Err(
+      ApiError::of("not-in-goal", format!("The goal does not concern the repository {outside}."))
+        .next("Choose a goal that concerns the item's repositories, or add the repository to the goal."),
+    );
   }
-  let filed: Vec<&str> = standing["assigneeName"]
-    .as_str()
-    .into_iter()
-    .chain(standing["labels"]["repositories"].as_str().unwrap_or_default().split(','))
-    .filter(|repository| !repository.is_empty())
-    .collect();
-  Ok(filed.iter().all(|repository| chosen.iter().any(|chose| chose == repository)))
+  if held.state == "done" && !ended {
+    return Err(
+      ApiError::of("goal-done", format!("The goal {goal} is done and takes no unfinished item."))
+        .next("Where its work starts again, set it `active` with project_goal, then send this again."),
+    );
+  }
+  Ok(())
+}
+
+/// Whether a person decided where `standing` is and that still holds: a goal deleted since holds nothing.
+fn placed_by_person(app: &App, project: &str, standing: &Value) -> Answer<bool> {
+  if standing["labels"][PLACED_BY].as_str() != Some(PERSON) {
+    return Ok(false);
+  }
+  match standing["labels"]["goal"].as_str() {
+    Some(goal) if goal != NO_GOAL => app.store.goal_in(project, goal),
+    _ => Ok(true),
+  }
+}
+
+/// Who moves an item, and whether a person asked an agent for the move.
+#[derive(Clone, Copy)]
+struct Mover {
+  by_person: bool,
+  asked: bool,
+}
+
+impl Mover {
+  fn of(opened: &Opened, asked: bool) -> Self {
+    Self {
+      by_person: opened.caller.via == Via::Console,
+      asked,
+    }
+  }
+
+  /// The `goal` label a move to `goal` leaves: a person takes it off, an agent says it found none.
+  fn goal_label<'a>(self, goal: Option<&'a str>) -> Option<&'a str> {
+    match goal.filter(|goal| *goal != NO_GOAL) {
+      Some(goal) => Some(goal),
+      None => (!self.by_person).then_some(NO_GOAL),
+    }
+  }
+
+  /// The labels a move to `goal` writes, the same for every item; a null takes its key off.
+  fn labels(self, goal: Option<&str>) -> Map<String, Value> {
+    let mut labels = Map::new();
+    labels.insert("goal".into(), json!(self.goal_label(goal)));
+    labels.insert(PLACED_BY.into(), json!((self.by_person || self.asked).then_some(PERSON)));
+    labels
+  }
+
+  /// Judges the move of `standing` to `goal`: whether it changes where the item stands, else why it is refused.
+  fn judge(self, app: &App, project: &str, standing: &Value, goal: Option<&str>) -> Answer<bool> {
+    let label = self.goal_label(goal);
+    if standing["labels"]["goal"].as_str() == label {
+      return Ok(false);
+    }
+    if !self.by_person && !self.asked && placed_by_person(app, project, standing)? {
+      return Err(
+        ApiError::of("placed-by-person", "A person decided where this item stands.")
+          .who_may("a person, or an agent a person asked")
+          .next("Leave it there. Where a person asked you to move it, send the change with `asked` true."),
+      );
+    }
+    if let Some(goal) = label.filter(|goal| *goal != NO_GOAL) {
+      let filed: Vec<&str> = standing["assigneeName"]
+        .as_str()
+        .into_iter()
+        .chain(standing["labels"]["repositories"].as_str().unwrap_or_default().split(','))
+        .filter(|repository| !repository.is_empty())
+        .collect();
+      let ended = standing["state"].as_str().is_some_and(|state| ENDED.contains(&state));
+      may_stand_under(app, project, goal, &filed, ended)?;
+    }
+    Ok(true)
+  }
 }
 
 /// `POST /projects/{projectId}/todos`.
@@ -475,6 +551,9 @@ pub struct TodoPatch {
   /// A goal's id, or null to take the item off every goal.
   #[serde(default)]
   pub goal: Patch<String>,
+  /// A person asked the agent to move an item a person placed.
+  #[serde(default)]
+  pub asked: bool,
   #[serde(default)]
   pub issue: Patch<String>,
   /// A pipeline's name, or null to give the item back to the default.
@@ -515,21 +594,11 @@ pub async fn change(
   }
   let mut labels = Map::new();
   if let Some(goal) = given(&patch.goal) {
-    if let Some(goal) = goal {
-      if !app.store.goal_in(&id, goal)? {
-        return Err(crate::goals::unknown(goal));
-      }
-      if !item_works_in_goal(&app, goal, &standing)? {
-        return Err(
-          ApiError::of(
-            "not-in-goal",
-            "The goal holds none of the repositories this item is filed to.".to_owned(),
-          )
-          .next("Move the item to a goal that concerns them, or change what it is filed to."),
-        );
-      }
+    let mover = Mover::of(&opened, patch.asked);
+    let goal = goal.map(String::as_str);
+    if mover.judge(&app, &id, &standing, goal)? {
+      labels.extend(mover.labels(goal));
     }
-    labels.insert("goal".into(), json!(goal));
   }
   if let Some(issue) = given(&patch.issue) {
     if let Some(issue) = issue
@@ -580,7 +649,7 @@ pub async fn change(
   }
   if let Some(written) = &patch.background {
     let goal = match given(&patch.goal) {
-      Some(goal) => goal.map(String::as_str),
+      Some(goal) => goal.map(String::as_str).filter(|goal| *goal != NO_GOAL),
       // A label may name a goal since deleted, which a brief refuses.
       None => match standing["labels"]["goal"].as_str() {
         Some(goal) if app.store.goal_in(&id, goal)? => Some(goal),
@@ -607,6 +676,101 @@ pub async fn change(
       .map_err(carried)?;
   }
   Ok(Json(changed))
+}
+
+/// How many items one move takes.
+const MOVE_MAX: usize = 200;
+
+/// A move of several TODO items to one goal.
+#[derive(Debug, Deserialize)]
+pub struct Moves {
+  pub items: Vec<String>,
+  /// A goal's id, or null to take the items off every goal.
+  #[serde(default)]
+  pub goal: Patch<String>,
+  #[serde(default)]
+  pub asked: bool,
+}
+
+/// One item a move left where it was, and why, in the shape bmo-job refuses one in.
+fn refusal(item: &str, why: ApiError) -> Value {
+  let mut refused = json!({ "itemId": item, "code": why.code, "error": why.error });
+  if let Some(who) = why.who_may {
+    refused["whoMay"] = json!(who);
+  }
+  if let Some(next) = why.next {
+    refused["next"] = json!(next);
+  }
+  refused
+}
+
+/// `PATCH /projects/{projectId}/todos`: each item judged as its own change would be, those that pass moved by one
+/// relabelling.
+pub async fn move_items(
+  State(app): State<Arc<App>>,
+  headers: HeaderMap,
+  Path(id): Path<String>,
+  Query(query): Query<AccountQuery>,
+  Json(moves): Json<Moves>,
+) -> Answer<Json<Value>> {
+  let opened = open(&app, &headers, query.account.as_deref(), &id).await?;
+  opened.writes(Permission::Edit)?;
+  let Some(goal) = given(&moves.goal) else {
+    return Err(ApiError::of("bad-request", "A move names its `goal`, or null for none."));
+  };
+  let goal = goal.map(String::as_str);
+  if moves.items.is_empty() || moves.items.len() > MOVE_MAX {
+    return Err(ApiError::of("bad-request", format!("A move takes 1 to {MOVE_MAX} items.")));
+  }
+  let mut named = HashSet::new();
+  let items: Vec<&str> =
+    moves.items.iter().map(String::as_str).filter(|item| named.insert(*item)).collect();
+  let numbers: Vec<String> = items
+    .iter()
+    .filter(|item| item.parse::<i64>().is_ok())
+    .map(|item| (*item).to_owned())
+    .collect();
+  let standing = if numbers.is_empty() {
+    Vec::new()
+  } else {
+    let path = format!(
+      "/items{}",
+      query_text(&[("queueName", &queue_of(&id)), ("ids", &numbers.join(",")), ("limit", WHOLE_QUEUE)])
+    );
+    let page = app.job.get(&path).await.map_err(upstream)?;
+    page["items"].as_array().cloned().unwrap_or_default()
+  };
+  let mover = Mover::of(&opened, moves.asked);
+  let (mut changed, mut refused, mut moving) = (Vec::new(), Vec::new(), Vec::new());
+  for item in items {
+    let found = standing
+      .iter()
+      .find(|one| crate::directory::id_text(&one["id"]).as_deref() == Some(item));
+    let (Some(found), Ok(number)) = (found, item.parse::<i64>()) else {
+      let why = ApiError::of("not-found", format!("No TODO item {item} stands in the project."));
+      refused.push(refusal(item, why));
+      continue;
+    };
+    match mover.judge(&app, &id, found, goal) {
+      Ok(true) => moving.push(number),
+      Ok(false) => changed.push(found.clone()),
+      Err(why) if why.status < 500 => refused.push(refusal(item, why)),
+      Err(failed) => return Err(failed),
+    }
+  }
+  if !moving.is_empty() {
+    let body = json!({ "ids": moving, "labels": mover.labels(goal) });
+    let answer = app.job.send(Method::PATCH, "/items", &body).await.map_err(carried)?;
+    changed.extend(answer["changed"].as_array().into_iter().flatten().cloned());
+    for one in answer["refused"].as_array().into_iter().flatten() {
+      let mut one = one.clone();
+      if let Some(item) = crate::directory::id_text(&one["itemId"]) {
+        one["itemId"] = json!(item);
+      }
+      refused.push(one);
+    }
+  }
+  Ok(Json(json!({ "changed": changed, "refused": refused })))
 }
 
 #[derive(Debug, Deserialize)]

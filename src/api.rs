@@ -103,7 +103,7 @@ fn screens() -> Router<Arc<App>> {
       "/projects/{id}/repositories/{repository}",
       put(repositories::include).delete(repositories::leave_out),
     )
-    .route("/projects/{id}/todos", get(todos::list).post(todos::create))
+    .route("/projects/{id}/todos", get(todos::list).post(todos::create).patch(todos::move_items))
     .route("/projects/{id}/todos/{item}", axum::routing::patch(todos::change))
     .route("/projects/{id}/todos/{item}/close", post(todos::close))
     .route("/projects/{id}/brief", get(brief::show))

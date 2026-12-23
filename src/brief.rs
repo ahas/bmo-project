@@ -48,6 +48,31 @@ fn written(goal: &Goal) -> String {
   block
 }
 
+/// How much of a goal's `why` the guide carries.
+const GUIDE_WHY_CHARS: usize = 160;
+
+/// The goals an item may be put under, active before planned, and how one is put under them.
+pub fn goal_guide(app: &App, project: &str) -> Answer<String> {
+  let mut guide = String::from("Goals of this project:\n");
+  let mut open = app.store.goals(project, Some("active"))?;
+  open.extend(app.store.goals(project, Some("planned"))?);
+  if open.is_empty() {
+    guide.push_str("- none is open yet\n");
+  }
+  for goal in &open {
+    let why: String = goal.why.chars().take(GUIDE_WHY_CHARS).collect();
+    let why = if why.is_empty() { why } else { format!(" — {why}") };
+    let _ = writeln!(guide, "- {} [{}] {}{why}", goal.title, goal.id, goal.state);
+  }
+  guide.push_str(
+    "How to place an item: project_todo takes a goal's id as `goal`; file_item takes it in `labels.goal`, its \
+     `goal` being the item's words. Where none fits, set with project_goal a broad goal that several items will \
+     share, saying in `why` what it holds; never one for a single item. Where a done goal's work starts again, set \
+     it `active`. An item that fits nowhere takes a `goal` of `none`.",
+  );
+  Ok(guide)
+}
+
 fn open_issues(app: &App, project: &str) -> Answer<Vec<Issue>> {
   let mut issues = app.store.issues(project, &IssuesQuery::default())?;
   issues.retain(|issue| matches!(issue.state.as_str(), "open" | "in-progress"));
@@ -60,6 +85,7 @@ fn open_issues(app: &App, project: &str) -> Answer<Vec<Issue>> {
 pub async fn of(app: &App, project: &Row, goal: Option<&str>) -> Answer<Brief> {
   let id = project.id.as_str();
   let context = app.store.context(id)?;
+  let goal = goal.filter(|goal| *goal != crate::todos::NO_GOAL);
   let held = match goal {
     Some(goal) => Some(app.store.goal_row_of(id, goal)?.ok_or_else(|| crate::goals::unknown(goal))?),
     None => None,

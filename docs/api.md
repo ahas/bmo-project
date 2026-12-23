@@ -81,6 +81,9 @@ Every code the service answers, with its status:
 | `unknown-goal`, `unknown-issue`, `unknown-tag` | 422 | A goal, an issue or a tag that is not the project's |
 | `duplicate-tag` | 422 | A tag name the project already holds, whatever its case |
 | `not-in-goal` | 422 | A repository the goal does not concern |
+| `goal-done` | 422 | An item not ended put under a done goal |
+| `goal-needed` | 422 | An agent raising an item with no `goal`; `next` lists the goals open and how to choose one |
+| `placed-by-person` | 409 | An agent moving an item a person placed, with no `asked` |
 | `no-text` | 422 | A source's thing that has no text to read |
 | `failed` | 500 | The service failed |
 | `unreachable` | 502 | A unit the call needed is not named, did not answer, or answered 5xx |
@@ -460,7 +463,8 @@ id of one whose approval is still to be given, as the beat's step (「The beat�
 |---|---|---|
 | GET | `/projects/{projectId}/todos?state=&goal=&issue=&after=&limit=` | The project's TODO items in queue order, as bmo-job answers them — `{items, more}`; `read`. A `goal` of `none` answers the items that name no goal of this project, which this unit picks out of the queue as it reads it; any other `goal` is bmo-job's own label filter |
 | POST | `/projects/{projectId}/todos` | Raises one: `title`, `goalText`, `background?`, `role`, `model?`, `repository?`, `repositories?`, `goal?`, `issue?`, `pipeline?`, `priority?` — 201 the item as bmo-job answers it; `edit` |
-| PATCH | `/projects/{projectId}/todos/{itemId}` | Changes `title`, `goalText`, `background` (a rewrite in bmo-job, refused 409 once the item has ended), `priority`, `position`, `goal`, `issue` or `pipeline` (null takes it off), or `tags` (the whole list, written as the item's `tags` label; an empty list takes the label off), or holds it (`held` true, with a `reason`) or releases it (`held` false) — 200; `edit` |
+| PATCH | `/projects/{projectId}/todos/{itemId}` | Changes `title`, `goalText`, `background` (a rewrite in bmo-job, refused 409 once the item has ended), `priority`, `position`, `goal` (with `asked?`), `issue` or `pipeline` (null takes it off), or `tags` (the whole list, written as the item's `tags` label; an empty list takes the label off), or holds it (`held` true, with a `reason`) or releases it (`held` false) — 200; `edit` |
+| PATCH | `/projects/{projectId}/todos` | Moves several at once: `items` (1 to 200 ids), `goal` (null takes them off), `asked?` — 200 `{changed, refused}`, each refused one `itemId`, `code`, `error` and where it has them `whoMay` and `next`; `edit` |
 | POST | `/projects/{projectId}/todos/{itemId}/close` | Closes it as dropped, with a `reason`, which is left on the item as a note — 200; `edit` |
 
 An item another queue holds, or one of another project, is 404 `not-found` here. Raising writes the item into
@@ -479,8 +483,8 @@ bmo-job with the project's queue and scope and:
   for where the item is worked, and the `repositories` label — the project's repositories a change reaching
   several of them is lent. Where the item names a goal that concerns repositories of its own, every repository it
   names is one of that goal's;
-- the `goal` and `issue` labels — the goal the item belongs to and the issue it was raised from, where given. An
-  item raised with no `goal` carries neither label and reads under `미분류` until it is moved into a goal;
+- the `goal` and `issue` labels — the goal the item belongs to and the issue it was raised from, where given
+  (「Where an item stands」);
 - the `pipeline` label, where the call names a `pipeline`: one the project runs, its own or a shared one, else 422
   `unknown-pipeline`; an item naming none runs the project's default;
 - its `goal`, the caller's `goalText`, and its `background`: the caller's `background` where one is written, then the
@@ -498,8 +502,23 @@ for any item.
 
 A `repository` or a `repositories` entry that is not one of the project's is 422 `not-in-project`, and one the
 item's goal does not concern is 422 `not-in-goal`; a `goal` or `issue` not of the project is 422 `unknown-goal` or
-`unknown-issue`. Moving an item to another goal, or off every goal with a `goal` of null, changes its `goal` label
-and nothing else of it: its place in the queue, its state and its history stand as they were.
+`unknown-issue`. Moving an item changes its `goal` and `goal-by` labels and nothing else of it: its place in the
+queue, its state and its history stand as they were.
+
+### Where an item stands
+
+A call on the console credential is a person's; every other is an agent's. The `goal` label holds a goal's id or
+`none`, which says no goal fits and reads as no goal everywhere, `미분류` included. The `goal-by` label, `person`,
+says a person decided the place.
+
+- A person may raise with no `goal`. An agent names a goal or `none`, else 422 `goal-needed`. An item raised from
+  an issue takes the issue's goal where the call names none.
+- A goal that is `done` takes no item that has not ended: 422 `goal-done`.
+- A goal a person chose as they raised the item, or a move a person made, sets `goal-by`. A person taking an item
+  off every goal takes the `goal` label off; an agent doing it writes `none`.
+- An agent moving an item with `goal-by` is 409 `placed-by-person`, unless `asked` is true, which says a person
+  asked for the move and leaves `goal-by` set. A mark beside a goal since deleted holds nothing.
+- A move to where the item already stands writes nothing.
 
 ## The room-queue hook
 

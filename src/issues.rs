@@ -478,6 +478,7 @@ pub async fn todo(
   todo.issue = Some(issue);
   if todo.goal.is_none() {
     todo.goal = found.goal;
+    todo.goal_inherited = true;
   }
   let item = crate::todos::raise(&app, &opened, todo).await?;
   Ok((StatusCode::CREATED, Json(item)).into_response())
