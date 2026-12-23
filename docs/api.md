@@ -459,8 +459,8 @@ id of one whose approval is still to be given, as the beat's step (「The beat�
 | Method | Path | Does |
 |---|---|---|
 | GET | `/projects/{projectId}/todos?state=&goal=&issue=&after=&limit=` | The project's TODO items in queue order, as bmo-job answers them — `{items, more}`; `read`. A `goal` of `none` answers the items that name no goal of this project, which this unit picks out of the queue as it reads it; any other `goal` is bmo-job's own label filter |
-| POST | `/projects/{projectId}/todos` | Raises one: `title`, `brief`, `role`, `model?`, `repository?`, `repositories?`, `goal?`, `issue?`, `pipeline?`, `priority?` — 201 the item as bmo-job answers it; `edit` |
-| PATCH | `/projects/{projectId}/todos/{itemId}` | Changes `title`, `brief`, `priority`, `position`, `goal`, `issue` or `pipeline` (null takes it off), or `tags` (the whole list, written as the item's `tags` label; an empty list takes the label off), or holds it (`held` true, with a `reason`) or releases it (`held` false) — 200; `edit` |
+| POST | `/projects/{projectId}/todos` | Raises one: `title`, `goalText`, `background?`, `role`, `model?`, `repository?`, `repositories?`, `goal?`, `issue?`, `pipeline?`, `priority?` — 201 the item as bmo-job answers it; `edit` |
+| PATCH | `/projects/{projectId}/todos/{itemId}` | Changes `title`, `goalText`, `background` (a rewrite in bmo-job, refused 409 once the item has ended), `priority`, `position`, `goal`, `issue` or `pipeline` (null takes it off), or `tags` (the whole list, written as the item's `tags` label; an empty list takes the label off), or holds it (`held` true, with a `reason`) or releases it (`held` false) — 200; `edit` |
 | POST | `/projects/{projectId}/todos/{itemId}/close` | Closes it as dropped, with a `reason`, which is left on the item as a note — 200; `edit` |
 
 An item another queue holds, or one of another project, is 404 `not-found` here. Raising writes the item into
@@ -483,8 +483,8 @@ bmo-job with the project's queue and scope and:
   item raised with no `goal` carries neither label and reads under `미분류` until it is moved into a goal;
 - the `pipeline` label, where the call names a `pipeline`: one the project runs, its own or a shared one, else 422
   `unknown-pipeline`; an item naming none runs the project's default;
-- its `brief` with the project's brief laid ahead of the caller's words, that brief holding the item's own goal
-  ahead of the project's other goals (「The turn's brief」).
+- its `goal`, the caller's `goalText`, and its `background`: the caller's `background` where one is written, then the
+  project's brief, that brief holding the item's own goal ahead of the project's other goals (「The turn's brief」).
 
 An item a member raises from the screen, on the console credential, opens at once: a member who may `edit` the
 project puts work into its queue on their own word, so this unit gives the item its approval right after raising
@@ -533,8 +533,9 @@ project again mid-work is handed its own goal first again.
 
 It reaches an agent by these roads:
 
-- **A job** is handed it in its item's brief: raising a TODO item lays the project's brief, as it stands then,
-  ahead of the caller's words. A worker reads the brief as it stands now with the `project_open` tool.
+- **A job** holds it in its item's background: raising a TODO item, or changing its `background`, lays the project's
+  brief, as it stands then, behind the writer's words. The investigating stage is handed the background; any other
+  stage reads the brief as it stands now with the `project_open` tool.
 - **The project's room** is handed its text through the receiver whenever it changes (「What stands up with a
   project」).
 - **A turn in the project's room** opens it with the `project_open` tool, told to by the standing line this unit
@@ -588,7 +589,7 @@ The tool is one executable answering ten entries in the `bmo` namespace, each on
 | `project_open` | One project's brief, its sections and its items resolved as the account | `GET /projects/{projectId}/open` |
 | `project_read` | One item's thing as plain text, as its source reads it for the account | `GET /projects/{projectId}/items/{itemId}/text` |
 | `project_link` | Links a thing: `project`, `source`, `kind`, `ref`, `why`, `section?`; with `item`, moves it or writes its line, and with `unlink` true unlinks it | `POST /projects/{projectId}/items`, `PATCH` or `DELETE /projects/{projectId}/items/{itemId}` |
-| `project_todo` | Raises a TODO item; with `item`, changes one, which is how an item is moved into another goal (`goal`) or off every goal (`goal` null) | `POST /projects/{projectId}/todos`, `PATCH` on one |
+| `project_todo` | Raises a TODO item; with `item`, changes one: its `title`, `goalText` or `background`, or its place under another goal (`goal`) or none (`ungoal`) | `POST /projects/{projectId}/todos`, `PATCH` on one |
 | `project_repository` | Lists the project's repositories; with `repository`, includes one agency holds | `GET /projects/{projectId}/repositories`, `PUT` on one |
 | `project_issue` | Raises an issue; with `issue`, changes it, or with `comment` comments on it | `POST /projects/{projectId}/issues`, `PATCH` or `POST .../comments` on one |
 | `project_goal` | Lists the project's goals with their state, repositories and progress; sets one; with `goal`, changes it or, with `delete` true, takes it out, leaving its items under `미분류` | `GET` or `POST /projects/{projectId}/goals`, `PATCH` or `DELETE` on one |
@@ -636,7 +637,7 @@ key naming no one is sent every event (「Who calls」).
 | agency | `GET /jobs?running=true&limit=500`, `GET /jobs?limit=500` | The jobs of the project's items, the two answers merged by id |
 | agency | `PATCH /jobs/{jobId}` (`state` `stopped`, `report`) | Stopping a deleted project's running jobs |
 | agency | `PUT /hooks/room-queue` | Registering this unit's answer for an item filed from a project's room (「The room-queue hook」) |
-| bmo-job | `POST /items`, `GET /items`, `PATCH /items/{itemId}`, `POST /items/{itemId}/notes` | Raising, approving, reading and changing the project's TODO items, as the caller `project` its settings name an approver; reading the items carrying a check |
+| bmo-job | `POST /items`, `GET /items`, `PATCH /items/{itemId}`, `POST /items/{itemId}/rewrites`, `POST /items/{itemId}/notes` | Raising, approving, reading and changing the project's TODO items, as the caller `project` its settings name an approver; reading the items carrying a check |
 | bmo-job | `PATCH /items` (`ids`, `labels`) | Taking a check off, the relabelling that merges: an item's own change replaces its labels whole |
 | bmo-job | `GET /questions?addressee=person&state=open,paused` | The questions waiting on a person, for the notices |
 | bmo-job | `PATCH /queues/{queueName}` | Pausing the queue at archiving and at a delete, opening it at a restore |

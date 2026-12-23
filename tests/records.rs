@@ -47,7 +47,7 @@ async fn coder(world: &World, project: &str) {
 /// A TODO item raised into the project's queue by account 4, answered as bmo-job holds it.
 async fn raised(world: &World, project: &str, todo: Value) -> Value {
   let mut body = todo.as_object().expect("a TODO item of the project's queue").clone();
-  body.entry("brief").or_insert(json!("Do it."));
+  body.entry("goalText").or_insert(json!("Do it."));
   body.entry("role").or_insert(json!("coder"));
   let (status, item) = world.call("POST", &format!("/projects/{project}/todos"), "4", json!(body)).await;
   assert_eq!(status, StatusCode::CREATED, "{item}");
@@ -190,7 +190,7 @@ async fn a_goal_concerns_the_project_repositories_it_chose() {
   let (narrowed, body) = world.call("POST",
     &format!("/projects/{id}/todos"),
     "4",
-    json!({ "title": "Ledger", "brief": "Do it.", "role": "coder", "goal": goal_id, "repository": "site" }),
+    json!({ "title": "Ledger", "goalText": "Do it.", "role": "coder", "goal": goal_id, "repository": "site" }),
   )
   .await;
   assert_eq!(narrowed, StatusCode::UNPROCESSABLE_ENTITY);
@@ -198,7 +198,7 @@ async fn a_goal_concerns_the_project_repositories_it_chose() {
   let (_, inside) = world.call("POST",
     &format!("/projects/{id}/todos"),
     "4",
-    json!({ "title": "Basket", "brief": "Do it.", "role": "coder", "goal": goal_id, "repository": "app" }),
+    json!({ "title": "Basket", "goalText": "Do it.", "role": "coder", "goal": goal_id, "repository": "app" }),
   )
   .await;
   assert_eq!(inside["labels"]["goal"], goal_id);
@@ -228,7 +228,7 @@ async fn a_goal_concerns_the_project_repositories_it_chose() {
   let (_, wide) = world.call("POST",
     &format!("/projects/{id}/todos"),
     "4",
-    json!({ "title": "Stock", "brief": "Do it.", "role": "coder", "goal": goal_id, "repository": "site" }),
+    json!({ "title": "Stock", "goalText": "Do it.", "role": "coder", "goal": goal_id, "repository": "site" }),
   )
   .await;
   assert_eq!(wide["labels"]["goal"], goal_id, "and an item under it is filed to the one left");
@@ -555,18 +555,17 @@ async fn the_brief_lays_out_context_goals_and_open_issues_most_severe_first() {
   let (other, _) = world.call("GET", &format!("/projects/{id}/brief?goal=nowhere"), "4", Value::Null).await;
   assert_eq!(other, StatusCode::UNPROCESSABLE_ENTITY);
 
-  // The item is raised with that brief laid ahead of the words that ordered it, its own goal first.
+  // The item is raised with that brief behind the writer's own background, its own goal first.
   let item = raised(
     &world,
     &id,
-    json!({ "title": "Finish checkout", "goal": later_id, "model": "local-flash" }),
+    json!({ "title": "Finish it", "background": "It stalls.", "goal": later_id, "model": "local-flash" }),
   )
   .await;
-  let carried = item["brief"].as_str().unwrap();
-  assert!(carried.starts_with("# Project: Briefed"));
+  assert_eq!(item["goal"], "Do it.", "the goal is the words as written");
+  let carried = item["background"].as_str().unwrap();
+  assert!(carried.starts_with("It stalls.\n\n---\n\n# Project: Briefed"), "{carried}");
   assert!(carried.find("Planned later").unwrap() < carried.find("Checkout").unwrap());
-  assert!(carried.ends_with("Do it."), "the caller's own words stand last: {carried}");
-  assert!(carried.contains("\n---\n"), "the project's brief is laid ahead of them");
 }
 
 #[tokio::test]

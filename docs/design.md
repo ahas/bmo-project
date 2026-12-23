@@ -62,12 +62,11 @@ the next member start from what was already done.
   its versions, each with who wrote it and when.
 - **The context and the description are written in the language the project's people use,** the one its members
   write in; nothing forces them into English, and neither is ever translated into it.
-- **Every agent working on the project is handed it.** A supervisor's turn in the project's room, a turn that
-  carries on a project elsewhere, and every job of the project's queue open with the context ahead of anything
-  else the project gives them, so a worker knows what the project is without each brief restating it. They
-  reach it by roads that already stand: a job in its item's brief, laid there as the item is raised; any turn,
-  in the project's room or elsewhere, through the project's tools, which this unit's standing line in every
-  agent's brain tells a turn in a project's room to open first (`docs/api.md`, 「The turn's brief」).
+- **Every agent working on the project reaches it** without each item's words restating it, by roads that already
+  stand: a job's investigating stage in its item's background, laid there behind the writer's words as the item is
+  raised; any other stage and any turn, in the project's room or elsewhere, through the project's tools, which this
+  unit's standing line in every agent's brain tells a turn in a project's room to open first (`docs/api.md`,
+  「The turn's brief」).
 - **The context is kept short enough to hand whole.** It carries a limit in characters, the service's setting;
   what exceeds it belongs in a linked note the context names.
 
@@ -110,8 +109,9 @@ goals. What the project is for stands in its description and its context, not in
   `closed`), its severity (`low`, `normal`, `high`, `critical`), its labels, who raised it (person or agent) and
   when, whom it is assigned to where it is, the items and TODO items it links, and a thread of comments.
 - **An issue raises work:** a member or an agent raises a TODO item from an issue into the project's queue,
-  and the item names the issue in its brief; the issue lists the items raised from it with their states read
-  from bmo-job. An issue is resolved by a member's word or an agent's, never by its items closing alone.
+  and the item names the issue with its `issue` label; the issue lists the items raised from it with their
+  states read from bmo-job. An issue is resolved by a member's word or an agent's, never by its items closing
+  alone.
 - **An issue stands under its goal** in the goals view, or under `미분류` when it has none.
 - **Agents raise issues** as they meet them — a worker that finds a fault outside its item, a supervisor told
   of a problem in the room — through this unit's tools, each told in the project's room in one line.

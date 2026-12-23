@@ -26,7 +26,8 @@ async fn a_member_raises_an_item_their_worker_takes_and_it_opens_at_once() {
 
   let (status, item) =
     answered(world.as_person("POST", &format!("/projects/{id}/todos"), "4").json(&json!({
-      "title": "Add sign-in", "brief": "Make the form.", "role": "coder", "repository": "app"
+      "title": "Add sign-in", "goalText": " Make the form. ", "background": "Nobody can sign in.", "role": "coder",
+      "repository": "app"
     })))
     .await;
 
@@ -39,8 +40,9 @@ async fn a_member_raises_an_item_their_worker_takes_and_it_opens_at_once() {
   assert_eq!(raised["assigneeName"], "app");
   assert_eq!(raised["labels"]["agent"], "coder-4-new");
   assert_eq!(raised["labels"]["account"], "4");
-  assert!(raised["brief"].as_str().unwrap().starts_with("# Project: Queue"));
-  assert!(raised["brief"].as_str().unwrap().ends_with("Make the form."));
+  assert_eq!(raised["goal"], "Make the form.");
+  let background = raised["background"].as_str().unwrap();
+  assert!(background.starts_with("Nobody can sign in.\n\n---\n\n# Project: Queue"), "{background}");
 }
 
 #[tokio::test]
@@ -49,7 +51,7 @@ async fn an_item_an_agent_raises_stays_a_draft() {
 
   let (status, item) =
     answered(world.as_agent("POST", &format!("/projects/{id}/todos"), "u4").json(&json!({
-      "title": "Tidy", "brief": "Tidy up.", "role": "coder", "model": "model-b"
+      "title": "Tidy", "goalText": "Tidy up.", "role": "coder", "model": "model-b"
     })))
     .await;
 
@@ -66,7 +68,7 @@ async fn an_item_of_a_member_with_no_worker_of_the_role_names_the_role_alone() {
   let (status, item) = answered(
     world
       .as_person("POST", &format!("/projects/{id}/todos"), "4")
-      .json(&json!({ "title": "T", "brief": "B", "role": "coder" })),
+      .json(&json!({ "title": "T", "goalText": "B", "role": "coder" })),
   )
   .await;
 
@@ -84,7 +86,7 @@ async fn an_item_naming_a_foreign_repository_is_refused() {
   let path = format!("/projects/{id}/todos");
 
   let (foreign, other) = answered(world.as_person("POST", &path, "4").json(&json!({
-    "title": "T", "brief": "B", "role": "coder", "model": "m", "repository": "site"
+    "title": "T", "goalText": "B", "role": "coder", "model": "m", "repository": "site"
   })))
   .await;
 
@@ -103,7 +105,7 @@ async fn an_approval_bmo_job_does_not_take_is_left_for_the_beat() {
 
   let (status, item) =
     answered(world.as_person("POST", &format!("/projects/{id}/todos"), "4").json(&json!({
-      "title": "T", "brief": "B", "role": "coder", "model": "m"
+      "title": "T", "goalText": "B", "role": "coder", "model": "m"
     })))
     .await;
 
@@ -125,7 +127,7 @@ async fn an_approval_bmo_job_takes_as_a_recommendation_is_not_asked_again() {
   });
 
   answered(world.as_person("POST", &format!("/projects/{id}/todos"), "4").json(&json!({
-    "title": "T", "brief": "B", "role": "coder", "model": "m"
+    "title": "T", "goalText": "B", "role": "coder", "model": "m"
   })))
   .await;
   world.beat().await;
@@ -151,7 +153,7 @@ async fn taking_a_worker_off_relabels_its_items_and_removes_it_from_agency() {
   )
   .await;
   answered(world.as_person("POST", &format!("/projects/{id}/todos"), "4").json(&json!({
-    "title": "T", "brief": "B", "role": "coder"
+    "title": "T", "goalText": "B", "role": "coder"
   })))
   .await;
 
@@ -178,7 +180,7 @@ async fn taking_a_worker_off_relabels_its_items_and_removes_it_from_agency() {
 async fn an_item_is_changed_held_and_closed_only_within_its_project() {
   let (world, id) = setup("change").await;
   let (_, item) = answered(world.as_person("POST", &format!("/projects/{id}/todos"), "4").json(&json!({
-    "title": "T", "brief": "B", "role": "coder", "model": "m"
+    "title": "T", "goalText": "B", "role": "coder", "model": "m"
   })))
   .await;
   let item_id = item["id"].as_str().unwrap();
@@ -211,6 +213,92 @@ async fn an_item_is_changed_held_and_closed_only_within_its_project() {
   assert_eq!(world.job.calls_to("POST", &format!("/items/{item_id}/notes")).len(), 1);
 }
 
+/// An item raised by the project's member, under `goal` where one is named; answers its id and its path.
+async fn raised(world: &World, id: &str, goal: Option<&Value>) -> (String, String) {
+  let mut todo = json!({ "title": "T", "goalText": "B", "role": "coder", "model": "m" });
+  if let Some(goal) = goal {
+    todo["goal"] = goal.clone();
+  }
+  let (status, item) =
+    answered(world.as_person("POST", &format!("/projects/{id}/todos"), "4").json(&todo)).await;
+  assert_eq!(status, StatusCode::CREATED, "{item}");
+  let item = item["id"].as_str().unwrap().to_owned();
+  let path = format!("/projects/{id}/todos/{item}");
+  (item, path)
+}
+
+fn changes(world: &World, item: &str) -> usize {
+  world.job.calls_to("PATCH", &format!("/items/{item}")).len()
+}
+
+#[tokio::test]
+async fn an_edit_of_the_words_is_a_rewrite_that_lays_the_project_s_brief_once() {
+  let (world, id) = setup("rewrite").await;
+  let (item, path) = raised(&world, &id, None).await;
+  let approved = changes(&world, &item);
+
+  let (status, changed) = answered(
+    world.as_person("PATCH", &path, "4").json(&json!({ "goalText": "New goal", "background": "New why" })),
+  )
+  .await;
+
+  assert_eq!(status, StatusCode::OK, "{changed}");
+  assert_eq!(changes(&world, &item), approved, "words alone send no change");
+  let sent = &world.job.calls_to("POST", &format!("/items/{item}/rewrites"))[0].body;
+  assert!(sent["actorName"].is_string(), "{sent}");
+  assert_eq!(changed["goal"], "New goal");
+  let background = changed["background"].as_str().unwrap();
+  assert!(background.starts_with("New why\n\n---\n\n# Project: Queue"), "{background}");
+  assert_eq!(background.matches("# Project:").count(), 1);
+
+  let (status, both) = answered(
+    world.as_person("PATCH", &path, "4").json(&json!({ "title": "Renamed", "goalText": "Newer goal" })),
+  )
+  .await;
+
+  assert_eq!(status, StatusCode::OK, "{both}");
+  assert_eq!((both["title"].as_str(), both["goal"].as_str()), (Some("Renamed"), Some("Newer goal")));
+}
+
+#[tokio::test]
+async fn the_background_of_an_item_whose_goal_was_deleted_is_still_rewritten() {
+  let (world, id) = setup("rewrite-goalless").await;
+  let goals = format!("/projects/{id}/goals");
+  let (_, goal) = answered(world.as_person("POST", &goals, "4").json(&json!({ "title": "Ship" }))).await;
+  let (_, path) = raised(&world, &id, Some(&goal["id"])).await;
+  answered(world.as_person("DELETE", &format!("{goals}/{}", goal["id"].as_str().unwrap()), "4")).await;
+  // The label stays where bmo-job did not take the relabelling.
+  world.items.lock().unwrap()[0]["labels"]["goal"] = goal["id"].clone();
+
+  let (status, changed) =
+    answered(world.as_person("PATCH", &path, "4").json(&json!({ "background": "Why" }))).await;
+
+  assert_eq!(status, StatusCode::OK, "{changed}");
+  assert!(changed["background"].as_str().unwrap().starts_with("Why"));
+}
+
+#[tokio::test]
+async fn the_words_of_an_ended_item_or_blank_ones_write_nothing() {
+  let (world, id) = setup("rewrite-ended").await;
+  let (item, path) = raised(&world, &id, None).await;
+  let approved = changes(&world, &item);
+
+  let (blank, _) = answered(
+    world.as_person("PATCH", &path, "4").json(&json!({ "title": "X", "goalText": "  " })),
+  )
+  .await;
+  world.items.lock().unwrap()[0]["state"] = json!("done");
+  let (ended, why) = answered(
+    world.as_person("PATCH", &path, "4").json(&json!({ "title": "X", "goalText": "Late" })),
+  )
+  .await;
+
+  assert_eq!(blank, StatusCode::BAD_REQUEST);
+  assert_eq!((ended, why["code"].as_str()), (StatusCode::CONFLICT, Some("version-conflict")), "{why}");
+  assert_eq!(changes(&world, &item), approved);
+  assert!(world.job.calls_to("POST", &format!("/items/{item}/rewrites")).is_empty());
+}
+
 #[tokio::test]
 async fn a_to_do_is_tagged_by_its_label_and_its_goal_shows_the_tags_still_held() {
   let (world, id) = setup("todo-tags").await;
@@ -218,7 +306,7 @@ async fn a_to_do_is_tagged_by_its_label_and_its_goal_shows_the_tags_still_held()
   let goals = format!("/projects/{id}/goals");
   let (_, goal) = answered(world.as_person("POST", &goals, "4").json(&json!({ "title": "Ship" }))).await;
   let (_, item) = answered(world.as_person("POST", &format!("/projects/{id}/todos"), "4").json(&json!({
-    "title": "T", "brief": "B", "role": "coder", "model": "m", "goal": goal["id"]
+    "title": "T", "goalText": "B", "role": "coder", "model": "m", "goal": goal["id"]
   })))
   .await;
   let path = format!("/projects/{id}/todos/{}", item["id"].as_str().unwrap());
@@ -258,7 +346,7 @@ async fn an_issue_raises_a_todo_that_names_it() {
   let (status, _) = answered(
     world
       .as_person("POST", &format!("/projects/{id}/issues/{issue_id}/todos"), "4")
-      .json(&json!({ "title": "Fix", "brief": "Fix it", "role": "coder", "model": "m" })),
+      .json(&json!({ "title": "Fix", "goalText": "Fix it", "role": "coder", "model": "m" })),
   )
   .await;
   let (_, shown) =
@@ -559,7 +647,7 @@ async fn a_copy_names_no_item_and_is_not_taken_off_by_hand() {
   answered(
     world
       .as_person("POST", &format!("/projects/{id}/todos"), "4")
-      .json(&json!({ "title": "T", "brief": "B", "role": "coder" })),
+      .json(&json!({ "title": "T", "goalText": "B", "role": "coder" })),
   )
   .await;
   let (status, refused) = answered(world.as_person("DELETE", &format!("{path}/{copy}"), "4")).await;
@@ -580,7 +668,7 @@ async fn a_copy_names_no_item_and_is_not_taken_off_by_hand() {
   answered(
     world
       .as_person("POST", &format!("/projects/{id}/todos"), "4")
-      .json(&json!({ "title": "T", "brief": "B", "role": "coder" })),
+      .json(&json!({ "title": "T", "goalText": "B", "role": "coder" })),
   )
   .await;
   answered(world.as_person("DELETE", &format!("{path}/coder-4-new"), "4")).await;
@@ -682,7 +770,7 @@ async fn an_item_names_a_pipeline_the_project_runs_and_gives_it_back_with_null()
     .answer("GET", &format!("{owned}/gone"), 404, json!({ "code": "no-pipeline" }));
   let todos = format!("/projects/{id}/todos");
   let todo = |pipeline: Option<&str>| {
-    let mut todo = json!({ "title": "T", "brief": "B", "role": "coder" });
+    let mut todo = json!({ "title": "T", "goalText": "B", "role": "coder" });
     if let Some(pipeline) = pipeline {
       todo["pipeline"] = json!(pipeline);
     }

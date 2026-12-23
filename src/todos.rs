@@ -17,7 +17,7 @@ use crate::access::{Answer, Via, upstream};
 use crate::app::App;
 use crate::error::ApiError;
 use crate::model::{Permission, given};
-use crate::projects::{AccountQuery, Opened, open, queue_of, scope_of};
+use crate::projects::{AccountQuery, Opened, Row, open, queue_of, scope_of};
 use crate::repositories::not_in_project;
 use crate::tags::Tag;
 use crate::upstream::query_text;
@@ -286,11 +286,29 @@ pub async fn list(
   Ok(Json(json!({ "items": items, "more": page["more"].as_bool().unwrap_or(false) })))
 }
 
+/// The words of what an item is to reach, as bmo-job takes them: trimmed and never blank.
+fn goal_words(text: &str) -> Answer<&str> {
+  Some(text.trim())
+    .filter(|text| !text.is_empty())
+    .ok_or_else(|| ApiError::of("bad-request", "The goalText is empty."))
+}
+
+/// An item's background: the writer's own words ahead of the project's brief, where its goal stands first.
+async fn background_of(app: &App, project: &Row, goal: Option<&str>, written: Option<&str>) -> Answer<String> {
+  let brief = crate::brief::of(app, project, goal).await?.text;
+  Ok(match written.map(str::trim).filter(|written| !written.is_empty()) {
+    Some(written) => format!("{written}\n\n---\n\n{brief}"),
+    None => brief,
+  })
+}
+
 /// A TODO item to raise.
 #[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct NewTodo {
   pub title: String,
-  pub brief: String,
+  pub goal_text: String,
+  pub background: Option<String>,
   pub role: String,
   pub model: Option<String>,
   pub repository: Option<String>,
@@ -309,6 +327,7 @@ pub async fn raise(app: &App, opened: &Opened, todo: NewTodo) -> Answer<Value> {
   let id = opened.project.id.as_str();
   let title = crate::model::line(&todo.title, "title", 1, 200)?;
   let role = crate::model::line(&todo.role, "role", 1, 64)?;
+  let goal_text = goal_words(&todo.goal_text)?;
   let held = app.store.repositories_of(id)?;
   let goal = match &todo.goal {
     Some(goal) if app.store.goal_in(id, goal)? => Some(goal.clone()),
@@ -375,12 +394,11 @@ pub async fn raise(app: &App, opened: &Opened, todo: NewTodo) -> Answer<Value> {
   let requester = crate::room::supervisor_of(app, account)
     .await
     .map_err(|why| ApiError::of("unreachable", why))?;
-  // The item's own goal stands ahead of the project's other goals in the brief it is handed (「The turn's brief」).
-  let project_brief = crate::brief::of(app, &opened.project, goal.as_deref()).await?.text;
-  let brief = format!("{project_brief}\n\n---\n\n{}", todo.brief.trim());
+  let background = background_of(app, &opened.project, goal.as_deref(), todo.background.as_deref()).await?;
   let mut body = json!({
     "title": title,
-    "brief": brief,
+    "goal": goal_text,
+    "background": background,
     "queueName": queue_of(id),
     "scope": scope_of(id),
     "labels": labels,
@@ -442,9 +460,11 @@ pub async fn create(
 
 /// A change of a TODO item.
 #[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct TodoPatch {
   pub title: Option<String>,
-  pub brief: Option<String>,
+  pub goal_text: Option<String>,
+  pub background: Option<String>,
   pub priority: Option<i64>,
   pub position: Option<Value>,
   /// A goal's id, or null to take the item off every goal.
@@ -473,12 +493,14 @@ pub async fn change(
   let opened = open(&app, &headers, query.account.as_deref(), &id).await?;
   opened.writes(Permission::Edit)?;
   let standing = item_of(&app, &id, &item).await?;
+  let goal_text = patch.goal_text.as_deref().map(goal_words).transpose()?;
+  let rewrites = goal_text.is_some() || patch.background.is_some();
+  if rewrites && standing["state"].as_str().is_some_and(|state| ENDED.contains(&state)) {
+    return Err(ApiError::of("version-conflict", "The words of an ended item are not changed."));
+  }
   let mut body = Map::new();
   if let Some(title) = &patch.title {
     body.insert("title".into(), json!(crate::model::line(title, "title", 1, 200)?));
-  }
-  if let Some(brief) = &patch.brief {
-    body.insert("brief".into(), json!(brief));
   }
   if let Some(priority) = patch.priority {
     body.insert("priority".into(), json!(priority));
@@ -547,11 +569,38 @@ pub async fn change(
     }
     _ => {}
   }
-  let changed = app
-    .job
-    .send(Method::PATCH, &format!("/items/{item}"), &Value::Object(body))
-    .await
-    .map_err(carried)?;
+  let mut words = Map::new();
+  if let Some(goal_text) = goal_text {
+    words.insert("goal".into(), json!(goal_text));
+  }
+  if let Some(written) = &patch.background {
+    let goal = match given(&patch.goal) {
+      Some(goal) => goal.map(String::as_str),
+      // A label may name a goal since deleted, which a brief refuses.
+      None => match standing["labels"]["goal"].as_str() {
+        Some(goal) if app.store.goal_in(&id, goal)? => Some(goal),
+        _ => None,
+      },
+    };
+    let background = background_of(&app, &opened.project, goal, Some(written)).await?;
+    words.insert("background".into(), json!(background));
+  }
+  let mut changed = Value::Null;
+  if !rewrites || !body.is_empty() {
+    changed = app
+      .job
+      .send(Method::PATCH, &format!("/items/{item}"), &Value::Object(body))
+      .await
+      .map_err(carried)?;
+  }
+  if rewrites {
+    words.insert("actorName".into(), json!(opened.caller.actor()));
+    changed = app
+      .job
+      .send(Method::POST, &format!("/items/{item}/rewrites"), &Value::Object(words))
+      .await
+      .map_err(carried)?;
+  }
   Ok(Json(changed))
 }
 

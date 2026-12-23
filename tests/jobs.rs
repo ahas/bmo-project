@@ -8,7 +8,7 @@ use crate::world::World;
 
 /// A TODO item raised into the project's queue by account 4, answered by its id.
 async fn raised(world: &World, project: &str, title: &str, goal: Option<&str>) -> String {
-  let todo = json!({ "title": title, "brief": "B", "role": "coder", "model": "m", "goal": goal });
+  let todo = json!({ "title": title, "goalText": "B", "role": "coder", "model": "m", "goal": goal });
   let request = world.as_person("POST", &format!("/projects/{project}/todos"), "4");
   let (status, item) = answered(request.json(&todo)).await;
   assert_eq!(status, StatusCode::CREATED, "{item}");

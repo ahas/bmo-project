@@ -151,7 +151,7 @@ async fn each_entry_calls_its_route_naming_the_holder() {
     ),
     (
       "project_todo",
-      json!({ "project": "p1", "title": "T", "brief": "B", "role": "coder", "model": "m" }),
+      json!({ "project": "p1", "title": "T", "goalText": "B", "role": "coder", "model": "m" }),
       "POST",
       "/projects/p1/todos",
       "",
@@ -228,6 +228,13 @@ async fn each_entry_calls_its_route_naming_the_holder() {
       "/projects/p1/todos/9",
       "",
     ),
+    (
+      "project_todo",
+      json!({ "project": "p1", "item": "9", "goalText": "G", "background": "W" }),
+      "PATCH",
+      "/projects/p1/todos/9",
+      "",
+    ),
     ("project_context", json!({ "project": "p1" }), "GET", "/projects/p1/context", ""),
     (
       "project_context",
@@ -239,7 +246,7 @@ async fn each_entry_calls_its_route_naming_the_holder() {
     ("project_pipeline", json!({ "project": "p1" }), "GET", "/projects/p1/pipelines", ""),
     (
       "project_todo",
-      json!({ "project": "p1", "title": "T", "brief": "B", "role": "coder", "pipeline": "ship" }),
+      json!({ "project": "p1", "title": "T", "goalText": "B", "role": "coder", "pipeline": "ship" }),
       "POST",
       "/projects/p1/todos",
       "",
@@ -266,6 +273,10 @@ async fn each_entry_calls_its_route_naming_the_holder() {
     .cloned()
     .unwrap();
   assert_eq!(comment.3, json!({ "body": "Seen" }));
+  assert!(
+    stand.asked.lock().unwrap().iter().any(|asked| asked.3 == json!({ "goalText": "G", "background": "W" })),
+    "an edit of the words reaches the service"
+  );
   // A missing path argument, and a session naming no holder, are refused before any call.
   let before = asked(&stand);
   let refused = answer(&handed("project_open", json!({})), &service).await;

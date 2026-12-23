@@ -14,7 +14,7 @@
         "string",
         "null"
       ],
-      "description": "A TODO item's id; changes it, which is how an item is moved into another goal."
+      "description": "A TODO item's id; changes it: its title, goalText or background, or the goal it is moved into."
     },
     "ungoal": {
       "type": "boolean",
@@ -23,9 +23,16 @@
     "title": {
       "type": "string"
     },
-    "brief": {
+    "goalText": {
       "type": "string",
-      "description": "What the work is; the project's brief is laid ahead of it."
+      "description": "What the item is to reach, in words; required to raise one. Not goal, which is the id of a project goal."
+    },
+    "background": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Why the work is wanted and what is known of it. Write your own words only: the service adds the project's brief behind them, so a background written back whole as read holds the brief twice."
     },
     "role": {
       "type": "string",

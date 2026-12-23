@@ -34,9 +34,11 @@ link stays).
 linked answers the item standing. With `item`, any of `why`, `section` and `position` move it or write its line;
 with `item` and `unlink` true, it is unlinked.
 
-**`project_todo`** — `project`, `title`, `brief`, `role`, and `model` if wanted where the person declared no worker
+**`project_todo`** — `project`, `title`, `goalText` (what the item is to reach), `background` if wanted, `role`, and `model` if wanted where the person declared no worker
 of the role (left out, any of their project seats of the role takes it), `repository`, `repositories`, `goal`, `issue`,
-`pipeline`, `priority` to raise one. The item waits as a draft for the person's supervisor to approve. With `item`, `goal` moves it into another goal, and `ungoal` true takes it off
+`pipeline`, `priority` to raise one. The item waits as a draft for the person's supervisor to approve. `background` holds
+your own words only, since the service adds the project's brief behind them. With `item`, `title`, `goalText` and
+`background` change its words, `goal` moves it into another goal, and `ungoal` true takes it off
 every goal; its place in the queue and its state stand as they were. An item raised under a goal that chose
 repositories of its own is filed to one of those. `pipeline` is a name `project_pipeline` lists: leave it out unless
 there is a specific reason, so the item runs the default.

@@ -371,7 +371,7 @@ async fn a_project_is_deleted_whatever_it_holds_and_its_jobs_items_and_room_end_
   let (filed, _) =
     answered(world.as_person("POST", &format!("/projects/{id}/issues"), "4").json(&issue)).await;
   assert_eq!(filed, StatusCode::CREATED);
-  let todo = json!({ "title": "Fix it", "brief": "The leak.", "role": "coder" });
+  let todo = json!({ "title": "Fix it", "goalText": "The leak.", "role": "coder" });
   let (raised, _) =
     answered(world.as_person("POST", &format!("/projects/{id}/todos"), "4").json(&todo)).await;
   assert_eq!(raised, StatusCode::CREATED);

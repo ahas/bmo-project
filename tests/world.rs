@@ -146,6 +146,10 @@ fn posts(account: &str) -> Value {
   }
 }
 
+fn blank(value: &Value) -> bool {
+  value.as_str().is_none_or(|text| text.trim().is_empty())
+}
+
 fn query(call: &Call, key: &str) -> Option<String> {
   let url = reqwest::Url::parse(&format!("http://x{}", call.path)).ok()?;
   url.query_pairs().find(|(name, _)| name == key).map(|(_, value)| value.into_owned())
@@ -473,6 +477,9 @@ impl World {
         let mut held = items.lock().unwrap();
         match (call.method.as_str(), parts.as_slice()) {
           ("POST", ["", "items"]) => {
+            if call.body.get("brief").is_some() || blank(&call.body["goal"]) {
+              return Some((StatusCode::BAD_REQUEST, json!({"error": "an item takes a goal and no brief"})));
+            }
             let mut item = call.body.clone();
             item["id"] = json!(format!("{}", 500 + held.len() + 1));
             item["state"] = json!("draft");
@@ -520,6 +527,9 @@ impl World {
           },
           ("PATCH", ["", "items", id]) => {
             let item = held.iter_mut().find(|item| item["id"] == *id)?;
+            if ["brief", "goal", "background", "conversation"].iter().any(|key| call.body.get(key).is_some()) {
+              return Some((StatusCode::BAD_REQUEST, json!({"error": "only a rewrite changes the words"})));
+            }
             if call.body.get("approval").is_some() {
               item["state"] = json!("open");
             }
@@ -545,6 +555,24 @@ impl World {
               }
             }
             ok(json!({ "changed": [], "refused": [] }))
+          }
+          ("POST", ["", "items", id, "rewrites"]) => {
+            let item = held.iter_mut().find(|item| item["id"] == *id)?;
+            let given: Vec<&str> =
+              ["goal", "background"].into_iter().filter(|key| call.body.get(key).is_some()).collect();
+            if blank(&call.body["actorName"])
+              || given.is_empty()
+              || given.iter().any(|key| blank(&call.body[key]))
+            {
+              return Some((StatusCode::BAD_REQUEST, json!({"error": "a rewrite names its actor and words"})));
+            }
+            if ["done", "dropped", "merged"].iter().any(|state| item["state"] == *state) {
+              return Some((StatusCode::CONFLICT, json!({"error": "the item has ended"})));
+            }
+            for key in given {
+              item[key] = call.body[key].clone();
+            }
+            ok(item.clone())
           }
           ("POST", ["", "items", _, "notes"]) => Some((StatusCode::CREATED, json!({}))),
           ("PATCH", ["", "queues", _]) => ok(json!({})),
