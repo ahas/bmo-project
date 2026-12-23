@@ -18,7 +18,7 @@ describe("the project api", () => {
     const api = createProjectApi(call);
 
     await api.unlink("p/1", "i 2");
-    await api.raiseTodo("p1", { title: "T", brief: "B", role: "coder" });
+    await api.raiseTodo("p1", { title: "T", goalText: "B", role: "coder" });
 
     expect(asked[0]).toEqual({ path: "/projects/p%2F1/items/i%202", options: { method: "DELETE" } });
     expect(asked[1]?.path).toBe("/projects/p1/todos");

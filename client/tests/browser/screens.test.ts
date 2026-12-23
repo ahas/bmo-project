@@ -656,7 +656,8 @@ describe.skipIf(!ready)("the project screens", () => {
       await page.getByRole("button", { name: say("project.action.new_job") }).tap();
       const dialog = page.getByRole("dialog", { name: say("project.title_job") });
       await dialog.getByRole("textbox", { name: say("project.label.title") }).fill("Refunds");
-      await dialog.getByRole("textbox", { name: say("project.label.brief_job") }).fill("Refund a card");
+      await dialog.getByRole("textbox", { name: say("project.label.goal_job") }).fill("Refund a card");
+      await dialog.getByRole("textbox", { name: say("project.label.background_job") }).fill("Customers ask for it");
 
       const role = dialog.getByRole("button", { name: say("project.label.role"), exact: true });
       const model = dialog.getByRole("button", { name: say("project.label.model"), exact: true });
@@ -667,7 +668,7 @@ describe.skipIf(!ready)("the project screens", () => {
       await page.getByRole("option", { name: /model-a/ }).tap();
       await dialog.getByRole("button", { name: say("project.action.new_job"), exact: true }).tap();
       await dialog.waitFor({ state: "hidden" });
-      expect(host.raisedTodo).toEqual([expect.objectContaining({ title: "Refunds", role: "coder", model: "model-a", goal: "g1" })]);
+      expect(host.raisedTodo).toEqual([expect.objectContaining({ title: "Refunds", goalText: "Refund a card", background: "Customers ask for it", role: "coder", model: "model-a", goal: "g1" })]);
       await page.close();
     },
     TEST_MS
@@ -809,7 +810,7 @@ describe.skipIf(!ready)("the project screens", () => {
         await page.getByRole("button", { name: say("project.action.new_job") }).click();
         const dialog = page.getByRole("dialog", { name: say("project.title_job") });
         await dialog.getByRole("textbox", { name: say("project.label.title") }).fill("Ship it");
-        await dialog.getByRole("textbox", { name: say("project.label.brief_job") }).fill("All of it.");
+        await dialog.getByRole("textbox", { name: say("project.label.goal_job") }).fill("All of it.");
         await dialog.getByLabel(say("project.label.pipeline"), { exact: true }).click();
         await page.getByRole("option", { name: "shared-flow", exact: true }).click();
         await dialog.getByRole("button", { name: say("project.action.new_job"), exact: true }).click();

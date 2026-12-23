@@ -1,13 +1,17 @@
 <template>
-  <!-- A job raised into the project's queue (`docs/api.md`, 「The TODO queue」): what the work is, the role it is
-       for, the model where the reader has no worker of that role, the goal it belongs to where it was not raised from
-       one, the repository it is worked in, offered from among that goal's own, and the pipeline it runs. -->
+  <!-- A job raised into the project's queue (`docs/api.md`, 「The TODO queue」): what it is to reach and what stands
+       around it, the role it is for, the model where the reader has no worker of that role, the goal it belongs to
+       where it was not raised from one, the repository it is worked in, offered from among that goal's own, and the
+       pipeline it runs. -->
   <SettingsDialog v-model:open="open" :title="$t('project.title_job')" :dirty="changes">
     <UFormField :label="$t('project.label.title')" required>
       <UInput v-model="title" class="w-full" :maxlength="200" />
     </UFormField>
-    <UFormField :label="$t('project.label.brief_job')" required>
-      <GrowingTextarea v-model="brief" class="w-full" :rows="3" />
+    <UFormField :label="$t('project.label.goal_job')" required>
+      <GrowingTextarea v-model="goalText" class="w-full" :rows="3" />
+    </UFormField>
+    <UFormField :label="$t('project.label.background_job')">
+      <GrowingTextarea v-model="background" class="w-full" :rows="3" />
     </UFormField>
     <div class="grid gap-4 sm:grid-cols-2">
       <UFormField :label="$t('project.label.role')" required>
@@ -66,7 +70,8 @@ const { api, failed } = useProject();
 const NONE = "none";
 
 const title = ref("");
-const brief = ref("");
+const goalText = ref("");
+const background = ref("");
 const role = ref("coder");
 const model = ref("");
 const repository = ref(NONE);
@@ -79,11 +84,11 @@ const goals = ref<Goal[]>([]);
 const readGoals = ref(false);
 const saving = ref(false);
 const changes = useOpenedWith(
-  () => ({ title: title.value, brief: brief.value, role: role.value, model: model.value, repository: repository.value, goal: goal.value, pipeline: pipeline.value }),
+  () => ({ title: title.value, goalText: goalText.value, background: background.value, role: role.value, model: model.value, repository: repository.value, goal: goal.value, pipeline: pipeline.value }),
   { open }
 );
 
-const savable = computed(() => title.value.trim().length > 0 && brief.value.trim().length > 0 && role.value.trim().length > 0);
+const savable = computed(() => title.value.trim().length > 0 && goalText.value.trim().length > 0 && role.value.trim().length > 0);
 
 // The goal the item will stand under: the one this was opened from, the one chosen here, or none.
 const under = computed<Goal | null>(() =>
@@ -130,7 +135,8 @@ watch(under, () => {
 watch(open, async (now) => {
   if (!now) return;
   title.value = "";
-  brief.value = "";
+  goalText.value = "";
+  background.value = "";
   model.value = "";
   repository.value = NONE;
   goal.value = NONE;
@@ -159,7 +165,8 @@ async function save(): Promise<void> {
     await api.raiseTodo(props.project.id, {
       ...(props.issue !== null ? { issue: props.issue } : {}),
       title: title.value.trim(),
-      brief: brief.value,
+      goalText: goalText.value,
+      ...(background.value.trim() ? { background: background.value } : {}),
       role: role.value.trim(),
       ...(model.value.trim() ? { model: model.value.trim() } : {}),
       ...(repository.value !== NONE ? { repository: repository.value } : {}),

@@ -126,7 +126,7 @@ export function createProjectApi(raw: Call) {
     todos: (id: string, query: Record<string, string> = {}) => call<ListPage<Todo>>(at(id, "/todos"), { query: { limit: "200", ...query } }),
     raiseTodo: (
       id: string,
-      body: { title: string; brief: string; role: string; model?: string; repository?: string; goal?: string; issue?: string; pipeline?: string }
+      body: { title: string; goalText: string; background?: string; role: string; model?: string; repository?: string; goal?: string; issue?: string; pipeline?: string }
     ) => call<Todo>(at(id, "/todos"), { method: "POST", body }),
 
     pipelines: (id: string) => call<OwnedPipelines>(at(id, "/pipelines")),
