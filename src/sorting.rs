@@ -16,7 +16,7 @@ use crate::app::App;
 use crate::directory::id_text;
 use crate::error::ApiError;
 use crate::projects::{AccountQuery, Page, Row, open};
-use crate::todos::{ENDED, NO_GOAL, every_item, filed_to, may_stand_under, placed_by_person};
+use crate::todos::{ENDED, MOVE_MAX, NO_GOAL, every_item, filed_to, may_stand_under, placed_by_person};
 
 /// How many of the items a notice names, the newest to it.
 const NAMED_MAX: usize = 20;

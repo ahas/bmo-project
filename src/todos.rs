@@ -690,7 +690,7 @@ pub async fn change(
 }
 
 /// How many items one move takes.
-const MOVE_MAX: usize = 200;
+pub(crate) const MOVE_MAX: usize = 200;
 
 /// A move of several TODO items to one goal.
 #[derive(Debug, Deserialize)]
