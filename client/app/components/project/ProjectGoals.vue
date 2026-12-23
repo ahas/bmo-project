@@ -83,7 +83,7 @@
           <div v-if="goal !== null" class="flex flex-col gap-2 border-b border-default px-4 py-3" data-goal-head>
             <div class="flex min-h-9 items-center gap-2">
               <UDropdownMenu :items="stateMenu">
-                <UButton size="sm" color="neutral" variant="subtle" trailing-icon="i-material-symbols-arrow-dropdown" :label="stateWord(goal.state)" />
+                <UButton size="sm" color="neutral" variant="subtle" trailing-icon="i-material-symbols-arrow-drop-down" :label="stateWord(goal.state)" />
               </UDropdownMenu>
               <!-- The day it is due is read here, so it leads to where it is changed. -->
               <UButton

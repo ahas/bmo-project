@@ -24,7 +24,7 @@
     <UFormField v-if="pipelineItems.length > 0" :label="$t('project.label.pipeline')">
       <ChoiceSelect v-model="pipeline" :items="pipelineItems" :ui="PICKER_LIST" value-key="value" class="w-full" />
     </UFormField>
-    <UFormField v-if="props.goal === undefined && readGoals && goals.length > 0" :label="$t('project.label.goal')">
+    <UFormField v-if="props.goal === undefined && readGoals && goalItems.length > 1" :label="$t('project.label.goal')">
       <ChoiceSelect v-model="goal" :items="goalItems" :ui="PICKER_LIST" value-key="value" class="w-full" />
     </UFormField>
     <UFormField v-if="repositoryItems.length > 1" :label="$t('project.label.repository')">
