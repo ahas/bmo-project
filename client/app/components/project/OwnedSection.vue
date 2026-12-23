@@ -23,10 +23,9 @@
               <UBadge v-if="row.shared" :label="$t('project.label.shared')" size="sm" color="neutral" variant="subtle" />
               <UBadge v-if="row.name === props.list.default?.name" :label="$t('project.label.default_mark')" size="sm" color="primary" variant="subtle" />
             </span>
-            <span v-if="row.note" class="text-sm text-muted" :class="PROSE">{{ row.note }}</span>
           </span>
           <template v-if="props.editable">
-            <IconButton v-if="props.lent && props.opens" :label="$t(row.shared ? 'project.action.copy' : 'project.action.edit')" :icon="row.shared ? 'i-material-symbols-content-copy-outline' : 'i-material-symbols-edit-outline'" @click="emit('open', row.name)" />
+            <IconButton v-if="props.lent" :label="$t(row.shared ? 'project.action.copy' : 'project.action.edit')" :icon="row.shared ? 'i-material-symbols-content-copy-outline' : 'i-material-symbols-edit-outline'" @click="emit('open', row.name)" />
             <IconButton v-if="!row.shared" :label="$t('project.action.delete')" icon="i-material-symbols-delete-outline" @click="emit('remove', row.name)" />
           </template>
         </li>
@@ -45,14 +44,13 @@ import IconButton from "bmo-ui/app/components/IconButton.vue";
 import SkeletonLine from "bmo-ui/app/components/SkeletonLine.vue";
 
 import { PICKER_LIST } from "../../domain/pickers";
-import { PROSE } from "../../domain/prose";
 
 import type { OwnedDefault } from "../../../shared/types";
 
 export interface OwnedRows {
   default: OwnedDefault | null;
-  own: { name: string; note?: string }[];
-  shared: { name: string; note?: string }[];
+  own: { name: string }[];
+  shared: { name: string }[];
 }
 
 const props = defineProps<{
@@ -66,8 +64,6 @@ const props = defineProps<{
   editable: boolean;
   /** Whether a console lends the editor. */
   lent: boolean;
-  /** Whether the editor can be opened on one by name. */
-  opens?: boolean;
 }>();
 
 const emit = defineEmits<{ choose: [name: string | null]; remove: [name: string]; open: [name: string | null] }>();

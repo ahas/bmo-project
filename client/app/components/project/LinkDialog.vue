@@ -3,7 +3,7 @@
        chosen by its own words and icon; the reader's things of that kind, found as the words are typed; and, where
        the reader wants them, the section it stands in and a note on why. A kind whose service refuses the reader or
        never answers is named under the kinds, in the words that tell the two apart, and the picker stands open for
-       another kind to be chosen. Documents are not among the kinds: they are the artifacts tab's. -->
+       another kind to be chosen. A kind that stands in a tab of its own is not offered here. -->
   <SettingsDialog v-model:open="open" :title="$t('project.title_link')" :dirty="changes">
     <p v-if="kinds.length === 0" class="text-sm text-muted" :class="PROSE">{{ $t("project.message.no_sources") }}</p>
 
@@ -27,7 +27,7 @@
         <template v-if="broken !== null" #help>
           <div role="alert" class="flex flex-col gap-1 text-sm">
             <p class="text-error">
-              {{ $t(broken.answered ? "project.message.source_refused" : "project.message.source_unreachable", { service: sourceLabel(t, te, broken.service) }) }}
+              {{ $t(broken.answered ? "project.message.source_refused" : "project.message.source_unreachable", { service: sourceLabel(sources, locale, broken.service) }) }}
             </p>
             <p>{{ $t("project.message.pick_another") }}</p>
           </div>
@@ -72,7 +72,7 @@ import { useOpenedWith } from "bmo-ui/app/domain/form-save";
 
 import { useProject } from "../../composables/useProject";
 import { Refusal } from "../../domain/api";
-import { DOCUMENT_KIND, kindIcon, kindLabel, sourceLabel } from "../../domain/kinds";
+import { kindLabel, sourceLabel } from "../../domain/kinds";
 import { PICKER_LIST } from "../../domain/pickers";
 import { FIELD_HELP, PROSE } from "../../domain/prose";
 
@@ -85,7 +85,7 @@ const open = defineModel<boolean>("open", { default: false });
 
 const emit = defineEmits<{ linked: [] }>();
 
-const { t, te } = useI18n();
+const { t, locale } = useI18n();
 const { api, failed } = useProject();
 
 // A section's item takes no empty value, so this word stands for none.
@@ -107,8 +107,8 @@ const changes = useOpenedWith(() => ({ kind: kindKey.value, section: section.val
 const kinds = computed(() =>
   sources.value.flatMap((source) =>
     source.kinds
-      .filter((kind) => kind !== DOCUMENT_KIND)
-      .map((kind) => ({ value: `${source.name}/${kind}`, label: kindLabel(t, te, source.name, kind), icon: kindIcon(kind) }))
+      .filter((kind) => !kind.tab)
+      .map((kind) => ({ value: `${source.name}/${kind.kind}`, label: kindLabel(sources.value, locale.value, source.name, kind.kind), icon: kind.icon }))
   )
 );
 const sectionItems = computed(() => [{ label: t("project.label.no_section"), value: NONE }, ...props.sections.map((standing) => ({ label: standing.name, value: standing.id }))]);

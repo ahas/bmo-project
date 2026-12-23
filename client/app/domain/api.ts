@@ -18,7 +18,6 @@ import type {
   Notices,
   Opening,
   OwnedPipelines,
-  OwnedPresets,
   Project,
   Repository,
   Section,
@@ -138,11 +137,6 @@ export function createProjectApi(raw: Call) {
     changePipeline: (id: string, name: string, body: object) => call<unknown>(at(id, `/pipelines/${seg(name)}`), { method: "PUT", body }),
     removePipeline: (id: string, name: string) => call<null>(at(id, `/pipelines/${seg(name)}`), { method: "DELETE" }),
     pipelineChoices: (id: string) => call<unknown>(at(id, "/pipeline-choices")),
-    presets: (id: string) => call<OwnedPresets>(at(id, "/presets")),
-    choosePreset: (id: string, name: string | null) => call<OwnedPresets>(at(id, "/presets"), { method: "PATCH", body: { default: name } }),
-    putPreset: (id: string, name: string, body: object) => call<unknown>(at(id, `/presets/${seg(name)}`), { method: "PUT", body }),
-    removePreset: (id: string, name: string) => call<null>(at(id, `/presets/${seg(name)}`), { method: "DELETE" }),
-
     checklist: (id: string) => call<ListPage<ChecklistEntry>>(at(id, "/checklist")),
     addCheck: (id: string, body: { text: string; goal?: string }) => call<ChecklistEntry>(at(id, "/checklist"), { method: "POST", body }),
     changeCheck: (id: string, entry: string, body: { done?: boolean; position?: number }) =>

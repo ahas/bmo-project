@@ -35,18 +35,12 @@ describe("the project api", () => {
     await api.changePipeline("p/1", "a b", { node: [] });
     await api.removePipeline("p/1", "a b");
     await api.pipeline("p/1", "a b", 2);
-    await api.choosePreset("p/1", "mine");
-    await api.putPreset("p/1", "a b", { purpose: "x" });
-    await api.removePreset("p/1", "a b");
 
     expect(asked).toEqual([
       { path: "/projects/p%2F1/pipelines", options: { method: "PATCH", body: { default: null } } },
       { path: "/projects/p%2F1/pipelines/a%20b", options: { method: "PUT", body: { node: [] } } },
       { path: "/projects/p%2F1/pipelines/a%20b", options: { method: "DELETE" } },
-      { path: "/projects/p%2F1/pipelines/a%20b", options: { query: { version: "2" } } },
-      { path: "/projects/p%2F1/presets", options: { method: "PATCH", body: { default: "mine" } } },
-      { path: "/projects/p%2F1/presets/a%20b", options: { method: "PUT", body: { purpose: "x" } } },
-      { path: "/projects/p%2F1/presets/a%20b", options: { method: "DELETE" } }
+      { path: "/projects/p%2F1/pipelines/a%20b", options: { query: { version: "2" } } }
     ]);
   });
 

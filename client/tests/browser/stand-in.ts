@@ -1,10 +1,10 @@
-import type { ChecklistEntry, Goal, Issue, Item, Project, Section, StandingSupervisor, Supervisor, Tag, Todo, Worker } from "../../shared/types";
+import type { ChecklistEntry, Goal, Issue, Item, Project, Section, Source, StandingSupervisor, Supervisor, Tag, Todo, Worker } from "../../shared/types";
 
 // A stand-in of the project service for the browser tests: the reads the screens make and the writes they press,
 // held in memory, so a test drives the screens without the service and the units it calls. The reader owns one
 // project with a section, a resolved item and one it may not open, one agent declared for it and one copied into it,
 // and two goals with their items. Of its three sources the note answers its find, the drive refuses the reader, as a
-// source that will not search for them does, and the artifact one holds documents. The project's room holds the
+// source that will not search for them does, and the artifact one holds documents, a kind with a tab of its own; one item's service is not attached. The project's room holds the
 // owner's own supervisor, and two more are offered: another person's and a unit's. Every path it does not know
 // answers 404.
 
@@ -23,7 +23,7 @@ function project(id: string, name: string): Project {
     owner: { kind: "person", account: "1" },
     access: "owner",
     room: "77",
-    offers: { pipelines: true, presets: true },
+    offers: { pipelines: true },
     queue: `project-${id}`,
     standing: { room: "ready", queue: "ready", members: "ready" },
     createdAt: AT,
@@ -51,6 +51,12 @@ export const CONTEXT = [
   "",
   "[press](javascript:window.attacked=true)"
 ].join("\n");
+
+// One attached service as `GET /sources` answers it, with the one kind it offers.
+function attached(name: string, label: string, kind: string, word: string, tab = false): Source {
+  const icon = "i-material-symbols-link";
+  return { name, label: { ko: label }, icon, kinds: [{ kind, name: { ko: word }, icon, tab }] };
+}
 
 /** Starts the stand-in on a free loopback port; `stop` takes it down. */
 export function standIn(): {
@@ -84,7 +90,8 @@ export function standIn(): {
   const items: Item[] = [
     { id: "i1", source: "note", kind: "note", ref: "n1", why: "The spec", section: "s1", position: 1, addedBy: "1", addedAt: AT, resolved: { state: "ok", title: "Spec note", path: "/note/n1", sharePath: "/note/n1/share" } },
     { id: "i2", source: "drive", kind: "file", ref: "f1", why: "", section: null, position: 2, addedBy: "2", addedAt: AT, resolved: { state: "refused" } },
-    { id: "i3", source: "artifact", kind: "artifact", ref: "a1", why: "The launch memo", section: null, position: 3, addedBy: "1", addedAt: AT, resolved: { state: "ok", title: "Launch memo", path: "/artifact/a1" } }
+    { id: "i3", source: "artifact", kind: "artifact", ref: "a1", why: "The launch memo", section: null, position: 3, addedBy: "1", addedAt: AT, resolved: { state: "ok", title: "Launch memo", path: "/artifact/a1" } },
+    { id: "i4", source: "theater", kind: "title", ref: "t1", why: "", section: null, position: 4, addedBy: "1", addedAt: AT, resolved: { state: "absent" } }
   ];
   // What waits on the project's people: one question its job put to a person and one check left on a done item.
   const questions = [
@@ -98,7 +105,7 @@ export function standIn(): {
   let lastTalkedRefused = false;
   const ownedWrites: unknown[] = [];
   let pipelinesStopped = false;
-  // One pipeline and one preset of the project's own beside a shared one of each.
+  // One pipeline of the project's own beside a shared one.
   const ownPipelines = [{ name: "own-flow", version: 1 }];
   let chosenPipeline: { name: string; shared: boolean } | null = null;
   const listedPipelines = () => ({ default: chosenPipeline, pipelines: ownPipelines, shared: [{ name: "shared-flow", version: 1 }] });
@@ -177,7 +184,7 @@ export function standIn(): {
       const tail = one?.[2] ?? "";
 
       if (path === "/events") return new Response(new ReadableStream({ start() {} }), { headers: { "content-type": "text/event-stream" } });
-      if (path === "/sources") return Response.json(page([{ name: "note", kinds: ["note"] }, { name: "drive", kinds: ["file"] }, { name: "artifact", kinds: ["artifact"] }]));
+      if (path === "/sources") return Response.json(page([attached("note", "노트", "note", "노트"), attached("drive", "드라이브", "file", "드라이브 파일"), attached("artifact", "아티팩트", "artifact", "문서", true)]));
       if (path === "/sources/note/find") {
         const q = (url.searchParams.get("q") ?? "").toLowerCase();
         const notes = [
@@ -222,11 +229,10 @@ export function standIn(): {
       }
       if (found === undefined) return Response.json({ code: "not-found", error: "Not found." }, { status: 404 });
       if (tail === "") return Response.json(found);
-      const owned = /^\/(pipelines|presets)(?:\/([^/]+))?$/.exec(tail);
+      const owned = /^\/pipelines(?:\/([^/]+))?$/.exec(tail);
       if (owned !== null) {
-        const [, kind, name] = owned;
+        const [, name] = owned;
         if (request.method !== "GET") ownedWrites.push({ method: request.method, path: tail, body });
-        if (kind === "presets") return Response.json({ default: null, presets: [{ name: "own-preset", purpose: "Ours" }], shared: [{ name: "shared-preset", purpose: "Everyone's" }] });
         if (pipelinesStopped) return Response.json({ code: "unreachable", error: "No answer." }, { status: 502 });
         if (request.method === "PATCH") chosenPipeline = typeof body?.default === "string" ? { name: body.default, shared: !ownPipelines.some((one) => one.name === body.default) } : null;
         if (request.method === "DELETE") {

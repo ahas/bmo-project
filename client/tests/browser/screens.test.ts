@@ -24,6 +24,8 @@ const PHONE = { width: 360, height: 780 };
 const DESK = { width: 1280, height: 900 };
 
 const say = (key: string): string => word(KO, key) as string;
+// The name the stand-in's service announces for its documents, a kind with a tab of its own.
+const DOCUMENTS = "문서";
 
 let host: Host;
 let browser: Browser;
@@ -70,7 +72,7 @@ async function desk(): Promise<Page> {
 async function openView(page: Page, view: string): Promise<Locator> {
   // A context made for a phone takes touch; one made at a desk keeps the pointer.
   const finger = await page.evaluate(() => navigator.maxTouchPoints > 0);
-  const tab = page.getByRole("tab", { name: say(`project.view.${view}`) });
+  const tab = page.getByRole("tab", { name: view === "artifact" ? DOCUMENTS : say(`project.view.${view}`) });
   const opener = page.getByRole("button", { name: say("project.action.open_panel") });
   await tab.or(opener).first().waitFor();
   if (!(await tab.isVisible())) {
@@ -153,14 +155,15 @@ describe.skipIf(!ready)("the project screens", () => {
       expect(await opening.getAttribute("href")).toBe("/bmo/note/n1");
       await page.getByRole("link", { name: say("project.action.share") }).waitFor();
       await page.getByText(say("project.item.refused")).waitFor();
+      await page.getByText(say("project.item.absent")).waitFor();
       expect(await page.getByRole("link", { name: "Launch memo" }).count()).toBe(0);
 
-      // The artifacts tab holds the project's documents and no other thing it links.
-      await openView(page, "artifacts");
+      // A kind's own tab holds what the project links of it and no other thing.
+      await openView(page, "artifact");
       const memo = page.getByRole("link", { name: "Launch memo" });
       await memo.waitFor();
       expect(await memo.getAttribute("href")).toBe("/bmo/artifact/a1");
-      expect(await page.locator("[data-artifact]").count()).toBe(1);
+      expect(await page.locator("[data-kind-item]").count()).toBe(1);
       await opening.waitFor({ state: "detached" });
 
       for (const view of ["people", "settings", "overview"]) await openView(page, view);
@@ -460,14 +463,14 @@ describe.skipIf(!ready)("the project screens", () => {
       await page.getByRole("button", { name: say("project.action.link") }).first().tap();
       const dialog = page.getByRole("dialog", { name: say("project.title_link") });
       // A document is not a kind to link here.
-      expect(await dialog.getByRole("radio", { name: say("project.kind.artifact.artifact") }).count()).toBe(0);
+      expect(await dialog.getByRole("radio", { name: DOCUMENTS }).count()).toBe(0);
 
       // The drive answers and will not search for this reader, said in the words that tell a refusal from a silence.
-      await dialog.getByRole("radio", { name: say("project.kind.drive.file") }).tap();
-      const refused = say("project.message.source_refused").replace("{service}", say("project.source.drive"));
+      await dialog.getByRole("radio", { name: "드라이브 파일" }).tap();
+      const refused = say("project.message.source_refused").replace("{service}", "드라이브");
       await dialog.getByText(refused).waitFor();
 
-      await dialog.getByRole("radio", { name: say("project.kind.note.note") }).tap();
+      await dialog.getByRole("radio", { name: "노트" }).tap();
       await dialog.getByText(refused).waitFor({ state: "detached" });
       await dialog.getByRole("button", { name: say("project.label.thing"), exact: true }).tap();
       await page.getByRole("combobox").last().fill("launch");
@@ -540,7 +543,7 @@ describe.skipIf(!ready)("the project screens", () => {
       expect(await page.getByLabel(say("project.action.back")).count()).toBe(0);
       expect(await page.locator("[data-panel-open]").count()).toBe(0);
 
-      await panel.getByRole("tab", { name: new RegExp(say("project.view.artifacts")) }).tap();
+      await panel.getByRole("tab", { name: new RegExp(DOCUMENTS) }).tap();
       const memo = panel.getByRole("link", { name: "Launch memo" });
       await memo.waitFor();
       expect(await memo.getAttribute("data-opens-side")).toBe("");
@@ -769,7 +772,7 @@ describe.skipIf(!ready)("the project screens", () => {
       const settings = async (query = ""): Promise<void> => {
         await page.goto(`${host.address}/project/${FIRST.id}${query}`);
         await openView(page, "settings");
-        await section("presets").getByText("own-preset", { exact: true }).waitFor();
+        await page.locator(`[data-owner-panel="project:${FIRST.id}"]`).waitFor();
       };
       try {
         await settings();
@@ -812,19 +815,20 @@ describe.skipIf(!ready)("the project screens", () => {
         FIRST.access = "read";
         await settings();
         expect(await edit.count()).toBe(0);
-        expect(await section("presets").getByRole("button", { name: say("project.action.delete"), exact: true }).count()).toBe(0);
+        // Another service's panel is told that this reader changes nothing.
+        expect(await page.locator("[data-owner-panel]").getAttribute("data-editable")).toBe("false");
         expect(await chosen.isDisabled()).toBe(true);
 
         host.stopPipelines(true);
         await settings();
         await pipelines.getByText(say("project.message.owned_failed"), { exact: true }).waitFor();
 
-        FIRST.offers = { pipelines: false, presets: true };
+        FIRST.offers = { pipelines: false };
         await settings();
         expect(await pipelines.count()).toBe(0);
       } finally {
         FIRST.access = "owner";
-        FIRST.offers = { pipelines: true, presets: true };
+        FIRST.offers = { pipelines: true };
         host.stopPipelines(false);
         await page.context().close();
       }

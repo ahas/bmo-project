@@ -183,9 +183,7 @@
         <li v-for="included in repositories" :key="included.repository" class="flex min-h-12 items-center gap-3 border-b border-default py-2">
           <UIcon name="i-material-symbols-code" class="size-5 shrink-0 text-muted" />
           <span class="flex min-w-0 flex-1 flex-col">
-            <ULink v-if="included.resolved?.path" raw :to="included.resolved.path" class="truncate text-sm text-highlighted underline-offset-2 hover:text-primary hover:underline active:text-primary">{{ included.repository }}</ULink>
-            <span v-else class="truncate text-sm text-highlighted">{{ included.repository }}</span>
-            <span v-if="included.resolved?.summary" class="truncate text-sm text-muted">{{ included.resolved.summary }}</span>
+            <span class="truncate text-sm text-highlighted">{{ included.repository }}</span>
           </span>
           <IconButton v-if="managing" :label="$t('project.action.leave_out')" icon="i-material-symbols-close" @click="leaveOut(included.repository)" />
         </li>

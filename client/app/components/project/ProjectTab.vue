@@ -13,7 +13,7 @@
     </div>
     <ProjectOverview v-else-if="props.view === 'overview'" :key="key" :project="props.project" @goals="props.onChoose?.('goals')" />
     <ProjectGoals v-else-if="props.view === 'goals'" :key="props.project.id" :project="props.project" :stamp="props.stamp" />
-    <ProjectItems v-else-if="props.view === 'items'" :key="key" :project="props.project" />
+    <ProjectItems v-else-if="props.view === 'items'" :key="key" :project="props.project" :sources="props.sources" />
     <ProjectPeople v-else-if="props.view === 'people'" :key="key" :project="props.project" />
     <ProjectNotices
       v-else-if="props.view === 'notices'"
@@ -22,7 +22,7 @@
       :answer="props.answer"
       @done="(item: string) => props.onDone?.(item)"
     />
-    <ProjectArtifacts v-else-if="props.view === 'artifacts'" :key="key" :project="props.project" :shares="props.shares" />
+    <ProjectKind v-else-if="props.kindTab" :key="key" :project="props.project" :tab="props.kindTab" :shares="props.shares" />
     <ProjectSettings v-else :key="props.project.id" :project="props.project" :stamp="props.stamp" @changed="props.onChanged?.()" />
   </div>
 </template>
@@ -32,27 +32,31 @@ import { computed } from "vue";
 import ContentSkeleton from "bmo-ui/app/components/ContentSkeleton.vue";
 import SkeletonLine from "bmo-ui/app/components/SkeletonLine.vue";
 
-import ProjectArtifacts from "./ProjectArtifacts.vue";
 import ProjectGoals from "./ProjectGoals.vue";
 import ProjectItems from "./ProjectItems.vue";
+import ProjectKind from "./ProjectKind.vue";
 import ProjectNotices from "./ProjectNotices.vue";
 import ProjectOverview from "./ProjectOverview.vue";
 import ProjectPeople from "./ProjectPeople.vue";
 import ProjectSettings from "./ProjectSettings.vue";
 import { PROSE } from "../../domain/prose";
 
-import type { Notices, Project } from "../../../shared/types";
-import type { ProjectView } from "../../domain/views";
+import type { Notices, Project, Source } from "../../../shared/types";
+import type { KindTab, ProjectView } from "../../domain/views";
 
 const props = defineProps<{
-  view: ProjectView;
+  view: string;
+  /** The kind the view holds, where it is a kind's tab. */
+  kindTab?: KindTab | undefined;
+  /** The attached services; none until first read. */
+  sources: Source[] | null;
   /** None while the chosen project is read. */
   project: Project | null;
   readFailed?: boolean;
   /** Bumped on each read of the project after a change, so the view standing reads its own afresh. */
   stamp: number;
   notices?: Notices | null;
-  /** Whether a share page a link opened is read in the artifacts tab, as the console's panel does. */
+  /** Whether a share page a link opened is read in a kind's tab, as the console's panel does. */
   shares?: boolean;
   /** Opens the place a question is answered in, where the console offers one. */
   answer?: (() => void) | undefined;

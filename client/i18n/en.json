@@ -20,8 +20,7 @@
       "settings": "Settings",
       "chat": "Chat",
       "goals": "Goals",
-      "notices": "Notices",
-      "artifacts": "Artifacts"
+      "notices": "Notices"
     },
     "group": {
       "own": "My projects",
@@ -57,7 +56,8 @@
       "ok": "Open",
       "gone": "Its source no longer holds it",
       "refused": "You cannot open this item",
-      "unreachable": "Its service does not answer"
+      "unreachable": "Its service does not answer",
+      "absent": "Its service is not installed"
     },
     "heading": {
       "context": "Context",
@@ -74,8 +74,7 @@
       "checks": "Check",
       "picture": "Project picture",
       "tags": "Tags",
-      "pipelines": "Pipelines",
-      "presets": "Research presets"
+      "pipelines": "Pipelines"
     },
     "label": {
       "name": "Name",
@@ -104,7 +103,6 @@
       "all_repositories": "Every repository",
       "color": "Color",
       "default_pipeline": "Default pipeline",
-      "default_preset": "Default preset",
       "shared": "Shared",
       "shared_default": "Shared default",
       "default_mark": "Default",
@@ -117,8 +115,8 @@
       "model": "Leave it empty and an agent of the role takes it",
       "goal_repositories": "Left unchosen, the goal concerns every repository of the project",
       "due": "The day the goal is to be reached",
-      "artifacts": "An artifact share link pressed in the chat opens here.",
-      "tag_description": "Which entries the tag goes on"
+      "tag_description": "Which entries the tag goes on",
+      "shares": "A share link pressed in the chat opens here."
     },
     "override": {
       "heading": "Set in this project",
@@ -223,7 +221,7 @@
       "saved": "Saved",
       "no_context": "No context yet",
       "no_items": "Nothing is linked",
-      "no_sources": "No service to link from is set up",
+      "no_sources": "No service to link from",
       "source_refused": "You cannot search {service} here.",
       "source_unreachable": "{service} does not answer.",
       "pick_another": "Choose another kind.",
@@ -244,7 +242,6 @@
       "item_count": "{n} items",
       "no_supervisors": "No supervisors",
       "no_notices": "Nothing waits on you",
-      "no_artifacts": "No artifacts linked",
       "choose": "Choose a project",
       "picture_removed": "The picture was deleted",
       "not_a_picture": "This file can't be read as a picture",
@@ -252,7 +249,6 @@
       "no_tags": "No tags",
       "no_matches": "No matches",
       "no_pipelines": "No pipelines",
-      "no_presets": "No presets",
       "owned_failed": "Could not be read"
     },
     "question": {
@@ -268,8 +264,7 @@
       "remove_goal_effect": "Its jobs, to-dos and issues are kept and move to Uncategorized",
       "remove_tag": "Delete this tag?",
       "remove_tag_effect": "It is taken off every entry that carries it",
-      "remove_pipeline": "Delete this pipeline?",
-      "remove_preset": "Delete this preset?"
+      "remove_pipeline": "Delete this pipeline?"
     },
     "code": {
       "not-found": "Not found",
@@ -302,30 +297,6 @@
       "done": "Done",
       "dropped": "Dropped",
       "merged": "Merged"
-    },
-    "source": {
-      "note": "Notes",
-      "drive": "Drive",
-      "calendar": "Calendar",
-      "artifact": "Artifact",
-      "theater": "Theater"
-    },
-    "kind": {
-      "note": {
-        "note": "Note"
-      },
-      "drive": {
-        "file": "Drive file"
-      },
-      "calendar": {
-        "event": "Event"
-      },
-      "artifact": {
-        "artifact": "Document"
-      },
-      "theater": {
-        "title": "Title"
-      }
     },
     "goal_state": {
       "planned": "Planned",

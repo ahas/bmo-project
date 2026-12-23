@@ -20,8 +20,7 @@
       "settings": "설정",
       "chat": "채팅",
       "goals": "목표",
-      "notices": "알림",
-      "artifacts": "아티팩트"
+      "notices": "알림"
     },
     "group": {
       "own": "내 프로젝트",
@@ -57,7 +56,8 @@
       "ok": "열기",
       "gone": "원본이 사라졌습니다",
       "refused": "열 수 없는 항목입니다",
-      "unreachable": "원본 서비스에 연결할 수 없습니다"
+      "unreachable": "원본 서비스에 연결할 수 없습니다",
+      "absent": "설치되지 않은 서비스의 항목입니다"
     },
     "heading": {
       "context": "맥락",
@@ -74,8 +74,7 @@
       "checks": "확인",
       "picture": "프로젝트 사진",
       "tags": "태그",
-      "pipelines": "파이프라인",
-      "presets": "리서치 프리셋"
+      "pipelines": "파이프라인"
     },
     "label": {
       "name": "이름",
@@ -104,7 +103,6 @@
       "all_repositories": "전체 저장소",
       "color": "색상",
       "default_pipeline": "기본 파이프라인",
-      "default_preset": "기본 프리셋",
       "shared": "공용",
       "shared_default": "공용 기본값",
       "default_mark": "기본",
@@ -117,8 +115,8 @@
       "model": "선택하지 않으면 역할에 맞는 에이전트가 맡습니다",
       "goal_repositories": "선택하지 않으면 프로젝트의 저장소 전체를 다룹니다",
       "due": "달성할 날짜",
-      "artifacts": "채팅에서 아티팩트 공유 링크를 누르면 여기에 열립니다.",
-      "tag_description": "어떤 항목에 붙이는 태그인지"
+      "tag_description": "어떤 항목에 붙이는 태그인지",
+      "shares": "채팅에서 공유 링크를 누르면 여기에 열립니다."
     },
     "override": {
       "heading": "프로젝트에서 따로 정함",
@@ -223,7 +221,7 @@
       "saved": "저장했습니다",
       "no_context": "아직 맥락이 없습니다",
       "no_items": "연결된 항목이 없습니다",
-      "no_sources": "연결할 수 있는 서비스가 설정되지 않았습니다",
+      "no_sources": "연결할 수 있는 서비스가 없습니다",
       "source_refused": "{service} 서비스에서는 찾을 수 없습니다.",
       "source_unreachable": "{service} 서비스에 연결할 수 없습니다.",
       "pick_another": "다른 종류를 선택해 주세요.",
@@ -244,7 +242,6 @@
       "item_count": "{n}건",
       "no_supervisors": "감독관 없음",
       "no_notices": "알림이 없습니다",
-      "no_artifacts": "연결된 아티팩트가 없습니다",
       "choose": "프로젝트를 선택하세요",
       "picture_removed": "사진을 삭제했습니다",
       "not_a_picture": "사진으로 읽을 수 없는 파일입니다",
@@ -252,7 +249,6 @@
       "no_tags": "태그 없음",
       "no_matches": "찾은 항목 없음",
       "no_pipelines": "파이프라인이 없습니다",
-      "no_presets": "프리셋이 없습니다",
       "owned_failed": "불러오지 못했습니다"
     },
     "question": {
@@ -268,8 +264,7 @@
       "remove_goal_effect": "Job, 할 일, 이슈는 삭제되지 않고 미분류로 옮깁니다",
       "remove_tag": "이 태그를 삭제할까요?",
       "remove_tag_effect": "태그를 붙인 모든 항목에서도 삭제됩니다",
-      "remove_pipeline": "이 파이프라인을 삭제할까요?",
-      "remove_preset": "이 프리셋을 삭제할까요?"
+      "remove_pipeline": "이 파이프라인을 삭제할까요?"
     },
     "code": {
       "not-found": "찾을 수 없습니다",
@@ -302,30 +297,6 @@
       "done": "완료",
       "dropped": "버림",
       "merged": "합쳐짐"
-    },
-    "source": {
-      "note": "노트",
-      "drive": "드라이브",
-      "calendar": "캘린더",
-      "artifact": "아티팩트",
-      "theater": "극장"
-    },
-    "kind": {
-      "note": {
-        "note": "노트"
-      },
-      "drive": {
-        "file": "드라이브 파일"
-      },
-      "calendar": {
-        "event": "일정"
-      },
-      "artifact": {
-        "artifact": "문서"
-      },
-      "theater": {
-        "title": "작품"
-      }
     },
     "goal_state": {
       "planned": "계획 중",

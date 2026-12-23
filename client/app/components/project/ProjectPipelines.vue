@@ -1,5 +1,5 @@
 <template>
-  <!-- The project's own pipelines beside the shared ones (`docs/api.md`, 「Pipelines and presets」), edited in the
+  <!-- The project's own pipelines beside the shared ones (`docs/api.md`, 「Pipelines」), edited in the
        console's lent editor. -->
   <OwnedSection
     id="project-pipelines"
@@ -10,7 +10,6 @@
     :failed="unread"
     :editable="props.editable"
     :lent="offer !== null"
-    opens
     @choose="choose"
     @remove="remove"
     @open="show"
@@ -25,7 +24,7 @@ import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { askQuestion } from "bmo-ui/app/domain/question";
 
-import { useLentEditors } from "../../composables/useLentEditors";
+import { usePipelineEditor } from "../../composables/useLentEditors";
 import { useOwned } from "../../composables/useOwned";
 import { useProject } from "../../composables/useProject";
 import EditorWindow from "./EditorWindow.vue";
@@ -35,7 +34,7 @@ const props = defineProps<{ project: string; editable: boolean; stamp: number }>
 
 const { t } = useI18n();
 const { api, attempt } = useProject();
-const offer = useLentEditors().pipelines;
+const offer = usePipelineEditor();
 const id = props.project;
 const { list, unread, reread } = useOwned(() => api.pipelines(id), () => props.stamp);
 const rows = computed(() => (list.value === null ? null : { default: list.value.default, own: list.value.pipelines, shared: list.value.shared }));

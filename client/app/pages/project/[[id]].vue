@@ -166,23 +166,24 @@ import { useRoomUnread } from "../../composables/useRoomUnread";
 import { useSidePanel } from "../../composables/useSidePanel";
 import { Refusal } from "../../domain/api";
 import { PROSE } from "../../domain/prose";
-import { VIEWS, VIEW_ICONS } from "../../domain/views";
+import { named } from "../../domain/kinds";
+import { VIEWS, VIEW_ICONS, askedView, kindTabs } from "../../domain/views";
 
 import type { SplitterItem } from "@nuxt/ui";
 import type { LentSideTab } from "../../composables/useSidePanel";
-import type { Notices, Project } from "../../../shared/types";
+import type { Notices, Project, Source } from "../../../shared/types";
 import type { ProjectView } from "../../domain/views";
 
 definePageMeta({ key: "project" });
 
 // The service's event types a project's screen reads again on (`docs/api.md`, 「Events」), each its prefix and kind.
 const EVENT_PREFIX = "project.";
-const EVENT_KINDS = ["changed", "members", "item", "issue", "goals", "context", "workers", "repositories", "checklist", "pipelines", "presets"];
+const EVENT_KINDS = ["changed", "members", "item", "issue", "goals", "context", "workers", "repositories", "checklist", "pipelines"];
 // How often the notices are read again while a project stands chosen: a question or a check arrives from bmo-job,
 // which tells this unit nothing of it.
 const NOTICES_EVERY_MS = 60_000;
 
-const { t } = useI18n();
+const { t, locale } = useI18n();
 const { api, failed } = useProject();
 const route = useRoute();
 const router = useRouter();
@@ -233,13 +234,14 @@ const stamp = ref(0);
 const notices = ref<Notices | null>(null);
 const noticeCount = computed(() => (notices.value === null ? 0 : notices.value.questions.length + notices.value.checks.length));
 
+// The attached services, none until first read. Where they cannot be read, the screen stands without their parts.
+const sources = ref<Source[] | null>(null);
+const ofKinds = computed(() => kindTabs(sources.value ?? []));
+
 // The tab the screen's own panel shows: held by the screen while the panel stands beside the room, and the
 // address's `?tab=` below that width, where a tab named there stands the panel open in the room's place.
 const tab = ref<string>("overview");
-const askedTab = computed(() => {
-  const asked = String(route.query.tab ?? "");
-  return (VIEWS as readonly string[]).includes(asked) ? asked : null;
-});
+const askedTab = computed(() => askedView(String(route.query.tab ?? ""), ofKinds.value));
 const panelShown = computed(() => offer === null && !asideShown.value && project.value !== null && askedTab.value !== null);
 const shownTab = computed<string>({
   get: () => (asideShown.value ? tab.value : (askedTab.value ?? "overview")),
@@ -252,28 +254,38 @@ const lending = offer !== null;
 // while it is read, so the console never puts its own tabs in their place between two projects.
 const tabs = computed<LentSideTab[]>(() => {
   if (id.value === "" || missing.value) return [];
-  const chosen = project.value;
-  return VIEWS.map((view) => ({
+  const shared = (view: string) => ({
+    view,
+    sources: sources.value,
+    project: project.value,
+    readFailed: readFailed.value,
+    stamp: stamp.value,
+    notices: notices.value,
+    shares: lending,
+    answer: offer?.openQuestions,
+    onChoose: choose,
+    onDone: checked,
+    onChanged: changed
+  });
+  const own: LentSideTab[] = VIEWS.map((view) => ({
     value: view,
     label: t(`project.view.${view}`),
     icon: VIEW_ICONS[view],
     count: view === "notices" ? noticeCount.value : undefined,
     wide: view === "goals",
-    shares: view === "artifacts" && lending,
     component: markRaw(ProjectTab),
-    props: {
-      view,
-      project: chosen,
-      readFailed: readFailed.value,
-      stamp: stamp.value,
-      notices: notices.value,
-      shares: lending,
-      answer: offer?.openQuestions,
-      onChoose: choose,
-      onDone: checked,
-      onChanged: changed
-    }
+    props: shared(view)
   }));
+  const kinds: LentSideTab[] = ofKinds.value.map((one) => ({
+    value: one.value,
+    label: named(one.kind.name, locale.value) ?? one.kind.kind,
+    icon: one.kind.icon,
+    shares: lending,
+    component: markRaw(ProjectTab),
+    props: { ...shared(one.value), kindTab: one }
+  }));
+  const after = VIEWS.indexOf("items") + 1;
+  return [...own.slice(0, after), ...kinds, ...own.slice(after)];
 });
 
 /** Shows a view: the console's panel opened on it, or the screen's own beside the room; below that width the screen's
@@ -324,6 +336,8 @@ let arrivedAt = "";
 
 function showAskedView(): void {
   if (arrivedAt === id.value || !(lending || asideShown.value)) return;
+  // A word no view answers to may yet be a kind's, so it waits for the services to be read.
+  if (askedTab.value === null && sources.value === null) return;
   arrivedAt = id.value;
   if (askedTab.value !== null) choose(askedTab.value);
 }
@@ -356,6 +370,16 @@ async function load(seeded = false): Promise<void> {
   }
 }
 
+async function loadSources(): Promise<void> {
+  try {
+    sources.value = (await api.sources()).items;
+  } catch {
+    // A service's part is left out rather than told of as broken; what stood is kept.
+    sources.value ??= [];
+  }
+  if (project.value !== null) showAskedView();
+}
+
 async function loadNotices(): Promise<void> {
   const asked = id.value;
   if (asked === "" || missing.value) return;
@@ -382,7 +406,7 @@ function checked(item: string): void {
 async function refresh(): Promise<void> {
   refreshing.value = true;
   try {
-    await Promise.all([loadList(), load(), loadNotices()]);
+    await Promise.all([loadList(), load(), loadNotices(), loadSources()]);
   } finally {
     refreshing.value = false;
   }
@@ -465,6 +489,7 @@ onMounted(() => {
   void loadList().then(pickLastTalked);
   void load();
   void loadNotices();
+  void loadSources();
   listen();
   timer.value = setInterval(() => void loadNotices(), NOTICES_EVERY_MS);
 });

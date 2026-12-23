@@ -23,7 +23,7 @@ export interface Project {
   room: string | null;
   queue: string;
   /** Which of the services a project keeps things in are installed. */
-  offers: { pipelines: boolean; presets: boolean };
+  offers: { pipelines: boolean };
   standing: { room: "ready" | "pending"; queue: "ready" | "pending"; members: "ready" | "pending" };
   createdAt: number;
   changedAt: number;
@@ -36,18 +36,11 @@ export interface OwnedDefault {
   shared: boolean;
 }
 
-/** The pipelines a project's jobs can run (`docs/api.md`, 「Pipelines and presets」). */
+/** The pipelines a project's jobs can run (`docs/api.md`, 「Pipelines」). */
 export interface OwnedPipelines {
   default: OwnedDefault | null;
   pipelines: { name: string; version: number }[];
   shared: { name: string; version: number }[];
-}
-
-/** The research presets a project's researches can take. */
-export interface OwnedPresets {
-  default: OwnedDefault | null;
-  presets: { name: string; purpose: string }[];
-  shared: { name: string; purpose: string }[];
 }
 
 export interface Context {
@@ -154,7 +147,7 @@ export interface Section {
 }
 
 export interface Resolved {
-  state: "ok" | "gone" | "refused" | "unreachable";
+  state: "ok" | "gone" | "refused" | "unreachable" | "absent";
   title?: string;
   icon?: string;
   summary?: string;
@@ -255,7 +248,6 @@ export interface Repository {
   repository: string;
   addedBy: string;
   addedAt: number;
-  resolved?: Resolved;
 }
 
 /** The kinds a screen chooses among (`docs/api.md`, 「Choices」). */
@@ -268,9 +260,23 @@ export interface Choice {
   description: string | null;
 }
 
+/** A name by language code, as an attached service announces it. */
+export type Names = Record<string, string>;
+
+export interface SourceKind {
+  kind: string;
+  name: Names;
+  icon: string;
+  /** Whether the kind's things stand in a tab of their own. */
+  tab: boolean;
+}
+
+/** An attached service a project links from; `name` is what its items carry as `source`. */
 export interface Source {
   name: string;
-  kinds: string[];
+  label: Names;
+  icon: string;
+  kinds: SourceKind[];
 }
 
 export interface Found {

@@ -375,8 +375,10 @@ to the agents the account owns.
   that lends its side panel the way back from the room to the list is a button in the room's own bar, which the
   embedded room is asked to draw (bmo-web's `docs/web.md`, 「A room embedded」), and the screen draws no bar above it;
   without one the screen's head over the room holds it.
-- **The project's views are tabs of the right panel:** 개요, 알림, 목표, 항목, 아티팩트, 멤버 and
-  설정. Where the console lends its side panel (bmo-ui's `docs/console-bundles.md`, 「How a bundle mounts」, the side
+- **The project's views are tabs of the right panel:** 개요, 알림, 목표, 항목, then one tab for each kind an
+  attached service asks a tab for, named as the service announced it, then 멤버 and 설정. A tab's word in the
+  address is its kind, with the service's name in front where the word is taken; a kind no service announces has no
+  tab. Where the console lends its side panel (bmo-ui's `docs/console-bundles.md`, 「How a bundle mounts」, the side
   panel) the tabs are lent to it at every width, so on a phone they open from the console's panel button. Without a
   console the screen draws its own panel: from 1280 pixels beside the room, and below that width opened from the
   room's head, standing in the room's place as a place of the address (`?tab=`), so the back gesture closes it and a
@@ -386,8 +388,8 @@ to the agents the account owns.
 - **Its notices tab** holds what waits on the project's people (`docs/api.md`, 「Notices」), its count on the tab:
   the questions its jobs put to a person, each answered where the console answers questions, and the checks left
   on its done items, each marked done by one who may edit.
-- **Its artifacts tab** lists the documents the project links. Where the console's panel holds the tab, a document
-  pressed there and a share link pressed in the room open inside the panel; without one a document opens at its
+- **A kind's tab** lists the things of that kind the project links. Where the console's panel holds the tab, a
+  thing pressed there and a share link pressed in the room open inside the panel; without one it opens at its
   source's path.
 - **Its people view** shows its members, its joined units, the supervisors standing in its room, its workers and its
   repositories, in that order. The workers stand under their roles, each role marked as default or as the reader's own,
@@ -395,8 +397,9 @@ to the agents the account owns.
   is; one who may edit brings another in from a list of every supervisor, and one who may take a supervisor out does it
   on its row.
 - **Its items view** shows its sections, called groups on the screen, with their items, each item resolved as the
-  reader with its source's icon and kind in the screen's own words, its title, who added it and why, and opens the
-  thing at the path its source gave. Documents are left to the artifacts tab, by this view and its picker alike.
+  reader with its source's icon, its kind as the service announced it, its title, who added it and why, and opens
+  the thing at the path its source gave. A kind with a tab of its own is left to that tab, by this view and its
+  picker alike. An item whose service is not attached stands here saying so, its keys in the kind's place.
 - **Its goals view** is two panes. The list on the left holds the goals grouped by state, `진행 중` first, `계획 중`
   next and `끝남` last and folded, each row carrying its progress, with `목표 추가` at its head and `미분류` at its
   end. The pane on the right stands for the chosen goal and has no title row: at its top stand the tabs `전체`,
@@ -414,11 +417,13 @@ to the agents the account owns.
   gesture carry the same goal. On a phone the list opens over the body from a button carrying the chosen goal's
   name, and choosing closes it.
 - **Its settings** hold, for one who manages the project, the list of its tags, each made, changed and deleted
-  there. Under the tags stand its pipelines and its research presets, each where that service is installed: the
-  default and every one by name, its own and the shared ones. One who may read the project sees them; one who may edit
-  chooses the default, deletes its own, and makes, edits and copies them in the console's lent editors (bmo-web's
-  `docs/web.md`, 「Lent editors」), which a console that lends none leaves out. A service that does not answer marks its
-  own section alone. `Job 추가` offers the pipeline the job runs, the default where none is chosen.
+  there. Under the tags stand its pipelines, where that service is installed: the default and every one by name,
+  its own and the shared ones. One who may read the project sees them; one who may edit chooses the default, deletes
+  its own, and makes, edits and copies them in the console's lent editor (bmo-web's `docs/web.md`, 「Lent
+  editors」), which a console that lends none leaves out. A service that does not answer marks its own section alone.
+  `Job 추가` offers the pipeline the job runs, the default where none is chosen. After them stand the panels other
+  services offer for what a project owns there (bmo-ui's `docs/console-bundles.md`, panels), each under its own
+  heading, handed the project's owner label and whether the reader may edit.
 - **Its overview** holds the project's description and its context, both drawn as markdown and edited as typed, and
   a line or two about its goals leading to the goals view, and holds no list of them.
 - **Adding** opens one picker over every attached source: a kind chosen by its words and icon, the

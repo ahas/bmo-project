@@ -1,34 +1,30 @@
-import type { Composer } from "vue-i18n";
+// What a person reads of a linked thing's kind and the service it comes from, and the icon it stands by: all as the
+// attached services announce them (`docs/api.md`, 「Sources」). A service that is not attached announces nothing, so
+// its things stand by their keys and a plain link icon.
 
-// What a person reads of a linked thing's kind and the icon it stands by: the bundle's own words where its pack
-// names the source's kind, else the source's and the kind's own words.
+import type { Names, Source, SourceKind } from "../../shared/types";
 
-const ICONS: Record<string, string> = {
-  note: "i-material-symbols-sticky-note-2-outline",
-  file: "i-material-symbols-draft-outline",
-  event: "i-material-symbols-event-outline",
-  artifact: "i-material-symbols-article-outline",
-  title: "i-material-symbols-movie-outline"
-};
+const LINK_ICON = "i-material-symbols-link";
 
-/** The kind a source names its documents by (`docs/api.md`, 「The source contract」): the artifacts tab holds these
- * alone, and the items view and its picker leave them to it. */
-export const DOCUMENT_KIND = "artifact";
-
-/** The words a kind of a source is read by. */
-export function kindLabel(t: Composer["t"], te: Composer["te"], source: string, kind: string): string {
-  const key = `project.kind.${source}.${kind}`;
-  return te(key) ? t(key) : `${source} · ${kind}`;
+/** The name in the reader's language, else in English, else in any. */
+export function named(names: Names, locale: string): string | undefined {
+  return names[locale] ?? names[locale.split("-")[0] ?? ""] ?? names.en ?? Object.values(names)[0];
 }
 
-/** The words the unit a thing comes from is read by, where a sentence names the service rather than the kind of
- * thing it holds. A deployment may name a source something the pack has no word for; such a name stands whole. */
-export function sourceLabel(t: Composer["t"], te: Composer["te"], source: string): string {
-  const key = `project.source.${source}`;
-  return te(key) ? t(key) : source;
+export function kindOf(sources: readonly Source[], source: string, kind: string): SourceKind | undefined {
+  return sources.find((one) => one.name === source)?.kinds.find((one) => one.kind === kind);
 }
 
-/** The icon a kind stands by. */
-export function kindIcon(kind: string): string {
-  return ICONS[kind] ?? "i-material-symbols-link";
+export function kindLabel(sources: readonly Source[], locale: string, source: string, kind: string): string {
+  const held = kindOf(sources, source, kind);
+  return (held && named(held.name, locale)) || `${source} · ${kind}`;
+}
+
+export function sourceLabel(sources: readonly Source[], locale: string, source: string): string {
+  const held = sources.find((one) => one.name === source);
+  return (held && named(held.label, locale)) || source;
+}
+
+export function kindIcon(sources: readonly Source[], source: string, kind: string): string {
+  return kindOf(sources, source, kind)?.icon || LINK_ICON;
 }

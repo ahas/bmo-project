@@ -58,7 +58,11 @@
     </section>
 
     <ProjectPipelines v-if="props.project.offers.pipelines" :project="props.project.id" :editable="writing" :stamp="props.stamp" />
-    <ProjectPresets v-if="props.project.offers.presets" :project="props.project.id" :editable="writing" :stamp="props.stamp" />
+    <!-- What other services keep for the project, each drawn by its own bundle under its heading. -->
+    <section v-for="panel in panels" :key="`${panel.service}/${panel.name}`" class="flex flex-col gap-2" :aria-label="$t(panel.title)">
+      <h2 class="text-sm font-medium text-highlighted">{{ $t(panel.title) }}</h2>
+      <component :is="panel.component" :owner="`${SERVICE}:${props.project.id}`" :editable="writing" :stamp="String(props.stamp)" />
+    </section>
 
     <section v-if="handing" class="flex flex-col gap-2" aria-labelledby="project-handover">
       <h2 id="project-handover" class="text-sm font-medium text-highlighted">{{ $t("project.heading.handover") }}</h2>
@@ -93,12 +97,12 @@ import SkeletonBar from "bmo-ui/app/components/SkeletonBar.vue";
 import SkeletonLine from "bmo-ui/app/components/SkeletonLine.vue";
 import { askQuestion } from "bmo-ui/app/domain/question";
 
-import { reaches, useProject } from "../../composables/useProject";
+import { useOwnerPanels } from "../../composables/useOwnerPanels";
+import { SERVICE, reaches, useProject } from "../../composables/useProject";
 import { projectFace } from "../../domain/pickers";
 import { PROSE } from "../../domain/prose";
 import ChoicePick from "./ChoicePick.vue";
 import ProjectPipelines from "./ProjectPipelines.vue";
-import ProjectPresets from "./ProjectPresets.vue";
 import TagChip from "./TagChip.vue";
 import TagDialog from "./TagDialog.vue";
 
@@ -112,6 +116,7 @@ const emit = defineEmits<{ changed: [] }>();
 const { t } = useI18n();
 const { api, failed, attempt } = useProject();
 const router = useRouter();
+const panels = useOwnerPanels();
 
 const name = ref(props.project.name);
 const description = ref(props.project.description);
