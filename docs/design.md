@@ -389,8 +389,8 @@ to the agents the account owns.
   the questions its jobs put to a person, each answered where the console answers questions, and the checks left
   on its done items, each marked done by one who may edit.
 - **A kind's tab** lists the things of that kind the project links. Where the console's panel holds the tab, a
-  thing pressed there and a share link pressed in the room open inside the panel; without one it opens at its
-  source's path.
+  thing pressed there opens inside the panel, and a share link pressed in the room opens in the first of these
+  tabs; without one a thing opens at its source's path.
 - **Its people view** shows its members, its joined units, the supervisors standing in its room, its workers and its
   repositories, in that order. The workers stand under their roles, each role marked as default or as the reader's own,
   and each copy marked default with no key to take it off. Each supervisor stands with its icon, its name and whose it

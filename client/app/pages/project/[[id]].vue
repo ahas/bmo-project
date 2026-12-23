@@ -276,13 +276,14 @@ const tabs = computed<LentSideTab[]>(() => {
     component: markRaw(ProjectTab),
     props: shared(view)
   }));
-  const kinds: LentSideTab[] = ofKinds.value.map((one) => ({
+  // The console hands a share link to the first tab that takes one, so only the first kind's tab does.
+  const kinds: LentSideTab[] = ofKinds.value.map((one, index) => ({
     value: one.value,
     label: named(one.kind.name, locale.value) ?? one.kind.kind,
     icon: one.kind.icon,
-    shares: lending,
+    shares: lending && index === 0,
     component: markRaw(ProjectTab),
-    props: { ...shared(one.value), kindTab: one }
+    props: { ...shared(one.value), shares: lending && index === 0, kindTab: one }
   }));
   const after = VIEWS.indexOf("items") + 1;
   return [...own.slice(0, after), ...kinds, ...own.slice(after)];

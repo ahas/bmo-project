@@ -1,5 +1,5 @@
 // What a person reads of a linked thing's kind and the service it comes from, and the icon it stands by: all as the
-// attached services announce them (`docs/api.md`, 「Sources」). A service that is not attached announces nothing, so
+// attached services announce them (`docs/design.md`, 「Sources」). A service that is not attached announces nothing, so
 // its things stand by their keys and a plain link icon.
 
 import type { Names, Source, SourceKind } from "../../shared/types";
