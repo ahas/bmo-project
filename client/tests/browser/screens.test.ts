@@ -25,7 +25,7 @@ const DESK = { width: 1280, height: 900 };
 
 const say = (key: string): string => word(KO, key) as string;
 // The name the stand-in's service announces for its documents, a kind with a tab of its own.
-const DOCUMENTS = "문서";
+const DOCUMENTS = "Document";
 
 let host: Host;
 let browser: Browser;
@@ -466,11 +466,11 @@ describe.skipIf(!ready)("the project screens", () => {
       expect(await dialog.getByRole("radio", { name: DOCUMENTS }).count()).toBe(0);
 
       // The drive answers and will not search for this reader, said in the words that tell a refusal from a silence.
-      await dialog.getByRole("radio", { name: "드라이브 파일" }).tap();
-      const refused = say("project.message.source_refused").replace("{service}", "드라이브");
+      await dialog.getByRole("radio", { name: "Drive file" }).tap();
+      const refused = say("project.message.source_refused").replace("{service}", "Drive");
       await dialog.getByText(refused).waitFor();
 
-      await dialog.getByRole("radio", { name: "노트" }).tap();
+      await dialog.getByRole("radio", { name: "Note" }).tap();
       await dialog.getByText(refused).waitFor({ state: "detached" });
       await dialog.getByRole("button", { name: say("project.label.thing"), exact: true }).tap();
       await page.getByRole("combobox").last().fill("launch");

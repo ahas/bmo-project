@@ -184,7 +184,7 @@ export function standIn(): {
       const tail = one?.[2] ?? "";
 
       if (path === "/events") return new Response(new ReadableStream({ start() {} }), { headers: { "content-type": "text/event-stream" } });
-      if (path === "/sources") return Response.json(page([attached("note", "노트", "note", "노트"), attached("drive", "드라이브", "file", "드라이브 파일"), attached("artifact", "아티팩트", "artifact", "문서", true)]));
+      if (path === "/sources") return Response.json(page([attached("note", "Note", "note", "Note"), attached("drive", "Drive", "file", "Drive file"), attached("artifact", "Artifact", "artifact", "Document", true)]));
       if (path === "/sources/note/find") {
         const q = (url.searchParams.get("q") ?? "").toLowerCase();
         const notes = [
