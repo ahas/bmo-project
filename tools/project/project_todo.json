@@ -16,9 +16,29 @@
       ],
       "description": "A TODO item's id; changes it: its title, goalText or background, or the goal it is moved into."
     },
+    "items": {
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "type": "string"
+      },
+      "minItems": 1,
+      "maxItems": 200,
+      "description": "Several TODO item ids, moved together to goal, or off every goal with ungoal. The answer names those changed and those refused."
+    },
+    "unsorted": {
+      "type": "boolean",
+      "description": "true lists the items standing under no goal, or under a goal that takes them no longer."
+    },
     "ungoal": {
       "type": "boolean",
-      "description": "true takes the item off every goal; it then stands under the project as no goal."
+      "description": "true takes the item, or each of items, off every goal."
+    },
+    "asked": {
+      "type": "boolean",
+      "description": "true where a person asked you to move an item a person placed; never otherwise."
     },
     "title": {
       "type": "string"
@@ -67,7 +87,7 @@
         "string",
         "null"
       ],
-      "description": "The goal the item belongs to; an item raised with none stands under the project as no goal."
+      "description": "The id of the project goal the item belongs under, or none where no goal fits. An agent raises no item without it."
     },
     "issue": {
       "type": [

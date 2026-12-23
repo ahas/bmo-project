@@ -37,11 +37,16 @@ with `item` and `unlink` true, it is unlinked.
 **`project_todo`** — `project`, `title`, `goalText` (what the item is to reach), `background` if wanted, `role`, and `model` if wanted where the person declared no worker
 of the role (left out, any of their project seats of the role takes it), `repository`, `repositories`, `goal`, `issue`,
 `pipeline`, `priority` to raise one. The item waits as a draft for the person's supervisor to approve. `background` holds
-your own words only, since the service adds the project's brief behind them. With `item`, `title`, `goalText` and
-`background` change its words, `goal` moves it into another goal, and `ungoal` true takes it off
-every goal; its place in the queue and its state stand as they were. An item raised under a goal that chose
-repositories of its own is filed to one of those. `pipeline` is a name `project_pipeline` lists: leave it out unless
-there is a specific reason, so the item runs the default.
+your own words only, since the service adds the project's brief behind them. `goal` is a project goal's id, or `none`
+where no goal fits: an agent raises no item without it, and no unfinished item goes under a done goal (set that goal
+`active` again where its work restarts). With `item`, `title`, `goalText` and `background` change its words, `goal`
+moves it into another goal, and `ungoal` true takes it off every goal; its place in the queue and its state stand as
+they were. With `unsorted` true alone, the answer lists the items standing under no goal that takes them: `itemId`,
+`title`, `state`, `repository`. With `items` (up to 200 ids) and `goal` or `ungoal`, they move together, and the answer
+names those `changed` and those `refused` with why. An item a person placed stays where it is; `asked` true moves it
+only where a person asked you to. An item raised under a goal that chose repositories of its own is filed to one of
+those. `pipeline` is a name `project_pipeline` lists: leave it out unless there is a specific reason, so the item runs
+the default.
 
 **`project_repository`** — `project` lists the project's repositories, each `repository`, `addedBy`, `addedAt` and
 `resolved`; with `repository`, the key as `bmo repository list` prints it, adds one agency already holds.
@@ -73,4 +78,6 @@ read; `forbidden` asks a permission they lack; `version-conflict` asks to read t
 offered: link again with one of them. `not-in-project` is a repository the project does not include: add it with
 `project_repository`. `unknown-pipeline` is a name
 `project_pipeline` does not list. `unknown-repository` is one agency does not hold: run `bmo repository add` first. `forbidden`
-on adding a repository asks the `manage` permission.
+on adding a repository asks the `manage` permission. `goal-needed` is an item raised with no goal and lists the
+goals to choose from; `goal-done` is an unfinished item put under a done goal; `placed-by-person` is a move of an item
+whose place a person decided.

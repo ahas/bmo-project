@@ -235,6 +235,20 @@ async fn each_entry_calls_its_route_naming_the_holder() {
       "/projects/p1/todos/9",
       "",
     ),
+    (
+      "project_todo",
+      json!({ "project": "p1", "unsorted": true }),
+      "GET",
+      "/projects/p1/unsorted",
+      "",
+    ),
+    (
+      "project_todo",
+      json!({ "project": "p1", "items": ["9", "10"], "ungoal": true, "asked": true }),
+      "PATCH",
+      "/projects/p1/todos",
+      "",
+    ),
     ("project_context", json!({ "project": "p1" }), "GET", "/projects/p1/context", ""),
     (
       "project_context",
@@ -259,7 +273,7 @@ async fn each_entry_calls_its_route_naming_the_holder() {
     assert_eq!((last.0.as_str(), last.1.as_str(), last.2.as_str()), (method, path, query), "{entry}");
     assert_eq!(last.4, "agent-a", "{entry}");
     if method != "GET" {
-      for name in ["project", "item", "issue", "comment", "unlink", "delete", "ungoal"] {
+      for name in ["project", "item", "issue", "comment", "unlink", "delete", "ungoal", "unsorted"] {
         assert!(last.3.get(name).is_none(), "{entry} sent {name} in its body");
       }
     }
@@ -281,6 +295,15 @@ async fn each_entry_calls_its_route_naming_the_holder() {
       .iter()
       .any(|asked| asked.3 == json!({ "goalText": "G", "background": "W" })),
     "an edit of the words reaches the service"
+  );
+  assert!(
+    stand
+      .asked
+      .lock()
+      .unwrap()
+      .iter()
+      .any(|asked| asked.3 == json!({ "items": ["9", "10"], "goal": null, "asked": true })),
+    "several items are taken off their goals in one call"
   );
   // A missing path argument, and a session naming no holder, are refused before any call.
   let before = asked(&stand);

@@ -31,7 +31,8 @@
       "type": [
         "string",
         "null"
-      ]
+      ],
+      "description": "What work the goal holds, so an item can be placed under it."
     },
     "dueAt": {
       "type": [

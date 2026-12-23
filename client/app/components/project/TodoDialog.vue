@@ -107,7 +107,7 @@ const repositoryItems = computed(() => [
 ]);
 const goalItems = computed(() => [
   { label: t("project.label.no_goal"), value: NONE },
-  ...goals.value.map((one) => ({ label: one.title, value: one.id }))
+  ...goals.value.filter((one) => one.state !== "done").map((one) => ({ label: one.title, value: one.id }))
 ]);
 
 // The project's own apart from the shared ones; none where bmo-pipeline is not installed or did not answer.

@@ -78,11 +78,23 @@ pub const ENTRIES: [Entry; 10] = [
     name: "project_todo",
     method: "POST",
     path: "/projects/{project}/todos",
-    ways: &[Way {
-      argument: "item",
-      method: "PATCH",
-      path: "/projects/{project}/todos/{item}",
-    }],
+    ways: &[
+      Way {
+        argument: "unsorted",
+        method: "GET",
+        path: "/projects/{project}/unsorted",
+      },
+      Way {
+        argument: "items",
+        method: "PATCH",
+        path: "/projects/{project}/todos",
+      },
+      Way {
+        argument: "item",
+        method: "PATCH",
+        path: "/projects/{project}/todos/{item}",
+      },
+    ],
   },
   Entry {
     name: "project_repository",
@@ -405,6 +417,7 @@ pub async fn answer(handed: &Handed, service: &Service) -> Answer {
     .map_or((entry.method, entry.path), |way| (way.method, way.path));
   arguments.remove("unlink");
   arguments.remove("delete");
+  arguments.remove("unsorted");
   // An argument of its own for taking an item off every goal, since a null argument is dropped above and could
   // carry no clearing to the service.
   if arguments.remove("ungoal").is_some_and(|held| held != Value::Bool(false)) {

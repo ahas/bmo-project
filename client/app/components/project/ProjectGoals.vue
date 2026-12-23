@@ -126,7 +126,7 @@
           <div v-if="rows !== null" v-show="shows('job')" class="shrink-0">
             <div class="flex h-9 items-center gap-2 border-b border-default px-4">
               <h3 class="min-w-0 flex-1 truncate text-sm font-medium text-highlighted">{{ $t("project.entry.job") }}</h3>
-              <CreateButton v-if="editable" contained :shortcut="null" :label="$t('project.action.new_job')" @click="raising = true" />
+              <CreateButton v-if="editable && goal?.state !== 'done'" contained :shortcut="null" :label="$t('project.action.new_job')" @click="raising = true" />
             </div>
             <component :is="rows.component" :items="listed" :query="phrase" />
             <p v-if="jobs !== null && foundJobs.length === 0" class="border-b border-default px-4 py-6 text-center text-sm text-muted" :class="PROSE">
