@@ -110,6 +110,7 @@ async fn take(app: &App, step: &Step) -> Result<(), String> {
     "room-archive" => crate::room::archive(app, project).await,
     "unlist-room" => crate::room::unlist(app, project).await,
     "hold-room" => crate::room::hold(app, project).await,
+    "hand-brief" => crate::room::send_brief(app, project).await,
     "scope-room" => crate::room::bind_scope(app, project).await,
     "pipelines-remove" => crate::owned::remove_all(app, project).await,
     "owner-record" => crate::owners::state(app, project).await,
@@ -206,8 +207,8 @@ pub async fn beat(app: &App, members: bool, every: bool) {
 }
 
 /// Leaves every project's record to be stated, archived ones and those with no room among them, and every room to be
-/// kept out of the console's room list and held by this unit, so what was made before any of these existed, or what a
-/// unit did not take, gets it: each step holds once that unit takes it.
+/// kept out of the console's room list, held by this unit and handed its brief, so what was made before any of these
+/// stood as it does now, or what a unit did not take, gets it: each step holds once that unit takes it.
 fn mark_standing(app: &App) {
   match app.store.every_project() {
     Ok(projects) => {
@@ -216,6 +217,7 @@ fn mark_standing(app: &App) {
         if has_room {
           let _ = app.store.wait(&project, "unlist-room", "");
           let _ = app.store.wait(&project, "hold-room", "");
+          let _ = app.store.wait(&project, "hand-brief", "");
         }
       }
     }

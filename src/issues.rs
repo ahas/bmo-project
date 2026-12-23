@@ -273,7 +273,6 @@ pub async fn raise(app: &App, opened: &Opened, body: NewIssue) -> Answer<Issue> 
   app.store.link_items(id, &issue, &body.items)?;
   app.store.touch(id)?;
   app.events.publish("project.issue", id, Some(&issue));
-  crate::room::hand_brief(app, id).await;
   app
     .store
     .issue(id, &issue)?
@@ -401,7 +400,6 @@ pub async fn amend(app: &App, opened: &Opened, issue: &str, patch: IssuePatch) -
   }
   app.store.touch(id)?;
   app.events.publish("project.issue", id, Some(issue));
-  crate::room::hand_brief(app, id).await;
   app.store.issue(id, issue)?.ok_or_else(|| missing(issue))
 }
 

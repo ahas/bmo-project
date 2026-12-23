@@ -937,6 +937,19 @@ async fn a_project_standing_as_the_service_starts_is_stated_with_no_room_and_arc
 }
 
 #[tokio::test]
+async fn a_room_standing_as_the_service_starts_is_handed_its_brief() {
+  let rows =
+    "INSERT INTO projects (id, name, company, made_by, owner_account, created_at, changed_at, room)
+                VALUES ('old', 'A', '1', '4', '4', 1, 1, '77');";
+  let told = |world: &World| !world.receiver.calls_to("PUT", "/rooms/77/brief").is_empty();
+
+  let world = started_over("brief-standing", STEPS.len(), rows, told).await;
+
+  let brief = &world.receiver.calls_to("PUT", "/rooms/77/brief")[0].body["brief"];
+  assert!(brief.as_str().unwrap().starts_with("Goals of the project A (old):"), "{brief}");
+}
+
+#[tokio::test]
 async fn a_removal_of_presets_left_waiting_before_the_upgrade_becomes_the_record_s_deletion() {
   let rows =
     "INSERT INTO pending (project, step, subject, next_at) VALUES ('gone', 'presets-remove', '', 0);

@@ -98,7 +98,7 @@ goals. What the project is for stands in its description and its context, not in
   item raised under a goal is worked in one of that goal's repositories.
 - **A goal no longer wanted is deleted,** and the items that named it go to `미분류`; they are never closed with
   it, since an item of the queue stands or falls on its own.
-- **Every agent working on the project is handed the goals** (「The turn's brief」): the ones standing `active`,
+- **Every agent working on the project is handed the goals** (「The turn's brief」): the ones not done, `active` before `planned`,
   after the context, and ahead of all of them the goal of the item it works, whatever that goal's state is.
 
 ## Issues
@@ -210,8 +210,8 @@ the supervisors brought into it answer; they file and launch the project's work.
   project standing in it. A member who may edit brings any supervisor into it beside that one, whoever's it is: their
   own, an organisation's or another person's; the supervisor's owner, or a member who manages the project, takes it
   out again. The room keeps a program of its own, so the project's talk runs in sessions apart from the ones its
-  supervisors answer their one-to-one rooms in and never slows them, and it is handed the project's brief, anew
-  whenever the brief changes. A project holds this one
+  supervisors answer their one-to-one rooms in and never slows them, and it is handed the project's goal
+  guide as its brief, anew whenever that changes. A project holds this one
   room, and what is made there is filed into the project without being asked (「Agents and projects」). Talk about the project
   happens here rather than scattered over each member's private chat.
 - **Its own pipelines.** bmo-pipeline keeps them under the owner label `project:{projectId}` and does not know what

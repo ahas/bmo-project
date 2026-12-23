@@ -88,6 +88,13 @@ impl crate::store::Store {
     )
   }
 
+  /// The goals of `project` an item may be put under, `active` before `planned`, each in the members' order.
+  pub fn goals_not_done(&self, project: &str) -> Result<Vec<Goal>, ApiError> {
+    let mut goals = self.goals(project, Some("active"))?;
+    goals.extend(self.goals(project, Some("planned"))?);
+    Ok(goals)
+  }
+
   /// The goals of `project` done last, the latest first, at most `count`.
   pub fn goals_done_last(&self, project: &str, count: usize) -> Result<Vec<Goal>, ApiError> {
     self.read_goals(

@@ -530,11 +530,15 @@ async fn the_brief_lays_out_context_goals_and_open_issues_most_severe_first() {
   let text = brief["text"].as_str().unwrap();
   assert!(text.contains("We build a shop."));
   assert!(text.contains("So carts close"), "an active goal is handed with its why");
-  assert!(!text.contains("Planned later"), "a goal still planned is not handed to a turn at large");
+  assert!(
+    text.find("Checkout").unwrap() < text.find("Planned later").unwrap(),
+    "active goals lead: {text}"
+  );
+  assert!(text.contains("planned"), "each goal is handed with its state");
   assert!(text.find("Major").unwrap() < text.find("Minor").unwrap());
   assert_eq!(brief["issues"][0]["title"], "Major");
   assert_eq!(brief["goal"], Value::Null, "no item's goal stands ahead of the rest");
-  assert_eq!(brief["goals"].as_array().unwrap().len(), 1);
+  assert_eq!(brief["goals"].as_array().unwrap().len(), 2);
 
   // The goal of the item an agent works goes ahead of the project's other goals, whatever its own state, and a
   // turn reading the project again mid-work is handed it the same way.

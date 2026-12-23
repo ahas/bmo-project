@@ -23,7 +23,7 @@ change what they may change. A project is named by its id, which `project_list` 
 `name`, `description`, `access`, `room`.
 
 **`project_open`** — `project`, and `goal` where the work is an item of one. Answer: `owner` (the project's label), `brief` (`text`, the context,
-the goal of that item ahead of the goals standing active, the open issues), `sections`, and `items`, each with
+the goal of that item ahead of the goals not done, the open issues), `sections`, and `items`, each with
 `source`, `kind`, `ref`, `why`, and `resolved`, what its source answers of it for the person (`state` `ok` with
 `title` and `path`, or `gone`, `refused`, `unreachable`, or `absent` where that service is not installed here and the
 link stays).

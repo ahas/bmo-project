@@ -116,7 +116,6 @@ pub async fn write_context(
   })?;
   app.store.touch(&id)?;
   app.events.publish("project.context", &id, None);
-  crate::room::hand_brief(&app, &id).await;
   Ok(Json(app.store.context(&id)?))
 }
 

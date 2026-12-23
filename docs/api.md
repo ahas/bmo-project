@@ -175,11 +175,12 @@ bmo-web cannot tell whether the reader heads a supervisor's unit, that superviso
 
 The room keeps a program of its own, so its turns run in sessions apart from the ones its supervisors answer their
 other rooms in: the room is set to it as it is made and again whenever a supervisor is brought in, which covers a
-room made before. The room is handed the project's brief, its `text` as 「The turn's brief」 lays it out, as it is
-made, whenever a supervisor is brought in, and whenever the brief changes: the project's name or description, its
-context, a goal set, changed or deleted, an issue raised or changed. Neither call fails the request it follows: one
-the receiver does not take is logged, and the room goes on on the shared program, or on the brief it was last
-handed.
+room made before. The room's brief is the project's goal guide: the project's name and id; each goal `active`, then
+`planned`, with its title, id, state and the first 160 characters of its `why`; the five goals done last, title and
+id; and how an item is placed under a goal. It carries no count of items. The room is handed it as it is made, as
+the service starts, whenever a supervisor is brought in, and whenever the project's name or description changes or
+a goal is set, changed or deleted. Neither call fails the request it follows: one the receiver does not take is
+logged, and the room goes on on the shared program, or on the brief it was last handed.
 
 ## Members and units
 
@@ -541,7 +542,7 @@ fails, and agency files nothing.
 
 | Method | Path | Does |
 |---|---|---|
-| GET | `/projects/{projectId}/brief?account=&goal=` | What an agent working on the project is handed, in the order it is handed: `context`, `goal` (the goal of the item it works, where `goal` names one), `goals` (the ones standing `active`, that goal left out where it is one of them), `issues` (the open ones, most severe first), each as its route answers it, and `text`, all of them laid out as one block of plain text |
+| GET | `/projects/{projectId}/brief?account=&goal=` | What an agent working on the project is handed, in the order it is handed: `context`, `goal` (the goal of the item it works, where `goal` names one), `goals` (the ones not done, `active` before `planned`, that goal left out where it is one of them), `issues` (the open ones, most severe first), each as its route answers it, and `text`, all of them laid out as one block of plain text |
 
 A `goal` names the goal of the item the agent works: its own block stands ahead of the project's other goals,
 whatever its state, and holds its title, state, why, due moment, repositories and id; one the project does not hold
@@ -649,7 +650,7 @@ key naming no one is sent every event (「Who calls」).
 | receiver | `PUT /rooms/{roomId}/holder` (with `holder` `project`), `DELETE /rooms/{roomId}?holder=project` | Holding the project's room, and removing it with the project |
 | receiver | `POST /rooms/{roomId}/accounts`, `DELETE /rooms/{roomId}/accounts/{account}`, `PUT /rooms/{roomId}/title`, `PUT /rooms/{roomId}/archive`, each with `by`, the archive's in its query | Keeping the room's members, title and archive with the project's |
 | receiver | `GET /rooms/{roomId}`, `POST /rooms/{roomId}/supervisors`, `DELETE /rooms/{roomId}/supervisors/{supervisorName}` | Reading the supervisors standing in the room and its `lastMessageAt`, bringing one in and taking one out |
-| receiver | `PUT /rooms/{roomId}/own-program` (with `ownProgram` true), `PUT /rooms/{roomId}/brief` (with `brief`) | The room's program of its own, and the project's brief handed to it |
+| receiver | `PUT /rooms/{roomId}/own-program` (with `ownProgram` true), `PUT /rooms/{roomId}/brief` (with `brief`) | The room's program of its own, and the project's goal guide handed to it as its brief |
 | agency | `GET /role-agents`, `POST /role-agents` (with `Owner-Key`), `PATCH /role-agents/{agentName}`, `DELETE /role-agents/{agentName}`, `POST /role-agents/{agentName}/copies` (with `Owner-Key`) | Making a member's worker, declared or copied, checking a declared one, switching it off and on, removing it |
 | agency | `GET /supervisors`, `GET /supervisors/{supervisorName}` | A member's supervisor, by its owner account; every supervisor, for the room's list and its choices; a supervisor's owner; the account a tool's holder acts for |
 | agency | `GET /repositories/{repositoryName}` | Whether a repository is held |

@@ -1,6 +1,6 @@
 //! The project's room in the receiver (`docs/design.md`, 「What a project carries」, 「Keeping them in step」): made
 //! with the project, titled with its name, holding its members, archived with it and removed with it, a program
-//! of its own apart from its supervisors' other rooms, and the project's brief. Every call that needs one names as
+//! of its own apart from its supervisors' other rooms, and the project's goal guide as its brief. Every call that needs one names as
 //! `by` the account that made the project, whose supervisor the room names; the room's hold and removal are this
 //! unit's own and name no account.
 
@@ -242,27 +242,23 @@ pub(crate) async fn keep_own_program(app: &App, room: &str) {
   }
 }
 
-/// Hands the project's brief, as `brief::of` lays it out now, to its room, where the room is made. What the
-/// project's brief is built from calls this after each change. A failure is logged and fails nothing.
-pub async fn hand_brief(app: &App, id: &str) {
-  let Ok(Some(row)) = app.store.project(id) else {
-    return;
+/// Sets the project's goal guide, as it stands now, as its room's brief, where the room is made.
+pub async fn send_brief(app: &App, id: &str) -> Result<(), String> {
+  let row = project(app, id)?;
+  let Some(room) = row.room.as_deref() else {
+    return Ok(());
   };
-  let Some(room) = row.room.clone() else {
-    return;
-  };
-  let text = match crate::brief::of(app, &row, None).await {
-    Ok(brief) => brief.text,
-    Err(failed) => {
-      eprintln!("bmo-project: the brief of {id} could not be read for its room: {}", failed.error);
-      return;
-    }
-  };
-  let handed = app
+  let text = crate::brief::goal_guide(app, &row)?;
+  app
     .receiver
     .send(Method::PUT, &format!("/rooms/{room}/brief"), &json!({ "brief": text }))
-    .await;
-  if let Err(failed) = handed {
-    eprintln!("bmo-project: the brief of {id} was not handed to its room {room}: {failed}");
+    .await?;
+  Ok(())
+}
+
+/// What the goal guide is built from calls this after each change. A failure is logged and fails nothing.
+pub async fn hand_brief(app: &App, id: &str) {
+  if let Err(why) = send_brief(app, id).await {
+    eprintln!("bmo-project: the brief of {id} was not handed to its room: {why}");
   }
 }

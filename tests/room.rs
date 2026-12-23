@@ -75,26 +75,35 @@ async fn the_room_keeps_its_own_program_and_is_handed_the_brief_as_it_is_made_an
   assert!(programs().iter().all(|call| call.body == json!({ "ownProgram": true })));
   assert!(programs().iter().all(|call| call.token == KEY));
   let brief = &briefs()[1].body["brief"];
-  assert!(brief.as_str().unwrap().starts_with(&format!("# Project: Launch ({id})")), "{brief}");
+  assert!(
+    brief.as_str().unwrap().starts_with(&format!("Goals of the project Launch ({id}):")),
+    "{brief}"
+  );
 }
 
 #[tokio::test]
-async fn each_change_of_the_brief_is_handed_to_the_room() {
+async fn the_room_is_handed_anew_what_its_brief_is_built_from_and_nothing_else_sends_it() {
   let world = World::start("room-brief").await;
   let id = shared(&world).await;
   let briefs = || world.receiver.calls_to("PUT", "/rooms/77/brief");
-  // A goal is set planned, which the brief does not list, so its change is read by the brief being handed again.
   let changes = [
     (
-      "PUT",
-      "/context",
-      "3",
-      json!({ "text": "We ship the shop.", "version": 0 }),
-      Some("## Context\n\nWe ship the shop."),
+      "PATCH",
+      "",
+      "4",
+      json!({ "name": "Launch day" }),
+      Some("Goals of the project Launch day"),
     ),
-    ("PATCH", "", "4", json!({ "name": "Launch day" }), Some("# Project: Launch day")),
-    ("POST", "/goals", "3", json!({ "title": "Open the doors" }), None),
-    ("POST", "/issues", "3", json!({ "title": "Checkout breaks" }), Some("Checkout breaks")),
+    ("POST", "/goals", "3", json!({ "title": "Open the doors" }), Some("Open the doors")),
+    ("PUT", "/context", "3", json!({ "text": "We ship the shop.", "version": 0 }), None),
+    ("POST", "/issues", "3", json!({ "title": "Checkout breaks" }), None),
+    (
+      "POST",
+      "/todos",
+      "3",
+      json!({ "title": "T", "goalText": "B", "role": "coder", "model": "m" }),
+      None,
+    ),
   ];
 
   for (method, tail, account, body, carried) in changes {
@@ -103,9 +112,11 @@ async fn each_change_of_the_brief_is_handed_to_the_room() {
       answered(world.as_person(method, &format!("/projects/{id}{tail}"), account).json(&body)).await;
     assert!(status.is_success(), "{method} {tail}: {answer}");
     let handed = briefs();
-    assert_eq!(handed.len(), before + 1, "{method} {tail}");
-    let brief = handed.last().unwrap().body["brief"].as_str().unwrap().to_owned();
-    assert!(carried.is_none_or(|carried| brief.contains(carried)), "{method} {tail}: {brief}");
+    assert_eq!(handed.len(), before + usize::from(carried.is_some()), "{method} {tail}");
+    if let Some(carried) = carried {
+      let brief = handed.last().unwrap().body["brief"].as_str().unwrap().to_owned();
+      assert!(brief.contains(carried), "{method} {tail}: {brief}");
+    }
   }
 }
 

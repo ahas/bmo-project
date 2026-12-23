@@ -1,6 +1,7 @@
-//! What an agent working on a project is handed (`docs/api.md`, 「The turn's brief」): the context, the goals standing
-//! active with the goal of the item it works ahead of them, and the open issues most severe first, all of them as
-//! one block of plain text bounded by the brief's limit.
+//! What an agent working on a project is handed. A turn's brief (`docs/api.md`, 「The turn's brief」) is the context,
+//! the goals not done with the goal of the item it works ahead of them, and the open issues most severe first, all
+//! of them as one block of plain text bounded by the brief's limit. The goal guide is the goals and how an item is
+//! placed under one, which the project's room holds.
 
 use std::fmt::Write;
 use std::sync::Arc;
@@ -24,7 +25,7 @@ pub struct Brief {
   pub context: Context,
   /// The goal of the item the agent works, where the call named one. It stands ahead of the others.
   pub goal: Option<Goal>,
-  /// The goals standing `active`, the item's own left out where it is one of them.
+  /// The goals not done, `active` before `planned`, the item's own left out where it is one of them.
   pub goals: Vec<Goal>,
   pub issues: Vec<Issue>,
   pub text: String,
@@ -57,8 +58,7 @@ const GUIDE_DONE_GOALS: usize = 5;
 pub fn goal_guide(app: &App, project: &Row) -> Answer<String> {
   let mut guide = format!("Goals of the project {} ({}):\n", project.name, project.id);
   let project = project.id.as_str();
-  let mut open = app.store.goals(project, Some("active"))?;
-  open.extend(app.store.goals(project, Some("planned"))?);
+  let open = app.store.goals_not_done(project)?;
   if open.is_empty() {
     guide.push_str("- none is open yet\n");
   }
@@ -100,7 +100,7 @@ pub async fn of(app: &App, project: &Row, goal: Option<&str>) -> Answer<Brief> {
     Some(goal) => Some(app.store.goal_row_of(id, goal)?.ok_or_else(|| crate::goals::unknown(goal))?),
     None => None,
   };
-  let mut goals = app.store.goals(id, Some("active"))?;
+  let mut goals = app.store.goals_not_done(id)?;
   if let Some(held) = &held {
     goals.retain(|standing| standing.id != held.id);
   }
@@ -120,7 +120,7 @@ pub async fn of(app: &App, project: &Row, goal: Option<&str>) -> Answer<Brief> {
     let _ = writeln!(head, "\n## Goals\n");
     for goal in &goals {
       let why = if goal.why.is_empty() { String::new() } else { format!(" — {}", goal.why) };
-      let _ = writeln!(head, "- {} [{}]{why}", goal.title, goal.id);
+      let _ = writeln!(head, "- {} [{}] {}{why}", goal.title, goal.id, goal.state);
     }
   }
   let mut text = head;
