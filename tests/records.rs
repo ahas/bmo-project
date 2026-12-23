@@ -4,8 +4,9 @@
 use axum::http::StatusCode;
 use serde_json::{Value, json};
 
+use crate::standin::Standin;
 use crate::support::answered;
-use crate::world::World;
+use crate::world::{KEY, World, attachment};
 
 #[tokio::test]
 async fn the_context_is_written_from_the_version_that_stands() {
@@ -608,7 +609,7 @@ async fn an_item_is_resolved_and_read_by_its_source_for_the_reader_alone() {
   assert_eq!(read, StatusCode::OK);
   assert_eq!(text["text"], "The spec says ship.");
   assert_eq!(refused, StatusCode::FORBIDDEN);
-  assert_eq!(world.note.calls_to("POST", "/resolve").len(), 2);
+  assert_eq!(world.note.calls_to("POST", "/links/resolve").len(), 2);
 }
 
 #[tokio::test]
@@ -627,43 +628,108 @@ async fn one_ref_linked_under_two_kinds_is_resolved_for_both() {
 }
 
 #[tokio::test]
-async fn a_source_named_by_its_own_settings_file_is_read_under_the_contracts_path() {
-  let world = World::start_over_own_settings("source-road").await;
-  let id = world.project("4", json!({ "name": "Road" })).await;
-  let (_, item) = world
-    .call(
+async fn a_service_and_a_kind_never_heard_of_are_linked_once_attached_and_one_not_attached_is_not_called() {
+  let world = World::start("attached").await;
+  let id = world.project("4", json!({ "name": "Open" })).await;
+  let link = json!({ "source": "ledger", "kind": "entry", "ref": "e1" });
+  let items = format!("/projects/{id}/items");
+  let ledger = Standin::start().await;
+  ledger
+    .answer("GET", "/links/find", 200, json!({ "items": [{ "ref": "e1", "title": "Rent" }] }))
+    .answer(
       "POST",
-      &format!("/projects/{id}/items"),
-      "4",
-      json!({ "source": "note", "kind": "note", "ref": "n1" }),
+      "/links/resolve",
+      200,
+      json!({ "items": [{ "ref": "e1", "state": "ok", "title": "Rent" }] }),
     )
-    .await;
-  let item_id = item["id"].as_str().unwrap();
+    .answer("GET", "/links/read", 200, json!({ "text": "Paid.", "truncated": false }));
 
-  let (found, things) = world.call("GET", "/sources/note/find?kind=note&q=", "4", Value::Null).await;
+  let (refused, refusal) = world.call("POST", &items, "4", link.clone()).await;
+  assert_eq!(refused, StatusCode::BAD_REQUEST, "{refusal}");
+  assert!(ledger.calls().is_empty());
+
+  world.web.answer(
+    "GET",
+    "/attachments",
+    200,
+    json!({ "attachments": [attachment("ledger", &ledger.address, &["entry"])] }),
+  );
+  let (_, sources) = world.call("GET", "/sources", "4", Value::Null).await;
+  assert_eq!(sources["items"][0]["name"], "ledger");
+  assert_eq!(sources["items"][0]["kinds"][0]["kind"], "entry");
+  let (found, things) = world.call("GET", "/sources/ledger/find?kind=entry&q=", "4", Value::Null).await;
+  assert_eq!((found, &things["items"][0]["title"]), (StatusCode::OK, &json!("Rent")), "{things}");
+  let (linked, item) = world.call("POST", &items, "4", link).await;
+  assert_eq!(linked, StatusCode::CREATED, "{item}");
   let (_, opened) = world.call("GET", &format!("/projects/{id}/open"), "4", Value::Null).await;
-  let (read, content) = world
-    .call("GET", &format!("/projects/{id}/items/{item_id}/text"), "4", Value::Null)
-    .await;
+  assert_eq!(opened["items"][0]["resolved"]["title"], "Rent");
+  assert_eq!(opened["owner"], format!("project:{id}"));
+  let text = format!("/projects/{id}/items/{}/text", item["id"].as_str().unwrap());
+  let (_, read) = world.call("GET", &text, "4", Value::Null).await;
+  assert_eq!(read["text"], "Paid.");
+  let asked = ledger.calls();
+  assert!(asked.iter().all(|call| call.token == KEY && call.owner == "4"), "{asked:?}");
+}
 
-  assert_eq!(found, StatusCode::OK, "{things}");
-  assert_eq!(things["items"][0]["title"], "Spec");
-  assert_eq!(opened["items"][0]["resolved"]["title"], "Spec");
-  assert_eq!(read, StatusCode::OK);
-  assert_eq!(content["text"], "The spec says ship.");
-  // Every read went where the contract stands, with the token that file keeps. The bare reads, which this source
-  // answers nowhere, were never asked: a deployment that names its sources by their own settings files reaches the
-  // contract through its path, never through the listening address alone.
-  for (method, path) in [
-    ("GET", "/project-source/find"),
-    ("POST", "/project-source/resolve"),
-    ("GET", "/project-source/read"),
-  ] {
-    let asked = world.note.calls_to(method, path);
-    assert_eq!(asked.len(), 1, "{method} {path}");
-    assert_eq!(asked[0].token, "note-token");
+#[tokio::test]
+async fn an_absent_source_is_told_apart_from_a_silent_one_and_the_rest_still_answer() {
+  let world = World::start("absent").await;
+  let id = world.project("4", json!({ "name": "Gaps" })).await;
+  let items = format!("/projects/{id}/items");
+  for (source, kind) in [("note", "note"), ("drive", "file")] {
+    world
+      .call("POST", &items, "4", json!({ "source": source, "kind": kind, "ref": "n1" }))
+      .await;
   }
-  assert!(world.note.calls_to("POST", "/resolve").is_empty());
+  let (_, both) = world.call("GET", &format!("/projects/{id}/open"), "4", Value::Null).await;
+  assert_eq!(both["items"][0]["resolved"]["state"], "ok");
+  assert_eq!(both["items"][1]["resolved"]["state"], "unreachable");
+
+  // The drive is taken off the host.
+  world.web.answer(
+    "GET",
+    "/attachments",
+    200,
+    json!({ "attachments": [attachment("note", &world.note.address, &["note"])] }),
+  );
+  let (_, one) = world.call("GET", &format!("/projects/{id}/open"), "4", Value::Null).await;
+  let (found, refusal) = world.call("GET", "/sources/drive/find?kind=file&q=", "4", Value::Null).await;
+
+  assert_eq!(one["items"][0]["resolved"]["state"], "ok");
+  assert_eq!(one["items"][1]["resolved"]["state"], "absent");
+  assert_eq!((found, &refusal["code"]), (StatusCode::NOT_FOUND, &json!("not-installed")));
+
+  // Where the attachments cannot be read, nothing is known to be absent.
+  world.web.answer("GET", "/attachments", 500, Value::Null);
+  let (_, unknown) = world.call("GET", &format!("/projects/{id}/open"), "4", Value::Null).await;
+  let (listed, _) = world.call("GET", "/sources", "4", Value::Null).await;
+  assert_eq!(unknown["items"][1]["resolved"]["state"], "unreachable");
+  assert_eq!(listed, StatusCode::BAD_GATEWAY);
+}
+
+#[tokio::test]
+async fn an_attached_address_s_redirect_is_not_followed() {
+  let world = World::start("redirect").await;
+  let elsewhere = Standin::start().await;
+  let target = format!("{}/links/find", elsewhere.address);
+  let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.expect("a port is free");
+  let address = format!("http://{}", listener.local_addr().expect("an address"));
+  let redirecting =
+    axum::Router::new().fallback(move || async move { axum::response::Redirect::temporary(&target) });
+  tokio::spawn(async move {
+    let _ = axum::serve(listener, redirecting).await;
+  });
+  world.web.answer(
+    "GET",
+    "/attachments",
+    200,
+    json!({ "attachments": [attachment("note", &address, &["note"])] }),
+  );
+
+  let (status, _) = world.call("GET", "/sources/note/find?kind=note&q=", "4", Value::Null).await;
+
+  assert!(!status.is_success());
+  assert!(elsewhere.calls().is_empty());
 }
 
 #[tokio::test]

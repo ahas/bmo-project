@@ -226,31 +226,7 @@ async fn units_named_nowhere_are_found_by_their_own_files_under_the_data_root() 
   let settings =
     bmo_project::settings::Settings::read(&folder, Some(std::collections::HashMap::new())).unwrap();
 
-  std::fs::write(scratch.join("env/note.toml"), "[server]\nlisten = \"127.0.0.1:4005\"\ntoken = \"n\"\n")
-    .unwrap();
-  let note = bmo_project::settings::Source {
-    address: String::new(),
-    token_file: std::path::PathBuf::new(),
-    settings: "note.toml".into(),
-    kinds: vec!["note".to_owned()],
-  };
   use bmo_project::peers;
-  // A source's own file says where the service listens; its three reads stand under the contract's path there.
-  assert_eq!(
-    peers::source(&settings, &note).unwrap(),
-    ("http://127.0.0.1:4005/project-source".to_owned(), "n".to_owned())
-  );
-  // A source named by an address is called at exactly the base that address gives, with its own token file.
-  std::fs::write(scratch.join("env/source.token"), "s\n").unwrap();
-  let named = bmo_project::settings::Source {
-    address: "127.0.0.1:4006".to_owned(),
-    token_file: "source.token".into(),
-    ..note.clone()
-  };
-  assert_eq!(
-    peers::source(&settings, &named).unwrap(),
-    ("http://127.0.0.1:4006".to_owned(), "s".to_owned())
-  );
   assert_eq!(peers::web(&settings).unwrap(), ("http://127.0.0.1:4001".to_owned(), "w".to_owned()));
   assert_eq!(
     peers::receiver(&settings).unwrap(),

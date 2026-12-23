@@ -111,9 +111,9 @@ async fn take(app: &App, step: &Step) -> Result<(), String> {
     "unlist-room" => crate::room::unlist(app, project).await,
     "hold-room" => crate::room::hold(app, project).await,
     "scope-room" => crate::room::bind_scope(app, project).await,
-    "preset-room" => crate::research::pair_room(app, project).await,
     "pipelines-remove" => crate::owned::remove_all(app, project).await,
-    "presets-remove" => crate::research::remove_all(app, project).await,
+    "owner-record" => crate::owners::state(app, project).await,
+    "owner-gone" => crate::owners::remove(app, project).await,
     "room-remove" => crate::room::remove_gone(app, subject).await,
     "members" => crate::room::members(app, project).await,
     "queue-pause" => crate::todos::queue(app, project, "paused").await,
@@ -181,7 +181,7 @@ pub async fn run_project(app: &App, project: &str) {
 }
 
 /// One beat: every step due — every step waiting, where `every` is true — and where `members` is true, every live
-/// project's members carried, their seats copied and routing lines written anew.
+/// project's record stated and members carried, their seats copied and routing lines written anew.
 pub async fn beat(app: &App, members: bool, every: bool) {
   if members {
     match app.store.projects_in(None, false, None, None) {
@@ -190,6 +190,7 @@ pub async fn beat(app: &App, members: bool, every: bool) {
           if project.room.is_some() {
             let _ = app.store.wait(&project.id, "members", "");
           }
+          let _ = app.store.wait(&project.id, "owner-record", "");
           let _ = app.store.wait(&project.id, "routing-spread", "");
           let _ = app.store.wait(&project.id, "worker-copies", "");
         }
@@ -204,25 +205,27 @@ pub async fn beat(app: &App, members: bool, every: bool) {
   take_accounts(app).await;
 }
 
-/// Leaves every project's room to be kept out of the console's room list, held by this unit and paired with the
-/// project's presets once more, so a room made before any of these existed, or one a unit did not take it for, gets
-/// it: each step holds once that unit takes it.
-fn mark_every_room(app: &App) {
-  match app.store.projects_with_rooms() {
+/// Leaves every project's record to be stated, archived ones and those with no room among them, and every room to be
+/// kept out of the console's room list and held by this unit, so what was made before any of these existed, or what a
+/// unit did not take, gets it: each step holds once that unit takes it.
+fn mark_standing(app: &App) {
+  match app.store.every_project() {
     Ok(projects) => {
-      for project in projects {
-        let _ = app.store.wait(&project, "unlist-room", "");
-        let _ = app.store.wait(&project, "hold-room", "");
-        let _ = app.store.wait(&project, "preset-room", "");
+      for (project, has_room) in projects {
+        let _ = app.store.wait(&project, "owner-record", "");
+        if has_room {
+          let _ = app.store.wait(&project, "unlist-room", "");
+          let _ = app.store.wait(&project, "hold-room", "");
+        }
       }
     }
     Err(failed) => eprintln!("bmo-project: the projects could not be read: {}", failed.error),
   }
 }
 
-/// Runs the beat for as long as the service runs, every project's room first left to be marked.
+/// Runs the beat for as long as the service runs, what stands first left to be marked.
 pub async fn run(app: Arc<App>) {
-  mark_every_room(&app);
+  mark_standing(&app);
   let every = Duration::from_secs(app.settings.beat.seconds.max(1));
   let members_every = app.settings.beat.members_seconds.max(1) as i64 * 1000;
   let mut members_at = 0_i64;
@@ -239,11 +242,11 @@ pub async fn run(app: Arc<App>) {
 }
 
 impl Store {
-  /// Every project that has its room, archived ones among them.
-  pub fn projects_with_rooms(&self) -> Result<Vec<String>, ApiError> {
+  /// Every project, archived ones among them, each with whether it has its room.
+  pub fn every_project(&self) -> Result<Vec<(String, bool)>, ApiError> {
     self.with(|db| {
-      let mut statement = db.prepare_cached("SELECT id FROM projects WHERE room IS NOT NULL")?;
-      let rows = statement.query_map([], |row| row.get(0))?;
+      let mut statement = db.prepare_cached("SELECT id, room IS NOT NULL FROM projects")?;
+      let rows = statement.query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?;
       rows.collect()
     })
   }

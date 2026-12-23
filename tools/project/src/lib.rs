@@ -38,7 +38,7 @@ pub struct Entry {
 }
 
 /// The entries this executable answers, as its manifest declares them.
-pub const ENTRIES: [Entry; 12] = [
+pub const ENTRIES: [Entry; 10] = [
   Entry {
     name: "project_list",
     method: "GET",
@@ -147,18 +147,6 @@ pub const ENTRIES: [Entry; 12] = [
     name: "project_pipeline",
     method: "GET",
     path: "/projects/{project}/pipelines",
-    ways: &[],
-  },
-  Entry {
-    name: "project_preset",
-    method: "GET",
-    path: "/projects/{project}/presets",
-    ways: &[],
-  },
-  Entry {
-    name: "project_research",
-    method: "POST",
-    path: "/projects/{project}/research-runs",
     ways: &[],
   },
 ];

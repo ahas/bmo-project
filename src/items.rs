@@ -170,22 +170,22 @@ fn key(text: &str, what: &str) -> Answer<String> {
   Ok(kept.to_owned())
 }
 
-/// Refuses a source the deployment does not name, or a kind that source does not declare.
-fn declared(app: &App, source: &str, kind: &str) -> Answer<()> {
-  let sources = &app.settings.sources;
-  let refusal = match sources.get(source) {
-    Some(named) if named.kinds.iter().any(|declared| declared == kind) => return Ok(()),
-    Some(named) => format!(
-      "The source {source} declares no kind {kind}; its kinds are: {}.",
-      named.kinds.join(", ")
-    ),
+/// Refuses a source that is not attached, or a kind it does not offer.
+async fn offered(app: &App, source: &str, kind: &str) -> Answer<()> {
+  let attached = crate::attached::list(app).await?;
+  let kinds = |links: &[bmo_app_attach::LinkKind]| {
+    links.iter().map(|link| link.kind.as_str()).collect::<Vec<_>>().join(", ")
+  };
+  let refusal = match attached.iter().find(|one| one.service == source) {
+    Some(one) if one.links.iter().any(|link| link.kind == kind) => return Ok(()),
+    Some(one) => {
+      format!("The source {source} offers no kind {kind}; its kinds are: {}.", kinds(&one.links))
+    }
     None => {
-      let named: Vec<String> = sources
-        .iter()
-        .map(|(name, held)| format!("{name} ({})", held.kinds.join(", ")))
-        .collect();
+      let named: Vec<String> =
+        attached.iter().map(|one| format!("{} ({})", one.service, kinds(&one.links))).collect();
       format!(
-        "This deployment names no source {source}; its sources and their kinds are: {}.",
+        "No service {source} is attached here to link from; those attached and their kinds are: {}.",
         named.join("; ")
       )
     }
@@ -200,7 +200,7 @@ pub async fn link(app: &App, opened: &Opened, body: NewItem) -> Answer<(Item, bo
   let source = key(&body.source, "source")?;
   let kind = key(&body.kind, "kind")?;
   let reference = key(&body.reference, "ref")?;
-  declared(app, &source, &kind)?;
+  offered(app, &source, &kind).await?;
   let why = line(&body.why, "why", 0, 500)?;
   if let Some(section) = &body.section
     && !app.store.section_in(id, section)?

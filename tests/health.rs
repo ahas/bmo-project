@@ -228,11 +228,10 @@ async fn a_stop_ends_the_open_event_streams_and_the_service_with_them() {
 }
 
 #[test]
-fn the_pipeline_and_research_are_found_by_the_files_they_keep_and_are_not_installed_without_them() {
+fn the_pipeline_is_found_by_the_files_it_keeps_and_is_not_installed_without_them() {
   let scratch = crate::support::Scratch::make("owning-peers");
   let folder = scratch.join("conf");
   std::fs::create_dir_all(scratch.join("env")).expect("the env folder is made");
-  std::fs::create_dir_all(scratch.join("research")).expect("the research folder is made");
   std::fs::create_dir_all(&folder).unwrap();
   std::fs::write(
     folder.join("settings.local.toml"),
@@ -241,28 +240,16 @@ fn the_pipeline_and_research_are_found_by_the_files_they_keep_and_are_not_instal
   .unwrap();
   let settings =
     bmo_project::settings::Settings::read(&folder, Some(std::collections::HashMap::new())).unwrap();
-  use bmo_project::{peers, research};
+  use bmo_project::peers;
   let none = (String::new(), String::new());
 
   assert_eq!(peers::pipeline(&settings).unwrap(), none);
-  assert_eq!(research::found(&settings).unwrap(), none);
 
   std::fs::write(scratch.join("env/pipeline.env"), "AGENCY_PIPELINE_PORT=4007\n").unwrap();
   std::fs::write(scratch.join("env/agency.env"), "AGENCY_CONTROL_TOKEN=a\n").unwrap();
-  std::fs::write(scratch.join("research/settings.toml"), "store = \"research\"\n").unwrap();
 
   assert_eq!(
     peers::pipeline(&settings).unwrap(),
     ("http://127.0.0.1:4007".to_owned(), "a".to_owned())
-  );
-  // Research before its first start: its own port where none is named, and no token file yet.
-  assert_eq!(research::found(&settings).unwrap(), ("http://127.0.0.1:3238".to_owned(), String::new()));
-
-  std::fs::write(scratch.join("research/settings.toml"), "listen = \"0.0.0.0:4008\"\n").unwrap();
-  std::fs::write(scratch.join("env/research.token"), "r\n").unwrap();
-
-  assert_eq!(
-    research::found(&settings).unwrap(),
-    ("http://127.0.0.1:4008".to_owned(), "r".to_owned())
   );
 }

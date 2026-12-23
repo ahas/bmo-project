@@ -237,14 +237,6 @@ async fn each_entry_calls_its_route_naming_the_holder() {
       "",
     ),
     ("project_pipeline", json!({ "project": "p1" }), "GET", "/projects/p1/pipelines", ""),
-    ("project_preset", json!({ "project": "p1" }), "GET", "/projects/p1/presets", ""),
-    (
-      "project_research",
-      json!({ "project": "p1", "query": "Which?", "language": "en", "preset": "market" }),
-      "POST",
-      "/projects/p1/research-runs",
-      "",
-    ),
     (
       "project_todo",
       json!({ "project": "p1", "title": "T", "brief": "B", "role": "coder", "pipeline": "ship" }),

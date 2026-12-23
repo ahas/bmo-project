@@ -198,8 +198,7 @@ the supervisors brought into it answer; they file and launch the project's work.
   - **The project's code work goes to them:** an item of the project's queue that changes code is filed to one
     of the project's repositories, and one whose work spans several names them in its `repositories` label as
     agency reads it, so the project's workers work in the project's repositories.
-  - **Each also shows as material:** the project's screen lists its repositories with what their source
-    resolves of them — the branch, the last commit, the open items filed to it — beside the other items.
+  - **Each also shows as material:** the project's screen lists its repositories beside the other items.
 - **Its TODO queue.** A queue in bmo-job named for the project, holding the project's TODO items in their
   order; every item raised there carries the project as its scope. The members raise, order, hold and close
   items in it from the project's screen, and an item a member who may edit raises there is open to be worked at
@@ -214,9 +213,12 @@ the supervisors brought into it answer; they file and launch the project's work.
   whenever the brief changes. A project holds this one
   room, and what is made there is filed into the project without being asked (「Agents and projects」). Talk about the project
   happens here rather than scattered over each member's private chat.
-- **Its own pipelines and research presets.** bmo-pipeline and bmo-research keep them under the owner label
-  `project:{projectId}`; neither knows what a project is. The project's permissions guard them here, its TODO items
-  name its pipelines, its supervisors send research out with its presets, and they are removed with the project.
+- **Its own pipelines.** bmo-pipeline keeps them under the owner label `project:{projectId}` and does not know what
+  a project is. The project's permissions guard them here, its TODO items name them, and they are removed with the
+  project.
+- **What other services keep for it.** The project is stated as an owner record (`docs/api.md`, 「Owner records」),
+  and a service that keeps something for it, as the research service keeps presets, follows that record and
+  draws its own part in the project's settings.
 - **Its room is one with the project.** The room is marked unlisted in the receiver, so the console's room list
   leaves it out and the project alone opens it, and marked held by this unit, so no person removes it: it goes
   when the project is deleted.
@@ -235,6 +237,8 @@ the supervisors brought into it answer; they file and launch the project's work.
 - **A step that fails is retried, never left half done.** The project records which of its four stands and
   which still waits, and its beat finishes what a failed request left, so a project never shows a room it does
   not have.
+- **What is kept elsewhere follows the owner record:** a rename, a change of members, an archive and a delete are
+  stated once, and each follower does its own part.
 
 ## Who owns a project
 
@@ -285,9 +289,9 @@ comes from people invited one by one and from units joined whole, and every memb
 
 ## Sources
 
-- **bmo-project keeps no list of the services it gathers from.** Each source declares, for itself, that it
-  answers the source contract below, and which kinds of its own can be linked. A service added later becomes a
-  source by answering the contract, with no change to this unit.
+- **bmo-project keeps no list of the services it gathers from.** Each source states, for itself, that it offers
+  links and of which kinds (bmo-app-sdk's `docs/attach.md`), so a service added later becomes a source by stating
+  so, with no change to this unit's code or settings.
 - **The source contract** is three reads a source answers on its own API, always for one reader:
   - **find**: the reader's things of a kind that match a few words, for the picker;
   - **resolve**: for a list of ids, each thing's title, icon, one line of summary, its change moment and the
@@ -295,15 +299,12 @@ comes from people invited one by one and from units joined whole, and every memb
   - **read**: the thing's content as plain text, for an agent that works from the project; a source whose
     things have no text answer (a file's bytes, a session's recording) says so instead.
   `docs/api.md` states the contract's routes and shapes; each source's own `docs/api.md` states how it answers.
-- **A deployment names its sources in this unit's settings,** each by its name, the base its three reads stand
-  under and the kinds of its things a project links, so a source added later is a settings change and no change
-  to this unit's code. Where a source is named by its own settings file rather than by a base, its base is that
-  file's address with the contract's own path on it, `/project-source`, the road every source of the set answers
-  the contract on.
-- **The picker offers every source the deployment names,** with each kind its settings give it. This unit keeps no
-  word on whether a source answered last and asks one only when its things are wanted, so a source that is down is
-  found out when it is asked for. Its items already in a project stay and show as unreachable until it answers
-  again, and the picker names the service that did not answer and lets the reader choose another kind.
+- **The picker offers every attached source,** with each kind it states. This unit keeps no word on whether a source
+  answered last and asks one only when its things are wanted, so a source that is down is found out when it is asked
+  for. Its items already in a project stay and show as unreachable until it answers again, and the picker names the
+  service that did not answer and lets the reader choose another kind.
+- **A source that is not attached is absent, not broken:** it is not called, the picker does not offer it, and the
+  items already linked from it stay, to resolve again once it is attached.
 - **A source that refuses is told as refusing,** never as a service that did not answer. Its item stands as one
   the reader may not open, and a source that refuses one whole read stands every item it was asked for that way,
   since this unit holds nothing of a thing its source will not open. The picker keeps standing, names the service
@@ -420,7 +421,7 @@ to the agents the account owns.
   own section alone. `Job 추가` offers the pipeline the job runs, the default where none is chosen.
 - **Its overview** holds the project's description and its context, both drawn as markdown and edited as typed, and
   a line or two about its goals leading to the goals view, and holds no list of them.
-- **Adding** opens one picker over every source the deployment names: a kind chosen by its words and icon, the
+- **Adding** opens one picker over every attached source: a kind chosen by its words and icon, the
   source's find answering the words as they are typed, and a pick adds the item, its group and its note optional.
 - **Every name a screen asks for is chosen, never typed:** a person, a unit, a role, a model, a repository and an
   agent are picked from searchable lists of what the reader may choose (`docs/api.md`, 「Choices」).
@@ -448,9 +449,8 @@ What this design needs of the units it stands on, each that unit's own, stated i
 - **agency: the place a seat belongs to.** Its role agents carry `place`, the one queue they take work of their own
   from; a project's queue is served by its own seats alone; and a seat of no place is let in only on a run naming
   it by its key, never counted as a candidate for a launch naming a model and a role, nor for a run naming no agent.
-- **The sources: the source contract** (「Sources」), answered under `/project-source` of each one's own API: the
-  note service for notes, the drive for the files of a person's own space, the calendar for events, the artifact
-  service for documents, and the theater for titles. What a research run produces is a document of the artifact
-  service and is linked as one; a job's work enters a project through its TODO queue, and what it produces is linked
-  where it is kept; a repository stands in the project as one of its own (「What a project carries」). A unit that
-  answers the contract later becomes a source by a deployment naming it, with no change here.
+- **The sources: the source contract** (「Sources」), answered under `/links` of the address each attached service
+  states. What a research run produces is a document of the artifact service and is linked as one; a job's work
+  enters a project through its TODO queue, and what it produces is linked where it is kept; a repository stands in
+  the project as one of its own (「What a project carries」).
+- **bmo-web: the attachments and the owner records** (`docs/api.md`, 「Owner records」).

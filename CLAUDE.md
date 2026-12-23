@@ -25,6 +25,7 @@ boundary contract.
 - **No personal data, no names of agents, owners or hosts** in code, documents or commits (`PERSONAL-DATA.md`).
 - **Versions:** the set's, read off the git tags when a build is made, as bmo-chat's `docs/conventions.md`
   「Versions」 states; the manifests' version fields are placeholders that never move.
-- Depend only on the shared crates this repository's manifests name and the base library `bmo-app-transport`;
+- Depend only on the shared crates this repository's manifests name and the base libraries `bmo-app-attach` and
+  `bmo-app-transport`;
   other units through their documented APIs (`docs/api.md`, 「Calls it makes」), over HTTP on the road the
   transport gives them.

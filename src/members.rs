@@ -278,10 +278,11 @@ pub async fn leave(
   Ok(StatusCode::NO_CONTENT)
 }
 
-/// What every change of who is in the project does after its write: the room's members carried, the routing lines
+/// What every change of who is in the project does after its write: its record stated, the room's members carried, the routing lines
 /// written anew, the members' seats copied, the change told.
 async fn changed(app: &App, id: &str) -> Answer<()> {
   app.store.touch(id)?;
+  app.store.wait(id, "owner-record", "")?;
   app.store.wait(id, "members", "")?;
   app.store.wait(id, "routing-spread", "")?;
   app.store.wait(id, "worker-copies", "")?;

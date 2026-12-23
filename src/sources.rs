@@ -1,6 +1,6 @@
-//! The sources a project's items name (`docs/api.md`, 「The source contract」), asked by this unit for the account
-//! a call acts for and no one else: what each item is as its source answers it, and its content as text. Nothing a
-//! source answers is kept.
+//! The sources a project's items name (`docs/api.md`, 「The source contract」): the attached services that offer
+//! links, asked by this unit for the account a call acts for and no one else, what each item is as its source
+//! answers it and its content as text. Nothing a source answers is kept.
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -17,11 +17,11 @@ use crate::app::App;
 use crate::brief::Brief;
 use crate::error::ApiError;
 use crate::items::{Item, ItemsQuery, Section};
-use crate::projects::{AccountQuery, open};
-use crate::upstream::{Failed, query_text};
+use crate::projects::{AccountQuery, open, scope_of};
+use crate::upstream::{Failed, Upstream, query_text};
 
 /// An item with what its source answers of it for the reader: `state` `ok` with the source's fields, `gone`,
-/// `refused`, or `unreachable` where the source is not named or does not answer.
+/// `refused`, `absent` where the source is not attached, or `unreachable` where it does not answer.
 #[derive(Clone, Debug, Serialize)]
 pub struct Resolved {
   #[serde(flatten)]
@@ -39,8 +39,16 @@ pub async fn resolve(app: &App, account: &str, items: Vec<Item>) -> Vec<Resolved
   // Where a source's whole read failed, the state every item of it stands as: one that answered and refused the
   // reader is `refused`, which is the reader's standing there, and one that never answered is `unreachable`.
   let mut fallen: BTreeMap<String, Value> = BTreeMap::new();
+  // With nothing linked there is nothing to read the attachments for; where they cannot be read, no source is known
+  // to be absent, so every item stands `unreachable`.
+  let attached = if by_source.is_empty() { None } else { crate::attached::list(app).await.ok() };
   for (source, refs) in by_source {
-    let Some(upstream) = app.sources.get(&source) else { continue };
+    let Some(attached) = &attached else { break };
+    let Some(one) = attached.iter().find(|one| one.service == source) else {
+      fallen.insert(source, json!({ "state": "absent" }));
+      continue;
+    };
+    let Ok(upstream) = crate::attached::reads(app, one) else { continue };
     match upstream
       .call_with_body(Method::POST, "/resolve", &json!({ "refs": refs }), &[("Owner-Key", account)])
       .await
@@ -71,9 +79,18 @@ pub async fn resolve(app: &App, account: &str, items: Vec<Item>) -> Vec<Resolved
     .collect()
 }
 
+/// The reads of the attached source `name`, or why it cannot be asked.
+async fn source(app: &App, name: &str) -> Answer<Upstream> {
+  let attached = crate::attached::list(app).await?;
+  let one = attached.iter().find(|one| one.service == name).ok_or_else(|| {
+    ApiError::of("not-installed", format!("No service {name} is attached here to link from."))
+  })?;
+  crate::attached::reads(app, one)
+}
+
 /// A source's failure as this unit answers it. A refusal of 4xx is the source's own word on the call — the reader
 /// it acts for may not have that road, or the road may stand wrong — and is carried as this unit's refusal of the
-/// same standing with the source named; only a source that is not named, does not answer or fails is
+/// same standing with the source named; only a source that does not answer or fails is
 /// `unreachable` (`docs/design.md`, 「Sources」).
 fn carried(source: &str, failed: Failed) -> ApiError {
   match &failed {
@@ -103,6 +120,9 @@ fn carried(source: &str, failed: Failed) -> ApiError {
 /// What an agent opening a project is handed.
 #[derive(Clone, Debug, Serialize)]
 pub struct Opening {
+  /// The label of the project's owner record, which another service's tool takes to work on what the project owns
+  /// there.
+  pub owner: String,
   pub brief: Brief,
   pub sections: Vec<Section>,
   pub items: Vec<Resolved>,
@@ -122,6 +142,7 @@ pub async fn opening(
   let items = app.store.items(&id, &ItemsQuery::default())?;
   let items = resolve(&app, &opened.caller.account, items).await;
   Ok(Json(Opening {
+    owner: scope_of(&id),
     brief,
     sections,
     items,
@@ -138,9 +159,7 @@ pub async fn text(
 ) -> Answer<Json<Value>> {
   let opened = open(&app, &headers, query.account.as_deref(), &id).await?;
   let item = app.store.item(&id, &item)?.ok_or_else(|| crate::items::missing_item(&item))?;
-  let source = app.sources.get(&item.source).ok_or_else(|| {
-    ApiError::of("unreachable", format!("This deployment names no source {}.", item.source))
-  })?;
+  let source = source(&app, &item.source).await?;
   let path = format!("/read{}", query_text(&[("ref", &item.reference)]));
   match source.call_with(Method::GET, &path, &[("Owner-Key", &opened.caller.account)]).await {
     Ok(read) => Ok(Json(
@@ -158,18 +177,18 @@ pub async fn text(
   }
 }
 
-/// `GET /sources`: the sources this deployment links from, each `name` and the `kinds` its things are linked as.
+/// `GET /sources`: the attached services a project links from, each by the `name` its items carry, with its `label`
+/// and `icon` and the `kinds` its things are linked as.
 pub async fn list(
   State(app): State<Arc<App>>,
   headers: HeaderMap,
   Query(query): Query<AccountQuery>,
 ) -> Answer<Json<Value>> {
   crate::access::caller(&app, &headers, query.account.as_deref()).await?;
-  let items: Vec<Value> = app
-    .settings
-    .sources
-    .iter()
-    .map(|(name, source)| json!({ "name": name, "kinds": source.kinds }))
+  let items: Vec<Value> = crate::attached::list(&app)
+    .await?
+    .into_iter()
+    .map(|one| json!({ "name": one.service, "label": one.name, "icon": one.icon, "kinds": one.links }))
     .collect();
   Ok(Json(json!({ "items": items, "more": false })))
 }
@@ -191,10 +210,7 @@ pub async fn find(
   Query(query): Query<FindQuery>,
 ) -> Answer<Json<Value>> {
   let caller = crate::access::caller(&app, &headers, query.account.as_deref()).await?;
-  let source = app
-    .sources
-    .get(&name)
-    .ok_or_else(|| ApiError::of("not-found", format!("This deployment names no source {name}.")))?;
+  let source = source(&app, &name).await?;
   let mut url = reqwest::Url::parse("http://query.invalid/find").expect("a fixed address parses");
   url
     .query_pairs_mut()

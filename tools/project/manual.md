@@ -9,7 +9,7 @@ change what they may change. A project is named by its id, which `project_list` 
   `project_open` before answering, and file what you produce there into it with `project_link`.
 - **Elsewhere,** file into a project only when the person tells you to record something there, or the talk is
   about the project's matter and you produce something for it. Where you cannot tell which project, ask.
-- **Link the thing where it already stands** — the note, the artifact, the research run. An answer worth keeping
+- **Link the thing where it already stands** — the note, the artifact, the file. An answer worth keeping
   that stands only as words is written into a note or an artifact first, and that is linked. A chat message is
   never linked.
 - **A repository made or taken up for a project's work belongs to the project.** Where agency does not hold it yet,
@@ -55,22 +55,19 @@ it, an empty list meaning all of them.
 **`project_context`** — `project` reads it; `text` and `version` (the one read) write it. The context is written
 in the language the project's people use, never translated into English.
 
-**`project_pipeline`** and **`project_preset`** — `project`. Answer: `default` (null where the project chose none, and
-the shared default runs), the project's own (`pipelines` or `presets`) and `shared`.
+**`project_pipeline`** — `project`. Answer: `default` (null where the project chose none, and the shared default
+runs), the project's own `pipelines` and `shared`.
 
-**`project_research`** — `project`, `query`, `language`, and `preset`, `options`, `roomId` if wanted: sends a web
-research out with the project's presets; it asks the edit permission. Use it for a project's question that needs
-digging into; a question a search or two settles you answer yourself. Read the preset's name off `project_preset`, and
-leave `preset` out unless there is a specific reason, so the research takes the project's default. `roomId` is the room
-the result comes back to, the project's room where left out. The answer is the run's id and road; the document comes to
-the room on its own.
+**What another service keeps for the project** — `project_open` answers `owner`, the project's label. A tool of
+another service that takes an `owner`, as the research tool does for its presets and its runs, is given that label to
+work with what the project owns there.
 
 ## Refusals
 
 A refusal comes back with why, who may and the next step. `not-found` is a project or item the person does not
 read; `forbidden` asks a permission they lack; `version-conflict` asks to read the context again before writing.
-`project_link` answers `bad-request` for a source or a kind the deployment does not declare, naming the declared
-ones: link again with one of them. `not-in-project` is a repository the project does not include: add it with
+`project_link` answers `bad-request` for a source that is not attached or a kind it does not offer, naming those
+offered: link again with one of them. `not-in-project` is a repository the project does not include: add it with
 `project_repository`. `unknown-pipeline` is a name
 `project_pipeline` does not list. `unknown-repository` is one agency does not hold: run `bmo repository add` first. `forbidden`
 on adding a repository asks the `manage` permission.

@@ -15,20 +15,14 @@ use crate::error::ApiError;
 use crate::model::{Permission, now_ms};
 use crate::projects::{AccountQuery, Page, open};
 
-/// One repository the project includes, with what the deployment's `repository` source answers of it for the
-/// reader where one is named.
+/// One repository the project includes.
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct Included {
   pub repository: String,
   pub added_by: String,
   pub added_at: i64,
-  #[serde(default, skip_serializing_if = "Option::is_none")]
-  pub resolved: Option<serde_json::Value>,
 }
-
-/// The name of the source a repository is resolved through, as the deployment names it.
-pub const SOURCE: &str = "repository";
 
 impl crate::store::Store {
   pub fn repositories(&self, project: &str) -> Result<Vec<Included>, ApiError> {
@@ -41,7 +35,6 @@ impl crate::store::Store {
           repository: row.get(0)?,
           added_by: row.get(1)?,
           added_at: row.get(2)?,
-          resolved: None,
         })
       })?;
       rows.collect()
@@ -67,28 +60,8 @@ pub async fn list(
   Path(id): Path<String>,
   Query(query): Query<AccountQuery>,
 ) -> Answer<Json<Page<Included>>> {
-  let opened = open(&app, &headers, query.account.as_deref(), &id).await?;
-  let mut items = app.store.repositories(&id)?;
-  if let Some(source) = app.sources.get(SOURCE) {
-    let refs: Vec<&str> = items.iter().map(|included| included.repository.as_str()).collect();
-    let answered = source
-      .call_with_body(
-        reqwest::Method::POST,
-        "/resolve",
-        &serde_json::json!({ "refs": refs }),
-        &[("Owner-Key", &opened.caller.account)],
-      )
-      .await;
-    if let Ok(answered) = answered {
-      for entry in answered["items"].as_array().into_iter().flatten() {
-        if let Some(found) =
-          items.iter_mut().find(|included| entry["ref"].as_str() == Some(&included.repository))
-        {
-          found.resolved = Some(entry.clone());
-        }
-      }
-    }
-  }
+  open(&app, &headers, query.account.as_deref(), &id).await?;
+  let items = app.store.repositories(&id)?;
   Ok(Json(Page { items, more: false }))
 }
 

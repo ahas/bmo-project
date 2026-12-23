@@ -1,6 +1,5 @@
-//! What a project owns in another unit, relayed to it under the project's scope (`docs/api.md`, 「Pipelines and
-//! presets」), and the pipelines so owned in bmo-pipeline. This unit judges the project's permission; the other
-//! unit judges what it keeps.
+//! The pipelines a project owns in bmo-pipeline, relayed to it under the project's scope (`docs/api.md`,
+//! 「Pipelines」). This unit judges the project's permission; bmo-pipeline judges what it keeps.
 
 use std::collections::BTreeSet;
 use std::sync::Arc;
@@ -40,7 +39,7 @@ pub fn routes() -> Router<Arc<App>> {
 }
 
 /// Refused where the unit is not installed: no setting and no file of its own names it.
-pub(crate) fn installed(unit: &Upstream, what: &str) -> Answer<()> {
+fn installed(unit: &Upstream, what: &str) -> Answer<()> {
   if unit.named() {
     Ok(())
   } else {
@@ -49,7 +48,7 @@ pub(crate) fn installed(unit: &Upstream, what: &str) -> Answer<()> {
 }
 
 /// The path of what `project` owns under `base`, or of one thing there by its name.
-pub(crate) fn path(base: &str, project: &str, name: Option<&str>) -> Answer<String> {
+fn path(base: &str, project: &str, name: Option<&str>) -> Answer<String> {
   // A URL drops dot segments, and drops tabs and newlines before reading one, either of which would leave the path
   // of everything the project owns.
   if name.is_some_and(|name| matches!(name, "" | "." | "..") || name.chars().any(char::is_control)) {
@@ -94,7 +93,7 @@ pub(crate) async fn remove_all(app: &App, project: &str) -> Result<(), String> {
 
 /// A unit's refusal of one of the `passed` codes in its own sentence; any other failure, a refusal of this unit's
 /// own credential among them, is `unreachable`.
-pub(crate) fn handed_on(failed: Failed, passed: &[&'static str]) -> ApiError {
+fn handed_on(failed: Failed, passed: &[&'static str]) -> ApiError {
   match failed.code().and_then(|code| passed.iter().find(|one| **one == code)) {
     Some(code) => ApiError::of(code, failed.said()),
     None => upstream(failed),
@@ -103,7 +102,7 @@ pub(crate) fn handed_on(failed: Failed, passed: &[&'static str]) -> ApiError {
 
 /// Calls `unit`, handing on a refusal of one of the `passed` codes in the unit's own sentence; any other failure,
 /// a refusal of this unit's own credential among them, is `unreachable`.
-pub(crate) async fn relay(
+async fn relay(
   unit: &Upstream,
   method: Method,
   path: &str,
@@ -116,10 +115,10 @@ pub(crate) async fn relay(
 /// The body of a change of what a project runs where nothing is named: a name, or null to take the choice back.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub(crate) struct DefaultChange {
+struct DefaultChange {
   // Read through a function, so a body without the field is refused rather than taking the choice back.
   #[serde(deserialize_with = "Option::deserialize")]
-  pub default: Option<String>,
+  default: Option<String>,
 }
 
 async fn list(

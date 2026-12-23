@@ -13,7 +13,7 @@ use tokio::time::{sleep, timeout};
 use crate::keys::{KEY_AGENCY, KEY_WEB, served};
 use crate::standin::Standin;
 use crate::support::{CONSOLE, TOKEN, answered, done};
-use crate::world::World;
+use crate::world::{KEY, World};
 
 /// The bound on a wait for what is due at once.
 const BOUND: Duration = Duration::from_secs(10);
@@ -47,7 +47,7 @@ async fn the_service_registers_its_route_at_agency_as_it_starts() {
   .await
   .expect("the registration is made");
 
-  assert_eq!(registered.token, "agency.token-value");
+  assert_eq!(registered.token, KEY);
   let url = format!("{}/hooks/room-queue", world.ran.address);
   assert_eq!(registered.body, json!({ "url": url, "token": TOKEN }));
 }

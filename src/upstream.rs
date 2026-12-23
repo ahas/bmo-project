@@ -6,7 +6,7 @@ use std::collections::BTreeSet;
 use std::sync::Mutex;
 use std::time::Duration;
 
-use reqwest::{Client, Method, RequestBuilder, Response, StatusCode};
+use reqwest::{Client, Method, RequestBuilder, Response, StatusCode, redirect};
 use serde::Serialize;
 use serde_json::Value;
 
@@ -104,7 +104,9 @@ impl Upstream {
   /// address: the unit's socket beside its port where one answers on this machine, its address everywhere
   /// else, so one client stands per unit and the URL the calls carry does not change.
   pub fn at(name: &'static str, address: &str, token: &str) -> Result<Self, String> {
-    let client = bmo_app_transport::apply(Client::builder().no_proxy().timeout(CALL_TIMEOUT), address)
+    // No redirect is followed: a call carries this unit's credential.
+    let builder = Client::builder().no_proxy().timeout(CALL_TIMEOUT).redirect(redirect::Policy::none());
+    let client = bmo_app_transport::apply(builder, address)
       .build()
       .map_err(|why| format!("no HTTP client for {name}: {why}"))?;
     Ok(Self {
@@ -238,22 +240,6 @@ impl Upstream {
     }
     if !body.is_null() {
       request = request.json(body);
-    }
-    self.made(path, request).await
-  }
-
-  /// A call with `body` carrying `headers`, given `wait` to be answered rather than a call's usual time.
-  pub async fn call_within(
-    &self,
-    method: Method,
-    path: &str,
-    body: &Value,
-    headers: &[(&str, &str)],
-    wait: Duration,
-  ) -> Result<Value, Failed> {
-    let mut request = self.request(method, path)?.timeout(wait).json(body);
-    for (name, value) in headers {
-      request = request.header(*name, *value);
     }
     self.made(path, request).await
   }

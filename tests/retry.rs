@@ -3,16 +3,11 @@
 
 use axum::http::StatusCode;
 
-use crate::support::{Scratch, keep_key};
-use crate::world::World;
-
-const KEY: &str = "key-project";
+use crate::world::{KEY, World};
 
 #[tokio::test]
 async fn every_unit_is_asked_under_the_key_first_and_once_more_under_the_token_where_it_refuses() {
-  let scratch = Scratch::make("retry-key");
-  keep_key(&scratch.path, "project", KEY);
-  let world = World::start_over(scratch).await;
+  let world = World::start("retry-key").await;
   world.project("4", serde_json::json!({ "name": "Keyed" })).await;
 
   // The stand-ins take whatever they are sent, so the key alone goes.
@@ -28,12 +23,10 @@ async fn every_unit_is_asked_under_the_key_first_and_once_more_under_the_token_w
   }
 
   // Each refuses the key from here on.
-  world
-    .web
-    .on(|call| (call.caller_key == KEY).then_some((StatusCode::FORBIDDEN, serde_json::Value::Null)));
-  world
-    .note
-    .on(|call| (call.token == KEY).then_some((StatusCode::UNAUTHORIZED, serde_json::Value::Null)));
+  world.web.on(|call| {
+    (call.caller_key == KEY && call.path != "/attachments")
+      .then_some((StatusCode::FORBIDDEN, serde_json::Value::Null))
+  });
   let before = world.web.calls().len();
   let (status, listed) = crate::support::answered(world.as_person("GET", "/projects", "4")).await;
   assert_eq!(status, StatusCode::OK, "{listed}");
@@ -47,6 +40,10 @@ async fn every_unit_is_asked_under_the_key_first_and_once_more_under_the_token_w
   let (status, found) =
     crate::support::answered(world.as_person("GET", "/sources/note/find?kind=note", "4")).await;
   assert_eq!(status, StatusCode::OK, "{found}");
-  let sent: Vec<String> = world.note.calls().into_iter().map(|call| call.token).collect();
-  assert_eq!(sent, [KEY, "web.token-value"]);
+  // A source is asked under the key alone: a refusal of it is not asked again.
+  world.note.on(|_| Some((StatusCode::UNAUTHORIZED, serde_json::Value::Null)));
+  let before = world.note.calls().len();
+  crate::support::answered(world.as_person("GET", "/sources/note/find?kind=note", "4")).await;
+  let sent: Vec<String> = world.note.calls().split_off(before).into_iter().map(|call| call.token).collect();
+  assert_eq!(sent, [KEY]);
 }

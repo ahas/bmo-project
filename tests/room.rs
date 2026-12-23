@@ -2,15 +2,11 @@
 //! name by a member who may edit, the room's list and the choices read, a supervisor taken out by its owner or a
 //! manager, and the room's own program and brief carried to the receiver beside them.
 
-use std::time::Duration;
-
 use axum::http::StatusCode;
-use bmo_project::store::Store;
 use serde_json::{Value, json};
-use tokio::time::timeout;
 
-use crate::support::{Scratch, answered};
-use crate::world::World;
+use crate::support::answered;
+use crate::world::{KEY, World};
 
 /// A project of account 4 with account 3 a member who edits and account 2, unit 10's head, one who reads.
 async fn shared(world: &World) -> String {
@@ -77,7 +73,7 @@ async fn the_room_keeps_its_own_program_and_is_handed_the_brief_as_it_is_made_an
   assert_eq!(made, (1, 1));
   assert_eq!(programs().len(), 2);
   assert!(programs().iter().all(|call| call.body == json!({ "ownProgram": true })));
-  assert!(programs().iter().all(|call| call.token == "receiver.token-value"));
+  assert!(programs().iter().all(|call| call.token == KEY));
   let brief = &briefs()[1].body["brief"];
   assert!(brief.as_str().unwrap().starts_with(&format!("# Project: Launch ({id})")), "{brief}");
 }
@@ -202,57 +198,9 @@ async fn the_rooms_supervisors_are_not_listed_by_name_alone_where_agency_does_no
 }
 
 #[tokio::test]
-async fn the_room_is_paired_with_the_project_s_presets_and_the_beat_pairs_one_not_taken() {
-  let world = World::start("preset-room").await;
-  world
-    .research
-    .on(|call| (call.method == "PATCH").then_some((StatusCode::INTERNAL_SERVER_ERROR, Value::Null)));
-  let id = world.project("4", json!({ "name": "Launch" })).await;
-  let path = format!("/owned-presets/project:{id}");
-  assert!(world.pending_steps(&id).contains(&"preset-room".to_owned()));
-  world.research.forget_last();
-  let before = world.research.calls_to("PATCH", &path).len();
-
-  answered(world.ran.call("POST", "/beats", crate::support::TOKEN)).await;
-
-  let told = world.research.calls_to("PATCH", &path);
-  assert_eq!(told.len(), before + 1);
-  assert_eq!(told.last().unwrap().body, json!({ "rooms": [77] }));
-  assert!(!world.pending_steps(&id).contains(&"preset-room".to_owned()));
-}
-
-#[tokio::test]
-async fn a_room_standing_as_the_service_starts_is_paired() {
-  let scratch = Scratch::make("preset-room-standing");
-  let path = scratch.join("project.db");
-  drop(Store::open(&path).expect("a store opens"));
-  rusqlite::Connection::open(&path)
-    .expect("the store opens")
-    .execute_batch(
-      "INSERT INTO projects (id, name, company, made_by, owner_account, room, created_at, changed_at)
-         VALUES ('standing', 'A', '1', '4', '4', '15', 1, 1);",
-    )
-    .expect("a project with its room is written");
-  let world = World::start_over(scratch).await;
-  let told = || world.research.calls_to("PATCH", "/owned-presets/project:standing");
-
-  // The service marks its rooms in a task of its own, so beats are asked until one has carried the mark.
-  timeout(Duration::from_secs(10), async {
-    while told().is_empty() {
-      answered(world.ran.call("POST", "/beats", crate::support::TOKEN)).await;
-    }
-  })
-  .await
-  .expect("the standing room is paired");
-
-  assert_eq!(told()[0].body, json!({ "rooms": [15] }));
-}
-
-#[tokio::test]
 async fn where_no_other_service_is_installed_a_project_leaves_nothing_for_it() {
-  let world = World::start_without("preset-room-absent", &["pipeline", "research"]).await;
+  let world = World::start_without("pipeline-absent", &["pipeline"]).await;
   let id = world.project("4", json!({ "name": "Launch" })).await;
-  assert!(!world.pending_steps(&id).contains(&"preset-room".to_owned()));
 
   answered(world.as_person("DELETE", &format!("/projects/{id}"), "4")).await;
 

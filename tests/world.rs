@@ -16,13 +16,16 @@ use tokio::net::TcpListener;
 use crate::standin::{Call, Standin};
 use crate::support::{CONSOLE, Ran, Scratch, TOKEN, answered};
 
-/// How the deployment names the one source the world answers (`docs/api.md`, 「Settings」).
-#[derive(Clone, Copy)]
-pub enum Road {
-  /// By the address its three reads stand under.
-  Address,
-  /// By its own settings file, whose listening address carries the contract's path.
-  OwnSettings,
+/// The unit's own key in every world.
+pub const KEY: &str = "key-project";
+
+/// An attachment as the account service lists it, offering `kinds`.
+pub fn attachment(service: &str, address: &str, kinds: &[&str]) -> Value {
+  let links: Vec<Value> = kinds
+    .iter()
+    .map(|kind| json!({ "kind": kind, "name": { "en": kind }, "icon": "i-x", "tab": false }))
+    .collect();
+  json!({ "service": service, "address": address, "name": { "en": service }, "icon": "i-x", "links": links })
 }
 
 /// The stand-ins and the service over them.
@@ -34,8 +37,7 @@ pub struct World {
   pub job: Standin,
   pub brain: Standin,
   pub pipeline: Standin,
-  pub research: Standin,
-  /// The one source, `note`.
+  /// The attached source `note`; `drive` is attached too, at an address nothing answers.
   pub note: Standin,
   /// The items bmo-job holds.
   pub items: Arc<Mutex<Vec<Value>>>,
@@ -174,31 +176,26 @@ fn ok(body: Value) -> Option<(StatusCode, Value)> {
 
 impl World {
   pub async fn start(name: &str) -> Self {
-    Self::standing(Road::Address, Scratch::make(name), &[]).await
+    Self::standing(Scratch::make(name), &[]).await
   }
 
-  /// As `start`, but with the units named in `absent`, of `pipeline` and `research`, not installed.
+  /// As `start`, but with the units named in `absent`, of `pipeline`, not installed.
   pub async fn start_without(name: &str, absent: &[&str]) -> Self {
-    Self::standing(Road::Address, Scratch::make(name), absent).await
-  }
-
-  /// As `start`, but naming the source by its own settings file, which is how a deployment names a source that
-  /// answers the contract under its own `/project-source` (`docs/design.md`, 「Sources」).
-  pub async fn start_over_own_settings(name: &str) -> Self {
-    Self::standing(Road::OwnSettings, Scratch::make(name), &[]).await
+    Self::standing(Scratch::make(name), absent).await
   }
 
   /// As `start`, but over a data root the test has already laid something in.
   pub async fn start_over(scratch: Scratch) -> Self {
-    Self::standing(Road::Address, scratch, &[]).await
+    Self::standing(scratch, &[]).await
   }
 
-  async fn standing(road: Road, scratch: Scratch, absent: &[&str]) -> Self {
+  async fn standing(scratch: Scratch, absent: &[&str]) -> Self {
     let web = Standin::start().await;
     web.on(|call| {
       let path = call.path.split('?').next().unwrap_or_default();
       let parts: Vec<&str> = path.split('/').collect();
       match parts.as_slice() {
+        ["", "owners", _] => ok(json!({})),
         ["", "units", id] => Some(unit(id).map_or((StatusCode::NOT_FOUND, json!({"code": "not-found"})), |unit| (StatusCode::OK, unit))),
         ["", "users", account, "unit"] => {
           let home = home_unit(account)?;
@@ -569,20 +566,14 @@ impl World {
       }
     });
 
-    // The source answers its three reads under its base and nowhere else: the contract's path where the
-    // deployment names it by its own settings file, the bare reads where it names the base whole.
-    let base = match road {
-      Road::Address => "",
-      Road::OwnSettings => "/project-source",
-    };
     let note = Standin::start().await;
-    note.on(move |call| {
+    note.on(|call| {
       let path = call.path.split('?').next().unwrap_or_default();
-      match (call.method.as_str(), path.strip_prefix(base)?) {
-        ("GET", "/find") => {
+      match (call.method.as_str(), path) {
+        ("GET", "/links/find") => {
           ok(json!({ "items": [{ "ref": "n1", "title": "Spec", "summary": "What it is for" }] }))
         }
-        ("POST", "/resolve") => {
+        ("POST", "/links/resolve") => {
           let reader = call.owner.clone();
           let items: Vec<Value> = call.body["refs"]
             .as_array()
@@ -598,20 +589,26 @@ impl World {
             .collect();
           ok(json!({ "items": items }))
         }
-        ("GET", "/read") if call.owner == "4" => {
+        ("GET", "/links/read") if call.owner == "4" => {
           ok(json!({ "text": "The spec says ship.", "truncated": false }))
         }
-        ("GET", "/read") => Some((StatusCode::FORBIDDEN, json!({ "code": "forbidden" }))),
+        ("GET", "/links/read") => Some((StatusCode::FORBIDDEN, json!({ "code": "forbidden" }))),
         _ => None,
       }
     });
-    // Each answers what a test sets on it and nothing else.
+    web.answer(
+      "GET",
+      "/attachments",
+      200,
+      json!({ "attachments": [
+        attachment("note", &note.address, &["note", "memo"]),
+        attachment("drive", "http://127.0.0.1:9", &["file"]),
+      ] }),
+    );
+    // Answers what a test sets on it, and what a project's own life sends it, which it takes.
     let pipeline = Standin::start().await;
-    let research = Standin::start().await;
-    // But for what a project's own life sends them, which each takes.
     pipeline.on(|call| owner_call(call, "owned-pipelines", &["DELETE"]));
-    research.on(|call| owner_call(call, "owned-presets", &["PATCH", "DELETE"]));
-    let owning: String = [("pipeline", &pipeline), ("research", &research)]
+    let owning: String = [("pipeline", &pipeline)]
       .into_iter()
       .filter(|(unit, _)| !absent.contains(unit))
       .map(|(unit, standin)| {
@@ -624,6 +621,7 @@ impl World {
     for file in ["web.token", "receiver.token", "agency.token", "job-project.token", "brain.token"] {
       fs::write(scratch.join("env").join(file), format!("{file}-value\n")).unwrap();
     }
+    crate::support::keep_key(&scratch.path, "project", KEY);
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let listen = listener.local_addr().unwrap();
     let folder = scratch.join("conf");
@@ -634,27 +632,9 @@ impl World {
        [store]\npath = \"{root}/project.db\"\n\
        [web]\naddress = \"{web}\"\n[agency]\naddress = \"{agency}\"\n\
        [receiver]\naddress = \"{receiver}\"\n[job]\naddress = \"{job}\"\n[brain]\naddress = \"{brain}\"\n\
-       {owning}{source}\n[sources.drive]\naddress = \"http://127.0.0.1:9\"\ntoken_file = \"web.token\"\nkinds = [\"file\"]\n\
+       {owning}\
        [beat]\nseconds = 3600\nmembers_seconds = 3600\n",
       root = scratch.path.display(),
-      source = match road {
-        Road::Address => format!(
-          "[sources.note]\naddress = \"{note}\"\ntoken_file = \"web.token\"\nkinds = [\"note\", \"memo\"]",
-          note = note.address
-        ),
-        // The source's own settings file, written as its service writes it; its token stands in it whole.
-        Road::OwnSettings => {
-          fs::write(
-            scratch.join("env/note.toml"),
-            format!(
-              "[server]\nlisten = \"{listen}\"\ntoken = \"note-token\"\n",
-              listen = note.address.trim_start_matches("http://")
-            ),
-          )
-          .unwrap();
-          "[sources.note]\nsettings = \"note.toml\"\nkinds = [\"note\"]".to_owned()
-        }
-      },
       bundle = bundle.display(),
       web = web.address,
       agency = agency.address,
@@ -673,7 +653,6 @@ impl World {
       job,
       brain,
       pipeline,
-      research,
       note,
       items,
       agents,
@@ -682,6 +661,15 @@ impl World {
       talked,
       _scratch: scratch,
     }
+  }
+
+  /// The record of `project` as bmo-web was last told it, none before the first.
+  pub fn record(&self, project: &str) -> Option<Value> {
+    self
+      .web
+      .calls_to("PUT", &format!("/owners/project:{project}"))
+      .pop()
+      .map(|call| call.body)
   }
 
   /// A call the console makes for `account`.

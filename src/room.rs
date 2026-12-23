@@ -61,7 +61,7 @@ pub async fn make(app: &App, id: &str) -> Result<(), String> {
   app.store.add_room_member(id, &row.made_by)?;
   app.store.wait(id, "members", "")?;
   app.store.wait(id, "scope-room", "")?;
-  app.store.wait(id, "preset-room", "")?;
+  app.store.wait(id, "owner-record", "")?;
   app.store.wait(id, "unlist-room", "")?;
   app.store.wait(id, "hold-room", "")?;
   app.store.wait(id, "routing-spread", "")?;

@@ -44,6 +44,8 @@ test = false
 [dependencies]
 # The console's own key, asked of the account service by the console face.
 async-trait = "0.1.92"
+# What attaches: the services attached to the host and the owner records this unit states.
+bmo-app-attach = { path = "../../base/app-sdk/crates/attach" }
 # The routes the service answers on.
 axum.workspace = true
 # The shared service skeleton: the answer envelope, the serving loop and the health checks.

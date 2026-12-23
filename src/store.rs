@@ -10,7 +10,7 @@ use crate::error::ApiError;
 
 /// The schema's steps, in order; the store's version is how many of them it has taken. A test of what a step moves
 /// brings a store up to the step before it and writes the records that step meets.
-pub const STEPS: [&str; 10] = [
+pub const STEPS: [&str; 11] = [
   // The projects: their own words, who owns them, who else is in them, what they link and track, and the
   // keys of what stands up with them in other units.
   "CREATE TABLE projects (
@@ -309,6 +309,12 @@ pub const STEPS: [&str; 10] = [
   // Every room made before its project's scope was bound to it in bmo-job is left for the beat to bind.
   "INSERT OR IGNORE INTO pending (project, step, subject, next_at)
      SELECT id, 'scope-room', '', 0 FROM projects WHERE room IS NOT NULL;",
+
+  // A project's presets are no longer this unit's to pair or remove: whoever keeps them follows the owner records,
+  // so a removal still waiting becomes the deletion of the project's record.
+  "INSERT OR IGNORE INTO pending (project, step, subject, next_at)
+     SELECT project, 'owner-gone', '', 0 FROM pending WHERE step = 'presets-remove';
+   DELETE FROM pending WHERE step IN ('preset-room', 'presets-remove');",
 ];
 
 /// The open store, shared by every route.

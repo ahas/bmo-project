@@ -1,6 +1,6 @@
 # The boundary API
 
-Every route bmo-project answers, the source contract it asks of other units, the events it publishes, the calls
+Every route bmo-project answers, what it reads of attached services, the events it publishes, the calls
 it makes and its settings. What a project is and why it stands so is `docs/design.md`; this document states the
 boundary alone. The wire format is the platform's (bmo-chat `docs/conventions.md`): camelCase keys, times in epoch
 milliseconds, ids as strings, a list `{items, more}` walked with `after` and `limit`, and a failure a non-2xx status
@@ -65,9 +65,8 @@ Every code the service answers, with its status:
 | `forbidden` | 403 | The caller reads the project but its permission does not reach this |
 | `no-route` | 404 | No route answers this method and path |
 | `not-found` | 404 | Nothing stands at the key the path names, or the caller does not read the project it is in |
-| `not-installed` | 404 | No pipeline or research service is installed here (「Pipelines and presets」) |
+| `not-installed` | 404 | No pipeline service is installed here (「Pipelines」), or the source a call needs is not attached |
 | `no-pipeline`, `pipeline-invalid`, `pipeline-exists`, `default-pipeline`, `pipeline-in-use` | 404, 400, 409, 409, 409 | bmo-pipeline's refusal, in its own sentence |
-| `conflict` | 409 | bmo-research's refusal, in its own sentence |
 | `unknown-agent` | 422 | A pipeline's node naming an agent that is no worker of the project; `nodes` holds the keys of those at fault |
 | `version-conflict` | 409 | A write made from behind the stored version |
 | `default-worker` | 409 | A copy taken off by hand while its member is in the project |
@@ -132,7 +131,7 @@ empty for none), `owner` (`{kind: "person", account}` or `{kind: "unit", unit}`)
 name in bmo-job), `standing` (each of `room`, `queue` and `members` as `ready` or `pending`), `createdAt`,
 `changedAt`, `archivedAt` (null while live), `pictureAt` (when the picture was last put, null where it has none) and
 `color` (the colour of its face: `red`, `orange`, `amber`, `emerald`, `teal`, `sky`, `violet` or `pink`) and
-`offers` (`pipelines` and `presets`, each whether the service keeping them is installed).
+`offers` (`pipelines`, whether the service keeping them is installed).
 
 A unit's project is made only by a member of that unit (403 otherwise); a unit outside the caller's company is 404.
 An archived project answers every write but `restore` with 422 `archived`.
@@ -305,12 +304,12 @@ the project's queue are kept; an ended job older than that page is not answered.
 | Method | Path | Does |
 |---|---|---|
 | GET | `/projects/{projectId}/items?section=&source=&kind=&after=&limit=` | The project's items in their sections' order and their own — `{items, more}` |
-| POST | `/projects/{projectId}/items` | Links one thing: `source`, `kind`, `ref`, `why?`, `section?` — 201, or 200 with the item as it stands where the thing is already linked; 400 `bad-request`, naming the declared kinds, where the deployment names no such `source` or that source declares no such `kind`; `edit` |
+| POST | `/projects/{projectId}/items` | Links one thing: `source`, `kind`, `ref`, `why?`, `section?` — 201, or 200 with the item as it stands where the thing is already linked; 400 `bad-request`, naming the offered kinds, where no such `source` is attached or it offers no such `kind`; `edit` |
 | PATCH | `/projects/{projectId}/items/{itemId}` | Changes `why`, `section` or `position` — 200; `edit` |
 | DELETE | `/projects/{projectId}/items/{itemId}` | Unlinks it — 204; `edit` |
-| GET | `/sources` | The sources this deployment links from, each `name` and the `kinds` its things are linked as, for the screen's picker |
+| GET | `/sources` | The attached services that offer links, for the screen — `items`: each `name` (the key its items carry as `source`), `label` (the service's name by language), `icon` and `kinds`, each `kind`, `name` (by language), `icon` and `tab` |
 | GET | `/sources/{source}/find?kind=&q=&limit=` | The caller's things of `kind` matching `q`, as the source finds them for the caller (「The source contract」); a refusal of the source's own is answered as this unit's refusal of the same standing, so a screen names the service that refused it rather than one that did not answer |
-| GET | `/projects/{projectId}/open` | What an agent opening the project is handed: `brief` (「The turn's brief」), `sections`, and `items`, each item with `resolved`, what its source answers of it for the caller (「The source contract」), `{state: "refused"}` where its source refused the read, or `{state: "unreachable"}` where its source is not named or does not answer; `read` |
+| GET | `/projects/{projectId}/open` | What an agent opening the project is handed: `brief` (「The turn's brief」), `sections`, and `items`, each item with `resolved`, what its source answers of it for the caller (「The source contract」), `{state: "refused"}` where its source refused the read, `{state: "absent"}` where its source is not attached, or `{state: "unreachable"}` where it does not answer; with `owner`, the label of the project's owner record; `read` |
 | GET | `/projects/{projectId}/items/{itemId}/text` | The item's thing as plain text, as its source reads it for the caller: `text`, `truncated`; 422 `no-text` where it has none, 403 where the source does not open it to the caller; `read` |
 | GET | `/projects/{projectId}/sections` | The sections in their order |
 | POST | `/projects/{projectId}/sections` | Adds one: `name`, `position?` — 201; `edit` |
@@ -406,12 +405,12 @@ line under it or null. Every kind is read for the caller and no one else, as the
 A kind this unit does not know is 404 `not-found`; a unit that does not answer is 502 `unreachable`, and the screen
 says so, with no entry typed by hand.
 
-## Pipelines and presets
+## Pipelines
 
-A project's own pipelines stand in bmo-pipeline and its own research presets in bmo-research, each under the label
-`project:{projectId}`. These routes judge the project's permission, `read` to read and `edit` to change, and hand
-the call on; the answers are the other service's. Its refusal of the thing asked keeps its code and sentence, and any
-other failure is `unreachable`. A service that is not installed is `not-installed`.
+A project's own pipelines stand in bmo-pipeline under the label `project:{projectId}`. These routes judge the
+project's permission, `read` to read and `edit` to change, and hand the call on; the answers are bmo-pipeline's. Its
+refusal of the thing asked keeps its code and sentence, and any other failure is `unreachable`. Where bmo-pipeline is
+not installed the answer is `not-installed`.
 
 | Method | Path | Does |
 |---|---|---|
@@ -422,19 +421,21 @@ other failure is `unreachable`. A service that is not installed is `not-installe
 | PUT | `/projects/{projectId}/pipelines/{name}` | The next version of the project's own: `node`, `edge` |
 | DELETE | `/projects/{projectId}/pipelines/{name}` | Removes the project's own — 204 |
 | GET | `/projects/{projectId}/pipeline-choices` | `{roles, agents}`, each of `name` and `label`: agency's roles and the project's workers; `read` |
-| GET | `/projects/{projectId}/presets` | `{default, presets, shared}` |
-| PATCH | `/projects/{projectId}/presets` | `default`: a name, or null for none |
-| GET | `/projects/{projectId}/presets/{name}` | The project's own, else the shared one, with `shared` |
-| PUT | `/projects/{projectId}/presets/{name}` | Makes the project's preset or replaces it whole: `purpose`, `map` |
-| DELETE | `/projects/{projectId}/presets/{name}` | Removes the project's own — 204 |
-| POST | `/projects/{projectId}/research-runs` | A search with the project's presets for the caller: `query`, `language`, `preset?`, `options?`, `roomId?` (the project's room where left out) — 202 the run; `edit`. An agent's call names it as `askedBy` |
 
-The project's room is named to bmo-research as the project's as it is made, and every room again as the service
-starts, so a research asked there takes the project's presets. A deleted project's pipelines, presets and rooms are
-removed from both services after its queue is emptied; archiving and handing a project over leave them.
+A deleted project's pipelines are removed after its queue is emptied; archiving and handing a project over leave
+them.
 
 A node's `seat` in a pipeline written here is a worker of the project: its key, the key of the seat it was copied
-from, or its label, case aside. A preset cannot be named `research-runs`.
+from, or its label, case aside.
+
+## Owner records
+
+Each project is stated to bmo-web as the owner record `project:{projectId}` (bmo-app-sdk's `docs/attach.md`,
+「Owner records」): its name, room, whether it is archived, and everyone holding a permission on it with that
+permission. It is stated as the project is made, renamed, archived, restored or handed over, as its room is made, as
+its members or units change, at each members' period and, for every project, as the service starts; a deleted
+project's record is marked deleted. A service that keeps something for a project follows these records, and this
+unit neither knows of it nor calls it.
 
 ## Notices
 
@@ -549,29 +550,13 @@ and the text says how many.
 
 ## The source contract
 
-What a unit answers to be a source. It is stated here because this unit is the one that reads it; each source's
-own `docs/api.md` states how it answers. Every read is for one reader, the account named in `Owner-Key` — the
-console's relay sets it for the person signed in, and this unit sets it to the account the call it carries acts
-for — and answers only what that reader may open.
+A source is an attached service that offers links (bmo-app-sdk's `docs/attach.md`, 「The attachment」 and 「Reading
+what is linked」). The list is read from bmo-web as a request needs it, so this unit names no source in code or
+settings. Its three reads stand under `/links` of the address it stated, each for one reader, the account named in
+`Owner-Key`, and this unit calls them under its own key alone, following no redirect. This unit sets `Owner-Key` to
+the account the call it carries acts for, and asks only within such a call.
 
-A source's three reads stand under one path of its own API, its base. A deployment names each source in this unit's
-settings by a name, the address of that base and the kinds of its things a project links (「Settings」); adding a
-source is a settings change, never a change to this unit's code. A source named by `address` is called at exactly
-the base it gives; one named instead by its own settings file has its base read as that file's listening address
-with the contract's path `/project-source` on it, which is where every source of the set answers the contract.
-
-A source's refusal of a read, of 4xx, is carried as this unit's own refusal of the same standing, with the
-source's sentence, and never as 502 `unreachable`: only a source that is not named, does not answer or fails is
-`unreachable`. The one standing that moves is an item's text, where a source answering 403 or 404 is answered 403,
-because the reader's standing is the one thing either way: the source does not open the thing to them. Where a
-source refuses a whole read, every item of that source an answer carries stands `refused`.
-
-- **The screen and the tools reach a source through this unit** — its `open`, `text`, `sources` and `find` routes
-  above — and this unit asks the source under its own key, else the token its settings give for it, with the reader in
-  `Owner-Key`,
-  only within a call made for that reader.
-
-| Method | Path under `base` | Does |
+| Method | Path under `/links` | Does |
 |---|---|---|
 | GET | `/find?kind=&q=&limit=` | The reader's things of `kind` matching `q`, best first — `items`: each `ref`, `title`, `summary?` |
 | POST | `/resolve` | For `refs`, each `ref` with `state`: `ok` with `title`, `icon?`, `summary?`, `changedAt`, `path` (the console path that opens it) and `sharePath?` (the console path where the reader shares it, answered to its owner alone where the source shares it); `gone`; or `refused` |
@@ -579,6 +564,13 @@ source refuses a whole read, every item of that source an answer carries stands 
 
 A source answers `refused` for a thing the reader may not open, never its title or anything else of it. A thing
 in no state the source can name is `gone`. `read` answers at most what the source itself bounds.
+
+A source that is not attached is absent and is not called: its items stand `absent`, and stay linked, so they
+resolve again once it is attached. A source's refusal of a read, of 4xx, is carried as this unit's own refusal of
+the same standing, with the source's sentence, and never as 502 `unreachable`: only a source that does not answer or
+fails is `unreachable`. The one standing that moves is an item's text, where a source answering 403 or 404 is
+answered 403, because the reader's standing is the one thing either way: the source does not open the thing to them.
+Where a source refuses a whole read, every item of that source an answer carries stands `refused`.
 
 ## Tools
 
@@ -588,7 +580,7 @@ verb writes at each deployment, and calls the routes above with the session's ho
 call acts for the account agency files that holder under. It calls under the tool host's key
 (`env/identity/agency.token`) first, and under the token where there is no key or the service refuses it.
 
-The tool is one executable answering twelve entries in the `bmo` namespace, each one call of a route above:
+The tool is one executable answering ten entries in the `bmo` namespace, each one call of a route above:
 
 | Entry | Does | Route |
 |---|---|---|
@@ -602,8 +594,6 @@ The tool is one executable answering twelve entries in the `bmo` namespace, each
 | `project_goal` | Lists the project's goals with their state, repositories and progress; sets one; with `goal`, changes it or, with `delete` true, takes it out, leaving its items under `미분류` | `GET` or `POST /projects/{projectId}/goals`, `PATCH` or `DELETE` on one |
 | `project_context` | Reads the context; with `text` and `version`, writes it | `GET` or `PUT /projects/{projectId}/context` |
 | `project_pipeline` | Lists the pipelines the project's TODO items can name, with its default | `GET /projects/{projectId}/pipelines` |
-| `project_preset` | Lists the project's research presets, with its default | `GET /projects/{projectId}/presets` |
-| `project_research` | Sends a search out with the project's presets | `POST /projects/{projectId}/research-runs` |
 
 A filing by `project_link`, `project_todo` or `project_issue` is told in the room the agent is answering in by the agent itself, in one
 line naming the project, as `docs/design.md` 「Agents and projects」 asks.
@@ -628,7 +618,6 @@ key naming no one is sent every event (「Who calls」).
 | `project.workers` | A worker declared, copied or taken off |
 | `project.repositories` | A repository included or left out |
 | `project.pipelines` | A pipeline of the project's made, changed or removed, or its default chosen |
-| `project.presets` | A preset of the project's made, changed or removed, or its default chosen |
 
 ## Calls it makes
 
@@ -653,29 +642,30 @@ key naming no one is sent every event (「Who calls」).
 | bmo-job | `PATCH /queues/{queueName}` | Pausing the queue at archiving and at a delete, opening it at a restore |
 | bmo-job | `PUT /scopes/{scope}/room` (`roomId`) | Binding the project's scope to its room, so what concerns its items is told there |
 | brain | `POST /declarations` (`heldBy` `project-account-<account>`, `within` that account, `memories`), `DELETE /holders/{holderKey}` | An account's routing rules declared whole, and withdrawn where no project is left to name (`docs/design.md`, 「Routing rules」) |
-| bmo-pipeline | `GET`, `PATCH`, `POST /owned-pipelines/{owner}`; `GET`, `PUT`, `DELETE /owned-pipelines/{owner}/{name}`; `DELETE /owned-pipelines/{owner}` | The project's own pipelines (「Pipelines and presets」), and their removal with a deleted project |
-| bmo-research | `GET`, `PATCH /owned-presets/{owner}`; `GET`, `PUT`, `DELETE /owned-presets/{owner}/{name}`; `DELETE /owned-presets/{owner}`; `POST /owned-presets/{owner}/research-runs` | The project's own presets, its room (`PATCH` `rooms`), their removal with a deleted project, and a research asked with them |
+| bmo-pipeline | `GET`, `PATCH`, `POST /owned-pipelines/{owner}`; `GET`, `PUT`, `DELETE /owned-pipelines/{owner}/{name}`; `DELETE /owned-pipelines/{owner}` | The project's own pipelines (「Pipelines」), and their removal with a deleted project |
 | agency | `GET /roles` | The roles a pipeline's node may name |
-| sources | `find`, `resolve`, `read` | The source contract, for the tools |
+| sources | `/links/find`, `/links/resolve`, `/links/read` | The source contract, for the screen and the tools |
+| bmo-web | `GET /attachments`, `PUT /owners/{label}`, `DELETE /owners/{label}` | The attached sources, and each project's owner record (「Owner records」) |
 | bmo-web | `POST /callers/check`, `PUT /relations/designed` | What the unit behind a caller's key holds (「Who calls」), and this unit's own design, declared at start |
 
 The unit's own key (`<data root>/env/identity/project.token`) goes first on every call above: as the bearer to the
-receiver, agency, bmo-job, bmo-pipeline, bmo-research and the sources, and as `Caller-Key` beside the token to bmo-web. A unit that answers 401
+receiver, agency, bmo-job and bmo-pipeline, and as `Caller-Key` beside the token to bmo-web. A unit that answers 401
 or 403 is asked the same once more under the token alone, said once in the journal for each address; the
-declaration is not asked again without the key. The brain is asked under its token alone: a key declares there its own
+declaration, the attachments, the owner records and the sources are not asked again without the key. The brain is asked under its token alone: a key declares there its own
 unit's holder only, and each routing-rule holder is an account's.
 
 ## The beat
 
 Every `[beat] seconds` the service finishes what a request left pending: a room not yet made, a scope not yet bound
-to its room, a room not yet named to bmo-research, a deleted project's pipelines and presets not yet removed, members not yet
+to its room, an owner record bmo-web did not take, a deleted project's pipelines not yet removed, members not yet
 carried to the room, a member's seat not yet copied, a worker whose removal waited on its run, a queue to pause or release, an approval a
 screen-raised TODO item did not get, a room still to be kept off the console's room list or held, what a deleted
 project left to end, an account's routing rules the brain did not take. As the service starts it leaves every
-project's room, archived ones among them, to be kept off that list and held once more, and named to bmo-research. Every `[beat] members_seconds` it reads each joined unit's members anew
+project's owner record to be stated, and every project's room, archived ones among them, to be kept off that list and
+held once more. Every `[beat] members_seconds` it reads each joined unit's members anew
 from bmo-web, since a person joins or leaves a unit there with no call here: the room's members follow, and a
-person no longer reached loses their workers as a member leaving does. On the same period it writes every live
-project's routing rules anew, removes the copies agency no longer holds, and copies each member's global seats that have no copy there. Each step is idempotent, so a beat that
+person no longer reached loses their workers as a member leaving does. On the same period it states every live
+project's owner record, writes its routing rules anew, removes the copies agency no longer holds, and copies each member's global seats that have no copy there. Each step is idempotent, so a beat that
 meets a step already done changes nothing.
 
 | Method | Path | Does |
@@ -691,15 +681,12 @@ calls with, a relative token file read under the data root's `env/` folder; an e
 settings files under the data root instead, as its other callers find it — bmo-web's `env/web.toml`, the
 receiver's `env/receiver.toml` and `env/receiver.token`, agency's `env/agency.env`, the brain's `env/brain.env`,
 bmo-job's `env/bmo-job.toml`,
-bmo-pipeline's `env/pipeline.env` (its port; the token is agency's, from `env/agency.env`), bmo-research's
-`research/settings.toml` (`listen` and `token_file`, each at its default where the file names none) —
+bmo-pipeline's `env/pipeline.env` (its port; the token is agency's, from `env/agency.env`) —
 and where this unit's key is refused bmo-job is called with this unit's own caller token, `env/job-project.token`, which the install
 generates and bmo-job's settings name as the caller `project`. A unit whose files stand nowhere is not named, and a call to it is `unreachable`; a file
 that stands and cannot be read, holds no address or token, or a named unit whose token file is missing or empty, stops
 the service at start, naming the file and the key. Where neither `[server] data_root` nor `HOME` names a data root, or
-neither the settings folder variable nor the binary's own folder names the settings folder, the service does not start. A
-token file bmo-research has not yet written, where its own settings name the unit, stops nothing: it is called under
-this unit's key.
+neither the settings folder variable nor the binary's own folder names the settings folder, the service does not start.
 
 | Key | Holds |
 |---|---|
@@ -714,9 +701,7 @@ this unit's key.
 | `[agency] address`, `[agency] token_file` | Agency |
 | `[brain] address`, `[brain] token_file` | The brain |
 | `[pipeline] address`, `[pipeline] token_file` | bmo-pipeline; with no address and no file of its own it is not installed |
-| `[research] address`, `[research] token_file` | bmo-research, likewise |
 | `[job] address`, `[job] token_file` | bmo-job, with the token of this unit's own caller there, which bmo-job's settings name `project` |
-| `[sources.<name>] address`, `[sources.<name>] token_file`, `[sources.<name>] settings`, `[sources.<name>] kinds` | Each source this deployment links from, by the name its items carry as `source`: the address its three reads stand under and the file holding its token, or with no address its own settings file under the data root's `env/`, whose `[server] listen` and `[server] token` are read; and the kinds of its things the picker offers |
 | `[project] max_context_chars` | The context's limit, by default 8,000 |
 | `[project] max_brief_chars` | The brief's limit, by default 16,000 |
 | `[beat] seconds` | How often the beat runs, by default 30 |

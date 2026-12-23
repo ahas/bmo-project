@@ -1,10 +1,14 @@
 //! Projects, who is in them and what stands up with them (`docs/api.md`, 「Projects」, 「Members and units」).
 
-use axum::http::StatusCode;
-use serde_json::json;
+use std::time::Duration;
 
-use crate::support::answered;
-use crate::world::{World, seat};
+use axum::http::StatusCode;
+use bmo_project::store::STEPS;
+use serde_json::{Value, json};
+use tokio::time::timeout;
+
+use crate::support::{Scratch, answered};
+use crate::world::{KEY, World, seat};
 
 #[tokio::test]
 async fn a_person_makes_a_project_and_its_room_stands_up_with_them_in_it() {
@@ -36,7 +40,7 @@ async fn a_person_makes_a_project_and_its_room_stands_up_with_them_in_it() {
   assert_eq!(rooms[0].body["supervisors"], json!(["u4"]));
   assert_eq!(rooms[0].body["openedBy"], 4);
   assert_eq!(rooms[0].body["listed"], false);
-  assert_eq!(rooms[0].token, "receiver.token-value");
+  assert_eq!(rooms[0].token, KEY);
   let unlisted = world.receiver.calls_to("PUT", "/rooms/77/listed");
   assert_eq!(unlisted.len(), 1);
   assert_eq!(unlisted[0].body, json!({ "listed": false }));
@@ -390,7 +394,7 @@ async fn a_project_is_deleted_whatever_it_holds_and_its_jobs_items_and_room_end_
   assert_eq!(removed.len(), 1);
   assert_eq!(removed[0].path, "/rooms/77?holder=project");
   assert_eq!(world.pipeline.calls_to("DELETE", &format!("/owned-pipelines/project:{id}")).len(), 1);
-  assert_eq!(world.research.calls_to("DELETE", &format!("/owned-presets/project:{id}")).len(), 1);
+  assert_eq!(world.web.calls_to("DELETE", &format!("/owners/project:{id}")).len(), 1);
   assert_eq!(world.pending_steps(&id), Vec::<String>::new());
 }
 
@@ -399,7 +403,7 @@ async fn what_a_project_owns_elsewhere_outlives_its_archive_and_handover_and_goe
   let world = World::start("owned-removal").await;
   let id = world.project("4", json!({ "name": "Kept" })).await;
   let pipelines = format!("/owned-pipelines/project:{id}");
-  let presets = format!("/owned-presets/project:{id}");
+  let record = format!("/owners/project:{id}");
   let member = format!("/projects/{id}/members/3");
   answered(world.as_person("PUT", &member, "4").json(&json!({ "permission": "manage" }))).await;
   let at = |tail: &str| format!("/projects/{id}/{tail}");
@@ -410,7 +414,7 @@ async fn what_a_project_owns_elsewhere_outlives_its_archive_and_handover_and_goe
   let removals = || {
     (
       world.pipeline.calls_to("DELETE", &pipelines).len(),
-      world.research.calls_to("DELETE", &presets).len(),
+      world.web.calls_to("DELETE", &record).len(),
     )
   };
   assert_eq!(removals(), (0, 0));
@@ -832,22 +836,113 @@ async fn archiving_passes_a_copy_whose_source_is_gone_and_switches_the_rest_off(
 }
 
 #[tokio::test]
-async fn a_project_offers_what_is_installed_and_answers_the_rest_as_not_installed() {
-  for (absent, offers, gone, standing) in [
-    ("pipeline", json!({ "pipelines": false, "presets": true }), "pipelines", "presets"),
-    ("research", json!({ "pipelines": true, "presets": false }), "presets", "pipelines"),
-  ] {
-    let world = World::start_without(&format!("without-{absent}"), &[absent]).await;
-    world.pipeline.on(|_| Some((StatusCode::OK, json!({}))));
-    world.research.on(|_| Some((StatusCode::OK, json!({}))));
-    let id = world.project("4", json!({ "name": "Launch" })).await;
+async fn a_project_answers_pipelines_that_are_not_installed_as_such() {
+  let world = World::start_without("without-pipeline", &["pipeline"]).await;
+  let id = world.project("4", json!({ "name": "Launch" })).await;
 
-    let (_, shown) = answered(world.as_person("GET", &format!("/projects/{id}"), "4")).await;
-    assert_eq!(shown["offers"], offers);
+  let (_, shown) = answered(world.as_person("GET", &format!("/projects/{id}"), "4")).await;
+  assert_eq!(shown["offers"], json!({ "pipelines": false }));
 
-    let (status, refused) = answered(world.as_person("GET", &format!("/projects/{id}/{gone}"), "4")).await;
-    assert_eq!((status.as_u16(), refused["code"].as_str()), (404, Some("not-installed")), "{absent}");
-    let (status, _) = answered(world.as_person("GET", &format!("/projects/{id}/{standing}"), "4")).await;
-    assert_eq!(status, StatusCode::OK, "{absent}");
+  let (status, refused) = answered(world.as_person("GET", &format!("/projects/{id}/pipelines"), "4")).await;
+  assert_eq!((status.as_u16(), refused["code"].as_str()), (404, Some("not-installed")));
+}
+
+#[tokio::test]
+async fn a_project_s_record_follows_its_name_people_archive_and_handover_within_the_request() {
+  let world = World::start("record").await;
+  let id = world.project("4", json!({ "name": "Launch" })).await;
+  let person = |account: i64, access: &str| json!({ "account": account, "access": access });
+  assert_eq!(
+    world.record(&id).unwrap(),
+    json!({ "name": "Launch", "room": "77", "archived": false, "people": [person(4, "owner")] })
+  );
+
+  world.member(&id, "4", "3", "manage").await;
+  world.member(&id, "4", "2", "read").await;
+  assert_eq!(
+    world.record(&id).unwrap()["people"],
+    json!([person(2, "read"), person(3, "manage"), person(4, "owner")])
+  );
+  world.call("DELETE", &format!("/projects/{id}/members/2"), "4", Value::Null).await;
+  assert_eq!(world.record(&id).unwrap()["people"], json!([person(3, "manage"), person(4, "owner")]));
+  world.call("PATCH", &format!("/projects/{id}"), "4", json!({ "name": "Landing" })).await;
+  assert_eq!(world.record(&id).unwrap()["name"], "Landing");
+  world.call("POST", &format!("/projects/{id}/handover"), "4", json!({ "to": "3" })).await;
+  assert_eq!(world.record(&id).unwrap()["people"], json!([person(3, "owner"), person(4, "manage")]));
+  world.call("POST", &format!("/projects/{id}/archive"), "3", Value::Null).await;
+  assert_eq!(world.record(&id).unwrap()["archived"], true);
+  world.call("POST", &format!("/projects/{id}/restore"), "3", Value::Null).await;
+  assert_eq!(world.record(&id).unwrap()["archived"], false);
+}
+
+#[tokio::test]
+async fn a_record_bmo_web_did_not_take_is_sent_by_the_beat_and_a_deleted_one_is_left_alone() {
+  let world = World::start("record-later").await;
+  let id = world.project("4", json!({ "name": "Later" })).await;
+  world.member(&id, "4", "3", "edit").await;
+  world.web.on(|call| {
+    (call.method == "PUT" && call.path.starts_with("/owners/"))
+      .then_some((StatusCode::INTERNAL_SERVER_ERROR, Value::Null))
+  });
+  world.call("DELETE", &format!("/projects/{id}/members/3"), "4", Value::Null).await;
+  assert!(world.pending_steps(&id).contains(&"owner-record".to_owned()));
+
+  world.web.forget_last();
+  world.beat().await;
+
+  assert!(!world.pending_steps(&id).contains(&"owner-record".to_owned()));
+  assert_eq!(world.record(&id).unwrap()["people"], json!([{ "account": 4, "access": "owner" }]));
+
+  // A record bmo-web already holds as deleted is not sent again.
+  world.web.on(|call| {
+    (call.method == "PUT" && call.path.starts_with("/owners/")).then_some((StatusCode::GONE, Value::Null))
+  });
+  world.call("PATCH", &format!("/projects/{id}"), "4", json!({ "name": "Gone" })).await;
+  assert!(!world.pending_steps(&id).contains(&"owner-record".to_owned()));
+}
+
+/// A project written into a store before the service starts over it, then beaten until `told` answers.
+async fn started_over(name: &str, schema: usize, rows: &str, told: impl Fn(&World) -> bool) -> World {
+  let scratch = Scratch::make(name);
+  let connection = rusqlite::Connection::open(scratch.join("project.db")).expect("the store opens");
+  for step in &STEPS[..schema] {
+    connection.execute_batch(step).expect("the step is taken");
   }
+  connection.pragma_update(None, "user_version", schema).expect("the version is kept");
+  connection.execute_batch(rows).expect("the rows are written");
+  drop(connection);
+  let world = World::start_over(scratch).await;
+  timeout(Duration::from_secs(10), async {
+    while !told(&world) {
+      world.beat().await;
+    }
+  })
+  .await
+  .expect("what stood before the start is told");
+  world
+}
+
+#[tokio::test]
+async fn a_project_standing_as_the_service_starts_is_stated_with_no_room_and_archived_alike() {
+  let rows =
+    "INSERT INTO projects (id, name, company, made_by, owner_account, created_at, changed_at, archived_at)
+                VALUES ('old', 'A', '1', '4', '4', 1, 1, 2);";
+  let world =
+    started_over("record-standing", STEPS.len(), rows, |world| world.record("old").is_some()).await;
+
+  assert_eq!(
+    world.record("old").unwrap(),
+    json!({ "name": "A", "room": null, "archived": true, "people": [{ "account": 4, "access": "owner" }] })
+  );
+}
+
+#[tokio::test]
+async fn a_removal_of_presets_left_waiting_before_the_upgrade_becomes_the_record_s_deletion() {
+  let rows =
+    "INSERT INTO pending (project, step, subject, next_at) VALUES ('gone', 'presets-remove', '', 0);
+              INSERT INTO pending (project, step, subject, next_at) VALUES ('gone', 'preset-room', '', 0);";
+  let removed = |world: &World| !world.web.calls_to("DELETE", "/owners/project:gone").is_empty();
+  let world = started_over("record-upgrade", 10, rows, removed).await;
+
+  assert_eq!(world.pending_steps("gone"), Vec::<String>::new());
 }

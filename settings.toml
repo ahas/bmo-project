@@ -43,26 +43,16 @@ token_file = "agency.token"
 address = ""
 token_file = "brain.token"
 
-# bmo-pipeline and bmo-research, which keep what a project owns there. An empty address reads each one's own files
-# under the data root; where neither names it, it is not installed and its part of a project is left out.
+# bmo-pipeline, which keeps the pipelines a project owns. An empty address reads its own files under the data root;
+# where neither names it, it is not installed and its part of a project is left out.
 [pipeline]
 address = ""
 token_file = "agency.token"
-
-[research]
-address = ""
-token_file = "research.token"
 
 # bmo-job, called as this unit's own caller there.
 [job]
 address = ""
 token_file = "job-project.token"
-
-# Each source this deployment links from, as [sources.<name>] with an address and a token_file, by the name its
-# console manifest gives it. Where no address is given, `settings` names the source's own settings file under the
-# data root's `env/` folder and its reads are asked at `/project-source` of the address that file listens at.
-# None is named here.
-[sources]
 
 [project]
 # The context's limit, in characters.

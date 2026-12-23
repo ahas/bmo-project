@@ -1,7 +1,6 @@
 //! The settings (`docs/api.md`, 「Settings」): the defaults built in from `settings.toml`, then the
 //! settings folder's `settings.toml` and `settings.local.toml` where they stand, then the environment.
 
-use std::collections::BTreeMap;
 use std::collections::HashMap;
 use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
@@ -32,10 +31,6 @@ pub struct Settings {
   pub job: Unit,
   pub brain: Unit,
   pub pipeline: Unit,
-  pub research: Unit,
-  /// The sources this deployment links from, by the name each one's console manifest gives it.
-  #[serde(default)]
-  pub sources: BTreeMap<String, Source>,
   pub project: Project,
   pub beat: Beat,
 }
@@ -74,32 +69,6 @@ pub struct Unit {
   pub address: String,
   /// A relative one is read under the data root's `env/` folder.
   pub token_file: PathBuf,
-}
-
-/// A source this deployment links from: where it answers and the kinds of its things a project links.
-#[derive(Clone, Debug, Deserialize)]
-pub struct Source {
-  #[serde(default)]
-  pub address: String,
-  #[serde(default)]
-  pub token_file: PathBuf,
-  /// The source's own settings file, a relative one under the data root's `env/` folder, whose `[server] listen` and
-  /// `[server] token` are read where no address is given, as the units' other callers find them. The base is that
-  /// listening address with the source contract's path on it, since that is where a source answers the contract.
-  #[serde(default)]
-  pub settings: PathBuf,
-  #[serde(default)]
-  pub kinds: Vec<String>,
-}
-
-impl Source {
-  /// The source as a unit this one calls.
-  pub fn unit(&self) -> Unit {
-    Unit {
-      address: self.address.clone(),
-      token_file: self.token_file.clone(),
-    }
-  }
 }
 
 /// The project's own limits.

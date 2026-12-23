@@ -51,7 +51,7 @@ capabilities = ["room.tools"]
 namespace = "bmo"
 name = "project_link"
 title = "Link, move or unlink a thing"
-description = "Links a thing another service keeps (a note, an artifact, a research run, a file) into a project; with item moves it or writes its line, or with unlink removes it."
+description = "Links a thing another service keeps (a note, an artifact, a file) into a project; with item moves it or writes its line, or with unlink removes it."
 manual = "manual.md"
 input = "project_link.json"
 capabilities = ["room.tools"]
@@ -111,21 +111,3 @@ input = "project_pipeline.json"
 hints = { read_only = true }
 capabilities = ["room.tools"]
 
-[[entry]]
-namespace = "bmo"
-name = "project_preset"
-title = "List a project's research presets"
-description = "The mind-map presets a project's research can use, the project's own and the shared ones, with the project's default."
-manual = "manual.md"
-input = "project_preset.json"
-hints = { read_only = true }
-capabilities = ["room.tools"]
-
-[[entry]]
-namespace = "bmo"
-name = "project_research"
-title = "Send a research out for a project"
-description = "A web research with the project's presets, for a question worth a document; the result comes back to the room once it ends."
-manual = "manual.md"
-input = "project_research.json"
-capabilities = ["room.tools"]

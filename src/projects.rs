@@ -241,7 +241,6 @@ pub struct Standings {
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 pub struct Offers {
   pub pipelines: bool,
-  pub presets: bool,
 }
 
 /// A project as a route answers it.
@@ -315,7 +314,6 @@ pub fn answer(app: &App, row: &Row, held: Permission) -> Answer<Project> {
     color: row.color.clone(),
     offers: Offers {
       pipelines: app.pipeline.named(),
-      presets: app.research.named(),
     },
   })
 }
@@ -582,6 +580,8 @@ pub async fn create(
     tx.commit()
   })?;
   app.store.wait(&id, "room", "")?;
+  // After the room's, so the first record names it.
+  app.store.wait(&id, "owner-record", "")?;
   app.store.wait(&id, "routing-spread", "")?;
   app.store.wait(&id, "worker-copies", "")?;
   crate::steps::run_project(&app, &id).await;
@@ -630,6 +630,7 @@ pub async fn change(
     )
   })?;
   if name.is_some() {
+    app.store.wait(&id, "owner-record", "")?;
     app.store.wait(&id, "room-title", "")?;
   }
   if name.is_some() || description.is_some() {
@@ -683,6 +684,7 @@ async fn set_archived(app: &App, id: &str, at: Option<i64>) -> Answer<()> {
   // A step left by the opposite move is taken back; the beat would otherwise undo this one.
   app.store.done(id, if resting { "queue-open" } else { "queue-pause" }, "")?;
   app.store.done(id, if resting { "workers-on" } else { "workers-off" }, "")?;
+  app.store.wait(id, "owner-record", "")?;
   app.store.wait(id, "room-archive", "")?;
   app.store.wait(id, if resting { "queue-pause" } else { "queue-open" }, "")?;
   app.store.wait(id, if resting { "workers-off" } else { "workers-on" }, "")?;
@@ -745,6 +747,7 @@ pub async fn handover(
     )?;
     tx.commit()
   })?;
+  app.store.wait(&id, "owner-record", "")?;
   app.store.wait(&id, "routing-spread", "")?;
   crate::steps::run_project(&app, &id).await;
   app.events.publish("project.changed", &id, None);
@@ -754,8 +757,8 @@ pub async fn handover(
 }
 
 /// `DELETE /projects/{projectId}`: by its owner, whatever it holds. Its items and issues go with its row; what it
-/// stood up elsewhere is ended after: its jobs stopped, its TODO items dropped, its pipelines, presets, room and
-/// workers removed.
+/// stood up elsewhere is ended after: its jobs stopped, its TODO items dropped, its pipelines, room and
+/// workers removed and its owner record marked deleted.
 pub async fn delete(
   State(app): State<Arc<App>>,
   headers: HeaderMap,
@@ -772,7 +775,7 @@ pub async fn delete(
   app.store.wait(&id, "queue-clear", "")?;
   // After the queue's: bmo-pipeline keeps a pipeline a job still runs, and the step is taken again.
   app.store.wait(&id, "pipelines-remove", "")?;
-  app.store.wait(&id, "presets-remove", "")?;
+  app.store.wait(&id, "owner-gone", "")?;
   if let Some(room) = room {
     app.store.wait(&id, "room-remove", &room)?;
   }

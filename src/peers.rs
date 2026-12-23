@@ -90,33 +90,6 @@ pub(crate) fn named(settings: &Settings, unit: &Unit) -> Result<Option<(String, 
   Ok(Some((address(&unit.address), read_token(&settings.token_path(unit))?)))
 }
 
-/// The path a source's three reads stand under on its own API (`docs/design.md`, 「Sources」).
-const CONTRACT_PATH: &str = "/project-source";
-
-/// A source: the base and token file the settings name, else the base its own settings file's `[server]` table
-/// gives with the contract's path on it. A source named by its address is called at exactly that base. A source
-/// named by neither is not named; one whose file holds no listening address or token is refused.
-pub fn source(settings: &Settings, source: &crate::settings::Source) -> Result<(String, String), String> {
-  if let Some(named) = named(settings, &source.unit())? {
-    return Ok(named);
-  }
-  if source.settings.as_os_str().is_empty() {
-    return Ok(unnamed());
-  }
-  let path = if source.settings.is_absolute() {
-    source.settings.clone()
-  } else {
-    settings.data_root().join("env").join(&source.settings)
-  };
-  let Some(file) = toml_file(&path)? else {
-    return Ok(unnamed());
-  };
-  Ok((
-    format!("{}{CONTRACT_PATH}", address(&text(&file, Some("server"), "listen", &path)?)),
-    text(&file, Some("server"), "token", &path)?,
-  ))
-}
-
 /// bmo-web: the settings', else its own `env/web.toml`.
 pub fn web(settings: &Settings) -> Result<(String, String), String> {
   if let Some(named) = named(settings, &settings.web)? {
