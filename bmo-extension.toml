@@ -10,6 +10,7 @@ description = "Carries one undertaking: its links, context, goals, issues, worke
 icon_name = "i-material-symbols-folder-managed-outline"
 categories = ["app"]
 repository = "https://github.com/ahas/bmo-project"
+category = "productivity"
 
 [contributes]
 apps = ["project"]
