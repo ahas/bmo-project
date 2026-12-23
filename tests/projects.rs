@@ -941,8 +941,9 @@ async fn a_removal_of_presets_left_waiting_before_the_upgrade_becomes_the_record
   let rows =
     "INSERT INTO pending (project, step, subject, next_at) VALUES ('gone', 'presets-remove', '', 0);
               INSERT INTO pending (project, step, subject, next_at) VALUES ('gone', 'preset-room', '', 0);";
-  let removed = |world: &World| !world.web.calls_to("DELETE", "/owners/project:gone").is_empty();
-  let world = started_over("record-upgrade", 10, rows, removed).await;
+  // The step holds only once bmo-web has answered, so the wait is for nothing left pending.
+  let settled = |world: &World| world.pending_steps("gone").is_empty();
+  let world = started_over("record-upgrade", 10, rows, settled).await;
 
-  assert_eq!(world.pending_steps("gone"), Vec::<String>::new());
+  assert!(!world.web.calls_to("DELETE", "/owners/project:gone").is_empty());
 }

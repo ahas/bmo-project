@@ -22,10 +22,11 @@ change what they may change. A project is named by its id, which `project_list` 
 **`project_list`** — `room`, `group` (`own`, `member`, `unit`), `archived`. Answer: `items`, each project's `id`,
 `name`, `description`, `access`, `room`.
 
-**`project_open`** — `project`, and `goal` where the work is an item of one. Answer: `brief` (`text`, the context,
+**`project_open`** — `project`, and `goal` where the work is an item of one. Answer: `owner` (the project's label), `brief` (`text`, the context,
 the goal of that item ahead of the goals standing active, the open issues), `sections`, and `items`, each with
 `source`, `kind`, `ref`, `why`, and `resolved`, what its source answers of it for the person (`state` `ok` with
-`title` and `path`, or `gone`, `refused`, `unreachable`).
+`title` and `path`, or `gone`, `refused`, `unreachable`, or `absent` where that service is not installed here and the
+link stays).
 
 **`project_read`** — `project`, `item`. Answer: `text`, `truncated`.
 
