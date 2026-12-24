@@ -1,4 +1,4 @@
-import type { ChecklistEntry, Goal, Issue, Item, Project, Section, Source, StandingSupervisor, Supervisor, Tag, Todo, Worker } from "../../shared/types";
+import type { ChecklistEntry, Goal, Issue, Item, Project, Section, Source, StandingSupervisor, Supervisor, SupervisorSettings, Tag, Todo, Worker } from "../../shared/types";
 
 // A stand-in of the project service for the browser tests: the reads the screens make and the writes they press,
 // held in memory, so a test drives the screens without the service and the units it calls. The reader owns one
@@ -150,7 +150,26 @@ export function standIn(): {
     { name: "u7", label: "Bo's helper", icon: null, owner: { kind: "person", account: "7" } },
     { name: "team10", label: "Team helper", icon: null, owner: { kind: "unit", unit: "10", name: "Development" } }
   ];
-  const inRoom: StandingSupervisor[] = [{ ...everySupervisor[0]!, removable: true }];
+  const inRoom: StandingSupervisor[] = [{ ...everySupervisor[0]!, removable: true, apart: [] }];
+  // What the project's room sets apart for each supervisor, as the settings routes answer and change it.
+  const roomSettings = new Map<string, SupervisorSettings>();
+  const offeredModel = { provider: "acme", model: "large" };
+  const followingAll = (): SupervisorSettings => ({
+    instructions: null,
+    model: { supervisor: offeredModel, value: offeredModel },
+    effort: { supervisor: "high", value: "high" },
+    origins: { instructions: "supervisor", model: "supervisor", effort: "supervisor", skills: "supervisor", mcp: "supervisor" },
+    skills: [
+      { name: "code-review", builtIn: true, supervisor: true, change: null },
+      { name: "meeting-notes", builtIn: false, supervisor: false, change: null }
+    ],
+    mcp: [{ name: "drive", builtIn: true, supervisor: true, change: null }],
+    mayAdd: true
+  });
+  const apartOf = (name: string): string[] =>
+    Object.entries(roomSettings.get(name)?.origins ?? {})
+      .filter(([, origin]) => origin === "own")
+      .map(([field]) => field);
   /** Every supervisor the people view brought in or took out, as `{ brought }` or `{ takenOut }`. */
   const supervisorCalls: unknown[] = [];
 
@@ -395,10 +414,46 @@ export function standIn(): {
         const chosen = everySupervisor.find((one) => one.name === body?.supervisor);
         if (chosen === undefined) return Response.json({ code: "unknown-supervisor", error: "No such supervisor." }, { status: 404 });
         supervisorCalls.push({ brought: chosen.name });
-        inRoom.push({ ...chosen, removable: true });
+        inRoom.push({ ...chosen, removable: true, apart: [] });
         return Response.json({ supervisors: inRoom.map((one) => one.name) });
       }
-      if (tail === "/room/supervisors") return Response.json(page(inRoom));
+      if (tail === "/room/supervisors") return Response.json(page(inRoom.map((one) => ({ ...one, apart: apartOf(one.name) }))));
+      const set = /^\/room\/supervisors\/([^/]+)\/settings(\/models)?$/.exec(tail);
+      if (set !== null) {
+        const name = decodeURIComponent(set[1]!);
+        if (set[2] !== undefined)
+          return Response.json({
+            providers: [{ provider: "acme", unread: null, models: [{ id: "large", efforts: [null, "low", "high"] }, { id: "small", efforts: [null, "low"] }] }]
+          });
+        const held = roomSettings.get(name) ?? followingAll();
+        if (request.method === "DELETE") {
+          roomSettings.delete(name);
+          return new Response(null, { status: 204 });
+        }
+        if (request.method === "PATCH") {
+          const own = (field: keyof SupervisorSettings["origins"], value: unknown) => (held.origins[field] = value === null ? "supervisor" : "own");
+          if ("instructions" in body) {
+            held.instructions = body.instructions;
+            own("instructions", body.instructions);
+          }
+          if ("model" in body) {
+            held.model = { ...held.model, value: body.model === null ? held.model.supervisor : { provider: body.provider, model: body.model } };
+            own("model", body.model);
+          }
+          if ("effort" in body) {
+            held.effort.value = body.effort ?? held.effort.supervisor;
+            own("effort", body.effort);
+          }
+          for (const kind of ["skills", "mcp"] as const) {
+            if (!(kind in body)) continue;
+            const named = (list: { name: string }[] | undefined, item: { name: string }) => list?.some((one) => one.name === item.name) === true;
+            for (const item of held[kind]) item.change = named(body[kind]?.added, item) ? "added" : named(body[kind]?.removed, item) ? "removed" : null;
+            own(kind, body[kind]);
+          }
+          roomSettings.set(name, held);
+        }
+        return Response.json(held);
+      }
       const leaving = /^\/room\/supervisors\/([^/]+)$/.exec(tail);
       if (leaving !== null && request.method === "DELETE") {
         const at = inRoom.findIndex((one) => one.name === decodeURIComponent(leaving[1]!));

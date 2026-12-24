@@ -87,10 +87,13 @@
           <span class="flex min-w-0 flex-1 flex-col">
             <span class="truncate text-sm text-highlighted">{{ standing.label }}</span>
             <span v-if="ownerName(standing) !== ''" class="truncate text-sm text-muted">{{ ownerName(standing) }}</span>
+            <UBadge v-if="standing.apart.length > 0" color="neutral" variant="subtle" size="sm" class="self-start" data-supervisor-apart>{{ $t("project.mark.apart") }}</UBadge>
           </span>
+          <IconButton v-if="managing" :label="$t('project.action.supervisor_settings')" icon="i-material-symbols-tune" @click="openSettings(standing)" />
           <IconButton v-if="live && standing.removable" :label="$t('project.action.take_out')" icon="i-material-symbols-close" @click="takeOutSupervisor(standing.name)" />
         </li>
       </ul>
+      <SupervisorSettingsDialog v-if="tuned !== null" v-model:open="tuning" :project="props.project.id" :supervisor="tuned" @saved="loadSupervisors" />
     </section>
 
     <section class="flex flex-col gap-2" aria-labelledby="project-workers">
@@ -206,6 +209,7 @@ import { reaches, useProject } from "../../composables/useProject";
 import { PROSE } from "../../domain/prose";
 import { faceOf, PICKER_LIST } from "../../domain/pickers";
 import ChoicePick from "./ChoicePick.vue";
+import SupervisorSettingsDialog from "./SupervisorSettingsDialog.vue";
 
 import type { AvatarProps } from "@nuxt/ui";
 import type { Choice, JoinedUnit, Member, Project, Repository, StandingSupervisor, Supervisor, Worker } from "../../../shared/types";
@@ -227,6 +231,9 @@ const roles = ref<Choice[]>([]);
 const supervisors = ref<StandingSupervisor[]>([]);
 const supervisorChoices = ref<Supervisor[]>([]);
 const supervisor = ref("");
+// The supervisor whose settings stand open.
+const tuned = ref<StandingSupervisor | null>(null);
+const tuning = ref(false);
 // Where the room's own read stands: its list waits behind a skeleton, and a read that failed says so in its place.
 const supervisorsRead = ref<"waiting" | "read" | "failed">("waiting");
 // Whether the view's other lists have had their first read; until then each stands as a skeleton.
@@ -329,6 +336,11 @@ async function bring(): Promise<void> {
   busy.value = null;
 }
 const takeOutSupervisor = (name: string) => act(() => api.takeOutSupervisor(props.project.id, name), () => {});
+
+function openSettings(standing: StandingSupervisor): void {
+  tuned.value = standing;
+  tuning.value = true;
+}
 
 // The room's supervisors are read on their own, so a receiver that does not answer leaves the rest of the view
 // standing; their empty line waits for the answer.

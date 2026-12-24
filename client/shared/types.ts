@@ -242,6 +242,56 @@ export interface Supervisor {
 /** A supervisor standing in the project's room, and whether the reader may take it out. */
 export interface StandingSupervisor extends Supervisor {
   removable: boolean;
+  /** The names of what the project sets apart from the supervisor's own settings in its room. */
+  apart: string[];
+}
+
+export interface ModelChoice {
+  provider: string;
+  model: string;
+}
+
+/** What a room does with one skill or MCP server, null where it follows the supervisor. */
+export type ExtensionChange = "added" | "removed" | null;
+
+export interface SettingExtension {
+  name: string;
+  builtIn: boolean;
+  /** Whether the supervisor is handed it. */
+  supervisor: boolean;
+  change: ExtensionChange;
+}
+
+/** A room's settings of one supervisor, each with the supervisor's value beside the one in use (agency's
+ * `docs/api.md`, 「own-room-settings」). */
+export interface SupervisorSettings {
+  instructions: string | null;
+  model: { supervisor: ModelChoice | null; value: ModelChoice | null };
+  effort: { supervisor: string | null; value: string | null };
+  origins: Record<"instructions" | "model" | "effort" | "skills" | "mcp", "supervisor" | "own">;
+  skills: SettingExtension[];
+  mcp: SettingExtension[];
+  /** Whether the reader may add what the supervisor is not handed. */
+  mayAdd: boolean;
+}
+
+export interface SupervisorModels {
+  providers: { provider: string; models: { id: string; efforts: (string | null)[] }[]; unread: string | null }[];
+}
+
+export interface ExtensionItem {
+  name: string;
+  builtIn: boolean;
+}
+
+/** The fields a change names; null gives one back to the supervisor. */
+export interface SupervisorSettingsChange {
+  instructions?: string | null;
+  provider?: string | null;
+  model?: string | null;
+  effort?: string | null;
+  skills?: { added: ExtensionItem[]; removed: ExtensionItem[] } | null;
+  mcp?: { added: ExtensionItem[]; removed: ExtensionItem[] } | null;
 }
 
 export interface Repository {

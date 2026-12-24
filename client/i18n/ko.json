@@ -117,7 +117,11 @@
       "goal_repositories": "선택하지 않으면 프로젝트의 저장소 전체를 다룹니다",
       "due": "달성할 날짜",
       "tag_description": "어떤 항목에 붙이는 태그인지",
-      "shares": "채팅에서 공유 링크를 누르면 여기에 열립니다."
+      "shares": "채팅에서 공유 링크를 누르면 여기에 열립니다.",
+      "settings_scope": "이 프로젝트 방에서 답할 때만 적용되고 다른 방과 1:1 대화는 그대로입니다. 하던 답은 끝까지 가고 다음 답부터 적용됩니다.",
+      "instructions": "감독관의 지침에 더해지는 글입니다.",
+      "supervisor_value": "감독관: {value}",
+      "unread_models": "모델 목록을 읽지 못한 공급자: {providers}"
     },
     "override": {
       "heading": "프로젝트에서 따로 정함",
@@ -145,7 +149,8 @@
     "mark": {
       "agent": "에이전트",
       "supervisor": "감독관",
-      "default": "기본"
+      "default": "기본",
+      "apart": "따로 정함"
     },
     "placeholder": {
       "section": "새 구역 이름",
@@ -207,12 +212,19 @@
       "new_tag": "태그 추가",
       "remove_tag": "태그 삭제",
       "tags": "태그",
-      "copy": "복사"
+      "copy": "복사",
+      "supervisor_settings": "설정",
+      "follow_supervisor": "감독관 설정으로 되돌리기",
+      "follow_supervisor_all": "모두 감독관 설정으로 되돌리기"
     },
     "status": {
       "loading": "프로젝트를 불러오는 중…",
       "reading": "불러오는 중…",
-      "goals_count": "{n}건 · 완료 {done}건"
+      "goals_count": "{n}건 · 완료 {done}건",
+      "follows": "감독관 설정",
+      "own_here": "이 프로젝트에서 정함",
+      "built_in": "빌트인",
+      "default_effort": "모델 기본값"
     },
     "message": {
       "none": "아직 프로젝트가 없습니다",
@@ -250,7 +262,11 @@
       "no_tags": "태그 없음",
       "no_matches": "찾은 항목 없음",
       "no_pipelines": "파이프라인이 없습니다",
-      "owned_failed": "불러오지 못했습니다"
+      "owned_failed": "불러오지 못했습니다",
+      "no_skills": "스킬 없음",
+      "no_mcp": "MCP 없음",
+      "setting_gone": "감독관이나 항목이 없습니다. 다시 열어 주세요",
+      "setting_forbidden": "감독관을 고칠 수 있는 사람만 더할 수 있습니다"
     },
     "question": {
       "archive": "이 프로젝트를 보관할까요?",
@@ -265,7 +281,9 @@
       "remove_goal_effect": "Job, 할 일, 이슈는 삭제되지 않고 미분류로 옮깁니다",
       "remove_tag": "이 태그를 삭제할까요?",
       "remove_tag_effect": "태그를 붙인 모든 항목에서도 삭제됩니다",
-      "remove_pipeline": "이 파이프라인을 삭제할까요?"
+      "remove_pipeline": "이 파이프라인을 삭제할까요?",
+      "follow_all": "모두 감독관 설정으로 되돌릴까요?",
+      "follow_all_effect": "이 프로젝트에서 따로 정한 지침, 모델, 강도, 스킬, MCP가 삭제됩니다"
     },
     "code": {
       "not-found": "찾을 수 없습니다",
@@ -291,7 +309,14 @@
       "conflict": "기본값이거나 같은 이름이 있습니다",
       "unknown-pipeline": "프로젝트에 없는 파이프라인입니다",
       "not-installed": "설치되지 않은 서비스입니다",
-      "no-pipeline": "파이프라인을 찾을 수 없습니다"
+      "no-pipeline": "파이프라인을 찾을 수 없습니다",
+      "bad-effort": "이 모델에 없는 강도입니다",
+      "bad-instructions": "지침이 너무 깁니다",
+      "road-not-supplied": "감독관 주인과 내가 모두 쓸 수 있는 모델이 아닙니다",
+      "instructions-withheld": "조직 설정으로 지침을 줄 수 없습니다",
+      "agent-extensions-withheld": "조직 설정으로 스킬·MCP를 바꿀 수 없습니다",
+      "app-refused": "MCP 목록을 읽지 못했습니다",
+      "changed-meanwhile": "그사이 설정이 바뀌었습니다. 다시 열어 주세요"
     },
     "todo_state": {
       "draft": "초안",
@@ -327,6 +352,13 @@
       "job": "Job",
       "todo": "Todo",
       "issue": "Issue"
+    },
+    "setting": {
+      "instructions": "지침",
+      "model": "모델",
+      "effort": "강도",
+      "skills": "스킬",
+      "mcp": "MCP 서버와 도구"
     }
   }
 }

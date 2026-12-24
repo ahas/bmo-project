@@ -24,6 +24,9 @@ import type {
   Source,
   StandingSupervisor,
   Supervisor,
+  SupervisorModels,
+  SupervisorSettings,
+  SupervisorSettingsChange,
   Tag,
   Todo,
   Worker
@@ -78,6 +81,8 @@ export function createProjectApi(raw: Call) {
     }
   };
   const at = (id: string, tail = "") => `/projects/${seg(id)}${tail}`;
+
+  const settingsOf = (id: string, supervisor: string): string => at(id, `/room/supervisors/${seg(supervisor)}/settings`);
 
   return {
     projects: (query: Record<string, string> = {}) => call<ListPage<Project>>("/projects", { query }),
@@ -163,6 +168,11 @@ export function createProjectApi(raw: Call) {
     bringSupervisor: (id: string, supervisor: string) =>
       call<{ supervisors: string[] }>(at(id, "/room/supervisors"), { method: "POST", body: { supervisor } }),
     takeOutSupervisor: (id: string, supervisor: string) =>
-      call<{ supervisors: string[] }>(at(id, `/room/supervisors/${seg(supervisor)}`), { method: "DELETE" })
+      call<{ supervisors: string[] }>(at(id, `/room/supervisors/${seg(supervisor)}`), { method: "DELETE" }),
+    supervisorSettings: (id: string, supervisor: string) => call<SupervisorSettings>(settingsOf(id, supervisor)),
+    supervisorModels: (id: string, supervisor: string) => call<SupervisorModels>(`${settingsOf(id, supervisor)}/models`),
+    changeSupervisorSettings: (id: string, supervisor: string, body: SupervisorSettingsChange) =>
+      call<SupervisorSettings>(settingsOf(id, supervisor), { method: "PATCH", body }),
+    forgetSupervisorSettings: (id: string, supervisor: string) => call<null>(settingsOf(id, supervisor), { method: "DELETE" })
   };
 }

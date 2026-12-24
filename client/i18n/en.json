@@ -117,7 +117,11 @@
       "goal_repositories": "Left unchosen, the goal concerns every repository of the project",
       "due": "The day the goal is to be reached",
       "tag_description": "Which entries the tag goes on",
-      "shares": "A share link pressed in the chat opens here."
+      "shares": "A share link pressed in the chat opens here.",
+      "settings_scope": "Applies only to answers in this project room; other rooms and one-to-one talk stay as they are. An answer under way finishes, and the next one takes the change.",
+      "instructions": "Added to the supervisor’s own instructions.",
+      "supervisor_value": "Supervisor: {value}",
+      "unread_models": "Model list not read for: {providers}"
     },
     "override": {
       "heading": "Set in this project",
@@ -145,7 +149,8 @@
     "mark": {
       "agent": "Agent",
       "supervisor": "Supervisor",
-      "default": "Default"
+      "default": "Default",
+      "apart": "Set apart"
     },
     "placeholder": {
       "section": "New group name",
@@ -207,12 +212,19 @@
       "new_tag": "Add tag",
       "remove_tag": "Delete tag",
       "tags": "Tags",
-      "copy": "Copy"
+      "copy": "Copy",
+      "supervisor_settings": "Settings",
+      "follow_supervisor": "Back to the supervisor setting",
+      "follow_supervisor_all": "Put all back to the supervisor settings"
     },
     "status": {
       "loading": "Loading projects…",
       "reading": "Loading…",
-      "goals_count": "{n} goals · {done} done"
+      "goals_count": "{n} goals · {done} done",
+      "follows": "Supervisor setting",
+      "own_here": "Set for this project",
+      "built_in": "Built-in",
+      "default_effort": "Model default"
     },
     "message": {
       "none": "No projects yet",
@@ -250,7 +262,11 @@
       "no_tags": "No tags",
       "no_matches": "No matches",
       "no_pipelines": "No pipelines",
-      "owned_failed": "Could not be read"
+      "owned_failed": "Could not be read",
+      "no_skills": "No skills",
+      "no_mcp": "No MCP",
+      "setting_gone": "The supervisor or the item is gone. Open this again",
+      "setting_forbidden": "Only one who may change the supervisor can add this"
     },
     "question": {
       "archive": "Archive this project?",
@@ -265,7 +281,9 @@
       "remove_goal_effect": "Its jobs, to-dos and issues are kept and move to Uncategorized",
       "remove_tag": "Delete this tag?",
       "remove_tag_effect": "It is taken off every entry that carries it",
-      "remove_pipeline": "Delete this pipeline?"
+      "remove_pipeline": "Delete this pipeline?",
+      "follow_all": "Put everything back to the supervisor settings?",
+      "follow_all_effect": "The instructions, model, effort, skills and MCP set for this project are deleted"
     },
     "code": {
       "not-found": "Not found",
@@ -291,7 +309,14 @@
       "conflict": "It is the default, or the name is taken",
       "unknown-pipeline": "The project has no such pipeline",
       "not-installed": "That service is not installed",
-      "no-pipeline": "No such pipeline"
+      "no-pipeline": "No such pipeline",
+      "bad-effort": "The model takes no such effort",
+      "bad-instructions": "The instructions are too long",
+      "road-not-supplied": "Not a model both you and the supervisor’s owner may use",
+      "instructions-withheld": "The organisation does not allow instructions",
+      "agent-extensions-withheld": "The organisation does not allow changing skills and MCP",
+      "app-refused": "The MCP list could not be read",
+      "changed-meanwhile": "The settings changed meanwhile. Open this again"
     },
     "todo_state": {
       "draft": "Draft",
@@ -327,6 +352,13 @@
       "job": "Job",
       "todo": "Todo",
       "issue": "Issue"
+    },
+    "setting": {
+      "instructions": "Instructions",
+      "model": "Model",
+      "effort": "Effort",
+      "skills": "Skills",
+      "mcp": "MCP servers and tools"
     }
   }
 }
