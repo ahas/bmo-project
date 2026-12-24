@@ -215,6 +215,9 @@ the supervisors brought into it answer; they file and launch the project's work.
   guide as its brief, anew whenever that changes. A project holds this one
   room, and what is made there is filed into the project without being asked (「Agents and projects」). Talk about the project
   happens here rather than scattered over each member's private chat.
+  A member who manages the project may set, for each supervisor standing in the room, what its session there is
+  given apart from the supervisor's own settings; agency keeps that and holds it to what the supervisor and the
+  person may use.
 - **Its own pipelines.** bmo-pipeline keeps them under the owner label `project:{projectId}` and does not know what
   a project is. The project's permissions guard them here, its TODO items name them, and they are removed with the
   project.

@@ -116,6 +116,7 @@ async fn take(app: &App, step: &Step) -> Result<(), String> {
     "owner-record" => crate::owners::state(app, project).await,
     "owner-gone" => crate::owners::remove(app, project).await,
     "room-remove" => crate::room::remove_gone(app, subject).await,
+    crate::supervisor_settings::REMOVAL => crate::supervisor_settings::remove(app, subject).await,
     "members" => crate::room::members(app, project).await,
     "queue-pause" => crate::todos::queue(app, project, "paused").await,
     "queue-open" => crate::todos::queue(app, project, "open").await,

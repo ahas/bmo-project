@@ -6,7 +6,7 @@ use bmo_app_service::Refusal;
 use serde::Serialize;
 
 /// Every code the service answers, with its status, as `docs/api.md` 「Codes」 lists them.
-pub const CODES: [(&str, u16); 36] = [
+pub const CODES: [(&str, u16); 43] = [
   ("bad-request", 400),
   ("unauthorized", 401),
   ("forbidden", 403),
@@ -18,6 +18,13 @@ pub const CODES: [(&str, u16); 36] = [
   ("default-worker", 409),
   ("pipeline-exists", 409),
   ("default-pipeline", 409),
+  ("road-not-supplied", 409),
+  ("changed-meanwhile", 409),
+  ("bad-effort", 422),
+  ("bad-instructions", 422),
+  ("instructions-withheld", 403),
+  ("agent-extensions-withheld", 403),
+  ("app-refused", 422),
   ("pipeline-in-use", 409),
   ("pipeline-invalid", 400),
   ("unknown-agent", 422),

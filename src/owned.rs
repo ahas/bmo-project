@@ -93,7 +93,7 @@ pub(crate) async fn remove_all(app: &App, project: &str) -> Result<(), String> {
 
 /// A unit's refusal of one of the `passed` codes in its own sentence; any other failure, a refusal of this unit's
 /// own credential among them, is `unreachable`.
-fn handed_on(failed: Failed, passed: &[&'static str]) -> ApiError {
+pub(crate) fn handed_on(failed: Failed, passed: &[&'static str]) -> ApiError {
   match failed.code().and_then(|code| passed.iter().find(|one| **one == code)) {
     Some(code) => ApiError::of(code, failed.said()),
     None => upstream(failed),

@@ -66,6 +66,7 @@ Every code the service answers, with its status:
 | `no-route` | 404 | No route answers this method and path |
 | `not-found` | 404 | Nothing stands at the key the path names, or the caller does not read the project it is in |
 | `not-installed` | 404 | No pipeline service is installed here (「Pipelines」), or the source a call needs is not attached |
+| `bad-effort`, `bad-instructions`, `road-not-supplied`, `instructions-withheld`, `agent-extensions-withheld`, `app-refused`, `changed-meanwhile` | 422, 422, 409, 403, 403, 422, 409 | agency's refusal of a room's settings, in its own sentence (「A supervisor's settings in a project」) |
 | `no-pipeline`, `pipeline-invalid`, `pipeline-exists`, `default-pipeline`, `pipeline-in-use` | 404, 400, 409, 409, 409 | bmo-pipeline's refusal, in its own sentence |
 | `unknown-agent` | 422 | A pipeline's node naming an agent that is no worker of the project; `nodes` holds the keys of those at fault |
 | `version-conflict` | 409 | A write made from behind the stored version |
@@ -154,8 +155,8 @@ and the account as its first member.
 The room is marked as held by this unit, so the receiver refuses a person its removal, and that mark and the
 removal name no account. Deleting a project leaves these steps to the beat, the first taken in the same request:
 the queue is paused, agency's running jobs on its items are stopped, every item of the queue not ended is closed as
-`dropped`, the room is marked held once more and removed, a room already gone being done, and the workers are
-removed.
+`dropped`, the room is marked held once more and removed, a room already gone being done, what agency keeps of the
+room's settings is removed, and so are the workers.
 
 | Method | Path | Does |
 |---|---|---|
@@ -163,6 +164,9 @@ removed.
 | GET | `/projects/{projectId}/room/supervisor-choices` | Every supervisor agency holds, whoever's it is, to bring into the room — `{items, more}`; `edit` |
 | POST | `/projects/{projectId}/room/supervisors` | Brings a supervisor into the room: `supervisor`, its name — 200 the room's `supervisors`; `edit` |
 | DELETE | `/projects/{projectId}/room/supervisors/{supervisorName}` | Takes a supervisor out of the room — 200 the room's `supervisors`; its owner, or `manage` |
+
+A supervisor standing in the room also carries `apart`, the names of what the project sets apart for it
+(「A supervisor's settings in a project」).
 
 A supervisor is `name`, `label` (its name where agency gives none), `icon` (agency's icon name, or null) and
 `owner`, whose it is: `{kind: "person", account}`, `{kind: "unit", unit, name}` with the unit's name as bmo-web
@@ -181,6 +185,25 @@ id; and how an item is placed under a goal. It carries no count of items. The ro
 the service starts, whenever a supervisor is brought in, and whenever the project's name or description changes or
 a goal is set, changed or deleted. Neither call fails the request it follows: one the receiver does not take is
 logged, and the room goes on on the shared program, or on the brief it was last handed.
+
+### A supervisor's settings in a project
+
+Agency keeps what a room lays over a supervisor's own settings (its `docs/api.md`, 「own-room-settings」), and
+judges what the person and the supervisor's owner may use. This unit takes the four calls below from a person
+holding `manage`, never from an agent, for a supervisor standing in the room, else 404 `not-found`; each goes to
+agency with the person as `Owner-Key`, its body and answer as they are. Agency's refusals named under 「Codes」
+keep their code and sentence.
+
+| Method | Path | Does |
+|---|---|---|
+| GET | `/projects/{projectId}/room/supervisors/{supervisorName}/settings` | Each setting with the supervisor's value, the one in use and where it comes from |
+| GET | `/projects/{projectId}/room/supervisors/{supervisorName}/settings/models` | The models and efforts the room may be given |
+| PATCH | `/projects/{projectId}/room/supervisors/{supervisorName}/settings` | Sets the fields named, null giving one back to the supervisor — 200 the settings |
+| DELETE | `/projects/{projectId}/room/supervisors/{supervisorName}/settings` | Gives every setting back to the supervisor — 204 |
+
+Taking a supervisor out of the room and deleting the project remove what agency keeps, the beat trying again where
+agency does not. A supervisor brought in that did not stand in the room has it removed first, and is not brought in
+where that fails.
 
 ## Members and units
 
@@ -681,6 +704,7 @@ key naming no one is sent every event (「Who calls」).
 | bmo-job | `PUT /scopes/{scope}/room` (`roomId`) | Binding the project's scope to its room, so what concerns its items is told there |
 | brain | `POST /declarations` (`heldBy` `project-account-<account>`, `within` that account, `memories`), `DELETE /holders/{holderKey}` | An account's routing rules declared whole, and withdrawn where no project is left to name (`docs/design.md`, 「Routing rules」) |
 | bmo-pipeline | `GET`, `PATCH`, `POST /owned-pipelines/{owner}`; `GET`, `PUT`, `DELETE /owned-pipelines/{owner}/{name}`; `DELETE /owned-pipelines/{owner}` | The project's own pipelines (「Pipelines」), and their removal with a deleted project |
+| agency | `GET /own-room-settings/{roomId}`, `GET`, `PATCH`, `DELETE /own-room-settings/{roomId}/{supervisorName}`, `GET …/{supervisorName}/models` (a manager's with `Owner-Key`), `DELETE /own-room-settings/{roomId}` | What a project's room lays over its supervisors' settings, and its removal |
 | agency | `GET /roles` | The roles a pipeline's node may name |
 | sources | `/links/find`, `/links/resolve`, `/links/read` | The source contract, for the screen and the tools |
 | bmo-web | `GET /attachments`, `PUT /owners/{label}`, `DELETE /owners/{label}` | The attached sources, and each project's owner record (「Owner records」) |
@@ -698,7 +722,7 @@ Every `[beat] seconds` the service finishes what a request left pending: a room 
 to its room, an owner record bmo-web did not take, a deleted project's pipelines not yet removed, members not yet
 carried to the room, a member's seat not yet copied, a worker whose removal waited on its run, a queue to pause or release, an approval a
 screen-raised TODO item did not get, a room still to be kept off the console's room list or held, what a deleted
-project left to end, an account's routing rules the brain did not take. As the service starts it leaves every
+project left to end, a room's settings not yet removed, an account's routing rules the brain did not take. As the service starts it leaves every
 project's owner record to be stated, and every project's room, archived ones among them, to be kept off that list,
 held once more and handed its brief. Every `[beat] members_seconds` it reads each joined unit's members anew
 from bmo-web, since a person joins or leaves a unit there with no call here: the room's members follow, and a

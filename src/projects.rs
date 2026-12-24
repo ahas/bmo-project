@@ -758,7 +758,7 @@ pub async fn handover(
 
 /// `DELETE /projects/{projectId}`: by its owner, whatever it holds. Its items and issues go with its row; what it
 /// stood up elsewhere is ended after: its jobs stopped, its TODO items dropped, its pipelines, room and
-/// workers removed and its owner record marked deleted.
+/// workers and the room's settings removed and its owner record marked deleted.
 pub async fn delete(
   State(app): State<Arc<App>>,
   headers: HeaderMap,
@@ -778,6 +778,7 @@ pub async fn delete(
   app.store.wait(&id, "owner-gone", "")?;
   if let Some(room) = room {
     app.store.wait(&id, "room-remove", &room)?;
+    app.store.wait(&id, crate::supervisor_settings::REMOVAL, &room)?;
   }
   for worker in workers {
     app.store.wait(&id, "worker-remove", &worker.agent)?;

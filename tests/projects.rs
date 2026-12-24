@@ -449,6 +449,22 @@ async fn a_room_the_receiver_does_not_remove_is_removed_by_the_beat() {
 }
 
 #[tokio::test]
+async fn a_deleted_projects_room_settings_are_removed_by_the_beat_where_agency_first_fails() {
+  let world = World::start("unremoved-settings").await;
+  let id = world.project("4", json!({ "name": "Gone" })).await;
+  world.agency.answer("DELETE", "/own-room-settings/77", 503, json!({}));
+
+  let (deleted, _) = answered(world.as_person("DELETE", &format!("/projects/{id}"), "4")).await;
+
+  assert_eq!(deleted, StatusCode::NO_CONTENT);
+  assert_eq!(world.pending_steps(&id), vec!["room-settings-remove".to_owned()]);
+  world.agency.forget_last();
+  world.beat().await;
+  assert_eq!(world.agency.calls_to("DELETE", "/own-room-settings/77").len(), 2);
+  assert!(world.pending_steps(&id).is_empty());
+}
+
+#[tokio::test]
 async fn the_sidebar_count_names_the_rooms_of_the_readers_live_projects() {
   let world = World::start("rooms").await;
   let own = world.project("4", json!({ "name": "Own" })).await;

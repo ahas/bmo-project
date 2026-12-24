@@ -36,6 +36,7 @@ pub mod sorting;
 pub mod sources;
 pub mod steps;
 pub mod store;
+pub mod supervisor_settings;
 pub mod supervisors;
 pub mod tags;
 pub mod todos;

@@ -17,6 +17,7 @@ use crate::error::ApiError;
 use crate::model::Permission;
 use crate::projects::{AccountQuery, Row, open};
 use crate::room::{hand_brief, keep_own_program};
+use crate::supervisor_settings;
 
 /// Whose a supervisor is, as agency files it: a person's account, or an organisation unit with its name.
 #[derive(Clone, Debug, Serialize, PartialEq)]
@@ -44,6 +45,8 @@ pub struct Standing {
   #[serde(flatten)]
   pub supervisor: Supervisor,
   pub removable: bool,
+  /// The names of what the project sets apart from the supervisor's own settings in its room.
+  pub apart: Vec<String>,
 }
 
 /// Every supervisor agency holds, read on the deployment's own call, which reaches every row.
@@ -74,6 +77,19 @@ async fn shown(directory: &Directory, row: &Value) -> Supervisor {
   }
 }
 
+/// The names of the supervisors standing in `room`, as the receiver answers them.
+pub(crate) async fn names_in(app: &App, room: &str) -> Answer<Vec<String>> {
+  let held = app.receiver.get(&format!("/rooms/{room}")).await.map_err(upstream)?;
+  Ok(
+    held["supervisors"]
+      .as_array()
+      .into_iter()
+      .flatten()
+      .filter_map(|name| name.as_str().map(str::to_owned))
+      .collect(),
+  )
+}
+
 /// Whether `account` owns the supervisor: it is filed under their account, or under a unit they head.
 async fn owns(directory: &Directory, account: &str, supervisor: &Supervisor) -> Answer<bool> {
   match &supervisor.owner {
@@ -94,15 +110,13 @@ pub async fn standing(
   let Some(room) = opened.project.room.clone() else {
     return Ok(Json(json!({ "items": [], "more": false })));
   };
-  let held = app.receiver.get(&format!("/rooms/{room}")).await.map_err(upstream)?;
-  let names: Vec<String> = held["supervisors"]
-    .as_array()
-    .into_iter()
-    .flatten()
-    .filter_map(|name| name.as_str().map(str::to_owned))
-    .collect();
+  let names = names_in(&app, &room).await?;
   // A supervisor agency holds no row of stands by its name alone; agency not answering fails the read.
   let every = if names.is_empty() { vec![] } else { every_supervisor(&app).await? };
+  let set_apart = match names.is_empty() {
+    true => vec![],
+    false => supervisor_settings::apart(&app, &room).await.map_err(upstream)?,
+  };
   let manages = opened.member && opened.held >= Permission::Manage && opened.live().is_ok();
   let mut items = Vec::new();
   for name in names {
@@ -118,9 +132,18 @@ pub async fn standing(
     // An owner bmo-web cannot judge now is offered no removal; the route judges again when it is asked.
     let removable = opened.live().is_ok()
       && (manages || owns(&opened.directory, &opened.caller.account, &supervisor).await.unwrap_or(false));
+    let apart = set_apart
+      .iter()
+      .find(|row| row["supervisor"].as_str() == Some(supervisor.name.as_str()))
+      .and_then(|row| row["apart"].as_array())
+      .into_iter()
+      .flatten()
+      .filter_map(|field| field.as_str().map(str::to_owned))
+      .collect();
     items.push(Standing {
       supervisor,
       removable,
+      apart,
     });
   }
   Ok(Json(json!({ "items": items, "more": false })))
@@ -151,6 +174,22 @@ pub struct Bringing {
   pub supervisor: String,
 }
 
+/// Takes away what the room kept of a supervisor coming into it anew, so it starts from its own settings however
+/// it left. The name is matched against agency's every supervisor before it stands in a path.
+async fn start_afresh(app: &App, id: &str, room: &str, supervisor: &str) -> Answer<()> {
+  if names_in(app, room).await?.iter().any(|standing| standing == supervisor)
+    || !every_supervisor(app).await?.iter().any(|row| row["name"].as_str() == Some(supervisor))
+  {
+    return Ok(());
+  }
+  let subject = format!("{room}/{supervisor}");
+  supervisor_settings::remove(app, &subject)
+    .await
+    .map_err(|why| ApiError::of("unreachable", why))?;
+  // A removal still waiting would take what is set from here on.
+  app.store.done(id, supervisor_settings::REMOVAL, &subject)
+}
+
 /// `POST /projects/{projectId}/room/supervisors`: any supervisor, by its name, brought into the room; the room is
 /// set to its own program and handed the brief beside it.
 pub async fn bring(
@@ -167,6 +206,7 @@ pub async fn bring(
     return Err(ApiError::of("bad-request", "Name the supervisor to bring into the room."));
   }
   let room = room_needed(&opened.project)?;
+  start_afresh(&app, &id, &room, supervisor).await?;
   let answered = app
     .receiver
     .send(
@@ -217,11 +257,16 @@ pub async fn take_out(
     .call::<Value>(Method::DELETE, &format!("/rooms/{room}/supervisors/{name}"), None)
     .await
     .map_err(upstream)?;
+  // One agency holds no row of keeps no settings.
+  if row.is_some_and(|row| row["name"].as_str() == Some(name.as_str())) {
+    app.store.wait(&id, supervisor_settings::REMOVAL, &format!("{room}/{name}"))?;
+    crate::steps::run_project(&app, &id).await;
+  }
   app.events.publish("project.changed", &id, None);
   Ok(Json(json!({ "supervisors": answered["supervisors"] })))
 }
 
-fn room_needed(row: &Row) -> Answer<String> {
+pub(crate) fn room_needed(row: &Row) -> Answer<String> {
   row.room.clone().ok_or_else(|| {
     ApiError::of("unreachable", "The project's room is still being made.").next("Try again in a moment.")
   })

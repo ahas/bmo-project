@@ -251,6 +251,7 @@ impl World {
           },
           ("GET", ["", "supervisors", name]) if *name == "team10" || name.starts_with('u') => ok(supervisor(name)),
           ("GET", ["", "supervisors", _]) => Some((StatusCode::NOT_FOUND, json!({"code": "not-found"}))),
+          ("GET" | "DELETE", ["", "own-room-settings", ..]) => ok(json!({ "supervisors": [] })),
           ("GET", ["", "role-agents"]) => {
             // An account reads its own agents; the service's own call reads every one.
             let held = agents.lock().unwrap().clone();
