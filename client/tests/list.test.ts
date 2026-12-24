@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { listSections, menuActs } from "../app/domain/list";
+import { listSections, menuActs, openingPick } from "../app/domain/list";
 
 import type { ListInput } from "../app/domain/list";
 import type { Project } from "../shared/types";
@@ -90,5 +90,29 @@ describe("a row's menu", () => {
   test("offers no pin to a hidden or archived project and no new name to an archived one", () => {
     expect(menuActs(project("p"), { pinned: true, hidden: true })).toEqual([["rename", "unhide"], ["archive"], ["delete"]]);
     expect(menuActs(project("p", { archivedAt: 2 }), undefined)).toEqual([["hide"], ["restore"], ["delete"]]);
+  });
+});
+
+describe("the project the bare address opens", () => {
+  test("a named project is opened while the list is still read", async () => {
+    expect(await openingPick(project("talked"), new Promise(() => {}), () => [])).toBe("talked");
+  });
+
+  test("with none named, the first shown once the list is read, the hidden passed over", async () => {
+    let sections = listSections({ own: [], member: [], unit: [], archived: [], marks: [], sort: "changed", query: "", showHidden: false, locale: "en" });
+    const read = Promise.resolve().then(() => {
+      sections = listSections({
+        own: [project("older"), project("newer", { changedAt: 2 }), project("away", { changedAt: 3 })],
+        member: [],
+        unit: [],
+        archived: [],
+        marks: [{ project: "away", pinned: false, hidden: true }],
+        sort: "changed",
+        query: "",
+        showHidden: true,
+        locale: "en"
+      });
+    });
+    expect(await openingPick(null, read, () => sections)).toBe("newer");
   });
 });

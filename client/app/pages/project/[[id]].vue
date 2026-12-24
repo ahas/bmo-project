@@ -214,7 +214,7 @@ import { useSidePanel } from "../../composables/useSidePanel";
 import { Refusal } from "../../domain/api";
 import { PROSE } from "../../domain/prose";
 import { named } from "../../domain/kinds";
-import { LIST_SORTS, keepSort, listSections, readSort } from "../../domain/list";
+import { LIST_SORTS, keepSort, listSections, openingPick, readSort } from "../../domain/list";
 import { VIEWS, VIEW_ICONS, askedView, kindTabs } from "../../domain/views";
 
 import type { SplitterItem } from "@nuxt/ui";
@@ -420,7 +420,7 @@ function showAskedView(): void {
   if (askedTab.value !== null) choose(askedTab.value);
 }
 
-// A `seeded` read follows a project standing from its list row, whose views have only just read their own.
+// A `seeded` read follows a project standing from its list row or the last-talked answer, whose views have only just read their own.
 async function load(seeded = false): Promise<void> {
   const asked = id.value;
   if (asked === "") {
@@ -541,15 +541,18 @@ const onProject = computed(() => route.path === "/project" || route.path.startsW
 // At a desk's width the bare address opens the project last talked in, or the first the list holds where no room
 // has spoken; on a phone it stays the list.
 let picking = false;
+// The first read of the list, and the project the last-talked read named, which stands where no row is read yet.
+let firstList = Promise.resolve();
+let lastTalked: Project | null = null;
 
 async function pickLastTalked(): Promise<void> {
   if (picking || !onProject.value || narrow.value || id.value !== "") return;
   picking = true;
   try {
     const last = await api.lastTalked();
+    const pick = await openingPick(last.project, firstList, () => groups.value);
     if (!onProject.value || id.value !== "" || narrow.value) return;
-    const first = groups.value.find((group) => group.key !== "hidden")?.projects[0];
-    const pick = last.project?.id ?? first?.id ?? null;
+    lastTalked = last.project;
     if (pick !== null) await router.replace(`/project/${encodeURIComponent(pick)}`);
   } catch (error) {
     failed(error);
@@ -587,7 +590,8 @@ function listen(): void {
 
 watch(id, (chosen) => {
   if (!onProject.value) return;
-  const row = [...live.value, ...archived.value].find((one) => one.id === chosen) ?? null;
+  const row = [...live.value, ...archived.value].find((one) => one.id === chosen) ?? (lastTalked?.id === chosen ? lastTalked : null);
+  lastTalked = null;
   project.value = row;
   notices.value = null;
   missing.value = false;
@@ -609,7 +613,8 @@ watch(asideShown, (wide) => {
 
 onMounted(() => {
   release = offer?.lend(() => tabs.value) ?? null;
-  void loadList().then(pickLastTalked);
+  firstList = loadList();
+  void pickLastTalked();
   void load();
   void loadNotices();
   void loadSources();

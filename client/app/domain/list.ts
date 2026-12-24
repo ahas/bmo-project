@@ -55,6 +55,13 @@ export function listSections(input: ListInput): ListSection[] {
     .filter((section) => section.projects.length > 0);
 }
 
+/** The project the bare address opens: the one named, else the first shown once the list is read. */
+export async function openingPick(named: Project | null, listRead: Promise<void>, sections: () => readonly ListSection[]): Promise<string | null> {
+  if (named !== null) return named.id;
+  await listRead;
+  return sections().find((section) => section.key !== "hidden")?.projects[0]?.id ?? null;
+}
+
 function order(sort: ListSort, locale: string): (a: Project, b: Project) => number {
   if (sort === "name") return (a, b) => a.name.localeCompare(b.name, locale);
   const moment = sort === "created" ? "createdAt" : "changedAt";
