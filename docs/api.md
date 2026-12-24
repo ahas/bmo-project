@@ -528,7 +528,7 @@ been told they stand unsorted (「Items standing unsorted」).
 An item another queue holds, or one of another project, is 404 `not-found` here. Raising writes the item into
 bmo-job with the project's queue and scope and:
 
-- `requesterName` — the supervisor of the member who raised it, found among agency's supervisors by its owner
+- `requesterName` — a supervisor of one room where it files the item itself, else the supervisor of the member who raised it, found among agency's supervisors by its owner
   account, so that supervisor is the item's orderer: agency tells it when the item can be taken and when its
   job ends, and it launches the job, as for any item it ordered. An item raised by an agent's tool takes the
   agent's own supervisor;

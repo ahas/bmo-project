@@ -130,7 +130,8 @@ async fn asked(app: &App, opened: &Opened, method: Method, path: &str, body: &Va
 /// it would call both.
 async fn name_free(app: &App, opened: &Opened, label: &str, except: Option<&str>) -> Answer<()> {
   let wanted = label.trim().to_lowercase();
-  let mut others: BTreeSet<String> = names_in(app, &room_needed(&opened.project)?).await?.into_iter().collect();
+  let mut others: BTreeSet<String> =
+    names_in(app, &room_needed(&opened.project)?).await?.into_iter().collect();
   others.extend(app.store.own_supervisors_of(&opened.project.id)?.into_iter().map(|own| own.supervisor));
   if let Some(except) = except {
     others.remove(except);
@@ -165,7 +166,9 @@ pub async fn choices(
   Query(query): Query<AccountQuery>,
 ) -> Answer<Json<Value>> {
   let opened = managed(&app, &headers, &query, &id).await?;
-  Ok(Json(asked(&app, &opened, Method::GET, "/room-supervisors/choices", &Value::Null).await?))
+  Ok(Json(
+    asked(&app, &opened, Method::GET, "/room-supervisors/choices", &Value::Null).await?,
+  ))
 }
 
 /// `POST /projects/{projectId}/own-supervisors`: a supervisor made for the project's room, the caller its owner,
@@ -357,5 +360,9 @@ pub(crate) fn refuse_own(app: &App, project: &str, name: &str) -> Answer<()> {
 
 /// An upstream refusal of seating a supervisor of another room, in the receiver's sentence.
 pub(crate) fn seating_refused(failed: crate::upstream::Failed) -> ApiError {
-  if failed.code() == Some("room-bound") { handed_on(failed, &["room-bound"]) } else { upstream(failed) }
+  if failed.code() == Some("room-bound") {
+    handed_on(failed, &["room-bound"])
+  } else {
+    upstream(failed)
+  }
 }

@@ -150,6 +150,10 @@ async fn its_own_calls_reach_its_project_alone_and_order_what_it_files() {
   let (id, _) = made(&world, "4").await;
   let other = world.project("4", json!({ "name": "Elsewhere" })).await;
 
+  let mark = json!({ "pinned": true, "hidden": false });
+  world.call("PUT", &format!("/projects/{other}/marks"), "4", mark).await;
+
+  let (_, marks) = answered(world.as_agent("GET", "/projects/marks", OWN)).await;
   let (elsewhere, _) = answered(world.as_agent("GET", &format!("/projects/{other}"), OWN)).await;
   let (_, listed) = answered(world.as_agent("GET", "/projects", OWN)).await;
   let (another, _) =
@@ -158,6 +162,7 @@ async fn its_own_calls_reach_its_project_alone_and_order_what_it_files() {
   let (filed, item) =
     answered(world.as_agent("POST", &format!("/projects/{id}/todos"), OWN).json(&todo)).await;
 
+  assert_eq!(marks["items"], json!([]));
   assert_eq!(elsewhere, StatusCode::NOT_FOUND);
   let ids: Vec<&Value> = listed["items"].as_array().unwrap().iter().map(|one| &one["id"]).collect();
   assert_eq!(ids, vec![&json!(id)]);

@@ -76,10 +76,12 @@ pub async fn list(
   Query(query): Query<AccountQuery>,
 ) -> Answer<Json<Page<Mark>>> {
   let caller = caller(&app, &headers, query.account.as_deref()).await?;
-  Ok(Json(Page {
-    items: app.store.reader_marks(&caller.account)?,
-    more: false,
-  }))
+  let mut items = app.store.reader_marks(&caller.account)?;
+  if let Some(room) = &caller.bound_room {
+    let reached = app.store.projects_in(None, false, Some(room), None)?;
+    items.retain(|mark| reached.iter().any(|project| project.id == mark.project));
+  }
+  Ok(Json(Page { items, more: false }))
 }
 
 #[derive(Debug, Deserialize)]

@@ -159,10 +159,10 @@ fn query(call: &Call, key: &str) -> Option<String> {
 fn supervisor(name: &str) -> Value {
   match name.strip_prefix('u') {
     Some(owner) => {
-      json!({ "name": name, "label": format!("Helper {owner}"), "ownerAccount": owner.parse::<i64>().ok(), "ownerUnit": null, "icon": "i-material-symbols-face-outline" })
+      json!({ "name": name, "label": format!("Helper {owner}"), "ownerAccount": owner.parse::<i64>().ok(), "ownerUnit": null, "icon": "i-material-symbols-face-outline", "boundRoom": null })
     }
     None => {
-      json!({ "name": name, "label": "Team helper", "ownerAccount": null, "ownerUnit": 10, "icon": null })
+      json!({ "name": name, "label": "Team helper", "ownerAccount": null, "ownerUnit": 10, "icon": null, "boundRoom": null })
     }
   }
 }

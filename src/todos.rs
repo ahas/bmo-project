@@ -402,7 +402,9 @@ pub async fn raise(app: &App, opened: &Opened, todo: NewTodo) -> Answer<Value> {
   // A supervisor of one room orders what it files itself; any other caller's item is their supervisor's.
   let requester = match (&opened.caller.holder, &opened.caller.bound_room) {
     (Some(holder), Some(_)) => Some(holder.clone()),
-    _ => crate::room::supervisor_of(app, account).await.map_err(|why| ApiError::of("unreachable", why))?,
+    _ => crate::room::supervisor_of(app, account)
+      .await
+      .map_err(|why| ApiError::of("unreachable", why))?,
   };
   let background = background_of(app, &opened.project, goal, todo.background.as_deref()).await?;
   let mut body = json!({

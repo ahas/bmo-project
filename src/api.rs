@@ -15,8 +15,8 @@ use crate::error::ApiError;
 use crate::wire::Health;
 use crate::{
   brief, callers, checklist, choices, context, events, goals, issues, items, jobs, marks, members, notices,
-  own_supervisors, owned, pictures, projects, repositories, room_queue, sorting, sources, supervisor_settings,
-  supervisors, tags, todos, workers,
+  own_supervisors, owned, pictures, projects, repositories, room_queue, sorting, sources,
+  supervisor_settings, supervisors, tags, todos, workers,
 };
 
 /// Every route, the unknown ones answered `no-route`: the health, the beat, the event stream and agency's hook,
@@ -86,7 +86,9 @@ fn screens() -> Router<Arc<App>> {
     .route("/projects/{id}/own-supervisors/choices", get(own_supervisors::choices))
     .route(
       "/projects/{id}/own-supervisors/{supervisor}",
-      get(own_supervisors::show).patch(own_supervisors::change).delete(own_supervisors::delete),
+      get(own_supervisors::show)
+        .patch(own_supervisors::change)
+        .delete(own_supervisors::delete),
     )
     .route("/projects/{id}/context", get(context::context).put(context::write_context))
     .route("/projects/{id}/context/versions", get(context::context_versions))

@@ -212,7 +212,12 @@ async fn holder_account(app: &App, holder: &str) -> Answer<(String, Option<Strin
   match app.agency.get(&format!("/supervisors/{holder}")).await {
     Ok(supervisor) => {
       let account = owner_account(&supervisor).ok_or_else(refused)?;
-      return Ok((account, crate::directory::id_text(&supervisor["boundRoom"])));
+      // A mark that cannot be read reaches nothing: agency writes `boundRoom` on every supervisor.
+      let bound_room = match supervisor.get("boundRoom") {
+        Some(Value::Null) => None,
+        room => Some(room.and_then(crate::directory::id_text).ok_or_else(refused)?),
+      };
+      return Ok((account, bound_room));
     }
     Err(failed) if failed.is(reqwest::StatusCode::NOT_FOUND) => {}
     Err(failed) => return Err(upstream(failed)),
