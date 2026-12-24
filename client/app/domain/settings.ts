@@ -1,7 +1,7 @@
 // What a supervisor settings form holds beside what was read, and the change it makes (`docs/api.md`, 「A
 // supervisor's settings in a project」).
 
-import type { ExtensionChange, ModelChoice, SettingExtension, SupervisorSettings, SupervisorSettingsChange } from "../../shared/types";
+import type { ExtensionChange, ModelChoice, SettingExtension, SupervisorModels, SupervisorSettings, SupervisorSettingsChange } from "../../shared/types";
 
 /** The form's values: null follows the supervisor, and `skills` and `mcp` hold what the room does with each item. */
 export interface SettingsForm {
@@ -31,6 +31,15 @@ export function handed(item: SettingExtension, change: ExtensionChange): boolean
 export function changeFor(item: SettingExtension, on: boolean): ExtensionChange {
   if (on === item.supervisor) return null;
   return on ? "added" : "removed";
+}
+
+/** The effort a room naming none runs `choice` at: the supervisor's where the model takes it, else null for the
+ * model's own default. Before the models are read, the supervisor's. */
+export function followedEffort(read: SupervisorSettings, models: SupervisorModels | null, choice: ModelChoice | null): string | null {
+  const effort = read.effort.supervisor;
+  const held = models?.providers.find((one) => one.provider === choice?.provider)?.models.find((model) => model.id === choice?.model);
+
+  return held === undefined || held.efforts.includes(effort) ? effort : null;
 }
 
 function extensions(items: SettingExtension[], changes: ExtensionChange[]): SupervisorSettingsChange["skills"] {

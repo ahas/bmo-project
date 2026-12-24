@@ -2,10 +2,14 @@
   <!-- What the project's room lays over one supervisor's settings (`docs/design.md`, 「What a project carries」). -->
   <SettingsDialog v-model:open="open" :title="props.supervisor.label" :description="$t('project.hint.settings_scope')" :dirty="dirty">
     <p v-if="state === 'failed'" class="py-2 text-center text-sm text-muted">{{ $t("project.message.failed") }}</p>
-    <ContentSkeleton v-else-if="read === null || form === null" list-class="flex flex-col gap-4" :label="$t('project.status.reading')">
-      <div class="flex flex-col gap-2"><SkeletonLine width="w-16" /><SkeletonBar class="h-16 w-full rounded-md" /></div>
-      <div class="flex flex-col gap-2"><SkeletonLine width="w-16" /><SkeletonBar class="h-8 w-full rounded-md" /></div>
-    </ContentSkeleton>
+    <template v-else-if="read === null || form === null">
+      <div v-for="setting in SETTINGS" :key="setting" class="flex flex-col gap-1">
+        <span class="text-sm font-medium text-default">{{ $t(`project.setting.${setting}`) }}</span>
+        <ContentSkeleton :label="$t('project.status.reading')">
+          <SkeletonBar class="w-full rounded-md" :class="setting === 'instructions' ? 'h-20' : 'h-8'" />
+        </ContentSkeleton>
+      </div>
+    </template>
     <template v-else>
       <LaidField field="instructions" :label="$t('project.setting.instructions')" :own="form.instructions.trim() !== ''" :help="$t('project.hint.instructions')" @follow="form.instructions = ''">
         <GrowingTextarea v-model="form.instructions" class="w-full" :rows="3" :aria-label="$t('project.setting.instructions')" />
@@ -33,7 +37,7 @@
           value-key="value"
           class="w-full"
           :loading="models === null"
-          :placeholder="supervisorEffort"
+          :placeholder="effortFollowed"
           :aria-label="$t('project.setting.effort')"
           @update:model-value="(effort: string) => form && (form.effort = effort)"
         />
@@ -84,12 +88,11 @@ import ContentSkeleton from "bmo-ui/app/components/ContentSkeleton.vue";
 import GrowingTextarea from "bmo-ui/app/components/GrowingTextarea.vue";
 import SettingsDialog from "bmo-ui/app/components/SettingsDialog.vue";
 import SkeletonBar from "bmo-ui/app/components/SkeletonBar.vue";
-import SkeletonLine from "bmo-ui/app/components/SkeletonLine.vue";
 import { askQuestion } from "bmo-ui/app/domain/question";
 
 import { useProject } from "../../composables/useProject";
 import { PICKER_LIST } from "../../domain/pickers";
-import { changeFor, changeOf, formOf, handed } from "../../domain/settings";
+import { changeFor, changeOf, followedEffort, formOf, handed } from "../../domain/settings";
 import LaidField from "./LaidField.vue";
 
 import type { ModelChoice, Supervisor, SupervisorModels, SupervisorSettings } from "../../../shared/types";
@@ -97,6 +100,7 @@ import type { SettingsForm } from "../../domain/settings";
 
 const KINDS = ["skills", "mcp"] as const;
 type Kind = (typeof KINDS)[number];
+const SETTINGS = ["instructions", "model", "effort", ...KINDS] as const;
 // A skill's or a server's name is one long word, which breaks rather than run past the dialog.
 const SWITCH_WORDS = { wrapper: "min-w-0", label: "break-all" };
 // The refusals whose pack words speak of a project rather than of its settings.
@@ -147,6 +151,13 @@ const modelHelp = computed(() => {
 });
 
 const supervisorEffort = computed(() => read.value?.effort.supervisor ?? t("project.status.default_effort"));
+
+const effortFollowed = computed(() => {
+  const held = read.value;
+  if (held === null) return "";
+  // A model's own default level is not known, so the field then stands empty.
+  return followedEffort(held, models.value, form.value?.model ?? held.model.supervisor) ?? "";
+});
 
 function effortsOf(choice: ModelChoice | null): string[] {
   const held = models.value?.providers.find((one) => one.provider === choice?.provider)?.models.find((model) => model.id === choice?.model);

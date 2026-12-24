@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { changeFor, changeOf, formOf } from "../app/domain/settings";
+import { changeFor, changeOf, followedEffort, formOf } from "../app/domain/settings";
 
 import type { SupervisorSettings } from "../shared/types";
 
@@ -50,4 +50,11 @@ describe("a supervisor's settings saved", () => {
 
     expect(changeOf(read, form)).toEqual({ skills: null });
   });
+});
+
+test("a model that does not take the supervisor's effort follows its own default", () => {
+  const models = { providers: [{ provider: "acme", unread: null, models: [{ id: "small", efforts: [null, "low"] }, { id: "large", efforts: [null, "high"] }] }] };
+
+  expect(followedEffort(read, models, { provider: "acme", model: "small" })).toBeNull();
+  expect(followedEffort(read, models, { provider: "acme", model: "large" })).toBe("high");
 });
