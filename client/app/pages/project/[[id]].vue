@@ -420,7 +420,8 @@ function showAskedView(): void {
   if (askedTab.value !== null) choose(askedTab.value);
 }
 
-// A `seeded` read follows a project standing from its list row or the last-talked answer, whose views have only just read their own.
+// A `seeded` read follows a project standing from its list row or the last-talked answer, whose views have only just
+// read their own.
 async function load(seeded = false): Promise<void> {
   const asked = id.value;
   if (asked === "") {
