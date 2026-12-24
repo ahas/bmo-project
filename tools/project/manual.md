@@ -18,6 +18,13 @@ project's alone reaches that project and no other.
   names it. A repository for work outside any project stays global.
 - **Say each filing in the room in one line,** naming the project and the item's id.
 
+## A room linked to a project
+
+A project's room may have other rooms linked to it, where the same session answers. People there may be outside the
+project, and every call in such a room, and in the project's own, is held to whose words the round holds: each
+speaker must hold what the call needs. Name the number of the asking member's message in `message`, which every
+entry takes, and the call is held to that person alone. An outsider's asking is refused; never work around it.
+
 ## Entries
 
 **`project_list`** — `room`, `group` (`own`, `member`, `unit`), `archived`. Answer: `items`, each project's `id`,
@@ -66,6 +73,10 @@ in the language the project's people use, never translated into English.
 
 **`project_pipeline`** — `project`. Answer: `default` (null where the project chose none, and the shared default
 runs), the project's own `pipelines` and `shared`.
+
+**`project_room`** — `project` lists the linked rooms, each `id` and `title`; with `room`, links that room, and
+with `room` and `unlink` true, unlinks it. Link or unlink only when your own person asks: in a round with others,
+name their message in `message`. Nothing is posted into the room.
 
 **What another service keeps for the project** — `project_open` answers `owner`, the project's label. A tool of
 another service that takes an `owner`, as the research tool does for its presets and its runs, is given that label to

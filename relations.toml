@@ -108,6 +108,12 @@ why = "The project unit links a room to its project's room, having judged the pe
 
 [[relation]]
 subject = "service:project"
+relation = "viewer"
+object = "receiver/person:*"
+why = "The project unit reads whether a supervisor's round answers its own person alone, before that round links a room."
+
+[[relation]]
+subject = "service:project"
 relation = "act_for"
 object = "receiver/user:*"
 why = "The project unit calls for the person it names."

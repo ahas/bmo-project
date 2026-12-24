@@ -76,6 +76,13 @@
         "null"
       ],
       "description": "The goal it bears on."
+    },
+    "message": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "description": "The number of the message asking for this, in a room shared with people outside the project: the call is then held to who said it."
     }
   }
 }

@@ -430,6 +430,9 @@ impl World {
         let mut named = named.lock().unwrap();
         let path = call.path.split('?').next().unwrap_or_default();
         match (call.method.as_str(), path) {
+          ("GET", _) if path.ends_with("/program-room") => {
+            return ok(json!({ "programRoom": null, "shared": false }));
+          }
           ("POST", "/rooms") => {
             *named = call.body["supervisors"]
               .as_array()

@@ -15,6 +15,13 @@
         "null"
       ],
       "description": "A repository's key as `bmo repository list` prints it; adds it to the project. Left out, the project's repositories are listed."
+    },
+    "message": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "description": "The number of the message asking for this, in a room shared with people outside the project: the call is then held to who said it."
     }
   }
 }

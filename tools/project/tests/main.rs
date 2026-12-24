@@ -17,11 +17,16 @@ const DIR: &str = env!("CARGO_MANIFEST_DIR");
 /// One request the stand-in was asked: method, path as it came on the wire, query, body and the holder it named.
 type Asked = (String, String, String, Value, String);
 
+/// The round's room and message a request named.
+type RoundHeaders = (Option<String>, Option<String>);
+
 #[derive(Clone, Default)]
 struct Stand {
   asked: Arc<Mutex<Vec<Asked>>>,
   /// The `Authorization` of every request, those refused included.
   bearers: Arc<Mutex<Vec<String>>>,
+  /// The round headers of every request, those refused included.
+  rounds: Arc<Mutex<Vec<RoundHeaders>>>,
 }
 
 async fn record(
@@ -34,6 +39,8 @@ async fn record(
 ) -> Response {
   let bearer = headers.get("authorization").and_then(|value| value.to_str().ok()).unwrap_or_default();
   stand.bearers.lock().unwrap().push(bearer.to_owned());
+  let round = |name: &str| headers.get(name).and_then(|value| value.to_str().ok()).map(str::to_owned);
+  stand.rounds.lock().unwrap().push((round("round-room"), round("round-message")));
   if bearer == "Bearer unknown-key" {
     return (StatusCode::UNAUTHORIZED, Json(json!({ "code": "unauthorized", "error": "no" })))
       .into_response();
@@ -392,4 +399,60 @@ fn the_tool_hosts_key_is_read_from_the_data_root_where_one_stands() {
   let service = project_tool::service(&session).expect("the service is found");
   assert_eq!(service.key.as_deref(), Some("agency-key"));
   std::fs::remove_dir_all(root).unwrap();
+}
+
+#[tokio::test]
+async fn a_call_names_the_rounds_room_and_message_as_the_place_records_them() {
+  let (stand, mut service) = stand().await;
+  service.key = Some("unknown-key".into());
+  let place = std::env::temp_dir().join(format!("project-tool-place-{}", std::process::id()));
+  std::fs::create_dir_all(&place).unwrap();
+  let called = |arguments: Value| {
+    let mut handed = handed("project_context", arguments);
+    handed.session.labels.place = Some(place.clone());
+    handed
+  };
+  let written = |run: &str| std::fs::write(place.join("run.json"), run).unwrap();
+  let named = (Some("-100".to_owned()), Some("12".to_owned()));
+  let last = || stand.rounds.lock().unwrap().last().cloned().unwrap();
+
+  written(r#"{ "person": false, "env": { "BMO_RUN_CHAT": "-100" } }"#);
+  answer(&called(json!({ "project": "p1", "message": 12 })), &service).await;
+  // The try under the unit's key and the one under the token alike.
+  assert_eq!(*stand.rounds.lock().unwrap(), [named.clone(), named]);
+  let (_, _, query, body, _) = stand.asked.lock().unwrap().last().cloned().unwrap();
+  assert!(!query.contains("message") && body.get("message").is_none(), "{query} {body}");
+
+  written(r#"{ "person": true, "env": { "BMO_RUN_CHAT": "-100" } }"#);
+  answer(&called(json!({ "project": "p1", "message": 12 })), &service).await;
+  assert_eq!(last(), (None, None), "a typed line");
+
+  let before = asked(&stand);
+  written("{ half");
+  let refused = answer(&called(json!({ "project": "p1" })), &service).await;
+  assert!(refused.is_error, "{}", refused.text());
+  assert_eq!(asked(&stand), before, "nothing is asked without the room");
+
+  std::fs::remove_dir_all(&place).unwrap();
+  answer(&called(json!({ "project": "p1" })), &service).await;
+  assert_eq!(last(), (None, None), "a place with no send");
+}
+
+#[tokio::test]
+async fn the_room_entry_lists_links_and_unlinks() {
+  let (stand, service) = stand().await;
+
+  for (arguments, method, path) in [
+    (json!({ "project": "p1" }), "GET", "/projects/p1/linked-rooms"),
+    (json!({ "project": "p1", "room": "-100" }), "PUT", "/projects/p1/linked-rooms/-100"),
+    (
+      json!({ "project": "p1", "room": "-100", "unlink": true }),
+      "DELETE",
+      "/projects/p1/linked-rooms/-100",
+    ),
+  ] {
+    answer(&handed("project_room", arguments), &service).await;
+    let (got_method, got_path, ..) = stand.asked.lock().unwrap().last().cloned().unwrap();
+    assert_eq!((got_method.as_str(), got_path.as_str()), (method, path));
+  }
 }

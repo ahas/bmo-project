@@ -122,6 +122,8 @@ async fn a_linked_room_is_placed_and_listed_as_the_projects_own_while_it_is_live
   let id = world.project("4", json!({ "name": "Platform" })).await;
   let link = json!({ "programRoom": 77, "shared": true });
   world.receiver.answer("GET", "/rooms/5/program-room", 200, link);
+  let quiet = json!({ "accounts": [], "unknown": false, "carried": false });
+  world.receiver.answer("GET", "/rooms/5/speaking", 200, quiet);
   let listed = async || world.call("GET", "/projects?room=5", "4", Value::Null).await.1["items"].clone();
 
   let placed = answer_to(filing(&world, 5, json!(4), json!([]))).await;
@@ -213,4 +215,25 @@ async fn the_hook_is_refused_to_the_console_and_to_a_holder_on_the_service_token
 
     assert_eq!(status, StatusCode::FORBIDDEN, "{body}");
   }
+}
+
+#[tokio::test]
+async fn a_filing_from_a_shared_room_with_an_outsider_speaking_is_refused() {
+  let world = World::start("room-queue-outsider").await;
+  let id = world.project("4", json!({ "name": "Platform" })).await;
+  let link = json!({ "programRoom": 77, "shared": true });
+  world.receiver.answer("GET", "/rooms/5/program-room", 200, link);
+  let spoken = json!({ "accounts": [4, 9], "unknown": false, "carried": true });
+  world.receiver.answer("GET", "/rooms/5/speaking", 200, spoken);
+
+  let refused = answer_to(filing(&world, 5, json!(4), json!([]))).await;
+
+  assert_eq!(refused["code"], "forbidden", "{refused}");
+  assert!(refused["next"].as_str().unwrap_or_default().contains("project_todo"), "{refused}");
+
+  // Asked with no round running, the room holds nobody's words.
+  let quiet = json!({ "accounts": [], "unknown": false, "carried": false });
+  world.receiver.answer("GET", "/rooms/5/speaking", 200, quiet);
+  let placed = answer_to(filing(&world, 5, json!(4), json!([]))).await;
+  assert_eq!(placed["queueName"], format!("project-{id}"), "{placed}");
 }

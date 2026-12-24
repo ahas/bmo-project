@@ -11,7 +11,9 @@ use reqwest::Method;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use crate::access::{Answer, Caller, Credential, credential, permission, short_of};
+use crate::access::{
+  Answer, Caller, Credential, credential, outsiders_words, permission, shared_room, short_of,
+};
 use crate::app::App;
 use crate::error::ApiError;
 use crate::linked_rooms::project_room;
@@ -81,6 +83,18 @@ async fn refusal(app: &App, project: &Row, filing: &Filing) -> Answer<Option<Api
   };
   if held < Some(Permission::Edit) {
     return Ok(Some(short_of(Permission::Edit)));
+  }
+  // The filing is asked by its room alone, so every speaker there is judged.
+  if let (Some(account), Some(shared)) = (filing.account, shared_room(app, filing.room, None, None).await?)
+  {
+    let mut caller = Caller::unit(account.to_string());
+    caller.shared = Some(shared);
+    if permission(app, &app.directory(), &caller, project).await? < Some(Permission::Edit) {
+      return Ok(Some(
+        outsiders_words()
+          .next("File it with project_todo, naming the asking member's message in `message`."),
+      ));
+    }
   }
   let included = app.store.repositories_of(&project.id)?;
   Ok(

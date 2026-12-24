@@ -50,6 +50,12 @@ unit's design (`relations.toml`, declared at each start under the project unit's
   no account id. What the person holds on a project is judged as for any caller. The one exception is
   `GET /events`: a call with no `Owner-Key`, `Owner-Role` or `Holder-Name` header and no `account` query is judged
   on the stream itself; one sent empty still names, and is refused.
+- **A tool's call also names its round:** `Round-Room`, the room the call's round answers, and `Round-Message`,
+  the message it is made for. No other call's are read. Where that room's program serves several rooms
+  (「Linked rooms」), what the caller holds on the project room's project is no more than each account the
+  receiver answers as speaking there, or the named message's alone, holds. A word of nobody who can be named, and a
+  room the receiver carries no round in, hold nothing. A call the account alone would pass is refused 403
+  `forbidden`, its `next` naming `message`.
 - **`Owner-Role` is read only from the console's key,** the one holding `editor` on `project/console:root`; a
   call of that key naming its reader in `Owner-Key` is the console's call.
 - **A refusal** is 403 `forbidden`, for a key bmo-web does not know or without the relation; 503
@@ -254,6 +260,9 @@ the link and this unit reads it there, keeping none of it.
 
 A room is linked only where a supervisor answers both in it and in the project's room. The receiver is handed a
 brief that names the project by its id alone, since the room's readers see it.
+
+A tool's call links or unlinks only where its round answers its own person and nobody else, or the message it names
+is that person's.
 
 ## Members and units
 
@@ -626,7 +635,9 @@ takes it; with no agency or no service token set it registers nothing.
 The room asked about is a project's own or one linked to it (「Linked rooms」). The answer is null where no live
 project has that room; `{queueName, scope}`, the project's, where the account
 holds `edit` on it and every repository named is one of the project's; else `{code, error, next}`, `forbidden`
-or `not-in-project`, which agency refuses the filing with. Where the permission or the room's link cannot be read the
+or `not-in-project`, which agency refuses the filing with. In a room whose program serves several rooms, every
+account speaking there also holds `edit`, else `forbidden`; an ask made while no round stands there is judged on its
+account alone. Where the permission or the room's link cannot be read the
 call itself fails, and agency files nothing.
 
 ## The turn's brief
@@ -692,7 +703,11 @@ verb writes at each deployment, and calls the routes above with the session's ho
 call acts for the account agency files that holder under. It calls under the tool host's key
 (`env/identity/agency.token`) first, and under the token where there is no key or the service refuses it.
 
-The tool is one executable answering ten entries in the `bmo` namespace, each one call of a route above:
+Each call names the round it is made in (「Who calls」): the room as the `run.json` of the session's place records
+it, none for a person's typed line or a session with no place, and the message as the `message` argument every
+entry takes. A record that stands and does not read refuses the call.
+
+The tool is one executable answering eleven entries in the `bmo` namespace, each one call of a route above:
 
 | Entry | Does | Route |
 |---|---|---|
@@ -706,6 +721,7 @@ The tool is one executable answering ten entries in the `bmo` namespace, each on
 | `project_goal` | Lists the project's goals with their state, repositories and progress; sets one; with `goal`, changes it or, with `delete` true, takes it out, leaving its items under `미분류` | `GET` or `POST /projects/{projectId}/goals`, `PATCH` or `DELETE` on one |
 | `project_context` | Reads the context; with `text` and `version`, writes it | `GET` or `PUT /projects/{projectId}/context` |
 | `project_pipeline` | Lists the pipelines the project's TODO items can name, with its default | `GET /projects/{projectId}/pipelines` |
+| `project_room` | Lists the rooms linked to the project's room; with `room`, links it, and with `unlink` true unlinks it | `GET /projects/{projectId}/linked-rooms`, `PUT` or `DELETE` on one |
 
 A filing by `project_link`, `project_todo` or `project_issue` is told in the room the agent is answering in by the agent itself, in one
 line naming the project, as `docs/design.md` 「Agents and projects」 asks.
@@ -743,7 +759,7 @@ key naming no one is sent every event (「Who calls」).
 | receiver | `GET /rooms/{roomId}`, `POST /rooms/{roomId}/supervisors`, `DELETE /rooms/{roomId}/supervisors/{supervisorName}` | Reading the supervisors standing in the room and its `lastMessageAt`, bringing one in and taking one out |
 | receiver | `PUT /rooms/{roomId}/own-program` (with `ownProgram` true), `PUT /rooms/{roomId}/brief` (with `brief`) | The room's program of its own, and the project's goal guide handed to it as its brief |
 | receiver | `POST /instructions` | Telling a project's room of the items standing unsorted |
-| receiver | `GET /answerers?room=`, `PUT /rooms/{roomId}/program-room` (with `by`), `DELETE /rooms/{roomId}/program-room?programRoom=`, `GET /rooms/{roomId}/program-rooms`, `GET /rooms/{roomId}/program-room`, `GET /program-rooms?by=` | Linking a room to a project's room, unlinking and listing, finding a project by a linked room, and the rooms to choose from |
+| receiver | `GET /answerers?room=`, `PUT /rooms/{roomId}/program-room` (with `by`), `DELETE /rooms/{roomId}/program-room?programRoom=`, `GET /rooms/{roomId}/program-rooms`, `GET /rooms/{roomId}/program-room`, `GET /program-rooms?by=`, `GET /rooms/{roomId}/speaking`, `GET /acting-account` | Linking a room to a project's room, unlinking and listing, finding a project by a linked room, the rooms to choose from, and whose words a tool's round holds |
 | agency | `GET /role-agents`, `POST /role-agents` (with `Owner-Key`), `PATCH /role-agents/{agentName}`, `DELETE /role-agents/{agentName}`, `POST /role-agents/{agentName}/copies` (with `Owner-Key`) | Making a member's worker, declared or copied, checking a declared one, switching it off and on, removing it |
 | agency | `GET /supervisors`, `GET /supervisors/{supervisorName}` | A member's supervisor, by its owner account; every supervisor, for the room's list and its choices; a supervisor's owner; the account a tool's holder acts for |
 | agency | `GET /repositories/{repositoryName}` | Whether a repository is held |

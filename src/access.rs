@@ -2,6 +2,8 @@
 //! project」).
 
 use axum::http::HeaderMap;
+use serde::Deserialize;
+use serde::de::DeserializeOwned;
 use serde_json::Value;
 
 use crate::app::App;
@@ -24,6 +26,24 @@ pub enum Via {
   Unit,
 }
 
+/// The room a tool call's round answers, and the message of it the call is made for.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Round {
+  pub room: Option<i64>,
+  pub message: Option<i64>,
+}
+
+/// Whose words a call is held to beside its caller's own, its round answering in a room whose program serves
+/// several rooms.
+#[derive(Clone, Debug)]
+pub struct Shared {
+  /// The project room whose project the call is held on.
+  home: String,
+  accounts: Vec<String>,
+  /// Whether some word is of nobody who can be named, which holds nothing.
+  unknown: bool,
+}
+
 /// The account a call acts for.
 #[derive(Clone, Debug)]
 pub struct Caller {
@@ -35,6 +55,9 @@ pub struct Caller {
   /// The one room the holder is a supervisor of; that room's project is the only one it reaches.
   pub bound_room: Option<String>,
   pub via: Via,
+  /// Named by the tool alone.
+  pub round: Round,
+  pub shared: Option<Shared>,
 }
 
 impl Caller {
@@ -46,7 +69,14 @@ impl Caller {
       holder: None,
       bound_room: None,
       via: Via::Unit,
+      round: Round::default(),
+      shared: None,
     }
+  }
+
+  /// Whether the call is held on `project` to the people its round's words are of.
+  pub fn held_to_speakers(&self, project: &Row) -> bool {
+    self.shared.as_ref().is_some_and(|shared| project.room.as_ref() == Some(&shared.home))
   }
 
   /// Who a record says did what this call writes: the agent where an agent called, else the account.
@@ -161,6 +191,8 @@ pub async fn caller(app: &App, headers: &HeaderMap, account: Option<&str>) -> An
         holder: None,
         bound_room: None,
         via: Via::Console,
+        round: Round::default(),
+        shared: None,
       });
     }
     Credential::Key(key) => {
@@ -171,25 +203,31 @@ pub async fn caller(app: &App, headers: &HeaderMap, account: Option<&str>) -> An
         Some(_) => Via::Tool,
         None => Via::Unit,
       };
-      return Ok(Caller {
+      let caller = Caller {
         account: named.account,
         administrator: console && header(headers, "owner-role") == Some("administrator"),
         holder: named.holder,
         bound_room: named.bound_room,
         via,
-      });
+        round: Round::default(),
+        shared: None,
+      };
+      return of_round(app, headers, caller).await;
     }
     Credential::Service => {}
   }
   if let Some(holder) = header(headers, "holder-name") {
     let (account, bound_room) = holder_account(app, holder).await?;
-    return Ok(Caller {
+    let caller = Caller {
       account,
       administrator: false,
       holder: Some(holder.to_owned()),
       bound_room,
       via: Via::Tool,
-    });
+      round: Round::default(),
+      shared: None,
+    };
+    return of_round(app, headers, caller).await;
   }
   match account.filter(|account| !account.is_empty()) {
     Some(account) => Ok(Caller::unit(account.to_owned())),
@@ -199,6 +237,90 @@ pub async fn caller(app: &App, headers: &HeaderMap, account: Option<&str>) -> An
         .next("Call with Holder-Name, or with an account query."),
     ),
   }
+}
+
+/// The number a header of the tool's names.
+fn numbered(headers: &HeaderMap, name: &str) -> Answer<Option<i64>> {
+  header(headers, name)
+    .map(|text| text.parse().map_err(|_| ApiError::of("bad-request", format!("{name} is a number."))))
+    .transpose()
+}
+
+/// A tool call with the round it came from, read once for every project it is judged on; any other call as it
+/// stands.
+async fn of_round(app: &App, headers: &HeaderMap, mut caller: Caller) -> Answer<Caller> {
+  if caller.via != Via::Tool {
+    return Ok(caller);
+  }
+  caller.round = Round {
+    room: numbered(headers, "round-room")?,
+    message: numbered(headers, "round-message")?,
+  };
+  if let Some(room) = caller.round.room {
+    caller.shared = shared_room(app, room, caller.holder.as_deref(), caller.round.message).await?;
+  }
+  Ok(caller)
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Linked {
+  program_room: Option<i64>,
+  shared: bool,
+}
+
+/// Whose words the rounds carried in a room hold, as the receiver answers it.
+#[derive(Deserialize)]
+pub(crate) struct Speaking {
+  pub accounts: Vec<i64>,
+  pub unknown: bool,
+  carried: bool,
+}
+
+async fn receiver_read<T: DeserializeOwned>(app: &App, path: &str) -> Answer<T> {
+  let found = app.receiver.get(path).await.map_err(upstream)?;
+  serde_json::from_value(found).map_err(|why| {
+    ApiError::of("unreachable", format!("The receiver's answer to {path} does not read: {why}"))
+  })
+}
+
+/// The speakers in `room`, of `supervisor`'s round or of every supervisor's, and of who said `message` alone where
+/// it is named.
+pub(crate) async fn speaking(
+  app: &App,
+  room: i64,
+  supervisor: Option<&str>,
+  message: Option<i64>,
+) -> Answer<Speaking> {
+  let message = message.map(|message| message.to_string());
+  let query: Vec<(&str, &str)> = [("supervisor", supervisor), ("message", message.as_deref())]
+    .into_iter()
+    .filter_map(|(name, value)| Some((name, value?)))
+    .collect();
+  let query =
+    serde_urlencoded::to_string(query).map_err(|why| ApiError::of("internal", why.to_string()))?;
+  receiver_read(app, &format!("/rooms/{room}/speaking?{query}")).await
+}
+
+/// Whom a call from `room` is held to, none where the room's program serves it alone. A `supervisor`'s call comes
+/// from a round, so one the receiver carries no record of is held to nobody it can name; a filing named by its
+/// room alone may come with no round at all.
+pub(crate) async fn shared_room(
+  app: &App,
+  room: i64,
+  supervisor: Option<&str>,
+  message: Option<i64>,
+) -> Answer<Option<Shared>> {
+  let linked: Linked = receiver_read(app, &format!("/rooms/{room}/program-room")).await?;
+  if !linked.shared {
+    return Ok(None);
+  }
+  let spoken = speaking(app, room, supervisor, message).await?;
+  Ok(Some(Shared {
+    home: linked.program_room.unwrap_or(room).to_string(),
+    accounts: spoken.accounts.iter().map(i64::to_string).collect(),
+    unknown: spoken.unknown || (supervisor.is_some() && !spoken.carried),
+  }))
 }
 
 /// The account agency files `holder` under, a supervisor's else a role agent's, with the one room of a supervisor of
@@ -235,11 +357,33 @@ fn owner_account(row: &Value) -> Option<String> {
   crate::directory::id_text(&row["ownerAccount"])
 }
 
-/// What `caller` holds on `project`, or none where they do not read it (`docs/design.md`, 「Who owns a project」):
+/// What `caller` holds on `project`: what their account holds, and on a shared room's project no more than each
+/// person their round's words are of holds.
+pub async fn permission(
+  app: &App,
+  directory: &Directory,
+  caller: &Caller,
+  project: &Row,
+) -> Answer<Option<Permission>> {
+  let mut lowest = held_by(app, directory, caller, project).await?;
+  let Some(shared) = caller.shared.as_ref().filter(|_| caller.held_to_speakers(project)) else {
+    return Ok(lowest);
+  };
+  if shared.unknown {
+    return Ok(None);
+  }
+  for account in &shared.accounts {
+    let speaker = Caller::unit(account.clone());
+    lowest = lowest.min(held_by(app, directory, &speaker, project).await?);
+  }
+  Ok(lowest)
+}
+
+/// What the caller's account holds on `project`, or none where it does not read it (`docs/design.md`, 「Who owns a project」):
 /// the owner holds every permission; a permission set for the person stands over what their units give; with none
 /// set, the highest a joined unit that reaches them gives; the administrator reads every project; nobody outside
 /// the project's company holds anything. A supervisor of one room reads that room's project alone.
-pub async fn permission(
+pub async fn held_by(
   app: &App,
   directory: &Directory,
   caller: &Caller,
@@ -280,6 +424,13 @@ pub async fn permission(
 /// The refusal of a project the caller does not read: as if it did not stand.
 pub fn unread(id: &str) -> ApiError {
   ApiError::of("not-found", format!("No project {id} stands."))
+}
+
+/// The refusal of what the caller's account holds and someone their round's words are of does not.
+pub fn outsiders_words() -> ApiError {
+  ApiError::of("forbidden", "This round holds words of someone who does not hold that on the project.")
+    .who_may("a member of the project, asking themself")
+    .next("Name the asking member's message in `message`, or ask them to ask in a round of their own.")
 }
 
 /// The refusal of what `need` reaches and the caller's permission does not.

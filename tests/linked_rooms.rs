@@ -129,3 +129,153 @@ async fn the_rooms_to_choose_are_those_the_receiver_offers_the_caller() {
   let asked = world.receiver.calls_to("GET", "/program-rooms").pop().expect("the receiver is asked");
   assert_eq!((asked.path.as_str(), asked.owner.as_str()), ("/program-rooms?by=4", "4"));
 }
+
+// What the receiver answers of a round: the accounts that spoke, whether one of them is nobody's, and whether a
+// round stands at all.
+fn round(accounts: &[i64]) -> Value {
+  json!({ "accounts": accounts, "unknown": false, "carried": true })
+}
+
+// Account 4's project, its room 77 and the room linked to it shared, a round there answered by `spoken` as the
+// speaking route's query asks it.
+async fn shared(name: &str, spoken: impl Fn(&str) -> Value + Send + Sync + 'static) -> (World, String) {
+  let (world, id) = linkable(name, "u4").await;
+  world.receiver.answer(
+    "GET",
+    &format!("/rooms/{ROOM}/program-room"),
+    200,
+    json!({ "programRoom": 77, "shared": true }),
+  );
+  world.receiver.answer(
+    "GET",
+    "/rooms/77/program-room",
+    200,
+    json!({ "programRoom": null, "shared": true }),
+  );
+  world
+    .receiver
+    .on(move |call| call.path.contains("/speaking?").then(|| (StatusCode::OK, spoken(&call.path))));
+  (world, id)
+}
+
+// A tool call of account 4's supervisor made in the round of `room`, for `message` where one is named.
+fn asked_in(
+  world: &World,
+  method: &str,
+  path: &str,
+  room: i64,
+  message: Option<i64>,
+) -> reqwest::RequestBuilder {
+  let request = world.as_agent(method, path, "u4").header("Round-Room", room);
+  match message {
+    Some(message) => request.header("Round-Message", message),
+    None => request,
+  }
+}
+
+async fn read_in(world: &World, project: &str, room: i64, message: Option<i64>) -> (StatusCode, Value) {
+  answered(asked_in(world, "GET", &format!("/projects/{project}/context"), room, message)).await
+}
+
+#[tokio::test]
+async fn an_outsider_in_the_round_reads_and_files_nothing_in_either_room() {
+  let (world, id) = shared("linked-rooms-outsider", |_| round(&[4, 9])).await;
+  let other = world.project("4", json!({ "name": "Elsewhere" })).await;
+
+  for room in [ROOM, 77] {
+    let (status, body) = read_in(&world, &id, room, None).await;
+    assert_eq!((status, &body["code"]), (StatusCode::FORBIDDEN, &json!("forbidden")), "{body}");
+    assert!(body["next"].as_str().unwrap_or_default().contains("`message`"), "{body}");
+
+    let todo = json!({ "title": "Do it", "goalText": "Done", "role": "coder", "goal": "none" });
+    let filing = asked_in(&world, "POST", &format!("/projects/{id}/todos"), room, None).json(&todo);
+    let (status, body) = answered(filing).await;
+    assert_eq!(status, StatusCode::FORBIDDEN, "{body}");
+  }
+
+  // The guard holds on the shared room's project alone, and on a tool's call alone.
+  let (status, body) = read_in(&world, &other, ROOM, None).await;
+  assert_eq!(status, StatusCode::OK, "{body}");
+  let person = world
+    .as_person("GET", &format!("/projects/{id}/context"), "4")
+    .header("Round-Room", ROOM);
+  assert_eq!(answered(person).await.0, StatusCode::OK);
+}
+
+#[tokio::test]
+async fn a_named_message_and_a_round_of_no_persons_words_keep_the_callers_own_rights() {
+  let (world, id) = shared("linked-rooms-named", |path| match path {
+    _ if path.contains("message=5") => round(&[4]),
+    _ if path.contains("message=6") => json!({ "accounts": [], "unknown": true, "carried": true }),
+    _ => round(&[9]),
+  })
+  .await;
+
+  assert_eq!(
+    read_in(&world, &id, ROOM, Some(5)).await.0,
+    StatusCode::OK,
+    "a bystander talks beside it"
+  );
+  assert_eq!(
+    read_in(&world, &id, ROOM, Some(6)).await.0,
+    StatusCode::FORBIDDEN,
+    "nobody can be named"
+  );
+  let asked = world.receiver.calls_to("GET", &format!("/rooms/{ROOM}/speaking"));
+  assert_eq!(asked[0].path, format!("/rooms/{ROOM}/speaking?supervisor=u4&message=5"));
+
+  let (world, id) = shared("linked-rooms-notice", |_| round(&[])).await;
+  assert_eq!(read_in(&world, &id, ROOM, None).await.0, StatusCode::OK, "a notice round");
+
+  let (world, id) = shared(
+    "linked-rooms-unrecorded",
+    |_| json!({ "accounts": [], "unknown": false, "carried": false }),
+  )
+  .await;
+  assert_eq!(read_in(&world, &id, ROOM, None).await.0, StatusCode::FORBIDDEN, "no round stands");
+}
+
+#[tokio::test]
+async fn a_room_whose_program_serves_it_alone_is_not_asked_who_speaks() {
+  let (world, id) = linkable("linked-rooms-alone", "u4").await;
+
+  assert_eq!(read_in(&world, &id, 77, None).await.0, StatusCode::OK);
+  assert!(world.receiver.calls().iter().all(|call| !call.path.contains("/speaking")));
+}
+
+#[tokio::test]
+async fn a_tool_links_a_room_on_its_own_persons_asking_alone() {
+  let (world, id) = linkable("linked-rooms-asked", "u4").await;
+  let link = format!("/rooms/{ROOM}/program-room");
+  world.receiver.on(|call| {
+    let path = call.path.as_str();
+    if path.starts_with("/acting-account?") {
+      let personal = path.contains("room=5");
+      return Some((StatusCode::OK, json!({ "account": 4, "personalRound": personal })));
+    }
+    let spoken = if path.contains("message=8") { round(&[4]) } else { round(&[9]) };
+    path.contains("/speaking?").then_some((StatusCode::OK, spoken))
+  });
+  let linking = |room: Option<i64>, message: Option<i64>| {
+    let request = match room {
+      Some(room) => asked_in(&world, "PUT", &path(&id), room, message),
+      None => world.as_agent("PUT", &path(&id), "u4"),
+    };
+    answered(request)
+  };
+
+  // Another person's asking, and a call of no round that no typed line stands behind.
+  for (room, message) in [(Some(6), None), (Some(6), Some(7)), (None, None)] {
+    let (status, body) = linking(room, message).await;
+    assert_eq!(status, StatusCode::FORBIDDEN, "{room:?} {message:?} {body}");
+    let unlinking = world.as_agent("DELETE", &path(&id), "u4");
+    assert_eq!(answered(unlinking).await.0, StatusCode::FORBIDDEN);
+  }
+  assert!(world.receiver.calls_to("PUT", &link).is_empty());
+  assert!(world.receiver.calls_to("DELETE", &link).is_empty());
+
+  for (room, message) in [(5, None), (6, Some(8))] {
+    let (status, body) = linking(Some(room), message).await;
+    assert_eq!(status, StatusCode::NO_CONTENT, "{room} {message:?} {body}");
+  }
+}

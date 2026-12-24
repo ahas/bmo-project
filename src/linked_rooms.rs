@@ -10,7 +10,7 @@ use axum::response::Json;
 use reqwest::Method;
 use serde_json::{Value, json};
 
-use crate::access::{Answer, upstream};
+use crate::access::{Answer, Caller, Via, speaking, upstream};
 use crate::app::App;
 use crate::directory::id_text;
 use crate::error::ApiError;
@@ -58,6 +58,38 @@ async fn answering(app: &App, room: i64) -> Answer<BTreeSet<String>> {
   )
 }
 
+// A tool links or unlinks on its own person's asking alone: the round answers them and nobody else, or the message
+// it names is theirs.
+async fn asked_by_their_person(app: &App, caller: &Caller) -> Answer<()> {
+  if caller.via != Via::Tool {
+    return Ok(());
+  }
+  let holder = caller.holder.as_deref().unwrap_or_default();
+  let room = caller.round.room.map(|room| room.to_string());
+  let query: Vec<(&str, &str)> = [("supervisor", Some(holder)), ("room", room.as_deref())]
+    .into_iter()
+    .filter_map(|(name, value)| Some((name, value?)))
+    .collect();
+  let query =
+    serde_urlencoded::to_string(query).map_err(|why| ApiError::of("internal", why.to_string()))?;
+  let acting = app.receiver.get(&format!("/acting-account?{query}")).await.map_err(upstream)?;
+  if acting["personalRound"] == Value::Bool(true) {
+    return Ok(());
+  }
+  if let (Some(room), Some(message)) = (caller.round.room, caller.round.message) {
+    let said = speaking(app, room, Some(holder), Some(message)).await?;
+    let accounts: Vec<String> = said.accounts.iter().map(i64::to_string).collect();
+    if !said.unknown && accounts == [caller.account.as_str()] {
+      return Ok(());
+    }
+  }
+  Err(
+    ApiError::of("forbidden", "A room is linked or unlinked only when your own person asks for it.")
+      .who_may("the person you work for, asking themself")
+      .next("Name their asking message in `message`, or ask them to do it."),
+  )
+}
+
 /// `GET /projects/{projectId}/linked-rooms`: the rooms linked to the project's room, none while it is being made.
 pub async fn list(
   State(app): State<Arc<App>>,
@@ -90,6 +122,7 @@ pub async fn link(
 ) -> Answer<StatusCode> {
   let opened = open(&app, &headers, query.account.as_deref(), &id).await?;
   opened.writes(Permission::Manage)?;
+  asked_by_their_person(&app, &opened.caller).await?;
   let room = room_id(&room)?;
   let home = room_id(&room_needed(&opened.project)?)?;
   if answering(&app, room).await?.is_disjoint(&answering(&app, home).await?) {
@@ -119,6 +152,7 @@ pub async fn unlink(
 ) -> Answer<StatusCode> {
   let opened = open(&app, &headers, query.account.as_deref(), &id).await?;
   opened.needs(Permission::Manage)?;
+  asked_by_their_person(&app, &opened.caller).await?;
   let room = room_id(&room)?;
   let home = room_needed(&opened.project)?;
   app

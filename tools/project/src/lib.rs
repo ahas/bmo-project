@@ -38,7 +38,7 @@ pub struct Entry {
 }
 
 /// The entries this executable answers, as its manifest declares them.
-pub const ENTRIES: [Entry; 10] = [
+pub const ENTRIES: [Entry; 11] = [
   Entry {
     name: "project_list",
     method: "GET",
@@ -161,7 +161,32 @@ pub const ENTRIES: [Entry; 10] = [
     path: "/projects/{project}/pipelines",
     ways: &[],
   },
+  Entry {
+    name: "project_room",
+    method: "GET",
+    path: "/projects/{project}/linked-rooms",
+    ways: &[
+      Way {
+        argument: "unlink",
+        method: "DELETE",
+        path: "/projects/{project}/linked-rooms/{room}",
+      },
+      Way {
+        argument: "room",
+        method: "PUT",
+        path: "/projects/{project}/linked-rooms/{room}",
+      },
+    ],
+  },
 ];
+
+/// Where the session's program stands, as much of the record's labels as the tool reads.
+#[derive(Clone, Debug, Default, Deserialize)]
+pub struct Labels {
+  /// A resident program's place, whose `run.json` names the send going now.
+  #[serde(default)]
+  pub place: Option<PathBuf>,
+}
 
 /// One session's record, as much of it as the tool reads.
 #[derive(Clone, Debug, Default, Deserialize)]
@@ -171,6 +196,8 @@ pub struct Session {
   pub holder_name: String,
   #[serde(default)]
   pub variables: BTreeMap<String, String>,
+  #[serde(default)]
+  pub labels: Labels,
 }
 
 /// One call handed by the host.
@@ -254,6 +281,32 @@ pub fn data_root(session: &Session) -> Result<PathBuf, String> {
       "the data root is set nowhere: no {DATA_ROOT_VARIABLE} handed or in the environment, and no HOME"
     )),
   }
+}
+
+/// The room the send going now answers, as the session's place records it: none for a session with no place or no
+/// send, a person's typed line, or a run naming no room. A record that stands and does not read is refused, since
+/// dropping the room would drop what the service holds the call to.
+fn round_room(session: &Session) -> Result<Option<String>, String> {
+  let Some(place) = &session.labels.place else { return Ok(None) };
+  let unread = |why: String| format!("the round's record could not be read: {why}");
+  let text = match std::fs::read_to_string(place.join("run.json")) {
+    Ok(text) => text,
+    Err(why) if why.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+    Err(why) => return Err(unread(why.to_string())),
+  };
+  let run: Value = serde_json::from_str(&text).map_err(|why| unread(why.to_string()))?;
+
+  if run["person"] == Value::Bool(true) {
+    return Ok(None);
+  }
+
+  Ok(
+    run["env"]["BMO_RUN_CHAT"]
+      .as_str()
+      .map(str::trim)
+      .filter(|room| !room.is_empty())
+      .map(str::to_owned),
+  )
 }
 
 /// The env file's values: each line's key before its first `=`, its value verbatim after it, trimmed; why not,
@@ -343,6 +396,7 @@ async fn call(
   method: &str,
   segments: &[String],
   arguments: Map<String, Value>,
+  round: &[(&str, String)],
 ) -> Result<Value, String> {
   let method = reqwest::Method::from_bytes(method.as_bytes()).map_err(|why| why.to_string())?;
   // The road is the base's: the service's socket beside its port where one answers on this machine,
@@ -357,10 +411,13 @@ async fn call(
     .collect();
   let body = Value::Object(arguments);
   let send = |bearer: &str| {
-    let request = client
+    let mut request = client
       .request(method.clone(), url.clone())
       .bearer_auth(bearer)
       .header("holder-name", holder);
+    for (name, value) in round {
+      request = request.header(*name, value);
+    }
     let request = if method == reqwest::Method::GET { request.query(&query) } else { request.json(&body) };
     request.send()
   };
@@ -410,6 +467,17 @@ pub async fn answer(handed: &Handed, service: &Service) -> Answer {
     _ => return Answer::refusal("the arguments are no object"),
   };
   arguments.retain(|_, value| !value.is_null());
+  // The message the call is made for rides beside the round's room, and no route reads it as an argument.
+  let message = arguments.remove("message").as_ref().and_then(query_value);
+  let room = match round_room(&handed.session) {
+    Ok(room) => room,
+    Err(why) => return Answer::refusal(why),
+  };
+  let mut round = vec![];
+  if let Some(room) = room {
+    round.push(("round-room", room));
+    round.extend(message.map(|message| ("round-message", message)));
+  }
   let (method, path) = entry
     .ways
     .iter()
@@ -430,7 +498,7 @@ pub async fn answer(handed: &Handed, service: &Service) -> Answer {
     Ok(segments) => segments,
     Err(why) => return Answer::refusal(why),
   };
-  match call(service, holder, method, &segments, arguments).await {
+  match call(service, holder, method, &segments, arguments, &round).await {
     Ok(value) => Answer::reading(value),
     Err(why) => Answer::refusal(why),
   }

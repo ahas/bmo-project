@@ -13,6 +13,13 @@
     "item": {
       "type": "string",
       "description": "The item's id, as project_open lists it."
+    },
+    "message": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "description": "The number of the message asking for this, in a room shared with people outside the project: the call is then held to who said it."
     }
   }
 }

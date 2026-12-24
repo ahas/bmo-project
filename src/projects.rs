@@ -9,7 +9,9 @@ use axum::response::{IntoResponse, Json, Response};
 use rusqlite::{OptionalExtension, Row as SqlRow, params};
 use serde::{Deserialize, Serialize};
 
-use crate::access::{Answer, Caller, caller, permission, short_of, unread, upstream};
+use crate::access::{
+  Answer, Caller, caller, held_by, outsiders_words, permission, short_of, unread, upstream,
+};
 use crate::app::App;
 use crate::directory::Directory;
 use crate::error::ApiError;
@@ -157,7 +159,15 @@ pub struct Opened {
 impl Opened {
   /// Refused where the caller holds less than `need`.
   pub fn needs(&self, need: Permission) -> Answer<()> {
-    if self.held >= need { Ok(()) } else { Err(short_of(need)) }
+    if self.held >= need { Ok(()) } else { Err(self.short(need)) }
+  }
+
+  fn short(&self, need: Permission) -> ApiError {
+    if self.caller.held_to_speakers(&self.project) {
+      outsiders_words()
+    } else {
+      short_of(need)
+    }
   }
 
   /// Refused where the project is archived: every write but a restore.
@@ -176,7 +186,7 @@ impl Opened {
   /// opens with.
   pub fn writes(&self, need: Permission) -> Answer<()> {
     if !self.member {
-      return Err(short_of(need));
+      return Err(self.short(need));
     }
     self.needs(need)?;
     self.live()
@@ -194,7 +204,11 @@ pub async fn open(app: &App, headers: &HeaderMap, account: Option<&str>, id: &st
   let caller = caller(app, headers, account).await?;
   let project = app.store.project(id)?.ok_or_else(|| unread(id))?;
   let directory = app.directory();
-  let held = permission(app, &directory, &caller, &project).await?.ok_or_else(|| unread(id))?;
+  let Some(held) = permission(app, &directory, &caller, &project).await? else {
+    let own =
+      caller.held_to_speakers(&project) && held_by(app, &directory, &caller, &project).await?.is_some();
+    return Err(if own { outsiders_words() } else { unread(id) });
+  };
   let member = if caller.administrator {
     let as_person = Caller {
       administrator: false,

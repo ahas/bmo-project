@@ -111,3 +111,11 @@ input = "project_pipeline.json"
 hints = { read_only = true }
 capabilities = ["room.tools"]
 
+[[entry]]
+namespace = "bmo"
+name = "project_room"
+title = "List, link or unlink a project's rooms"
+description = "Lists the rooms linked to a project's room, where the project's session answers too; with room links that room, and with room and unlink true unlinks it. Linking and unlinking need your own person's asking."
+manual = "manual.md"
+input = "project_room.json"
+capabilities = ["room.tools"]
