@@ -8,6 +8,7 @@ mod declared;
 mod health;
 mod jobs;
 mod keys;
+mod linked_rooms;
 mod notices;
 mod own_supervisors;
 mod owned;

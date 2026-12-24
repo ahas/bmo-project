@@ -6,7 +6,7 @@ use bmo_app_service::Refusal;
 use serde::Serialize;
 
 /// Every code the service answers, with its status, as `docs/api.md` 「Codes」 lists them.
-pub const CODES: [(&str, u16); 46] = [
+pub const CODES: [(&str, u16); 55] = [
   ("bad-request", 400),
   ("unauthorized", 401),
   ("forbidden", 403),
@@ -23,6 +23,15 @@ pub const CODES: [(&str, u16); 46] = [
   ("name-taken", 409),
   ("room-bound", 409),
   ("own-supervisor", 409),
+  ("not-room-leader", 403),
+  ("private-room", 403),
+  ("room-held", 409),
+  ("linked-room-archived", 409),
+  ("room-linked", 409),
+  ("same-room", 409),
+  ("program-room-linked", 409),
+  ("program-room-differs", 409),
+  ("no-shared-supervisor", 422),
   ("bad-effort", 422),
   ("bad-instructions", 422),
   ("instructions-withheld", 403),

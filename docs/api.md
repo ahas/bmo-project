@@ -71,6 +71,10 @@ Every code the service answers, with its status:
 | `name-taken` | 409 | A supervisor in the project's room is already called that |
 | `room-bound` | 409 | The receiver's refusal to seat a supervisor of another room, in its own sentence |
 | `own-supervisor` | 409 | The supervisor is the project's alone: it is deleted, never only taken out |
+| `not-room-leader` | 403 | The receiver's refusal to link a room the caller does not govern, in its own sentence |
+| `private-room` | 403 | The receiver's refusal to change another account's private room, in its own sentence |
+| `room-held`, `linked-room-archived`, `room-linked`, `same-room`, `program-room-linked`, `program-room-differs` | 409 | The receiver's refusals of a link or its removal, each in its own sentence (「Linked rooms」) |
+| `no-shared-supervisor` | 422 | No supervisor answers both in the room to link and in the project's |
 | `no-pipeline`, `pipeline-invalid`, `pipeline-exists`, `default-pipeline`, `pipeline-in-use` | 404, 400, 409, 409, 409 | bmo-pipeline's refusal, in its own sentence |
 | `unknown-agent` | 422 | A pipeline's node naming an agent that is no worker of the project; `nodes` holds the keys of those at fault |
 | `version-conflict` | 409 | A write made from behind the stored version |
@@ -119,7 +123,7 @@ not served and the routes stand without it. `bmo-project console-reach` prints h
 
 | Method | Path | Does |
 |---|---|---|
-| GET | `/projects?group=&archived=&room=&after=&limit=` | The projects the caller reads, newest changed first — `{items, more}`; `group` is `own`, `member` or `unit` to read one group alone; `archived=true` answers the archived ones instead of the live; `room` answers the one whose room it is |
+| GET | `/projects?group=&archived=&room=&after=&limit=` | The projects the caller reads, newest changed first — `{items, more}`; `group` is `own`, `member` or `unit` to read one group alone; `archived=true` answers the archived ones instead of the live; `room` answers the one whose room it is, or whose room it is linked to (「Linked rooms」) |
 | POST | `/projects` | Makes a project: `name`, `description?`, `icon?`, and `unit?`, the organisation unit that owns it, a person's project where it is left out — 201 the project, its room and its members there `pending` until made (「What stands up with a project」) |
 | GET | `/projects/last-talked` | The live project the caller reads and has not hidden whose room spoke last, `{project, talkedAt}`, both null where none has spoken; the receiver's `lastMessageAt` is read for the newest projects of the caller's company, a room it does not answer passed over |
 | GET | `/projects/rooms` | `{unread: 0, rooms}`: the room of every live project the caller reads and has not hidden whose room is made, which the console counts the reader's unread messages in for the sidebar (「The console face」) |
@@ -236,6 +240,20 @@ It rests in agency while the project is archived or its maker is out of the proj
 also turned off in the room; only what was turned off for that is turned on when the maker returns. Removing one,
 alone or with its project, goes through the receiver with `forgetBrain` and `force`. Seating, resting and removing
 are each a step the beat takes again until it holds (「The beat」); one agency no longer holds is dropped here.
+
+### Linked rooms
+
+A room that stands already is linked to a project's room, and the project's session answers it. The receiver keeps
+the link and this unit reads it there, keeping none of it.
+
+| Method | Path | Does |
+|---|---|---|
+| GET | `/projects/{projectId}/linked-rooms` | The rooms linked to the project's room, each `id` and `title` — `{items, more}`, empty while the room is being made; `manage` |
+| PUT | `/projects/{projectId}/linked-rooms/{roomId}` | Links the room, for a caller who also governs it — 204; `manage`, on a live project |
+| DELETE | `/projects/{projectId}/linked-rooms/{roomId}` | Takes the link away, whether or not the caller governs the room — 204; `manage` |
+
+A room is linked only where a supervisor answers both in it and in the project's room. The receiver is handed a
+brief that names the project by its id alone, since the room's readers see it.
 
 ## Members and units
 
@@ -460,6 +478,7 @@ line under it or null. Every kind is read for the caller and no one else, as the
 | `models` | agency's agents and registry, as the caller | the model as an item's `model` label names it | every model the caller's reachable agents run, narrowed to those of `role` where it is given, and every registered model the caller reaches, each with its provider |
 | `repositories` | agency's repositories, as the caller | the repository's name | the repositories the caller reaches |
 | `agents` | agency's role agents, as the caller | the agent's key | the switched-on agents the caller reaches, narrowed to `role` where it is given, each read by its label, its key where it has none, with its role and model |
+| `rooms` | the receiver's rooms the caller may link | the room's id | the rooms the caller governs that may be linked to a project's room, each by its title, its id where it has none |
 
 A kind this unit does not know is 404 `not-found`; a unit that does not answer is 502 `unreachable`, and the screen
 says so, with no entry typed by hand.
@@ -604,10 +623,11 @@ takes it; with no agency or no service token set it registers nothing.
 |---|---|---|
 | POST | `/hooks/room-queue` | Answers one ask — `{point, ask}`, `ask` being `room`, `account` (or null), `repository` (or null) and `repositories` — 200 `{answer}`; agency's key (「Who calls」) or the service token, with no `Holder-Name` |
 
-The answer is null where no live project has that room; `{queueName, scope}`, the project's, where the account
+The room asked about is a project's own or one linked to it (「Linked rooms」). The answer is null where no live
+project has that room; `{queueName, scope}`, the project's, where the account
 holds `edit` on it and every repository named is one of the project's; else `{code, error, next}`, `forbidden`
-or `not-in-project`, which agency refuses the filing with. Where the permission cannot be read the call itself
-fails, and agency files nothing.
+or `not-in-project`, which agency refuses the filing with. Where the permission or the room's link cannot be read the
+call itself fails, and agency files nothing.
 
 ## The turn's brief
 
@@ -723,6 +743,7 @@ key naming no one is sent every event (「Who calls」).
 | receiver | `GET /rooms/{roomId}`, `POST /rooms/{roomId}/supervisors`, `DELETE /rooms/{roomId}/supervisors/{supervisorName}` | Reading the supervisors standing in the room and its `lastMessageAt`, bringing one in and taking one out |
 | receiver | `PUT /rooms/{roomId}/own-program` (with `ownProgram` true), `PUT /rooms/{roomId}/brief` (with `brief`) | The room's program of its own, and the project's goal guide handed to it as its brief |
 | receiver | `POST /instructions` | Telling a project's room of the items standing unsorted |
+| receiver | `GET /answerers?room=`, `PUT /rooms/{roomId}/program-room` (with `by`), `DELETE /rooms/{roomId}/program-room?programRoom=`, `GET /rooms/{roomId}/program-rooms`, `GET /rooms/{roomId}/program-room`, `GET /program-rooms?by=` | Linking a room to a project's room, unlinking and listing, finding a project by a linked room, and the rooms to choose from |
 | agency | `GET /role-agents`, `POST /role-agents` (with `Owner-Key`), `PATCH /role-agents/{agentName}`, `DELETE /role-agents/{agentName}`, `POST /role-agents/{agentName}/copies` (with `Owner-Key`) | Making a member's worker, declared or copied, checking a declared one, switching it off and on, removing it |
 | agency | `GET /supervisors`, `GET /supervisors/{supervisorName}` | A member's supervisor, by its owner account; every supervisor, for the room's list and its choices; a supervisor's owner; the account a tool's holder acts for |
 | agency | `GET /repositories/{repositoryName}` | Whether a repository is held |

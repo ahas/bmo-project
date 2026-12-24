@@ -14,8 +14,8 @@ use crate::app::App;
 use crate::error::ApiError;
 use crate::wire::Health;
 use crate::{
-  brief, callers, checklist, choices, context, events, goals, issues, items, jobs, marks, members, notices,
-  own_supervisors, owned, pictures, projects, repositories, room_queue, sorting, sources,
+  brief, callers, checklist, choices, context, events, goals, issues, items, jobs, linked_rooms, marks,
+  members, notices, own_supervisors, owned, pictures, projects, repositories, room_queue, sorting, sources,
   supervisor_settings, supervisors, tags, todos, workers,
 };
 
@@ -69,6 +69,11 @@ fn screens() -> Router<Arc<App>> {
     .route("/projects/{id}/members/{account}", put(members::set).delete(members::unset))
     .route("/projects/{id}/units", get(members::units))
     .route("/projects/{id}/units/{unit}", put(members::join).delete(members::leave))
+    .route("/projects/{id}/linked-rooms", get(linked_rooms::list))
+    .route(
+      "/projects/{id}/linked-rooms/{room}",
+      put(linked_rooms::link).delete(linked_rooms::unlink),
+    )
     .route("/projects/{id}/room/supervisors", get(supervisors::standing).post(supervisors::bring))
     .route("/projects/{id}/room/supervisors/{supervisor}", delete(supervisors::take_out))
     .route(

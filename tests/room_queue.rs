@@ -117,6 +117,32 @@ async fn a_room_of_no_live_project_is_answered_null() {
 }
 
 #[tokio::test]
+async fn a_linked_room_is_placed_and_listed_as_the_projects_own_while_it_is_live() {
+  let world = World::start("room-queue-linked").await;
+  let id = world.project("4", json!({ "name": "Platform" })).await;
+  let link = json!({ "programRoom": 77, "shared": true });
+  world.receiver.answer("GET", "/rooms/5/program-room", 200, link);
+  let listed = async || world.call("GET", "/projects?room=5", "4", Value::Null).await.1["items"].clone();
+
+  let placed = answer_to(filing(&world, 5, json!(4), json!([]))).await;
+
+  assert_eq!(placed["queueName"], format!("project-{id}"), "{placed}");
+  assert_eq!(listed().await[0]["id"], json!(id));
+  done(world.as_person("POST", &format!("/projects/{id}/archive"), "4")).await;
+  assert_eq!(answer_to(filing(&world, 5, json!(4), json!([]))).await, Value::Null);
+}
+
+#[tokio::test]
+async fn a_filing_whose_link_cannot_be_read_fails_the_call() {
+  let world = World::start("room-queue-link-unread").await;
+  world.receiver.answer("GET", "/rooms/5/program-room", 503, json!({}));
+
+  let (status, body) = answered(filing(&world, 5, json!(4), json!([]))).await;
+
+  assert_eq!(status, StatusCode::BAD_GATEWAY, "{body}");
+}
+
+#[tokio::test]
 async fn an_account_without_edit_is_refused() {
   let world = World::start("room-queue-forbidden").await;
   let id = world.project("4", json!({ "name": "Platform" })).await;

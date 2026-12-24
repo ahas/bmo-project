@@ -14,6 +14,7 @@ use serde_json::{Value, json};
 use crate::access::{Answer, Caller, Credential, credential, permission, short_of};
 use crate::app::App;
 use crate::error::ApiError;
+use crate::linked_rooms::project_room;
 use crate::model::Permission;
 use crate::projects::{Row, queue_of, scope_of};
 use crate::repositories::not_in_project;
@@ -42,7 +43,8 @@ struct Filing {
 }
 
 /// `POST /hooks/room-queue`, for agency under its key (judged before the route, `callers::admit`) or on the
-/// service token: the queue and scope of the live project whose room the filing comes from, the refusal of one the project does not take, or null where the room is no project's. A
+/// service token: the queue and scope of the live project whose room the filing comes from, or is linked to, the
+/// refusal of one the project does not take, or null where the room is no project's. A
 /// failure to judge is the call's own, so agency files nothing.
 pub async fn ask(
   State(app): State<Arc<App>>,
@@ -57,7 +59,7 @@ pub async fn ask(
     );
   }
   let filing = posted.ask;
-  let room = filing.room.to_string();
+  let room = project_room(&app, &filing.room.to_string()).await?;
   let Some(project) = app.store.projects_in(None, false, Some(&room), None)?.into_iter().next() else {
     return Ok(Json(json!({ "answer": null })));
   };

@@ -42,6 +42,12 @@ impl Failed {
     matches!(self, Failed::Refused(status, _) if status.is_client_error())
   }
 
+  // A 403 about the account the call names is the unit's answer on the call, which the token would only hide.
+  fn refuses_credential(&self) -> bool {
+    self.is(StatusCode::UNAUTHORIZED)
+      || self.is(StatusCode::FORBIDDEN) && !matches!(self.code(), Some("not-room-leader" | "private-room"))
+  }
+
   /// The sentence the unit gave its refusal, empty where it answered none.
   pub fn said(&self) -> String {
     match self {
@@ -168,10 +174,10 @@ impl Upstream {
     };
     if let Some(keyed) = keyed {
       let response = self.sent(keyed).await?;
-      if !matches!(response.status(), StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN) {
-        return self.answered(path, response).await;
+      match self.answered(path, response).await {
+        Err(failed) if failed.refuses_credential() => self.say_refused(),
+        ended => return ended,
       }
-      self.say_refused();
     }
     let response = self.sent(request.bearer_auth(&self.token)).await?;
     self.answered(path, response).await

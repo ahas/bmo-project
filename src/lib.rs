@@ -19,6 +19,7 @@ pub mod goals;
 pub mod issues;
 pub mod items;
 pub mod jobs;
+pub mod linked_rooms;
 pub mod marks;
 pub mod members;
 pub mod model;

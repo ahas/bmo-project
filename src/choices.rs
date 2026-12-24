@@ -1,5 +1,5 @@
 //! What a project's screen offers to choose from (`docs/api.md`, 「Choices」): people, units, roles, models,
-//! repositories and agents, each read for the caller from the unit that keeps them, and nothing of them kept.
+//! repositories, agents and rooms, each read for the caller from the unit that keeps them, and nothing of them kept.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::Arc;
@@ -13,6 +13,7 @@ use serde_json::{Value, json};
 
 use crate::access::{Answer, Caller, caller};
 use crate::app::App;
+use crate::directory::id_text;
 use crate::error::ApiError;
 use crate::upstream::query_text;
 
@@ -72,6 +73,7 @@ pub async fn list(
     "models" => models(&app, &caller, role).await?,
     "repositories" => repositories(&app, &caller).await?,
     "agents" => agents(&app, &caller, role).await?,
+    "rooms" => rooms(&app, &caller).await?,
     _ => return Err(ApiError::of("not-found", format!("No choices of kind {kind} are kept."))),
   };
   let words: Vec<String> = q.split_whitespace().map(str::to_lowercase).collect();
@@ -247,6 +249,27 @@ async fn repositories(app: &App, caller: &Caller) -> Answer<Vec<Choice>> {
         Choice::new(name, label, line)
       })
       .filter(|choice| !choice.value.is_empty())
+      .collect(),
+  )
+}
+
+// The rooms the caller may link to a project's room, as the receiver judges them.
+async fn rooms(app: &App, caller: &Caller) -> Answer<Vec<Choice>> {
+  let path = format!("/program-rooms{}", query_text(&[("by", &caller.account)]));
+  let answer = app
+    .receiver
+    .call_with(Method::GET, &path, &as_caller(caller))
+    .await
+    .map_err(crate::access::upstream)?;
+  Ok(
+    listed(&answer, "items")
+      .filter_map(|room| {
+        let id = id_text(&room["id"])?;
+        let label = Some(text(room, "title"))
+          .filter(|title| !title.is_empty())
+          .unwrap_or_else(|| id.clone());
+        Some(Choice::new(id, label, None))
+      })
       .collect(),
   )
 }

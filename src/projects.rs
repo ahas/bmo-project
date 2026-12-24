@@ -13,6 +13,7 @@ use crate::access::{Answer, Caller, caller, permission, short_of, unread, upstre
 use crate::app::App;
 use crate::directory::Directory;
 use crate::error::ApiError;
+use crate::linked_rooms::project_room;
 use crate::model::{Permission, fresh_id, line, now_ms};
 use crate::store::Store;
 
@@ -373,14 +374,17 @@ pub async fn list(
     Some((at.parse().ok()?, id.to_owned()))
   });
   let limit = limit_of(query.limit);
+  let room = match query.room.as_deref() {
+    Some(room) => Some(project_room(&app, room).await?),
+    None => None,
+  };
   let mut items = Vec::new();
   let mut more = false;
-  for row in app.store.projects_in(
-    company.as_deref(),
-    query.archived.unwrap_or(false),
-    query.room.as_deref(),
-    after,
-  )? {
+  for row in
+    app
+      .store
+      .projects_in(company.as_deref(), query.archived.unwrap_or(false), room.as_deref(), after)?
+  {
     let Some(held) = permission(&app, &directory, &caller, &row).await? else {
       continue;
     };

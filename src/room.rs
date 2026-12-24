@@ -97,7 +97,7 @@ pub async fn title(app: &App, id: &str) -> Result<(), String> {
 }
 
 /// An account as the receiver takes it: a number where it reads as one.
-fn by(account: &str) -> Value {
+pub(crate) fn by(account: &str) -> Value {
   account.parse::<i64>().map(Value::from).unwrap_or(Value::from(account))
 }
 
