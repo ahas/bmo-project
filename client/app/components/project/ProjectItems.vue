@@ -24,11 +24,11 @@
         <li v-for="item in group.items" :key="item.id" class="flex min-h-14 items-center gap-3 border-b border-default px-4 py-2">
           <UIcon :name="iconOf(item)" class="size-5 shrink-0 text-muted" />
           <span class="flex min-w-0 flex-1 flex-col">
-            <ULink v-if="item.resolved?.state === 'ok' && item.resolved.path" raw :to="item.resolved.path" class="truncate text-sm text-highlighted underline-offset-2 hover:text-primary hover:underline active:text-primary">{{ item.resolved.title }}</ULink>
+            <ULink v-if="item.resolved?.state === 'ok' && item.resolved.path" raw :to="item.resolved.path" :data-opens-side="props.beside ? '' : undefined" class="truncate text-sm text-highlighted underline-offset-2 hover:text-primary hover:underline active:text-primary">{{ item.resolved.title }}</ULink>
             <span v-else class="truncate text-sm text-muted">{{ labelOf(item) }}</span>
             <span class="truncate text-sm text-muted">{{ kindLabel(props.sources ?? [], locale, item.source, item.kind) }}<template v-if="item.why"> · {{ item.why }}</template></span>
           </span>
-          <IconButton v-if="item.resolved?.sharePath" :label="$t('project.action.share')" icon="i-material-symbols-share-outline" :to="item.resolved.sharePath" />
+          <IconButton v-if="item.resolved?.sharePath" :label="$t('project.action.share')" icon="i-material-symbols-share-outline" :to="item.resolved.sharePath" :data-opens-side="props.beside ? item.resolved.title : undefined" />
           <IconButton v-if="editable" :label="$t('project.action.unlink')" icon="i-material-symbols-link-off" @click="unlink(item)" />
         </li>
       </ul>
@@ -53,7 +53,8 @@ import LinkDialog from "./LinkDialog.vue";
 import type { Item, Project, Section, Source } from "../../../shared/types";
 
 // `sources` is none until it is first read: which items have a tab of their own is not known before.
-const props = defineProps<{ project: Project; sources: Source[] | null }>();
+// `beside` is whether the tab stands in the console's side panel, where the things listed here open.
+const props = defineProps<{ project: Project; sources: Source[] | null; beside?: boolean }>();
 
 const { t, locale } = useI18n();
 const { api, failed, attempt } = useProject();

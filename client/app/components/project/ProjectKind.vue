@@ -18,7 +18,7 @@
       <li v-for="item in held" :key="item.id" class="flex min-h-14 items-center gap-3 border-b border-default px-4 py-2" data-kind-item>
         <UIcon :name="item.resolved?.icon || props.tab.kind.icon" class="size-5 shrink-0 text-muted" />
         <span class="flex min-w-0 flex-1 flex-col">
-          <ULink v-if="item.resolved?.state === 'ok' && item.resolved.path" raw :to="item.resolved.path" :data-opens-side="props.shares ? '' : undefined" class="truncate text-sm text-highlighted underline-offset-2 hover:text-primary hover:underline active:text-primary">{{ item.resolved.title }}</ULink>
+          <ULink v-if="item.resolved?.state === 'ok' && item.resolved.path" raw :to="item.resolved.path" :data-opens-side="props.beside ? '' : undefined" class="truncate text-sm text-highlighted underline-offset-2 hover:text-primary hover:underline active:text-primary">{{ item.resolved.title }}</ULink>
           <span v-else class="truncate text-sm text-muted">{{ $t(`project.item.${item.resolved?.state ?? "unreachable"}`) }}</span>
           <span v-if="item.why || item.resolved?.summary" class="truncate text-sm text-muted">{{ item.why || item.resolved?.summary }}</span>
         </span>
@@ -41,8 +41,10 @@ import type { KindTab } from "../../domain/views";
 const props = defineProps<{
   project: Project;
   tab: KindTab;
-  /** Whether this tab stands in the console's side panel, which reads share pages and the things listed here. */
+  /** Whether a share page a link opened is read in this tab. */
   shares?: boolean;
+  /** Whether this tab stands in the console's side panel, where the things listed here open. */
+  beside?: boolean;
 }>();
 
 const { api, failed } = useProject();

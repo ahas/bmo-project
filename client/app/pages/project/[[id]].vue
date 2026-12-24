@@ -336,7 +336,7 @@ const tabs = computed<LentSideTab[]>(() => {
     readFailed: readFailed.value,
     stamp: stamp.value,
     notices: notices.value,
-    shares: lending,
+    beside: lending,
     answer: offer?.openQuestions,
     onChoose: choose,
     onDone: checked,
@@ -348,10 +348,12 @@ const tabs = computed<LentSideTab[]>(() => {
     icon: VIEW_ICONS[view],
     count: view === "notices" ? noticeCount.value : undefined,
     wide: view === "goals",
+    shares: lending && view === "items" && ofKinds.value.length === 0,
     component: markRaw(ProjectTab),
     props: shared(view)
   }));
-  // The console hands a share link to the first tab that takes one, so only the first kind's tab does.
+  // The console hands a share link to the first tab that takes one, so one tab alone does: the first kind's, else the
+  // items'.
   const kinds: LentSideTab[] = ofKinds.value.map((one, index) => ({
     value: one.value,
     label: named(one.kind.name, locale.value) ?? one.kind.kind,

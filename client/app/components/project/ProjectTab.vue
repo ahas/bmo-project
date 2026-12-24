@@ -13,7 +13,7 @@
     </div>
     <ProjectOverview v-else-if="props.view === 'overview'" :key="key" :project="props.project" @goals="props.onChoose?.('goals')" />
     <ProjectGoals v-else-if="props.view === 'goals'" :key="props.project.id" :project="props.project" :stamp="props.stamp" />
-    <ProjectItems v-else-if="props.view === 'items'" :key="key" :project="props.project" :sources="props.sources" />
+    <ProjectItems v-else-if="props.view === 'items'" :key="key" :project="props.project" :sources="props.sources" :beside="props.beside" />
     <ProjectPeople v-else-if="props.view === 'people'" :key="key" :project="props.project" />
     <ProjectNotices
       v-else-if="props.view === 'notices'"
@@ -22,7 +22,7 @@
       :answer="props.answer"
       @done="(item: string) => props.onDone?.(item)"
     />
-    <ProjectKind v-else-if="props.kindTab" :key="key" :project="props.project" :tab="props.kindTab" :shares="props.shares" />
+    <ProjectKind v-else-if="props.kindTab" :key="key" :project="props.project" :tab="props.kindTab" :shares="props.shares" :beside="props.beside" />
     <ProjectSettings v-else :key="props.project.id" :project="props.project" :stamp="props.stamp" @changed="props.onChanged?.()" />
   </div>
 </template>
@@ -56,8 +56,10 @@ const props = defineProps<{
   /** Bumped on each read of the project after a change, so the view standing reads its own afresh. */
   stamp: number;
   notices?: Notices | null;
-  /** Whether a share page a link opened is read in a kind's tab, as the console's panel does. */
+  /** Whether this is the kind's tab a share page a link opened is read in. */
   shares?: boolean;
+  /** Whether the tab stands in the console's side panel, beside the project's screen. */
+  beside?: boolean;
   /** Opens the place a question is answered in, where the console offers one. */
   answer?: (() => void) | undefined;
   onChoose?: (view: ProjectView) => void;

@@ -410,7 +410,7 @@ to the agents the account owns.
   on its done items, each marked done by one who may edit.
 - **A kind's tab** lists the things of that kind the project links. Where the console's panel holds the tab, a
   thing pressed there opens inside the panel, and a share link pressed in the room opens in the first of these
-  tabs; without one a thing opens at its source's path.
+  tabs, else in the items tab; without one a thing opens at its source's path.
 - **Its people view** shows its members, its joined units, the supervisors standing in its room, its workers and its
   repositories, in that order. The workers stand under their roles, each role marked as default or as the reader's own,
   and each copy marked default with no key to take it off. Each supervisor stands with its picture, or its icon
@@ -420,8 +420,9 @@ to the agents the account owns.
   each setting says whether it follows the supervisor and goes back to it.
 - **Its items view** shows its sections, called groups on the screen, with their items, each item resolved as the
   reader with its source's icon, its kind as the service announced it, its title, who added it and why, and opens
-  the thing at the path its source gave. A kind with a tab of its own is left to that tab, by this view and its
-  picker alike. An item whose service is not attached stands here saying so, its keys in the kind's place.
+  the thing at the path its source gave, inside the console's panel where it holds the tab, as its share button
+  does. A kind with a tab of its own is left to that tab, by this view and its picker alike. An item whose service is
+  not attached stands here saying so, its keys in the kind's place.
 - **Its goals view** is two panes. The list on the left holds the goals grouped by state, `진행 중` first, `계획 중`
   next and `완료` last and folded, each row carrying its progress, with `목표 추가` at its head, `전체` (everything
   the project holds, whatever its goal) first among the rows and `미분류` at its
