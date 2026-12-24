@@ -149,8 +149,8 @@ pub async fn standing(
   Ok(Json(json!({ "items": items, "more": false })))
 }
 
-/// `GET /projects/{projectId}/room/supervisor-choices`: every supervisor agency holds, whoever's it is, for one who
-/// may bring one into the room.
+/// `GET /projects/{projectId}/room/supervisor-choices`: the supervisors the caller owns, whatever their role, for
+/// one who may bring one into the room.
 pub async fn choices(
   State(app): State<Arc<App>>,
   headers: HeaderMap,
@@ -162,7 +162,11 @@ pub async fn choices(
   let mut items = Vec::new();
   for row in every_supervisor(&app).await? {
     if row["name"].as_str().is_some_and(|name| !name.is_empty()) {
-      items.push(shown(&opened.directory, &row).await);
+      let supervisor = shown(&opened.directory, &row).await;
+      // One whose owner bmo-web cannot judge now is left out.
+      if owns(&opened.directory, &opened.caller.account, &supervisor).await.unwrap_or(false) {
+        items.push(supervisor);
+      }
     }
   }
   Ok(Json(json!({ "items": items, "more": false })))

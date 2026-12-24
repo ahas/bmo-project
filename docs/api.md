@@ -161,7 +161,7 @@ room's settings is removed, and so are the workers.
 | Method | Path | Does |
 |---|---|---|
 | GET | `/projects/{projectId}/room/supervisors` | The supervisors standing in the room, each a supervisor with `removable`, whether the caller may take it out — `{items, more}`, empty while the room is being made; `read` |
-| GET | `/projects/{projectId}/room/supervisor-choices` | Every supervisor agency holds, whoever's it is, to bring into the room — `{items, more}`; `edit` |
+| GET | `/projects/{projectId}/room/supervisor-choices` | The supervisors the caller owns, an administrator's call included, to bring into the room — `{items, more}`; `edit` |
 | POST | `/projects/{projectId}/room/supervisors` | Brings a supervisor into the room: `supervisor`, its name — 200 the room's `supervisors`; `edit` |
 | DELETE | `/projects/{projectId}/room/supervisors/{supervisorName}` | Takes a supervisor out of the room — 200 the room's `supervisors`; its owner, or `manage` |
 
@@ -172,10 +172,11 @@ A supervisor is `name`, `label` (its name where agency gives none), `icon` (agen
 `owner`, whose it is: `{kind: "person", account}`, `{kind: "unit", unit, name}` with the unit's name as bmo-web
 gives it, or null where agency answers no owner or no such supervisor. The room's own list is the receiver's, and
 each name in it is read against agency's every supervisor, on the deployment's own call, which reaches every row;
-the choices are that same list. A supervisor's owner is the person it is filed under, or a head of the unit it is
-filed under or of a unit above it. A name the receiver does not know is 404 `not-found`. Where agency does not
-answer, the room's list is 502 `unreachable`; a supervisor agency holds no row of stands by its name alone. Where
-bmo-web cannot tell whether the reader heads a supervisor's unit, that supervisor is not `removable` to them.
+the choices are those of agency's every supervisor that the caller owns. A supervisor's owner is the person it is
+filed under, or a head of the unit it is filed under or of a unit above it. A name the receiver does not know is
+404 `not-found`. Where agency does not answer, the room's list is 502 `unreachable`; a supervisor agency holds no
+row of stands by its name alone. Where bmo-web cannot tell whether the reader heads a supervisor's unit, that
+supervisor is neither `removable` to them nor among their choices.
 
 The room keeps a program of its own, so its turns run in sessions apart from the ones its supervisors answer their
 other rooms in: the room is set to it as it is made and again whenever a supervisor is brought in, which covers a

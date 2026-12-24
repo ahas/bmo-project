@@ -137,7 +137,7 @@ async fn a_receiver_that_refuses_the_program_and_the_brief_fails_no_supervisor_b
 }
 
 #[tokio::test]
-async fn the_room_lists_its_supervisors_with_whose_each_is_and_the_choices_hold_every_one() {
+async fn the_room_lists_its_supervisors_with_whose_each_is_and_the_choices_hold_only_the_callers_own() {
   let world = World::start("room-lists").await;
   let id = shared(&world).await;
   bring(&world, &id, "3", "team10").await;
@@ -146,6 +146,14 @@ async fn the_room_lists_its_supervisors_with_whose_each_is_and_the_choices_hold_
     answered(world.as_person("GET", &format!("/projects/{id}/room/supervisors"), "2")).await;
   let (offered, choices) =
     answered(world.as_person("GET", &format!("/projects/{id}/room/supervisor-choices"), "3")).await;
+  let (administered, administrators) = answered(
+    world
+      .ran
+      .call("GET", &format!("/projects/{id}/room/supervisor-choices"), crate::support::CONSOLE)
+      .header("Owner-Key", "4")
+      .header("Owner-Role", "administrator"),
+  )
+  .await;
   let (unoffered, _) =
     answered(world.as_person("GET", &format!("/projects/{id}/room/supervisor-choices"), "2")).await;
 
@@ -161,13 +169,17 @@ async fn the_room_lists_its_supervisors_with_whose_each_is_and_the_choices_hold_
     ])
   );
   assert_eq!(offered, StatusCode::OK, "{choices}");
-  let names: Vec<&str> = choices["items"]
-    .as_array()
-    .unwrap()
-    .iter()
-    .map(|one| one["name"].as_str().unwrap())
-    .collect();
-  assert_eq!(names, ["u2", "u3", "u4", "u9", "team10"]);
+  assert_eq!(administered, StatusCode::OK, "{administrators}");
+  let names = |choices: &Value| -> Vec<String> {
+    choices["items"]
+      .as_array()
+      .unwrap()
+      .iter()
+      .map(|one| one["name"].as_str().unwrap().to_owned())
+      .collect()
+  };
+  assert_eq!(names(&choices), ["u3"]);
+  assert_eq!(names(&administrators), ["u4"]);
   assert_eq!(unoffered, StatusCode::FORBIDDEN);
   assert!(world.agency.calls_to("GET", "/supervisors").iter().all(|call| call.owner.is_empty()));
 }
