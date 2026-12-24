@@ -373,6 +373,11 @@ to the agents the account owns.
 
 - **The sidebar entry** lists the projects the reader reads: their own, those they are a member of, and those
   of their units, each group apart; archived ones under a fold.
+- **The list is each reader's to order and narrow.** Those they pinned stand first, in a group of their own, and
+  those they hid stand only in a group shown on demand, out of the sidebar count too. Above the list stand a search
+  over names and descriptions, a sort (last updated, newest or name, kept in the browser) and the show of hidden
+  projects. A right press or a held finger on a row offers pinning, renaming, hiding, archiving or restoring, and
+  deleting, each where the reader may.
 - **The projects screen** stands the list on the left and the chosen project's room on the right, the two divided
   by a splitter whose widths the reader draws, the room as the console's own page of the room asked embedded
   (bmo-web's `docs/web.md`, 「A room embedded」). The room's frame moves to another project's room in place (the same

@@ -26,7 +26,9 @@
       "own": "My projects",
       "member": "Taking part",
       "unit": "My units' projects",
-      "archived": "Archived ({n})"
+      "archived": "Archived ({n})",
+      "pinned": "Pinned",
+      "hidden": "Hidden projects"
     },
     "permission": {
       "read": "Read",
@@ -166,7 +168,8 @@
       "why": "Why it is linked",
       "own_project": "My own project",
       "supervisor": "Find a supervisor",
-      "search": "Find by title or number"
+      "search": "Find by title or number",
+      "search_projects": "Search projects"
     },
     "action": {
       "back": "Back",
@@ -215,7 +218,14 @@
       "copy": "Copy",
       "supervisor_settings": "Settings",
       "follow_supervisor": "Back to the supervisor setting",
-      "follow_supervisor_all": "Put all back to the supervisor settings"
+      "follow_supervisor_all": "Put all back to the supervisor settings",
+      "pin": "Pin",
+      "unpin": "Unpin",
+      "rename": "Rename",
+      "hide": "Hide",
+      "unhide": "Unhide",
+      "show_hidden": "Show hidden projects",
+      "sort": "Sort"
     },
     "status": {
       "loading": "Loading projects…",
@@ -266,7 +276,9 @@
       "no_skills": "No skills",
       "no_mcp": "No MCP",
       "setting_gone": "The supervisor or the item is gone. Open this again",
-      "setting_forbidden": "Only one who may change the supervisor can add this"
+      "setting_forbidden": "Only one who may change the supervisor can add this",
+      "no_match": "No projects found",
+      "all_hidden": "Every project is hidden"
     },
     "question": {
       "archive": "Archive this project?",
@@ -359,6 +371,11 @@
       "effort": "Effort",
       "skills": "Skills",
       "mcp": "MCP servers and tools"
+    },
+    "sort": {
+      "changed": "Last updated",
+      "created": "Newest",
+      "name": "Name"
     }
   }
 }

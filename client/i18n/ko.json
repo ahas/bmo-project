@@ -26,7 +26,9 @@
       "own": "내 프로젝트",
       "member": "참여 중",
       "unit": "조직 프로젝트",
-      "archived": "보관됨 {n}개"
+      "archived": "보관됨 {n}개",
+      "pinned": "고정됨",
+      "hidden": "숨긴 프로젝트"
     },
     "permission": {
       "read": "읽기",
@@ -166,7 +168,8 @@
       "why": "연결하는 이유를 입력해 주세요",
       "own_project": "내 개인 프로젝트",
       "supervisor": "감독관 찾기",
-      "search": "제목 또는 번호 검색"
+      "search": "제목 또는 번호 검색",
+      "search_projects": "프로젝트 검색"
     },
     "action": {
       "back": "뒤로",
@@ -215,7 +218,14 @@
       "copy": "복사",
       "supervisor_settings": "설정",
       "follow_supervisor": "감독관 설정으로 되돌리기",
-      "follow_supervisor_all": "모두 감독관 설정으로 되돌리기"
+      "follow_supervisor_all": "모두 감독관 설정으로 되돌리기",
+      "pin": "고정",
+      "unpin": "고정 해제",
+      "rename": "이름 변경",
+      "hide": "숨기기",
+      "unhide": "숨김 해제",
+      "show_hidden": "숨긴 프로젝트 표시",
+      "sort": "정렬"
     },
     "status": {
       "loading": "프로젝트를 불러오는 중…",
@@ -266,7 +276,9 @@
       "no_skills": "스킬 없음",
       "no_mcp": "MCP 없음",
       "setting_gone": "감독관 또는 항목을 찾을 수 없습니다. 다시 열어 주세요",
-      "setting_forbidden": "감독관 수정 권한이 있어야 추가할 수 있습니다"
+      "setting_forbidden": "감독관 수정 권한이 있어야 추가할 수 있습니다",
+      "no_match": "찾은 프로젝트 없음",
+      "all_hidden": "모든 프로젝트를 숨겼습니다"
     },
     "question": {
       "archive": "이 프로젝트를 보관할까요?",
@@ -359,6 +371,11 @@
       "effort": "강도",
       "skills": "스킬",
       "mcp": "MCP 서버와 도구"
+    },
+    "sort": {
+      "changed": "업데이트순",
+      "created": "최신순",
+      "name": "이름순"
     }
   }
 }

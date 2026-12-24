@@ -2,7 +2,8 @@
   <!-- The projects (`docs/design.md`, 「The console surface」): the list the reader reads on the left and the chosen
        project's room on the right, the two divided by a splitter whose widths the reader draws to, its views tabs of
        the right panel — the console's side panel where it lends one, at every width, else the screen's own. The refresh
-       and the add stand on the first group title's row of the list. At a desk's width the page opens on the project
+       and the add stand on the first group title's row of the list, and above the list the search, the sort and the show
+       of hidden projects. At a desk's width the page opens on the project
        last talked in; on a phone the list and the room each fill the screen, the way back to the list in the room's
        own bar under a console and in the room's head without one. Where the screen's own panel has no width to stand
        beside the room, it is a place of the address (`?tab=`) standing where the room stood, so the back gesture
@@ -22,6 +23,41 @@
             class="flex min-h-0 min-w-0 flex-1 flex-col"
             :aria-label="$t('project.aria.list')"
           >
+            <!-- What narrows and orders the list, held above it. -->
+            <div class="flex h-12 shrink-0 items-center gap-1 border-b border-default px-2">
+              <div ref="searchPlace" class="flex min-w-0 flex-1 items-center">
+                <SearchButton v-if="searchFolded" v-model="query" size="sm" :label="$t('project.title')" />
+                <UInput v-else v-model="query" size="sm" icon="i-material-symbols-search" class="w-full" :placeholder="$t('project.placeholder.search_projects')" :aria-label="$t('project.placeholder.search_projects')" />
+              </div>
+              <!-- The sort is a value chosen from a list, its control an icon key named by its tooltip. -->
+              <UTooltip :text="$t('project.action.sort')">
+                <ChoiceSelect
+                  :model-value="sort"
+                  :items="sortChoices"
+                  value-key="value"
+                  variant="ghost"
+                  size="sm"
+                  :trailing="false"
+                  :ui="{ base: 'p-1.5', content: 'w-max' }"
+                  :aria-label="$t('project.action.sort')"
+                  @update:model-value="sortBy"
+                >
+                  <template #default>
+                    <UIcon name="i-material-symbols-sort" class="size-4 shrink-0" />
+                  </template>
+                </ChoiceSelect>
+              </UTooltip>
+              <IconButton
+                size="sm"
+                :label="$t('project.action.show_hidden')"
+                icon="i-material-symbols-visibility-outline"
+                :color="showHidden ? 'primary' : 'neutral'"
+                :variant="showHidden ? 'soft' : 'ghost'"
+                :aria-pressed="showHidden"
+                @click="showHidden = !showHidden"
+              />
+            </div>
+
             <!-- The list itself, scrolling on its own edge. -->
             <div class="flex min-h-0 flex-1 flex-col overflow-y-auto">
               <!-- The refresh and the add stand on the first group title's row. -->
@@ -48,21 +84,24 @@
               </div>
 
               <template v-else>
+                <EmptyState v-if="sections.length === 0" :text="$t(searching ? 'project.message.no_match' : 'project.message.all_hidden')" class="px-4 py-16" />
+
                 <section v-for="(group, index) in groups" :key="group.key" :aria-label="$t(`project.group.${group.key}`)">
                   <h2 v-if="index > 0" class="px-4 pt-4 pb-1 text-sm font-medium text-muted">{{ $t(`project.group.${group.key}`) }}</h2>
                   <ul class="flex flex-col">
                     <li v-for="one in group.projects" :key="one.id">
-                      <ProjectRow :project="one" :chosen="one.id === id" :unread="unreadOf(one)" />
+                      <ProjectRow :project="one" :mark="markOf.get(one.id)" :query="query" :chosen="one.id === id" :unread="unreadOf(one)" @act="(picked) => act(one, picked)" />
                     </li>
                   </ul>
                 </section>
 
-                <UCollapsible v-if="archived.length > 0" class="mt-2">
-                  <UButton color="neutral" variant="ghost" class="w-full justify-start px-4" trailing-icon="i-material-symbols-expand-more" :label="$t('project.group.archived', { n: archived.length })" />
+                <!-- A search opens the fold, so what it found is seen. -->
+                <UCollapsible v-if="putAway.length > 0" :open="archivedOpen || searching" class="mt-2" @update:open="(open: boolean) => (archivedOpen = open)">
+                  <UButton color="neutral" variant="ghost" class="w-full justify-start px-4" trailing-icon="i-material-symbols-expand-more" :label="$t('project.group.archived', { n: putAway.length })" />
                   <template #content>
                     <ul class="flex flex-col">
-                      <li v-for="one in archived" :key="one.id">
-                        <ProjectRow :project="one" :chosen="one.id === id" :unread="unreadOf(one)" />
+                      <li v-for="one in putAway" :key="one.id">
+                        <ProjectRow :project="one" :mark="markOf.get(one.id)" :query="query" :chosen="one.id === id" :unread="unreadOf(one)" @act="(picked) => act(one, picked)" />
                       </li>
                     </ul>
                   </template>
@@ -138,22 +177,28 @@
       </USplitter>
 
       <NewProjectDialog v-model:open="creating" @made="made" />
+      <RenameDialog v-model:open="renameOpen" :project="renaming" @renamed="(one) => kept(one.id)" />
     </template>
   </ProjectFrame>
 </template>
 
 <script setup lang="ts">
-import { computed, markRaw, onBeforeUnmount, onMounted, ref, shallowRef, watch } from "vue";
+import { computed, markRaw, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
+import ChoiceSelect from "bmo-ui/app/components/ChoiceSelect.vue";
 import ContentSkeleton from "bmo-ui/app/components/ContentSkeleton.vue";
 import CreateButton from "bmo-ui/app/components/CreateButton.vue";
+import EmptyState from "bmo-ui/app/components/EmptyState.vue";
 import IconButton from "bmo-ui/app/components/IconButton.vue";
+import SearchButton from "bmo-ui/app/components/SearchButton.vue";
 import SkeletonBar from "bmo-ui/app/components/SkeletonBar.vue";
 import SkeletonLine from "bmo-ui/app/components/SkeletonLine.vue";
 import { relayAddress } from "bmo-ui/app/domain/relay";
 import { useNarrow } from "bmo-ui/app/domain/screen";
+import { useSearchFolds } from "bmo-ui/app/domain/search-fold";
 import { SPLIT_HANDLE, SIDE_LIST_REGION } from "bmo-ui/app/domain/side-parts";
+import { searchPhrase } from "bmo-ui/shared/search";
 
 import NewProjectDialog from "../../components/project/NewProjectDialog.vue";
 import ProjectFrame from "../../components/project/ProjectFrame.vue";
@@ -161,17 +206,21 @@ import ProjectPanel from "../../components/project/ProjectPanel.vue";
 import ProjectRoom from "../../components/project/ProjectRoom.vue";
 import ProjectRow from "../../components/project/ProjectRow.vue";
 import ProjectTab from "../../components/project/ProjectTab.vue";
+import RenameDialog from "../../components/project/RenameDialog.vue";
+import { useKeeping } from "../../composables/useKeeping";
 import { SERVICE, useProject } from "../../composables/useProject";
 import { useRoomUnread } from "../../composables/useRoomUnread";
 import { useSidePanel } from "../../composables/useSidePanel";
 import { Refusal } from "../../domain/api";
 import { PROSE } from "../../domain/prose";
 import { named } from "../../domain/kinds";
+import { LIST_SORTS, keepSort, listSections, readSort } from "../../domain/list";
 import { VIEWS, VIEW_ICONS, askedView, kindTabs } from "../../domain/views";
 
 import type { SplitterItem } from "@nuxt/ui";
 import type { LentSideTab } from "../../composables/useSidePanel";
-import type { Notices, Project, Source } from "../../../shared/types";
+import type { ListSort, MenuAct } from "../../domain/list";
+import type { Notices, Project, ProjectMark, Source } from "../../../shared/types";
 import type { ProjectView } from "../../domain/views";
 
 definePageMeta({ key: "project" });
@@ -184,7 +233,7 @@ const EVENT_KINDS = ["changed", "members", "item", "issue", "goals", "context", 
 const NOTICES_EVERY_MS = 60_000;
 
 const { t, locale } = useI18n();
-const { api, failed } = useProject();
+const { api, failed, attempt } = useProject();
 const route = useRoute();
 const router = useRouter();
 const offer = useSidePanel();
@@ -218,9 +267,35 @@ const creating = ref(false);
 const grouped = ref<Record<"own" | "member" | "unit", Project[]>>({ own: [], member: [], unit: [] });
 const archived = ref<Project[]>([]);
 const live = computed(() => [...grouped.value.own, ...grouped.value.member, ...grouped.value.unit]);
-const groups = computed(() =>
-  (["own", "member", "unit"] as const).map((key) => ({ key, projects: grouped.value[key] })).filter((group) => group.projects.length > 0)
+const marks = ref<ProjectMark[]>([]);
+const markOf = computed(() => new Map(marks.value.map((mark) => [mark.project, mark])));
+const sort = ref<ListSort>(readSort());
+const sortChoices = computed(() => LIST_SORTS.map((value) => ({ value, label: t(`project.sort.${value}`) })));
+const query = ref("");
+const searching = computed(() => searchPhrase(query.value) !== "");
+const showHidden = ref(false);
+const archivedOpen = ref(false);
+const searchPlace = useTemplateRef<HTMLElement>("searchPlace");
+const searchFolded = useSearchFolds(() => searchPlace.value);
+const sections = computed(() =>
+  listSections({
+    ...grouped.value,
+    archived: archived.value,
+    marks: marks.value,
+    sort: sort.value,
+    query: query.value,
+    showHidden: showHidden.value,
+    locale: locale.value
+  })
 );
+// The archived stand under their own fold, apart from the groups.
+const groups = computed(() => sections.value.filter((section) => section.key !== "archived"));
+const putAway = computed(() => sections.value.find((section) => section.key === "archived")?.projects ?? []);
+
+function sortBy(picked: ListSort): void {
+  sort.value = picked;
+  keepSort(picked);
+}
 
 const unread = useRoomUnread(() => [...live.value, ...archived.value].flatMap((one) => (one.room === null ? [] : [one.room])));
 const unreadOf = (one: Project): number => (one.room === null ? 0 : (unread[one.room] ?? 0));
@@ -316,14 +391,16 @@ function closePanel(): void {
 
 async function loadList(): Promise<void> {
   try {
-    const [own, member, unit, gone] = await Promise.all([
+    const [own, member, unit, gone, marked] = await Promise.all([
       api.projects({ group: "own", limit: "200" }),
       api.projects({ group: "member", limit: "200" }),
       api.projects({ group: "unit", limit: "200" }),
-      api.projects({ archived: "true", limit: "200" })
+      api.projects({ archived: "true", limit: "200" }),
+      api.marks()
     ]);
     grouped.value = { own: own.items, member: member.items, unit: unit.items };
     archived.value = gone.items;
+    marks.value = marked.items;
   } catch (error) {
     failed(error);
   } finally {
@@ -399,6 +476,50 @@ function changed(): void {
   void loadList();
 }
 
+const { archive, restore, remove } = useKeeping((_, run) => run());
+const renaming = ref<Project | null>(null);
+const renameOpen = ref(false);
+
+// A project changed from its row: the list is read again, and the screen's views where it is the open one.
+function kept(changedId: string): void {
+  if (changedId === id.value) changed();
+  else void loadList();
+}
+
+// The route writes both marks at once, so the one not asked about is sent as it stands.
+async function mark(one: Project, change: Partial<ProjectMark>): Promise<void> {
+  const held = markOf.value.get(one.id);
+  const next = { pinned: held?.pinned ?? false, hidden: held?.hidden ?? false, ...change };
+  if (await attempt(() => api.setMarks(one.id, next))) await loadList();
+}
+
+async function deleteProject(one: Project): Promise<void> {
+  if (!(await remove(one))) return;
+  await loadList();
+  if (one.id === id.value) await router.push("/project");
+}
+
+async function act(one: Project, picked: MenuAct): Promise<void> {
+  switch (picked) {
+    case "pin":
+    case "unpin":
+      return mark(one, { pinned: picked === "pin" });
+    case "hide":
+    case "unhide":
+      return mark(one, { hidden: picked === "hide" });
+    case "rename":
+      renaming.value = one;
+      renameOpen.value = true;
+      return;
+    case "archive":
+    case "restore":
+      if (await (picked === "archive" ? archive : restore)(one)) kept(one.id);
+      return;
+    case "delete":
+      return deleteProject(one);
+  }
+}
+
 // A check marked done leaves the list at once.
 function checked(item: string): void {
   if (notices.value !== null) notices.value = { ...notices.value, checks: notices.value.checks.filter((one) => one.itemId !== item) };
@@ -427,7 +548,8 @@ async function pickLastTalked(): Promise<void> {
   try {
     const last = await api.lastTalked();
     if (!onProject.value || id.value !== "" || narrow.value) return;
-    const pick = last.project?.id ?? live.value[0]?.id ?? null;
+    const first = groups.value.find((group) => group.key !== "hidden")?.projects[0];
+    const pick = last.project?.id ?? first?.id ?? null;
     if (pick !== null) await router.replace(`/project/${encodeURIComponent(pick)}`);
   } catch (error) {
     failed(error);
