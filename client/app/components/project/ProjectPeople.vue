@@ -206,7 +206,8 @@ import SkeletonLine from "bmo-ui/app/components/SkeletonLine.vue";
 
 import { useAgentFaces } from "../../composables/useAgentFaces";
 import { usePeople } from "../../composables/usePeople";
-import { reaches, useProject } from "../../composables/useProject";
+import { useProject } from "../../composables/useProject";
+import { reaches } from "../../domain/access";
 import { PROSE } from "../../domain/prose";
 import { faceOf, PICKER_LIST } from "../../domain/pickers";
 import ChoicePick from "./ChoicePick.vue";

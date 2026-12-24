@@ -44,7 +44,8 @@ import { useI18n } from "vue-i18n";
 import IconButton from "bmo-ui/app/components/IconButton.vue";
 import { askQuestion } from "bmo-ui/app/domain/question";
 
-import { reaches, useProject } from "../../composables/useProject";
+import { useProject } from "../../composables/useProject";
+import { reaches } from "../../domain/access";
 import { PROSE } from "../../domain/prose";
 import { kindIcon, kindLabel, kindOf } from "../../domain/kinds";
 import LinkDialog from "./LinkDialog.vue";

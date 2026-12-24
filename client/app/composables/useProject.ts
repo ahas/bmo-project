@@ -6,7 +6,6 @@ import { Refusal, createProjectApi } from "../domain/api";
 
 import type { RelayOptions } from "bmo-ui/app/domain/relay";
 import type { Call } from "../domain/api";
-import type { Permission } from "../../shared/types";
 
 // What every project screen holds: the service's calls through the console's relay to this unit alone, and the words
 // for what went wrong, put on the console's message pill.
@@ -14,13 +13,6 @@ import type { Permission } from "../../shared/types";
 export const SERVICE = "project";
 
 const relay: Call = <T>(path: string, options?: Parameters<Call>[1]) => relayCall<T>(SERVICE, path, options as RelayOptions);
-
-const ORDER: Permission[] = ["read", "edit", "manage", "owner"];
-
-/** Whether `held` reaches `need`. */
-export function reaches(held: Permission | undefined, need: Permission): boolean {
-  return held !== undefined && ORDER.indexOf(held) >= ORDER.indexOf(need);
-}
 
 export function useProject() {
   const { t, te } = useI18n();

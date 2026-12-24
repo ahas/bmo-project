@@ -77,9 +77,9 @@
     <section v-if="managing || restorable || props.project.access === 'owner'" class="flex flex-col gap-2" aria-labelledby="project-keeping">
       <h2 id="project-keeping" class="text-sm font-medium text-highlighted">{{ $t("project.heading.keeping") }}</h2>
       <div class="flex flex-wrap gap-2">
-        <UButton v-if="managing" color="neutral" variant="outline" icon="i-material-symbols-inventory-2-outline" :label="$t('project.action.archive')" :loading="busy === 'archive'" @click="archive" />
-        <UButton v-if="restorable" color="neutral" variant="outline" icon="i-material-symbols-unarchive-outline" :label="$t('project.action.restore')" :loading="busy === 'restore'" @click="restore" />
-        <UButton v-if="props.project.access === 'owner'" color="error" variant="outline" icon="i-material-symbols-delete-outline" :label="$t('project.action.delete')" :loading="busy === 'delete'" @click="remove" />
+        <UButton v-if="managing" color="neutral" variant="outline" icon="i-material-symbols-inventory-2-outline" :label="$t('project.action.archive')" :loading="busy === 'archive'" @click="put(archive)" />
+        <UButton v-if="restorable" color="neutral" variant="outline" icon="i-material-symbols-unarchive-outline" :label="$t('project.action.restore')" :loading="busy === 'restore'" @click="put(restore)" />
+        <UButton v-if="props.project.access === 'owner'" color="error" variant="outline" icon="i-material-symbols-delete-outline" :label="$t('project.action.delete')" :loading="busy === 'delete'" @click="deleteProject" />
       </div>
     </section>
   </div>
@@ -97,8 +97,10 @@ import SkeletonBar from "bmo-ui/app/components/SkeletonBar.vue";
 import SkeletonLine from "bmo-ui/app/components/SkeletonLine.vue";
 import { askQuestion } from "bmo-ui/app/domain/question";
 
+import { useKeeping } from "../../composables/useKeeping";
 import { useOwnerPanels } from "../../composables/useOwnerPanels";
-import { SERVICE, reaches, useProject } from "../../composables/useProject";
+import { SERVICE, useProject } from "../../composables/useProject";
+import { reaches } from "../../domain/access";
 import { projectFace } from "../../domain/pickers";
 import { PROSE } from "../../domain/prose";
 import ChoicePick from "./ChoicePick.vue";
@@ -243,17 +245,13 @@ async function handover(): Promise<void> {
   if (await busied("handover", () => attempt(() => api.handover(props.project.id, heir.value.trim())))) emit("changed");
 }
 
-async function archive(): Promise<void> {
-  if (!(await askQuestion({ title: t("project.question.archive"), item: props.project.name, effect: t("project.question.archive_effect"), confirm: t("project.action.archive") }))) return;
-  if (await busied("archive", () => attempt(() => api.archive(props.project.id)))) emit("changed");
+const { archive, restore, remove } = useKeeping(busied);
+
+async function put(act: (project: Project) => Promise<boolean>): Promise<void> {
+  if (await act(props.project)) emit("changed");
 }
 
-async function restore(): Promise<void> {
-  if (await busied("restore", () => attempt(() => api.restore(props.project.id)))) emit("changed");
-}
-
-async function remove(): Promise<void> {
-  if (!(await askQuestion({ title: t("project.question.delete"), item: props.project.name, effect: t("project.question.delete_effect"), confirm: t("project.action.delete") }))) return;
-  if (await busied("delete", () => attempt(() => api.remove(props.project.id)))) await router.push("/project");
+async function deleteProject(): Promise<void> {
+  if (await remove(props.project)) await router.push("/project");
 }
 </script>

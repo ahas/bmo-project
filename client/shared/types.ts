@@ -30,6 +30,13 @@ export interface Project {
   archivedAt: number | null;
 }
 
+/** What the reader marked on a project for themselves. */
+export interface ProjectMark {
+  project: string;
+  pinned: boolean;
+  hidden: boolean;
+}
+
 /** The default a project chose, and whether it is one of the shared ones; none where the shared default holds. */
 export interface OwnedDefault {
   name: string;

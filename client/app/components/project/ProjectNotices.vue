@@ -56,7 +56,8 @@ import { computed, ref } from "vue";
 import ContentSkeleton from "bmo-ui/app/components/ContentSkeleton.vue";
 import SkeletonLine from "bmo-ui/app/components/SkeletonLine.vue";
 
-import { reaches, useProject } from "../../composables/useProject";
+import { useProject } from "../../composables/useProject";
+import { reaches } from "../../domain/access";
 import { PROSE } from "../../domain/prose";
 
 import type { Notices, Project } from "../../../shared/types";

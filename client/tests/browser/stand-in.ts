@@ -1,4 +1,4 @@
-import type { ChecklistEntry, Goal, Issue, Item, Project, Section, Source, StandingSupervisor, Supervisor, SupervisorSettings, Tag, Todo, Worker } from "../../shared/types";
+import type { ChecklistEntry, Goal, Issue, Item, Project, ProjectMark, Section, Source, StandingSupervisor, Supervisor, SupervisorSettings, Tag, Todo, Worker } from "../../shared/types";
 
 // A stand-in of the project service for the browser tests: the reads the screens make and the writes they press,
 // held in memory, so a test drives the screens without the service and the units it calls. The reader owns one
@@ -77,6 +77,8 @@ export function standIn(): {
   stop: () => void;
 } {
   const projects: Project[] = [FIRST];
+  // The reader's own marks, one for each project they pinned or hid.
+  const marks = new Map<string, ProjectMark>();
   const sections: Section[] = [{ id: "s1", name: "Research", position: 1 }];
   const linked: unknown[] = [];
   /** Every rest the screens wrote, each call's body. */
@@ -240,6 +242,7 @@ export function standIn(): {
         if (lastTalkedRefused) return Response.json({ code: "forbidden", error: "Refused." }, { status: 403 });
         return Response.json({ project: FIRST, talkedAt: AT });
       }
+      if (path === "/projects/marks") return Response.json(page([...marks.values()]));
       if (path === "/projects" && request.method === "POST") {
         // A room of its own, so a switch to it moves the room's frame.
         const made = { ...project(`p${projects.length + 1}`, String(body?.name ?? "")), room: String(100 + projects.length) };
@@ -248,6 +251,12 @@ export function standIn(): {
       }
       if (found === undefined) return Response.json({ code: "not-found", error: "Not found." }, { status: 404 });
       if (tail === "") return Response.json(found);
+      if (tail === "/marks" && request.method === "PUT") {
+        const mark = { project: found.id, pinned: body?.pinned === true, hidden: body?.hidden === true };
+        if (mark.pinned || mark.hidden) marks.set(found.id, mark);
+        else marks.delete(found.id);
+        return Response.json(mark);
+      }
       const owned = /^\/pipelines(?:\/([^/]+))?$/.exec(tail);
       if (owned !== null) {
         const [, name] = owned;

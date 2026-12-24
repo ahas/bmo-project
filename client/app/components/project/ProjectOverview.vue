@@ -44,7 +44,8 @@ import { useI18n } from "vue-i18n";
 import GrowingTextarea from "bmo-ui/app/components/GrowingTextarea.vue";
 import { countText } from "bmo-ui/app/domain/numbers";
 
-import { reaches, useProject } from "../../composables/useProject";
+import { useProject } from "../../composables/useProject";
+import { reaches } from "../../domain/access";
 import { PROSE } from "../../domain/prose";
 import MarkdownText from "./MarkdownText.vue";
 

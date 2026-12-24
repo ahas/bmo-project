@@ -212,8 +212,9 @@ import { useSearchFolds } from "bmo-ui/app/domain/search-fold";
 import { TAB_ROW_LINE, TAB_ROW_UI } from "bmo-ui/app/domain/tabs";
 import { filterRecords } from "bmo-ui/shared/search";
 
-import { reaches, useProject } from "../../composables/useProject";
+import { useProject } from "../../composables/useProject";
 import { useTodoRows } from "../../composables/useTodoRows";
+import { reaches } from "../../domain/access";
 import { PICKER_LIST } from "../../domain/pickers";
 import { PROSE } from "../../domain/prose";
 import GoalChecklist from "./GoalChecklist.vue";
