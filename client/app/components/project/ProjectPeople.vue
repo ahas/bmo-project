@@ -54,8 +54,8 @@
       </ul>
     </section>
 
-    <!-- The supervisors standing in the project's room: any supervisor is brought in, whoever's it is, by one who may
-         edit, and taken out on its row by its owner or one who manages the project, as the service answers. -->
+    <!-- The supervisors standing in the project's room: one who may edit brings in one of their own, and its owner or
+         one who manages the project takes it out on its row, as the service answers. -->
     <section class="flex flex-col gap-2" aria-labelledby="project-supervisors">
       <h2 id="project-supervisors" class="text-sm font-medium text-highlighted">{{ $t("project.heading.supervisors") }}</h2>
       <form v-if="editable" class="flex flex-wrap gap-2" @submit.prevent="bring">
@@ -204,6 +204,7 @@ import IconButton from "bmo-ui/app/components/IconButton.vue";
 import SkeletonBar from "bmo-ui/app/components/SkeletonBar.vue";
 import SkeletonLine from "bmo-ui/app/components/SkeletonLine.vue";
 
+import { useAgentFaces } from "../../composables/useAgentFaces";
 import { usePeople } from "../../composables/usePeople";
 import { reaches, useProject } from "../../composables/useProject";
 import { PROSE } from "../../domain/prose";
@@ -240,6 +241,7 @@ const supervisorsRead = ref<"waiting" | "read" | "failed">("waiting");
 const read = ref<"waiting" | "read" | "failed">("waiting");
 const repositories = ref<Repository[]>([]);
 const people = usePeople();
+const lentFace = useAgentFaces();
 const person = ref("");
 const busy = ref<string | null>(null);
 const permission = ref("edit");
@@ -266,9 +268,9 @@ const roleLines = computed(() => {
   });
 });
 
-// A supervisor's face is its own icon, the mark of an agent where agency answers none.
+// A supervisor's face is the picture the console lends, failing that its own icon, failing that the mark of an agent.
 function supervisorFace(shown: Supervisor): AvatarProps {
-  return { icon: shown.icon ?? AGENT_FACE, alt: shown.label };
+  return lentFace(shown.name, shown.label) ?? { icon: shown.icon ?? AGENT_FACE, alt: shown.label };
 }
 
 // Whose a supervisor is: the person's name as the console's directory answers it, or the unit's name.
@@ -277,7 +279,7 @@ function ownerName(shown: Supervisor): string {
   return shown.owner.kind === "person" ? people.nameOf(shown.owner.account) : shown.owner.name;
 }
 
-// Every supervisor, those already in the room left out, each with its face and whose it is under its name.
+// The supervisors the reader owns, those already in the room left out, each with its face and whose it is under its name.
 const supervisorItems = computed(() =>
   supervisorChoices.value
     .filter((choice) => !supervisors.value.some((standing) => standing.name === choice.name))

@@ -44,6 +44,16 @@ provide("bmo-console-room-unread", {
   }
 });
 
+// A stand-in of the console's supervisor pictures (bmo-web's `docs/web.md`, "Agent faces"): one of the browser
+// tests' supervisors has a picture.
+const FACES: Record<string, string> = {
+  u1: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8'%3E%3Ccircle cx='4' cy='4' r='4' fill='teal'/%3E%3C/svg%3E"
+};
+
+provide("bmo-console-agent-faces", {
+  face: (name: string, label: string) => (FACES[name] === undefined ? null : { src: FACES[name], alt: label })
+});
+
 // A stand-in of the console's job queue rows (bmo-ui's `docs/console-bundles.md`, the job queue rows): the numbers
 // the screen hands it, written where they stand, so a browser test reads which items the screen lists.
 provide("bmo-console-todo-rows", {

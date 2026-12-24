@@ -5,7 +5,7 @@ import type { ChecklistEntry, Goal, Issue, Item, Project, Section, Source, Stand
 // project with a section, a resolved item and one it may not open, one agent declared for it and one copied into it,
 // and two goals with their items. Of its three sources the note answers its find, the drive refuses the reader, as a
 // source that will not search for them does, and the artifact one holds documents, a kind with a tab of its own; one item's service is not attached. The project's room holds the
-// owner's own supervisor, and two more are offered: another person's and a unit's. Every path it does not know
+// owner's own supervisor, and a unit's is offered beside it; another person's is not. Every path it does not know
 // answers 404.
 
 const AT = Date.UTC(2030, 4, 1);
@@ -144,7 +144,7 @@ export function standIn(): {
     { agent: "a2", role: "scout", account: "1", copiedFrom: "scout-01", label: "Lookout", rest: false, overrides: ["roads", "label"], mine: true }
   ];
   const page = <T>(list: T[]) => ({ items: list, more: false });
-  // Every supervisor agency holds, and those standing in the room, the owner's own first.
+  // Every supervisor agency holds, another person's left out of the choices, and those standing in the room.
   const everySupervisor: Supervisor[] = [
     { name: "u1", label: "Mel's helper", icon: "i-material-symbols-face-outline", owner: { kind: "person", account: "1" } },
     { name: "u7", label: "Bo's helper", icon: null, owner: { kind: "person", account: "7" } },
@@ -409,7 +409,7 @@ export function standIn(): {
         return Response.json(made, { status: 201 });
       }
       if (tail === "/workers") return Response.json(page(workers));
-      if (tail === "/room/supervisor-choices") return Response.json(page(everySupervisor));
+      if (tail === "/room/supervisor-choices") return Response.json(page(everySupervisor.filter((one) => one.name !== "u7")));
       if (tail === "/room/supervisors" && request.method === "POST") {
         const chosen = everySupervisor.find((one) => one.name === body?.supervisor);
         if (chosen === undefined) return Response.json({ code: "unknown-supervisor", error: "No such supervisor." }, { status: 404 });

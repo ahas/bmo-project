@@ -399,11 +399,11 @@ to the agents the account owns.
   tabs; without one a thing opens at its source's path.
 - **Its people view** shows its members, its joined units, the supervisors standing in its room, its workers and its
   repositories, in that order. The workers stand under their roles, each role marked as default or as the reader's own,
-  and each copy marked default with no key to take it off. Each supervisor stands with its icon, its name and whose it
-  is; one who may edit brings another in from a list of the supervisors they own, and one who may take a supervisor
-  out does it on its row. A supervisor the project sets something apart for is marked for every reader; one who
-  manages the project opens its settings on its row, where each setting says whether it follows the supervisor and
-  goes back to it.
+  and each copy marked default with no key to take it off. Each supervisor stands with its picture, or its icon
+  where the console lends none, its name and whose it is; one who may edit brings another in from a list of the
+  supervisors they own, and one who may take a supervisor out does it on its row. A supervisor the project sets
+  something apart for is marked for every reader; one who manages the project opens its settings on its row, where
+  each setting says whether it follows the supervisor and goes back to it.
 - **Its items view** shows its sections, called groups on the screen, with their items, each item resolved as the
   reader with its source's icon, its kind as the service announced it, its title, who added it and why, and opens
   the thing at the path its source gave. A kind with a tab of its own is left to that tab, by this view and its

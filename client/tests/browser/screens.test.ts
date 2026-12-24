@@ -735,7 +735,7 @@ describe.skipIf(!ready)("the project screens", () => {
   );
 
   // The supervisors of the project's room (docs/design.md, 「The console surface」): one picked from the list of
-  // every one comes in under its owner's name, and its row's own key takes it out.
+  // the reader's own comes in under its owner's name, and its row's own key takes it out.
   test(
     "a supervisor is brought into the room from the list and taken out on its row",
     async () => {
@@ -750,9 +750,8 @@ describe.skipIf(!ready)("the project screens", () => {
       await section.getByRole("button", { name: say("project.placeholder.supervisor") }).tap();
       const option = page.getByRole("option", { name: /Team helper/ });
       await option.waitFor();
-      // The supervisor already in the room is not offered again; every other one is, whoever's it is.
+      // The supervisor already in the room is not offered again.
       expect(await page.getByRole("option", { name: /Mel's helper/ }).count()).toBe(0);
-      expect(await page.getByRole("option", { name: /Bo's helper/ }).count()).toBe(1);
       await option.tap();
       await section.getByRole("button", { name: say("project.action.bring_supervisor"), exact: true }).tap();
 
