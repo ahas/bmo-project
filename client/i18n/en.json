@@ -76,7 +76,8 @@
       "checks": "Check",
       "picture": "Project picture",
       "tags": "Tags",
-      "pipelines": "Pipelines"
+      "pipelines": "Pipelines",
+      "linked_rooms": "Linked rooms"
     },
     "label": {
       "name": "Name",
@@ -176,7 +177,8 @@
       "own_project": "My own project",
       "supervisor": "Find a supervisor",
       "search": "Find by title or number",
-      "search_projects": "Search projects"
+      "search_projects": "Search projects",
+      "room": "Find a room"
     },
     "action": {
       "back": "Back",
@@ -289,7 +291,9 @@
       "all_hidden": "Every project is hidden",
       "no_tools": "No tools",
       "own_forbidden": "Only its maker may add this",
-      "own_road": "That model cannot be used"
+      "own_road": "That model cannot be used",
+      "no_rooms": "No rooms",
+      "no_linked_rooms": "No linked rooms"
     },
     "question": {
       "archive": "Archive this project?",
@@ -344,7 +348,16 @@
       "app-refused": "The MCP list could not be read",
       "changed-meanwhile": "The settings changed meanwhile. Open this again",
       "name-taken": "A supervisor in this room already uses that name",
-      "room-bound": "That supervisor belongs to another room"
+      "room-bound": "That supervisor belongs to another room",
+      "not-room-leader": "Only whoever manages this room can do this",
+      "private-room": "That is a private room you cannot read",
+      "room-held": "A room another service uses cannot be linked",
+      "linked-room-archived": "An archived room cannot be linked",
+      "room-linked": "That room is linked to another project",
+      "same-room": "The project room cannot be linked",
+      "program-room-linked": "The project room is itself linked to another room",
+      "program-room-differs": "That room is not linked to this project",
+      "no-shared-supervisor": "No supervisor answers both in that room and in the project room"
     },
     "todo_state": {
       "draft": "Draft",

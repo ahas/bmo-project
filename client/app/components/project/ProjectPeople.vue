@@ -1,7 +1,7 @@
 <template>
   <!-- Who is in the project and what it carries (`docs/design.md`, 「Who owns a project」, 「What a project carries」):
        the members with the permission each holds and how, the units joined whole, the supervisors standing in its
-       room, each role marked as the reader's own or default with its workers, the declared ones and the copies of
+       room and the rooms linked to it, each role marked as the reader's own or default with its workers, the declared ones and the copies of
        members' global seats, and the repositories it includes. -->
   <div class="flex flex-col gap-6 p-4 pb-(--bmo-create-room)">
     <section class="flex flex-col gap-2" aria-labelledby="project-members">
@@ -110,6 +110,30 @@
       </ul>
       <SupervisorSettingsDialog v-if="tuned !== null" v-model:open="tuning" :project="props.project.id" :supervisor="tuned" @saved="loadSupervisors" />
       <OwnSupervisorDialog v-if="managing" v-model:open="owning" :project="props.project.id" :name="owned?.name ?? null" :label="owned?.label ?? ''" @saved="loadSupervisors" />
+    </section>
+
+    <!-- The other rooms the project's session answers in, listed, linked and unlinked by one who manages the project; the
+         receiver judges whether they also govern the room. -->
+    <section v-if="managing && props.project.room !== null" class="flex flex-col gap-2" aria-labelledby="project-linked-rooms">
+      <h2 id="project-linked-rooms" class="text-sm font-medium text-highlighted">{{ $t("project.heading.linked_rooms") }}</h2>
+      <form class="flex gap-2" @submit.prevent="linkRoom">
+        <div class="min-w-0 flex-1">
+          <ChoicePick v-model="room" kind="rooms" :empty="$t('project.message.no_rooms')" :without="linkedRooms.map((linked) => linked.id)" :placeholder="$t('project.placeholder.room')" :aria-label="$t('project.placeholder.room')" />
+        </div>
+        <UButton type="submit" :label="$t('project.action.link')" :disabled="room === ''" :loading="busy === 'link-room'" />
+      </form>
+      <p v-if="linkedRoomsRead === 'failed'" :class="[EMPTY, PROSE]">{{ $t("project.message.failed") }}</p>
+      <ContentSkeleton v-else-if="linkedRoomsRead === 'waiting'" list-class="flex flex-col" :label="$t('project.status.reading')">
+        <div class="flex min-h-12 items-center gap-3 border-b border-default py-2"><SkeletonBar class="size-5 shrink-0 rounded" /><SkeletonLine width="w-32" /></div>
+      </ContentSkeleton>
+      <p v-else-if="linkedRooms.length === 0" :class="[EMPTY, PROSE]">{{ $t("project.message.no_linked_rooms") }}</p>
+      <ul v-else class="flex flex-col">
+        <li v-for="linked in linkedRooms" :key="linked.id" class="flex min-h-12 items-center gap-3 border-b border-default py-2">
+          <UIcon name="i-material-symbols-chat-bubble-outline" class="size-5 shrink-0 text-muted" />
+          <span class="min-w-0 flex-1 truncate text-sm text-highlighted">{{ linked.title || linked.id }}</span>
+          <IconButton :label="$t('project.action.unlink')" icon="i-material-symbols-link-off" :loading="busy === `unlink-room:${linked.id}`" @click="unlinkRoom(linked.id)" />
+        </li>
+      </ul>
     </section>
 
     <section class="flex flex-col gap-2" aria-labelledby="project-workers">
@@ -232,7 +256,7 @@ import OwnSupervisorDialog from "./OwnSupervisorDialog.vue";
 import SupervisorSettingsDialog from "./SupervisorSettingsDialog.vue";
 
 import type { AvatarProps } from "@nuxt/ui";
-import type { Choice, JoinedUnit, Member, Project, Repository, StandingSupervisor, Supervisor, Worker } from "../../../shared/types";
+import type { Choice, JoinedUnit, LinkedRoom, Member, Project, Repository, StandingSupervisor, Supervisor, Worker } from "../../../shared/types";
 
 // The face an agent wears where it keeps none of its own.
 const AGENT_FACE = "i-material-symbols-smart-toy-outline";
@@ -272,6 +296,9 @@ const unitPermission = ref("read");
 const agentRole = ref("coder");
 const agentModel = ref("");
 const repository = ref("");
+const linkedRooms = ref<LinkedRoom[]>([]);
+const linkedRoomsRead = ref<"waiting" | "read" | "failed">("waiting");
+const room = ref("");
 
 const live = computed(() => props.project.archivedAt === null);
 const editable = computed(() => live.value && reaches(props.project.access, "edit"));
@@ -391,6 +418,32 @@ async function loadSupervisors(): Promise<void> {
   }
 }
 
+// Read on their own, as the supervisors are, and only for one who manages the project.
+async function loadLinkedRooms(): Promise<void> {
+  if (!managing.value || props.project.room === null) return;
+  try {
+    linkedRooms.value = (await api.linkedRooms(props.project.id)).items;
+    linkedRoomsRead.value = "read";
+  } catch (error) {
+    if (linkedRoomsRead.value === "waiting") linkedRoomsRead.value = "failed";
+    failed(error);
+  }
+}
+
+async function linkRoom(): Promise<void> {
+  busy.value = "link-room";
+  if (await attempt(() => api.linkRoom(props.project.id, room.value))) {
+    room.value = "";
+    await loadLinkedRooms();
+  }
+  busy.value = null;
+}
+async function unlinkRoom(which: string): Promise<void> {
+  busy.value = `unlink-room:${which}`;
+  if (await attempt(() => api.unlinkRoom(props.project.id, which))) await loadLinkedRooms();
+  busy.value = null;
+}
+
 // The choices are read only for one who may bring a supervisor in, the one the service lets read them.
 async function loadChoices(): Promise<void> {
   if (!editable.value) return;
@@ -426,5 +479,6 @@ const leaveOut = (name: string) => act(() => api.leaveOut(props.project.id, name
 onMounted(() => {
   void load();
   void loadChoices();
+  void loadLinkedRooms();
 });
 </script>

@@ -411,7 +411,8 @@ to the agents the account owns.
 - **A kind's tab** lists the things of that kind the project links. Where the console's panel holds the tab, a
   thing pressed there opens inside the panel, and a share link pressed in the room opens in the first of these
   tabs, else in the items tab; without one a thing opens at its source's path.
-- **Its people view** shows its members, its joined units, the supervisors standing in its room, its workers and its
+- **Its people view** shows its members, its joined units, the supervisors standing in its room, the rooms linked to
+  its room (for one who manages the project, who links and unlinks them there), its workers and its
   repositories, in that order. The workers stand under their roles, each role marked as default or as the reader's own,
   and each copy marked default with no key to take it off. Each supervisor stands with its picture, or its icon
   where the console lends none, its name and whose it is; one who may edit brings another in from a list of the

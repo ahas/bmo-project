@@ -44,6 +44,22 @@ describe("the project api", () => {
     ]);
   });
 
+  test("a room is linked and unlinked at the project's own path", async () => {
+    const asked: { path: string; options: unknown }[] = [];
+    const api = createProjectApi((async (path: string, options?: unknown) => {
+      asked.push({ path, options });
+      return {};
+    }) as Call);
+
+    await api.linkRoom("p/1", "-100");
+    await api.unlinkRoom("p/1", "-100");
+
+    expect(asked).toEqual([
+      { path: "/projects/p%2F1/linked-rooms/-100", options: { method: "PUT" } },
+      { path: "/projects/p%2F1/linked-rooms/-100", options: { method: "DELETE" } }
+    ]);
+  });
+
   test("a refusal keeps its code and a failure that never landed is unreachable", async () => {
     const refusing = createProjectApi((async () => {
       throw Object.assign(new Error("422"), { status: 422, data: { code: "not-in-project", error: "Include the repository first." } });

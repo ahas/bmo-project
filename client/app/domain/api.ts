@@ -13,6 +13,7 @@ import type {
   Issue,
   Item,
   JoinedUnit,
+  LinkedRoom,
   ListPage,
   Member,
   Notices,
@@ -170,6 +171,9 @@ export function createProjectApi(raw: Call) {
     include: (id: string, repository: string) => call<Repository>(at(id, `/repositories/${seg(repository)}`), { method: "PUT" }),
     leaveOut: (id: string, repository: string) => call<null>(at(id, `/repositories/${seg(repository)}`), { method: "DELETE" }),
     supervisors: (id: string) => call<ListPage<StandingSupervisor>>(at(id, "/room/supervisors")),
+    linkedRooms: (id: string) => call<ListPage<LinkedRoom>>(at(id, "/linked-rooms")),
+    linkRoom: (id: string, room: string) => call<null>(at(id, `/linked-rooms/${seg(room)}`), { method: "PUT" }),
+    unlinkRoom: (id: string, room: string) => call<null>(at(id, `/linked-rooms/${seg(room)}`), { method: "DELETE" }),
     supervisorChoices: (id: string) => call<ListPage<Supervisor>>(at(id, "/room/supervisor-choices")),
     bringSupervisor: (id: string, supervisor: string) =>
       call<{ supervisors: string[] }>(at(id, "/room/supervisors"), { method: "POST", body: { supervisor } }),

@@ -153,6 +153,8 @@ export function standIn(): {
     { name: "team10", label: "Team helper", icon: null, owner: { kind: "unit", unit: "10", name: "Development" } }
   ];
   const inRoom: StandingSupervisor[] = [{ ...everySupervisor[0]!, removable: true, apart: [], own: false, resting: false }];
+  const offeredRooms = [{ id: "-100", title: "Weekend group" }];
+  const linkedRooms: { id: string; title: string }[] = [];
   // What the project's room sets apart for each supervisor, as the settings routes answer and change it.
   const roomSettings = new Map<string, SupervisorSettings>();
   const offeredModel = { provider: "acme", model: "large" };
@@ -225,7 +227,8 @@ export function standIn(): {
             { value: "coder", label: "Coder", description: "Writes code" },
             { value: "scout", label: "Scout", description: "Looks first" }
           ],
-          models: [{ value: "model-a", label: "model-a", description: "registered" }]
+          models: [{ value: "model-a", label: "model-a", description: "registered" }],
+          rooms: offeredRooms.filter((room) => !linkedRooms.some((linked) => linked.id === room.id)).map((room) => ({ value: room.id, label: room.title, description: null }))
         };
         const q = (url.searchParams.get("q") ?? "").toLowerCase();
         const kind = path.slice("/choices/".length);
@@ -436,6 +439,14 @@ export function standIn(): {
       if (ownOne !== null && request.method === "DELETE") {
         supervisorCalls.push({ deleted: ownOne[1] });
         inRoom.splice(inRoom.findIndex((one) => one.name === ownOne[1]), 1);
+        return new Response(null, { status: 204 });
+      }
+      if (tail === "/linked-rooms") return Response.json(page(linkedRooms));
+      const linking = /^\/linked-rooms\/([^/]+)$/.exec(tail);
+      if (linking !== null) {
+        const at = linkedRooms.findIndex((room) => room.id === linking[1]);
+        if (at >= 0) linkedRooms.splice(at, 1);
+        if (request.method === "PUT") linkedRooms.push(...offeredRooms.filter((room) => room.id === linking[1]));
         return new Response(null, { status: 204 });
       }
       if (tail === "/room/supervisor-choices") return Response.json(page(everySupervisor.filter((one) => one.name !== "u7")));

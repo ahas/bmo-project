@@ -246,6 +246,12 @@ export interface Supervisor {
   owner: SupervisorOwner | null;
 }
 
+/** A room linked to the project's room, where the project's session answers too. */
+export interface LinkedRoom {
+  id: string;
+  title: string | null;
+}
+
 /** A supervisor standing in the project's room, and whether the reader may take it out. */
 export interface StandingSupervisor extends Supervisor {
   removable: boolean;
@@ -355,7 +361,7 @@ export interface Repository {
 }
 
 /** The kinds a screen chooses among (`docs/api.md`, 「Choices」). */
-export type ChoiceKind = "people" | "units" | "roles" | "models" | "repositories" | "agents";
+export type ChoiceKind = "people" | "units" | "roles" | "models" | "repositories" | "agents" | "rooms";
 
 /** One choice: the word handed on, what a person reads, and a line under it. */
 export interface Choice {

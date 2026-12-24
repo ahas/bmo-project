@@ -76,7 +76,8 @@
       "checks": "확인",
       "picture": "프로젝트 사진",
       "tags": "태그",
-      "pipelines": "파이프라인"
+      "pipelines": "파이프라인",
+      "linked_rooms": "연결한 방"
     },
     "label": {
       "name": "이름",
@@ -176,7 +177,8 @@
       "own_project": "내 개인 프로젝트",
       "supervisor": "감독관 찾기",
       "search": "제목 또는 번호 검색",
-      "search_projects": "프로젝트 검색"
+      "search_projects": "프로젝트 검색",
+      "room": "방 찾기"
     },
     "action": {
       "back": "뒤로",
@@ -289,7 +291,9 @@
       "all_hidden": "모든 프로젝트를 숨겼습니다",
       "no_tools": "도구 없음",
       "own_forbidden": "만든 사람만 추가할 수 있습니다",
-      "own_road": "사용할 수 없는 모델입니다"
+      "own_road": "사용할 수 없는 모델입니다",
+      "no_rooms": "방 없음",
+      "no_linked_rooms": "연결한 방 없음"
     },
     "question": {
       "archive": "이 프로젝트를 보관할까요?",
@@ -344,7 +348,16 @@
       "app-refused": "MCP 목록을 불러오지 못했습니다",
       "changed-meanwhile": "그사이 설정이 변경되었습니다. 다시 열어 주세요",
       "name-taken": "이 방에서 이미 사용 중인 이름입니다",
-      "room-bound": "다른 방 전용 감독관입니다"
+      "room-bound": "다른 방 전용 감독관입니다",
+      "not-room-leader": "이 방을 관리하는 사람만 할 수 있습니다",
+      "private-room": "볼 수 없는 개인 방입니다",
+      "room-held": "다른 서비스가 사용 중인 방은 연결할 수 없습니다",
+      "linked-room-archived": "보관된 방은 연결할 수 없습니다",
+      "room-linked": "이미 다른 프로젝트에 연결된 방입니다",
+      "same-room": "프로젝트 방은 연결할 수 없습니다",
+      "program-room-linked": "프로젝트 방이 다른 방에 연결되어 있습니다",
+      "program-room-differs": "이 프로젝트에 연결된 방이 아닙니다",
+      "no-shared-supervisor": "그 방과 프로젝트 방 모두에 답하는 감독관이 없습니다"
     },
     "todo_state": {
       "draft": "초안",
