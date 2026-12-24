@@ -131,7 +131,7 @@
         <li v-for="linked in linkedRooms" :key="linked.id" class="flex min-h-12 items-center gap-3 border-b border-default py-2">
           <UIcon name="i-material-symbols-chat-bubble-outline" class="size-5 shrink-0 text-muted" />
           <span class="min-w-0 flex-1 truncate text-sm text-highlighted">{{ linked.title || linked.id }}</span>
-          <IconButton :label="$t('project.action.unlink')" icon="i-material-symbols-link-off" :loading="busy === `unlink-room:${linked.id}`" @click="unlinkRoom(linked.id)" />
+          <IconButton :label="$t('project.action.unlink')" icon="i-material-symbols-link-off" :loading="busy === `unlink-room:${linked.id}`" @click="unlinkRoom(linked)" />
         </li>
       </ul>
     </section>
@@ -438,9 +438,10 @@ async function linkRoom(): Promise<void> {
   }
   busy.value = null;
 }
-async function unlinkRoom(which: string): Promise<void> {
-  busy.value = `unlink-room:${which}`;
-  if (await attempt(() => api.unlinkRoom(props.project.id, which))) await loadLinkedRooms();
+async function unlinkRoom(linked: LinkedRoom): Promise<void> {
+  if (!(await askQuestion({ title: t("project.question.unlink_room"), item: linked.title || linked.id, confirm: t("project.action.unlink") }))) return;
+  busy.value = `unlink-room:${linked.id}`;
+  if (await attempt(() => api.unlinkRoom(props.project.id, linked.id))) await loadLinkedRooms();
   busy.value = null;
 }
 

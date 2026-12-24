@@ -303,6 +303,7 @@
       "remove_section": "이 구역을 삭제할까요?",
       "remove_section_effect": "구역의 항목은 구역 없음으로 이동합니다",
       "unlink": "이 항목의 연결을 해제할까요?",
+      "unlink_room": "이 방의 연결을 해제할까요?",
       "handover": "이 계정으로 프로젝트 소유권을 이전할까요?",
       "remove_goal": "이 목표를 삭제할까요?",
       "remove_goal_effect": "Job, 할 일, 이슈는 삭제되지 않고 미분류로 이동합니다",

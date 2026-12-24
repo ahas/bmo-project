@@ -301,6 +301,7 @@
       "delete": "Delete this project?",
       "delete_effect": "This cannot be undone: its running jobs stop, and its items, issues, to-dos, workers and room are deleted with it",
       "remove_section": "Delete this group?",
+      "unlink_room": "Unlink this room?",
       "remove_section_effect": "Its items move to no group",
       "unlink": "Unlink this item?",
       "handover": "Hand the project to this account?",
