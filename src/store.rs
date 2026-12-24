@@ -10,7 +10,7 @@ use crate::error::ApiError;
 
 /// The schema's steps, in order; the store's version is how many of them it has taken. A test of what a step moves
 /// brings a store up to the step before it and writes the records that step meets.
-pub const STEPS: [&str; 12] = [
+pub const STEPS: [&str; 13] = [
   // The projects: their own words, who owns them, who else is in them, what they link and track, and the
   // keys of what stands up with them in other units.
   "CREATE TABLE projects (
@@ -323,6 +323,16 @@ pub const STEPS: [&str; 12] = [
      item TEXT NOT NULL,
      PRIMARY KEY (project, item)
    );",
+
+  // What each reader marks on a project for themselves (docs/api.md, 「Projects」).
+  "CREATE TABLE reader_marks (
+     project TEXT NOT NULL REFERENCES projects (id) ON DELETE CASCADE,
+     account TEXT NOT NULL,
+     pinned INTEGER NOT NULL,
+     hidden INTEGER NOT NULL,
+     PRIMARY KEY (project, account)
+   );
+   CREATE INDEX reader_marks_account ON reader_marks (account);",
 ];
 
 /// The open store, shared by every route.

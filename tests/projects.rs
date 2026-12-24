@@ -470,6 +470,9 @@ async fn the_sidebar_count_names_the_rooms_of_the_readers_live_projects() {
   let own = world.project("4", json!({ "name": "Own" })).await;
   let gone = world.project("4", json!({ "name": "Gone" })).await;
   world.project("2", json!({ "name": "Hidden" })).await;
+  let put_away = world.project("4", json!({ "name": "Put away" })).await;
+  let marking = json!({ "pinned": false, "hidden": true });
+  world.call("PUT", &format!("/projects/{put_away}/marks"), "4", marking).await;
   answered(world.as_person("POST", &format!("/projects/{gone}/archive"), "4")).await;
   let (_, held) = answered(world.as_person("GET", &format!("/projects/{own}"), "4")).await;
 
@@ -477,6 +480,44 @@ async fn the_sidebar_count_names_the_rooms_of_the_readers_live_projects() {
 
   assert_eq!(status, StatusCode::OK, "{counted}");
   assert_eq!(counted, json!({ "unread": 0, "rooms": [held["room"]] }));
+  let (_, all) = answered(world.as_person("GET", "/projects", "4")).await;
+  assert!(
+    all["items"]
+      .as_array()
+      .unwrap()
+      .iter()
+      .any(|project| project["id"] == put_away.as_str())
+  );
+}
+
+#[tokio::test]
+async fn a_readers_marks_are_their_own_and_change_nothing_of_the_project() {
+  let world = World::start("marks").await;
+  let id = world.project("4", json!({ "name": "Shop" })).await;
+  world.member(&id, "4", "2", "read").await;
+  let path = format!("/projects/{id}/marks");
+  let (_, before) = world.call("GET", &format!("/projects/{id}"), "4", Value::Null).await;
+  let marking = json!({ "pinned": true, "hidden": false });
+  let mine = json!({ "project": id, "pinned": true, "hidden": false });
+
+  let (status, marked) = world.call("PUT", &path, "2", marking.clone()).await;
+
+  assert_eq!((status, &marked), (StatusCode::OK, &mine));
+  let (_, held) = world.call("GET", "/projects/marks", "2", Value::Null).await;
+  assert_eq!(held, json!({ "items": [mine], "more": false }));
+  let (_, others) = world.call("GET", "/projects/marks", "4", Value::Null).await;
+  assert_eq!(others["items"], json!([]));
+  let (_, after) = world.call("GET", &format!("/projects/{id}"), "4", Value::Null).await;
+  assert_eq!(after["changedAt"], before["changedAt"]);
+  let (outsider, _) = world.call("PUT", &path, "9", marking.clone()).await;
+  assert_eq!(outsider, StatusCode::NOT_FOUND);
+
+  world.call("POST", &format!("/projects/{id}/archive"), "4", Value::Null).await;
+  let (archived, body) = world.call("PUT", &path, "2", marking).await;
+  assert_eq!(archived, StatusCode::OK, "{body}");
+  world.call("PUT", &path, "2", json!({ "pinned": false, "hidden": false })).await;
+  let (_, cleared) = world.call("GET", "/projects/marks", "2", Value::Null).await;
+  assert_eq!(cleared["items"], json!([]));
 }
 
 #[tokio::test]

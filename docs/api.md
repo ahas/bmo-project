@@ -117,8 +117,10 @@ not served and the routes stand without it. `bmo-project console-reach` prints h
 |---|---|---|
 | GET | `/projects?group=&archived=&room=&after=&limit=` | The projects the caller reads, newest changed first — `{items, more}`; `group` is `own`, `member` or `unit` to read one group alone; `archived=true` answers the archived ones instead of the live; `room` answers the one whose room it is |
 | POST | `/projects` | Makes a project: `name`, `description?`, `icon?`, and `unit?`, the organisation unit that owns it, a person's project where it is left out — 201 the project, its room and its members there `pending` until made (「What stands up with a project」) |
-| GET | `/projects/last-talked` | The live project the caller reads whose room spoke last, `{project, talkedAt}`, both null where none has spoken; the receiver's `lastMessageAt` is read for the newest projects of the caller's company, a room it does not answer passed over |
-| GET | `/projects/rooms` | `{unread: 0, rooms}`: the room of every live project the caller reads whose room is made, which the console counts the reader's unread messages in for the sidebar (「The console face」) |
+| GET | `/projects/last-talked` | The live project the caller reads and has not hidden whose room spoke last, `{project, talkedAt}`, both null where none has spoken; the receiver's `lastMessageAt` is read for the newest projects of the caller's company, a room it does not answer passed over |
+| GET | `/projects/rooms` | `{unread: 0, rooms}`: the room of every live project the caller reads and has not hidden whose room is made, which the console counts the reader's unread messages in for the sidebar (「The console face」) |
+| GET | `/projects/marks` | The caller's own marks — `{items: [{project, pinned, hidden}], more}`, `more` false |
+| PUT | `/projects/{projectId}/marks` | Sets the caller's own marks: `pinned`, `hidden` — 200 the mark; `read`, an archived project too. No one else's list changes and `changedAt` stands; a hidden project is still listed by `GET /projects` |
 | GET | `/projects/{projectId}` | One project |
 | PATCH | `/projects/{projectId}` | Changes `name`, `description` or `icon` as a merge patch — 200 the project; `manage` |
 | GET | `/projects/{projectId}/picture` | The picture's bytes under their media type, with `nosniff`, kept by a browser for a year, so a screen asks with `?v=<pictureAt>`; 404 `not-found` where the project has none; `read` |
@@ -138,7 +140,8 @@ name in bmo-job), `standing` (each of `room`, `queue` and `members` as `ready` o
 `offers` (`pipelines`, whether the service keeping them is installed).
 
 A unit's project is made only by a member of that unit (403 otherwise); a unit outside the caller's company is 404.
-An archived project answers every write but `restore` with 422 `archived`.
+An archived project answers every write to it but `restore` with 422 `archived`; a reader's own marks are no
+write to it.
 
 ### What stands up with a project
 

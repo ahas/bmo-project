@@ -100,6 +100,11 @@ async fn the_last_talked_project_is_the_one_whose_room_holds_the_newest_message(
   assert_eq!(status, StatusCode::OK, "{talked}");
   assert_eq!(talked["project"]["id"], first.as_str());
   assert_eq!(talked["talkedAt"], 2_000);
+  // A project its reader hid is passed over.
+  let marking = json!({ "pinned": false, "hidden": true });
+  world.call("PUT", &format!("/projects/{first}/marks"), "4", marking).await;
+  let (_, shown) = answered(world.as_person("GET", "/projects/last-talked", "4")).await;
+  assert_eq!(shown["project"]["id"], second.as_str());
   // A reader of neither project is answered none.
   let (_, other) = answered(world.as_person("GET", "/projects/last-talked", "9")).await;
   assert_eq!(other["project"], serde_json::Value::Null);

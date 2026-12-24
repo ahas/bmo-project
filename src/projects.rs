@@ -416,8 +416,8 @@ async fn company_read(directory: &Directory, caller: &Caller) -> Answer<Option<O
 /// The most rooms one read of the last-talked project asks the receiver about: the newest changed projects first.
 const TALKED_ROOMS_MAX: usize = PAGE_MAX;
 
-/// `GET /projects/last-talked`: the live project the caller reads whose room was talked in last, with the moment of
-/// its newest message as the receiver gives it; both null where no room of theirs holds a message.
+/// `GET /projects/last-talked`: the live project the caller reads and has not hidden whose room was talked in last,
+/// with the moment of its newest message as the receiver gives it; both null where no such room holds a message.
 pub async fn last_talked(
   State(app): State<Arc<App>>,
   headers: HeaderMap,
@@ -429,10 +429,14 @@ pub async fn last_talked(
   let Some(company) = company_read(&directory, &caller).await? else {
     return Ok(nothing());
   };
+  let hidden = app.store.hidden_projects(&caller.account)?;
   let mut readable = Vec::new();
   for row in app.store.projects_in(company.as_deref(), false, None, None)? {
     if readable.len() == TALKED_ROOMS_MAX {
       break;
+    }
+    if hidden.contains(&row.id) {
+      continue;
     }
     let Some(room) = row.room.clone() else {
       continue;
@@ -456,8 +460,8 @@ pub async fn last_talked(
   }
 }
 
-/// `GET /projects/rooms`: the room of every live project the caller reads whose room is made, for the console's
-/// sidebar count; the unit itself counts nothing unread.
+/// `GET /projects/rooms`: the room of every live project the caller reads and has not hidden whose room is made,
+/// for the console's sidebar count; the unit itself counts nothing unread.
 pub async fn rooms(
   State(app): State<Arc<App>>,
   headers: HeaderMap,
@@ -467,10 +471,14 @@ pub async fn rooms(
   let directory = app.directory();
   let mut rooms = Vec::new();
   if let Some(company) = company_read(&directory, &caller).await? {
+    let hidden = app.store.hidden_projects(&caller.account)?;
     for row in app.store.projects_in(company.as_deref(), false, None, None)? {
       let Some(room) = &row.room else {
         continue;
       };
+      if hidden.contains(&row.id) {
+        continue;
+      }
       if permission(&app, &directory, &caller, &row).await?.is_some() {
         rooms.push(room.clone());
       }

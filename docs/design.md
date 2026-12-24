@@ -51,6 +51,8 @@ the next member start from what was already done.
   meeting notes, a specification, a write-up — is a note in bmo-note, linked as an item like any other, so the
   platform keeps one editor and one place for writing.
 - **One thing may be linked from any number of projects,** and once in each.
+- **A reader pins or hides a project for themselves alone:** the marks are kept per account and change nothing of
+  the project.
 - **A project is archived to be put away and deleted to be ended.** An archived project is read only and leaves
   the default lists; its owner restores it. Its owner may delete it whatever it holds.
 
