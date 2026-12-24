@@ -1,6 +1,7 @@
 <template>
   <!-- A supervisor the project alone holds, made or changed (`docs/design.md`, 「What a project carries」). Only its
-       maker adds to what it is handed, so for another an item that is off is locked. -->
+       maker adds to what it is handed, so for another an item that is off is locked. The shared select's type leaves
+       out the library's `clear`, so it is bound as a plain object. -->
   <SettingsDialog v-model:open="open" :title="props.name === null ? $t('project.title_own_supervisor') : (read?.label ?? props.label)" :dirty="dirty">
     <p v-if="state === 'failed'" class="py-2 text-center text-sm text-muted">{{ $t("project.message.failed") }}</p>
     <ContentSkeleton v-else-if="form === null || choices === null" :label="$t('project.status.reading')">
@@ -35,7 +36,7 @@
             value-key="value"
             class="w-full"
             :disabled="effortItems.length === 0"
-            :clear="form.effort !== null"
+            v-bind="{ clear: form.effort !== null } as object"
             :aria-label="$t('project.setting.effort')"
             @update:model-value="(effort: string | null) => form && (form.effort = effort ?? null)"
           />
