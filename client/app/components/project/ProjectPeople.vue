@@ -98,7 +98,7 @@
           </span>
           <template v-if="standing.own">
             <template v-if="managing">
-              <IconButton :label="$t('project.action.supervisor_settings')" icon="i-material-symbols-tune" @click="openOwn(standing.name)" />
+              <IconButton :label="$t('project.action.supervisor_settings')" icon="i-material-symbols-tune" @click="openOwn(standing)" />
               <IconButton :label="$t('project.action.delete')" icon="i-material-symbols-delete-outline" :loading="busy === `delete:${standing.name}`" @click="deleteOwn(standing)" />
             </template>
           </template>
@@ -109,7 +109,7 @@
         </li>
       </ul>
       <SupervisorSettingsDialog v-if="tuned !== null" v-model:open="tuning" :project="props.project.id" :supervisor="tuned" @saved="loadSupervisors" />
-      <OwnSupervisorDialog v-if="managing" v-model:open="owning" :project="props.project.id" :name="owned" @saved="loadSupervisors" />
+      <OwnSupervisorDialog v-if="managing" v-model:open="owning" :project="props.project.id" :name="owned?.name ?? null" :label="owned?.label ?? ''" @saved="loadSupervisors" />
     </section>
 
     <section class="flex flex-col gap-2" aria-labelledby="project-workers">
@@ -255,7 +255,7 @@ const supervisor = ref("");
 const tuned = ref<StandingSupervisor | null>(null);
 const tuning = ref(false);
 // The project's own supervisor the dialog changes, null while it makes one.
-const owned = ref<string | null>(null);
+const owned = ref<StandingSupervisor | null>(null);
 const owning = ref(false);
 // Where the room's own read stands: its list waits behind a skeleton, and a read that failed says so in its place.
 const supervisorsRead = ref<"waiting" | "read" | "failed">("waiting");
@@ -366,8 +366,8 @@ function openSettings(standing: StandingSupervisor): void {
   tuning.value = true;
 }
 
-function openOwn(name: string | null): void {
-  owned.value = name;
+function openOwn(standing: StandingSupervisor | null): void {
+  owned.value = standing;
   owning.value = true;
 }
 

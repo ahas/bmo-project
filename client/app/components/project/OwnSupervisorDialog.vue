@@ -1,7 +1,7 @@
 <template>
   <!-- A supervisor the project alone holds, made or changed (`docs/design.md`, 「What a project carries」). Only its
        maker adds to what it is handed, so for another an item that is off is locked. -->
-  <SettingsDialog v-model:open="open" :title="props.name === null ? $t('project.title_own_supervisor') : (read?.label ?? '')" :dirty="dirty">
+  <SettingsDialog v-model:open="open" :title="props.name === null ? $t('project.title_own_supervisor') : (read?.label ?? props.label)" :dirty="dirty">
     <p v-if="state === 'failed'" class="py-2 text-center text-sm text-muted">{{ $t("project.message.failed") }}</p>
     <ContentSkeleton v-else-if="form === null || choices === null" :label="$t('project.status.reading')">
       <div class="flex flex-col gap-4">
@@ -35,8 +35,9 @@
             value-key="value"
             class="w-full"
             :disabled="effortItems.length === 0"
+            :clear="form.effort !== null"
             :aria-label="$t('project.setting.effort')"
-            @update:model-value="(effort: string) => form && (form.effort = effort)"
+            @update:model-value="(effort: string | null) => form && (form.effort = effort ?? null)"
           />
         </UFormField>
       </div>
@@ -108,8 +109,8 @@ const SWITCH_WORDS = { wrapper: "min-w-0", label: "break-all" };
 // The refusals whose pack words speak of a project or of its room settings.
 const REFUSALS = { "not-found": "project.message.setting_gone", forbidden: "project.message.own_forbidden", "road-not-supplied": "project.message.own_road" };
 
-// `name` is the supervisor changed, or null to make one.
-const props = defineProps<{ project: string; name: string | null }>();
+// `name` is the supervisor changed, or null to make one; `label` heads the dialog until it is read.
+const props = defineProps<{ project: string; name: string | null; label: string }>();
 
 const open = defineModel<boolean>("open", { default: false });
 

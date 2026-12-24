@@ -44,6 +44,7 @@ describe("what a project's own supervisor form sends", () => {
     const opened = formOfOwn(HELD);
 
     expect(changedFields(opened, { ...opened })).toEqual({});
+    expect(changedFields(opened, { ...opened, effort: null })).toEqual({ effort: null });
     expect(changedFields(opened, { ...opened, model: { provider: "acme", model: "small" }, effort: null })).toEqual({ provider: "acme", model: "small", effort: null });
   });
 });
