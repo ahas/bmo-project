@@ -111,7 +111,11 @@
       "default_mark": "기본",
       "default_choice": "기본값",
       "group_project": "프로젝트",
-      "pipeline": "파이프라인"
+      "pipeline": "파이프라인",
+      "icon": "아이콘",
+      "persona": "페르소나",
+      "tool_limit": "도구 제한",
+      "live_talk": "실시간 대화"
     },
     "hint": {
       "unit": "선택하지 않으면 내 개인 프로젝트가 됩니다",
@@ -123,7 +127,8 @@
       "settings_scope": "이 프로젝트 방의 답변에만 적용되며, 다른 방과 1:1 대화에는 적용되지 않습니다. 작성 중인 답변은 끝까지 작성되고, 다음 답변부터 적용됩니다.",
       "instructions": "감독관 지침에 추가됩니다.",
       "supervisor_value": "감독관: {value}",
-      "unread_models": "모델 목록을 불러오지 못한 공급자: {providers}"
+      "unread_models": "모델 목록을 불러오지 못한 공급자: {providers}",
+      "maker_adds": "만든 사람만 켤 수 있습니다"
     },
     "override": {
       "heading": "프로젝트 개별 설정",
@@ -152,7 +157,9 @@
       "agent": "에이전트",
       "supervisor": "감독관",
       "default": "기본",
-      "apart": "개별 설정"
+      "apart": "개별 설정",
+      "own": "전용",
+      "resting": "휴식 중"
     },
     "placeholder": {
       "section": "새 구역 이름",
@@ -225,7 +232,8 @@
       "hide": "숨기기",
       "unhide": "숨김 해제",
       "show_hidden": "숨긴 프로젝트 표시",
-      "sort": "정렬"
+      "sort": "정렬",
+      "new_own_supervisor": "전용 감독관 만들기"
     },
     "status": {
       "loading": "프로젝트를 불러오는 중…",
@@ -278,11 +286,14 @@
       "setting_gone": "감독관 또는 항목을 찾을 수 없습니다. 다시 열어 주세요",
       "setting_forbidden": "감독관 수정 권한이 있어야 추가할 수 있습니다",
       "no_match": "찾은 프로젝트 없음",
-      "all_hidden": "모든 프로젝트를 숨겼습니다"
+      "all_hidden": "모든 프로젝트를 숨겼습니다",
+      "no_tools": "도구 없음",
+      "own_forbidden": "만든 사람만 추가할 수 있습니다",
+      "own_road": "사용할 수 없는 모델입니다"
     },
     "question": {
       "archive": "이 프로젝트를 보관할까요?",
-      "archive_effect": "방은 읽기 전용이 되고, Job은 중지되며, 에이전트는 꺼집니다",
+      "archive_effect": "방은 읽기 전용이 되고, Job은 중지되며, 에이전트는 꺼지고, 전용 감독관은 휴식합니다",
       "delete": "이 프로젝트를 삭제할까요?",
       "delete_effect": "되돌릴 수 없으며, 실행 중인 Job은 중지되고 항목·이슈·할 일과 에이전트, 방이 함께 삭제됩니다",
       "remove_section": "이 구역을 삭제할까요?",
@@ -295,7 +306,10 @@
       "remove_tag_effect": "태그를 붙인 모든 항목에서도 삭제됩니다",
       "remove_pipeline": "이 파이프라인을 삭제할까요?",
       "follow_all": "모두 감독관 설정으로 되돌릴까요?",
-      "follow_all_effect": "이 프로젝트의 지침, 모델, 강도, 스킬, MCP 개별 설정이 삭제됩니다"
+      "follow_all_effect": "이 프로젝트의 지침, 모델, 강도, 스킬, MCP 개별 설정이 삭제됩니다",
+      "delete_supervisor": "이 감독관을 삭제할까요?",
+      "delete_supervisor_effect": "기억과 설정이 함께 삭제되며 되돌릴 수 없습니다",
+      "delete_own_effect": "전용 감독관 {names}의 기억과 설정도 함께 삭제됩니다"
     },
     "code": {
       "not-found": "찾을 수 없습니다",
@@ -328,7 +342,9 @@
       "instructions-withheld": "조직 설정에 따라 지침을 지정할 수 없습니다",
       "agent-extensions-withheld": "조직 설정에 따라 스킬·MCP를 변경할 수 없습니다",
       "app-refused": "MCP 목록을 불러오지 못했습니다",
-      "changed-meanwhile": "그사이 설정이 변경되었습니다. 다시 열어 주세요"
+      "changed-meanwhile": "그사이 설정이 변경되었습니다. 다시 열어 주세요",
+      "name-taken": "이 방에서 이미 사용 중인 이름입니다",
+      "room-bound": "다른 방 전용 감독관입니다"
     },
     "todo_state": {
       "draft": "초안",
@@ -376,6 +392,21 @@
       "changed": "업데이트순",
       "created": "최신순",
       "name": "이름순"
+    },
+    "title_own_supervisor": "전용 감독관 만들기",
+    "icon": {
+      "face": "얼굴",
+      "robot": "로봇",
+      "brain": "두뇌",
+      "support": "상담",
+      "star": "별",
+      "idea": "전구",
+      "tool": "공구",
+      "code": "코드",
+      "pen": "펜",
+      "search": "검색",
+      "study": "학습",
+      "notice": "알림"
     }
   }
 }

@@ -769,6 +769,43 @@ describe.skipIf(!ready)("the project screens", () => {
     TEST_MS
   );
   test(
+    "a project's own supervisor is made, and deleted only once its memory's loss is confirmed",
+    async () => {
+      const page = await desk();
+      await page.goto(`${host.address}/project/${FIRST.id}`);
+      await openView(page, "people");
+      const section = page.locator("section", { has: page.getByRole("heading", { name: say("project.heading.supervisors"), exact: true }) });
+      const before = host.supervisorCalls.length;
+
+      await section.getByRole("button", { name: say("project.action.new_own_supervisor"), exact: true }).click();
+      const dialog = page.getByRole("dialog", { name: say("project.title_own_supervisor") });
+      await dialog.getByRole("textbox", { name: say("project.label.name") }).fill("Shop keeper");
+      await dialog.getByRole("button", { name: say("project.setting.model") }).click();
+      await page.getByRole("option", { name: "acme · large", exact: true }).click();
+      await dialog.getByRole("button", { name: say("project.action.make"), exact: true }).click();
+      const made = section.getByRole("listitem").filter({ hasText: "Shop keeper" });
+      await made.waitFor();
+      expect(host.supervisorCalls.slice(before)).toEqual([{ made: { label: "Shop keeper", provider: "acme", model: "large", effort: null } }]);
+
+      const remove = made.getByRole("button", { name: say("project.action.delete"), exact: true });
+      const question = page.getByRole("dialog", { name: say("project.question.delete_supervisor") });
+      await remove.click();
+      await question.getByText(say("project.question.delete_supervisor_effect")).waitFor();
+      await page.keyboard.press("Escape");
+      await question.waitFor({ state: "hidden" });
+      expect(host.supervisorCalls.length).toBe(before + 1);
+
+      await remove.click();
+      await question.getByRole("button", { name: say("project.action.delete"), exact: true }).click();
+      await made.waitFor({ state: "detached" });
+      expect(host.supervisorCalls.at(-1)).toEqual({ deleted: "room-1" });
+
+      await page.context().close();
+    },
+    TEST_MS
+  );
+
+  test(
     "what a project owns is changed by those who may edit it, and a job names the pipeline it runs",
     async () => {
       const page = await desk();

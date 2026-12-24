@@ -23,8 +23,23 @@ export function useKeeping(busied: Busied) {
     return busied("restore", () => attempt(() => api.restore(project.id)));
   }
 
+  // What deleting says, the project's own supervisors named; where they cannot be read, nothing is asked.
+  async function deletion(project: Project): Promise<string | null> {
+    const words = t("project.question.delete_effect");
+    if (project.room === null) return words;
+    let own: string[] = [];
+    const read = async (): Promise<void> => {
+      own = (await api.supervisors(project.id)).items.filter((one) => one.own).map((one) => one.label);
+    };
+    if (!(await attempt(read))) return null;
+
+    return own.length === 0 ? words : `${words}. ${t("project.question.delete_own_effect", { names: own.join(", ") })}`;
+  }
+
   async function remove(project: Project): Promise<boolean> {
-    if (!(await askQuestion({ title: t("project.question.delete"), item: project.name, effect: t("project.question.delete_effect"), confirm: t("project.action.delete") }))) return false;
+    const effect = await deletion(project);
+    if (effect === null) return false;
+    if (!(await askQuestion({ title: t("project.question.delete"), item: project.name, effect, confirm: t("project.action.delete") }))) return false;
     return busied("delete", () => attempt(() => api.remove(project.id)));
   }
 

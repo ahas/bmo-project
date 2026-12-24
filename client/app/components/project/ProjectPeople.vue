@@ -57,7 +57,10 @@
     <!-- The supervisors standing in the project's room: one who may edit brings in one of their own, and its owner or
          one who manages the project takes it out on its row, as the service answers. -->
     <section class="flex flex-col gap-2" aria-labelledby="project-supervisors">
-      <h2 id="project-supervisors" class="text-sm font-medium text-highlighted">{{ $t("project.heading.supervisors") }}</h2>
+      <div class="flex items-center gap-2">
+        <h2 id="project-supervisors" class="min-w-0 flex-1 text-sm font-medium text-highlighted">{{ $t("project.heading.supervisors") }}</h2>
+        <UButton v-if="managing && props.project.room !== null" color="neutral" variant="outline" icon="i-material-symbols-add" :label="$t('project.action.new_own_supervisor')" @click="openOwn(null)" />
+      </div>
       <form v-if="editable" class="flex flex-wrap gap-2" @submit.prevent="bring">
         <div class="min-w-0 flex-1 basis-48">
           <ChoiceSelect
@@ -87,13 +90,26 @@
           <span class="flex min-w-0 flex-1 flex-col">
             <span class="truncate text-sm text-highlighted">{{ standing.label }}</span>
             <span v-if="ownerName(standing) !== ''" class="truncate text-sm text-muted">{{ ownerName(standing) }}</span>
-            <UBadge v-if="standing.apart.length > 0" color="neutral" variant="subtle" size="sm" class="self-start" data-supervisor-apart>{{ $t("project.mark.apart") }}</UBadge>
+            <span v-if="standing.own || standing.resting || standing.apart.length > 0" class="flex flex-wrap gap-1">
+              <UBadge v-if="standing.own" color="neutral" variant="subtle" size="sm">{{ $t("project.mark.own") }}</UBadge>
+              <UBadge v-if="standing.resting" color="neutral" variant="subtle" size="sm">{{ $t("project.mark.resting") }}</UBadge>
+              <UBadge v-if="standing.apart.length > 0" color="neutral" variant="subtle" size="sm" data-supervisor-apart>{{ $t("project.mark.apart") }}</UBadge>
+            </span>
           </span>
-          <IconButton v-if="managing" :label="$t('project.action.supervisor_settings')" icon="i-material-symbols-tune" @click="openSettings(standing)" />
-          <IconButton v-if="live && standing.removable" :label="$t('project.action.take_out')" icon="i-material-symbols-close" @click="takeOutSupervisor(standing.name)" />
+          <template v-if="standing.own">
+            <template v-if="managing">
+              <IconButton :label="$t('project.action.supervisor_settings')" icon="i-material-symbols-tune" @click="openOwn(standing.name)" />
+              <IconButton :label="$t('project.action.delete')" icon="i-material-symbols-delete-outline" :loading="busy === `delete:${standing.name}`" @click="deleteOwn(standing)" />
+            </template>
+          </template>
+          <template v-else>
+            <IconButton v-if="managing" :label="$t('project.action.supervisor_settings')" icon="i-material-symbols-tune" @click="openSettings(standing)" />
+            <IconButton v-if="live && standing.removable" :label="$t('project.action.take_out')" icon="i-material-symbols-close" @click="takeOutSupervisor(standing.name)" />
+          </template>
         </li>
       </ul>
       <SupervisorSettingsDialog v-if="tuned !== null" v-model:open="tuning" :project="props.project.id" :supervisor="tuned" @saved="loadSupervisors" />
+      <OwnSupervisorDialog v-if="managing" v-model:open="owning" :project="props.project.id" :name="owned" @saved="loadSupervisors" />
     </section>
 
     <section class="flex flex-col gap-2" aria-labelledby="project-workers">
@@ -203,6 +219,7 @@ import ContentSkeleton from "bmo-ui/app/components/ContentSkeleton.vue";
 import IconButton from "bmo-ui/app/components/IconButton.vue";
 import SkeletonBar from "bmo-ui/app/components/SkeletonBar.vue";
 import SkeletonLine from "bmo-ui/app/components/SkeletonLine.vue";
+import { askQuestion } from "bmo-ui/app/domain/question";
 
 import { useAgentFaces } from "../../composables/useAgentFaces";
 import { usePeople } from "../../composables/usePeople";
@@ -211,6 +228,7 @@ import { reaches } from "../../domain/access";
 import { PROSE } from "../../domain/prose";
 import { faceOf, PICKER_LIST } from "../../domain/pickers";
 import ChoicePick from "./ChoicePick.vue";
+import OwnSupervisorDialog from "./OwnSupervisorDialog.vue";
 import SupervisorSettingsDialog from "./SupervisorSettingsDialog.vue";
 
 import type { AvatarProps } from "@nuxt/ui";
@@ -236,6 +254,9 @@ const supervisor = ref("");
 // The supervisor whose settings stand open.
 const tuned = ref<StandingSupervisor | null>(null);
 const tuning = ref(false);
+// The project's own supervisor the dialog changes, null while it makes one.
+const owned = ref<string | null>(null);
+const owning = ref(false);
 // Where the room's own read stands: its list waits behind a skeleton, and a read that failed says so in its place.
 const supervisorsRead = ref<"waiting" | "read" | "failed">("waiting");
 // Whether the view's other lists have had their first read; until then each stands as a skeleton.
@@ -343,6 +364,19 @@ const takeOutSupervisor = (name: string) => act(() => api.takeOutSupervisor(prop
 function openSettings(standing: StandingSupervisor): void {
   tuned.value = standing;
   tuning.value = true;
+}
+
+function openOwn(name: string | null): void {
+  owned.value = name;
+  owning.value = true;
+}
+
+async function deleteOwn(standing: StandingSupervisor): Promise<void> {
+  const asked = { title: t("project.question.delete_supervisor"), item: standing.label, effect: t("project.question.delete_supervisor_effect"), confirm: t("project.action.delete") };
+  if (!(await askQuestion(asked))) return;
+  busy.value = `delete:${standing.name}`;
+  await act(() => api.removeOwnSupervisor(props.project.id, standing.name), () => {});
+  busy.value = null;
 }
 
 // The room's supervisors are read on their own, so a receiver that does not answer leaves the rest of the view

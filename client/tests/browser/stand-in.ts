@@ -152,7 +152,7 @@ export function standIn(): {
     { name: "u7", label: "Bo's helper", icon: null, owner: { kind: "person", account: "7" } },
     { name: "team10", label: "Team helper", icon: null, owner: { kind: "unit", unit: "10", name: "Development" } }
   ];
-  const inRoom: StandingSupervisor[] = [{ ...everySupervisor[0]!, removable: true, apart: [] }];
+  const inRoom: StandingSupervisor[] = [{ ...everySupervisor[0]!, removable: true, apart: [], own: false, resting: false }];
   // What the project's room sets apart for each supervisor, as the settings routes answer and change it.
   const roomSettings = new Map<string, SupervisorSettings>();
   const offeredModel = { provider: "acme", model: "large" };
@@ -418,12 +418,32 @@ export function standIn(): {
         return Response.json(made, { status: 201 });
       }
       if (tail === "/workers") return Response.json(page(workers));
+      if (tail === "/own-supervisors/choices")
+        return Response.json({
+          providers: [{ provider: "acme", models: [{ id: "large", efforts: [null, "high"], inService: true }] }],
+          skills: [{ name: "code-review", builtIn: true }],
+          mcp: [{ name: "drive", builtIn: true }],
+          capabilities: ["web.read", "documents.file"],
+          unlimited: ["web.read", "documents.file"]
+        });
+      if (tail === "/own-supervisors" && request.method === "POST") {
+        const made = { name: "room-1", label: String(body?.label ?? ""), icon: null, owner: { kind: "person" as const, account: "1" } };
+        supervisorCalls.push({ made: body });
+        inRoom.push({ ...made, removable: false, apart: [], own: true, resting: false });
+        return Response.json({ supervisor: made }, { status: 201 });
+      }
+      const ownOne = /^\/own-supervisors\/([^/]+)$/.exec(tail);
+      if (ownOne !== null && request.method === "DELETE") {
+        supervisorCalls.push({ deleted: ownOne[1] });
+        inRoom.splice(inRoom.findIndex((one) => one.name === ownOne[1]), 1);
+        return new Response(null, { status: 204 });
+      }
       if (tail === "/room/supervisor-choices") return Response.json(page(everySupervisor.filter((one) => one.name !== "u7")));
       if (tail === "/room/supervisors" && request.method === "POST") {
         const chosen = everySupervisor.find((one) => one.name === body?.supervisor);
         if (chosen === undefined) return Response.json({ code: "unknown-supervisor", error: "No such supervisor." }, { status: 404 });
         supervisorCalls.push({ brought: chosen.name });
-        inRoom.push({ ...chosen, removable: true, apart: [] });
+        inRoom.push({ ...chosen, removable: true, apart: [], own: false, resting: false });
         return Response.json({ supervisors: inRoom.map((one) => one.name) });
       }
       if (tail === "/room/supervisors") return Response.json(page(inRoom.map((one) => ({ ...one, apart: apartOf(one.name) }))));

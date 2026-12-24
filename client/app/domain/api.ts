@@ -18,6 +18,9 @@ import type {
   Notices,
   Opening,
   OwnedPipelines,
+  OwnSupervisor,
+  OwnSupervisorChoices,
+  OwnSupervisorFields,
   Project,
   ProjectMark,
   Repository,
@@ -172,6 +175,13 @@ export function createProjectApi(raw: Call) {
       call<{ supervisors: string[] }>(at(id, "/room/supervisors"), { method: "POST", body: { supervisor } }),
     takeOutSupervisor: (id: string, supervisor: string) =>
       call<{ supervisors: string[] }>(at(id, `/room/supervisors/${seg(supervisor)}`), { method: "DELETE" }),
+    ownSupervisorChoices: (id: string) => call<OwnSupervisorChoices>(at(id, "/own-supervisors/choices")),
+    ownSupervisor: (id: string, name: string) => call<OwnSupervisor>(at(id, `/own-supervisors/${seg(name)}`)),
+    makeOwnSupervisor: (id: string, body: OwnSupervisorFields) =>
+      call<{ supervisor: OwnSupervisor }>(at(id, "/own-supervisors"), { method: "POST", body }),
+    changeOwnSupervisor: (id: string, name: string, body: OwnSupervisorFields) =>
+      call<OwnSupervisor>(at(id, `/own-supervisors/${seg(name)}`), { method: "PATCH", body }),
+    removeOwnSupervisor: (id: string, name: string) => call<null>(at(id, `/own-supervisors/${seg(name)}`), { method: "DELETE" }),
     supervisorSettings: (id: string, supervisor: string) => call<SupervisorSettings>(settingsOf(id, supervisor)),
     supervisorModels: (id: string, supervisor: string) => call<SupervisorModels>(`${settingsOf(id, supervisor)}/models`),
     changeSupervisorSettings: (id: string, supervisor: string, body: SupervisorSettingsChange) =>

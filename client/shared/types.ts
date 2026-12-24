@@ -251,6 +251,10 @@ export interface StandingSupervisor extends Supervisor {
   removable: boolean;
   /** The names of what the project sets apart from the supervisor's own settings in its room. */
   apart: string[];
+  /** Whether it is the project's alone, which is deleted rather than taken out. */
+  own: boolean;
+  /** Whether it rests, the project archived or its maker out of it. */
+  resting: boolean;
 }
 
 export interface ModelChoice {
@@ -299,6 +303,49 @@ export interface SupervisorSettingsChange {
   effort?: string | null;
   skills?: { added: ExtensionItem[]; removed: ExtensionItem[] } | null;
   mcp?: { added: ExtensionItem[]; removed: ExtensionItem[] } | null;
+}
+
+/** A supervisor of the project's own, as agency keeps it. */
+export interface OwnSupervisor {
+  name: string;
+  label: string;
+  icon: string | null;
+  persona: string | null;
+  provider: string | null;
+  model: string | null;
+  effort: string | null;
+  /** The capabilities it is limited to, or null for no limit. */
+  toolsAllowed: string[] | null;
+  skills: ExtensionItem[];
+  mcp: ExtensionItem[];
+  liveOn: boolean;
+  /** Whether the reader may add what it is not handed. */
+  mayAdd: boolean;
+}
+
+/** What the reader may choose for one. */
+export interface OwnSupervisorChoices {
+  providers: { provider: string; models: { id: string; efforts: (string | null)[]; inService: boolean }[]; unread?: string | null }[];
+  skills: ExtensionItem[];
+  mcp: ExtensionItem[];
+  /** The capabilities a tool limit may name. */
+  capabilities: string[];
+  /** Those a supervisor with no limit holds. */
+  unlimited: string[];
+}
+
+/** The fields making or changing one names. */
+export interface OwnSupervisorFields {
+  label?: string;
+  icon?: string;
+  persona?: string | null;
+  provider?: string;
+  model?: string;
+  effort?: string | null;
+  toolsAllowed?: string[] | null;
+  skills?: ExtensionItem[];
+  mcp?: ExtensionItem[];
+  liveOn?: boolean;
 }
 
 export interface Repository {
