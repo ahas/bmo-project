@@ -22,7 +22,7 @@ use crate::supervisors::{names_in, room_needed};
 pub(crate) const REMOVAL: &str = "room-settings-remove";
 
 /// The refusals of agency's that are the caller's to read.
-const REFUSALS: &[&str] = &[
+pub(crate) const REFUSALS: &[&str] = &[
   "bad-request",
   "forbidden",
   "not-found",

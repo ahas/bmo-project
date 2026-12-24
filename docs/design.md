@@ -221,6 +221,12 @@ the supervisors brought into it answer; they file and launch the project's work.
   A member who manages the project may set, for each supervisor standing in the room, what its session there is
   given apart from the supervisor's own settings; agency keeps that and holds it to what the supervisor and the
   person may use.
+  A member who manages the project may also make a supervisor that is this project's alone: it has its own name,
+  icon, model, persona, tools and memory, stands in this room and no other, and is offered to no other. Agency keeps
+  it and holds it to what its maker may use; this unit keeps which project it is of. It rests while the project is
+  archived; while its maker is out of the project it rests and is turned off in the room, since its memory goes only
+  by a deletion a person confirms. It is deleted by a member who manages the project, or with the project, and its
+  memory and settings go with it. Its own calls reach this project alone.
 - **Its own pipelines.** bmo-pipeline keeps them under the owner label `project:{projectId}` and does not know what
   a project is. The project's permissions guard them here, its TODO items name them, and they are removed with the
   project.
@@ -238,8 +244,9 @@ the supervisors brought into it answer; they file and launch the project's work.
   room never holds a member the project does not, nor misses one it does.
 - **A name follows the project:** a rename renames the room.
 - **Archiving rests them:** the room is read only, the queue is paused, the project's workers are switched
-  off; a restore brings them back.
-- **Deleting ends everything the project holds.** Its links, issues and the rest of its own rows go with it; its
+  off, and its own supervisors rest; a restore brings them back.
+- **Deleting ends everything the project holds.** Its links, issues and the rest of its own rows go with it, and
+  its own supervisors with their memory; its
   queue is paused, the jobs at work on its items are stopped and the items not ended are dropped, since bmo-job
   keeps every item; its room is removed from the receiver and the workers made for it from agency.
 - **A step that fails is retried, never left half done.** The project records which of its four stands and

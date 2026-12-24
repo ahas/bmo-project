@@ -525,6 +525,13 @@ pub async fn create(
   Json(body): Json<NewProject>,
 ) -> Answer<Response> {
   let caller = caller(&app, &headers, query.account.as_deref()).await?;
+  if caller.bound_room.is_some() {
+    return Err(
+      ApiError::of("forbidden", "A supervisor of one room makes no project.")
+        .who_may("a person, or an agent of no one room")
+        .next("Ask the person to make it on the projects screen."),
+    );
+  }
   let name = line(&body.name, "name", 1, 120)?;
   let description = clean_description(&body.description)?;
   let icon = clean_icon(&body.icon)?;
@@ -697,6 +704,7 @@ async fn set_archived(app: &App, id: &str, at: Option<i64>) -> Answer<()> {
   app.store.wait(id, if resting { "queue-pause" } else { "queue-open" }, "")?;
   app.store.wait(id, if resting { "workers-off" } else { "workers-on" }, "")?;
   app.store.wait(id, "routing-spread", "")?;
+  app.store.wait(id, crate::own_supervisors::SETTLE, "")?;
   if !resting {
     app.store.wait(id, "worker-copies", "")?;
   }
@@ -766,7 +774,8 @@ pub async fn handover(
 
 /// `DELETE /projects/{projectId}`: by its owner, whatever it holds. Its items and issues go with its row; what it
 /// stood up elsewhere is ended after: its jobs stopped, its TODO items dropped, its pipelines, room and
-/// workers and the room's settings removed and its owner record marked deleted.
+/// workers, its own supervisors with their memory and the room's settings removed and its owner record marked
+/// deleted.
 pub async fn delete(
   State(app): State<Arc<App>>,
   headers: HeaderMap,
@@ -776,6 +785,7 @@ pub async fn delete(
   let opened = open(&app, &headers, query.account.as_deref(), &id).await?;
   opened.needs(Permission::Owner)?;
   let workers = app.store.workers_of(&id)?;
+  let own_supervisors = app.store.own_supervisors_of(&id)?;
   let room = opened.project.room.clone();
   app.store.with(|db| db.execute("DELETE FROM projects WHERE id = ?1", [&id]))?;
   app.store.forget_steps(&id)?;
@@ -784,6 +794,10 @@ pub async fn delete(
   // After the queue's: bmo-pipeline keeps a pipeline a job still runs, and the step is taken again.
   app.store.wait(&id, "pipelines-remove", "")?;
   app.store.wait(&id, "owner-gone", "")?;
+  // Before the room's: the receiver takes a supervisor out of the rooms it stands in as it removes it.
+  for own in own_supervisors {
+    app.store.wait(&id, crate::own_supervisors::REMOVE, &own.supervisor)?;
+  }
   if let Some(room) = room {
     app.store.wait(&id, "room-remove", &room)?;
     app.store.wait(&id, crate::supervisor_settings::REMOVAL, &room)?;

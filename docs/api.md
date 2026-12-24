@@ -21,7 +21,8 @@ The service listens on the loopback at the address `env/project.toml` names (`[s
   files that holder under, a supervisor's (`GET /supervisors/{holder}`) else a role agent's
   (`GET /role-agents`, the agent of that name), its `ownerAccount`, and the holder is who it says did what it
   writes; a holder agency files under no account is refused 403. With an `account` query instead it is a unit's
-  call acting for that account. With neither it acts for no person and reaches only `GET /health`,
+  call acting for that account. A holder agency files as a supervisor of one room (`boundRoom`) reads that room's
+  project alone, every other being 404 `not-found`, and makes no project. With neither it acts for no person and reaches only `GET /health`,
   `POST /beats` and `POST /hooks/room-queue`.
 
 A call with no credential is 401 `unauthorized`, and so is a wrong one where bmo-web is not named. A call the account's permission does not reach is
@@ -67,6 +68,9 @@ Every code the service answers, with its status:
 | `not-found` | 404 | Nothing stands at the key the path names, or the caller does not read the project it is in |
 | `not-installed` | 404 | No pipeline service is installed here (「Pipelines」), or the source a call needs is not attached |
 | `bad-effort`, `bad-instructions`, `road-not-supplied`, `instructions-withheld`, `agent-extensions-withheld`, `app-refused`, `changed-meanwhile` | 422, 422, 409, 403, 403, 422, 409 | agency's refusal of a room's settings, in its own sentence (「A supervisor's settings in a project」) |
+| `name-taken` | 409 | A supervisor in the project's room is already called that |
+| `room-bound` | 409 | The receiver's refusal to seat a supervisor of another room, in its own sentence |
+| `own-supervisor` | 409 | The supervisor is the project's alone: it is deleted, never only taken out |
 | `no-pipeline`, `pipeline-invalid`, `pipeline-exists`, `default-pipeline`, `pipeline-in-use` | 404, 400, 409, 409, 409 | bmo-pipeline's refusal, in its own sentence |
 | `unknown-agent` | 422 | A pipeline's node naming an agent that is no worker of the project; `nodes` holds the keys of those at fault |
 | `version-conflict` | 409 | A write made from behind the stored version |
@@ -169,7 +173,9 @@ room's settings is removed, and so are the workers.
 | DELETE | `/projects/{projectId}/room/supervisors/{supervisorName}` | Takes a supervisor out of the room — 200 the room's `supervisors`; its owner, or `manage` |
 
 A supervisor standing in the room also carries `apart`, the names of what the project sets apart for it
-(「A supervisor's settings in a project」).
+(「A supervisor's settings in a project」), `own`, whether it is the project's alone, and `resting`, whether it
+rests there because its maker left the project. One of its own is never `removable`, and the choices leave out
+every supervisor of one room.
 
 A supervisor is `name`, `label` (its name where agency gives none), `icon` (agency's icon name, or null) and
 `owner`, whose it is: `{kind: "person", account}`, `{kind: "unit", unit, name}` with the unit's name as bmo-web
@@ -208,6 +214,28 @@ keep their code and sentence.
 Taking a supervisor out of the room and deleting the project remove what agency keeps, the beat trying again where
 agency does not. A supervisor brought in that did not stand in the room has it removed first, and is not brought in
 where that fails.
+
+### A project's own supervisors
+
+A supervisor of the project's room alone, which agency keeps (its `docs/api.md`, 「room-supervisors」) and judges
+what it may be given. This unit takes these calls from a person holding `manage` on the live project, never from
+an agent, and for a supervisor the project holds, else 404 `not-found`. Each goes to agency with the person as
+`Owner-Key`, its body and answer as they are, but for `room`, which is always the project's. Agency's refusals named
+under 「Codes」 keep their code and sentence. A `label` that is the name, the label or an alias of another supervisor
+of the room is 409 `name-taken`.
+
+| Method | Path | Does |
+|---|---|---|
+| GET | `/projects/{projectId}/own-supervisors/choices` | The models, skills, MCP servers and capabilities the caller may choose |
+| POST | `/projects/{projectId}/own-supervisors` | Makes one, the caller its owner, and seats it in the room — 201 agency's answer |
+| GET | `/projects/{projectId}/own-supervisors/{supervisorName}` | Its settings |
+| PATCH | `/projects/{projectId}/own-supervisors/{supervisorName}` | Changes the fields named |
+| DELETE | `/projects/{projectId}/own-supervisors/{supervisorName}` | Removes it, its memory and settings with it — 204 |
+
+It rests in agency while the project is archived or its maker is out of the project, and while its maker is out it is
+also turned off in the room; only what was turned off for that is turned on when the maker returns. Removing one,
+alone or with its project, goes through the receiver with `forgetBrain` and `force`. Seating, resting and removing
+are each a step the beat takes again until it holds (「The beat」); one agency no longer holds is dropped here.
 
 ## Members and units
 
@@ -709,6 +737,9 @@ key naming no one is sent every event (「Who calls」).
 | brain | `POST /declarations` (`heldBy` `project-account-<account>`, `within` that account, `memories`), `DELETE /holders/{holderKey}` | An account's routing rules declared whole, and withdrawn where no project is left to name (`docs/design.md`, 「Routing rules」) |
 | bmo-pipeline | `GET`, `PATCH`, `POST /owned-pipelines/{owner}`; `GET`, `PUT`, `DELETE /owned-pipelines/{owner}/{name}`; `DELETE /owned-pipelines/{owner}` | The project's own pipelines (「Pipelines」), and their removal with a deleted project |
 | agency | `GET /own-room-settings/{roomId}`, `GET`, `PATCH`, `DELETE /own-room-settings/{roomId}/{supervisorName}`, `GET …/{supervisorName}/models` (a manager's with `Owner-Key`), `DELETE /own-room-settings/{roomId}` | What a project's room lays over its supervisors' settings, and its removal |
+| agency | `GET /supervisors?bound=all` | The room's list and the names taken in it, supervisors of one room among them |
+| agency | `GET /room-supervisors/choices`, `POST /room-supervisors`, `GET`, `PATCH /room-supervisors/{supervisorName}` (with `Owner-Key`), `PUT /room-supervisors/{supervisorName}/rest` | A project's own supervisors, made, changed and rested |
+| receiver | `PUT /rooms/{roomId}/supervisors/{supervisorName}/answering`, `DELETE /supervisors/{supervisorName}?forgetBrain=true&force=true` | Turning a project's own supervisor off and on in its room, and removing it with its memory |
 | agency | `GET /roles` | The roles a pipeline's node may name |
 | sources | `/links/find`, `/links/resolve`, `/links/read` | The source contract, for the screen and the tools |
 | bmo-web | `GET /attachments`, `PUT /owners/{label}`, `DELETE /owners/{label}` | The attached sources, and each project's owner record (「Owner records」) |
@@ -726,7 +757,8 @@ Every `[beat] seconds` the service finishes what a request left pending: a room 
 to its room, an owner record bmo-web did not take, a deleted project's pipelines not yet removed, members not yet
 carried to the room, a member's seat not yet copied, a worker whose removal waited on its run, a queue to pause or release, an approval a
 screen-raised TODO item did not get, a room still to be kept off the console's room list or held, what a deleted
-project left to end, a room's settings not yet removed, an account's routing rules the brain did not take. As the service starts it leaves every
+project left to end, a room's settings not yet removed, a project's own
+supervisor still to be seated, rested, woken or removed, an account's routing rules the brain did not take. As the service starts it leaves every
 project's owner record to be stated, and every project's room, archived ones among them, to be kept off that list,
 held once more and handed its brief. Every `[beat] members_seconds` it reads each joined unit's members anew
 from bmo-web, since a person joins or leaves a unit there with no call here: the room's members follow, and a

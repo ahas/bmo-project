@@ -23,6 +23,7 @@ pub mod marks;
 pub mod members;
 pub mod model;
 pub mod notices;
+pub mod own_supervisors;
 pub mod owned;
 pub mod owners;
 pub mod peers;

@@ -15,6 +15,7 @@ use crate::app::App;
 use crate::directory::{Directory, id_text};
 use crate::error::ApiError;
 use crate::model::Permission;
+use crate::own_supervisors::{refuse_own, seating_refused};
 use crate::projects::{AccountQuery, Row, open};
 use crate::room::{hand_brief, keep_own_program};
 use crate::supervisor_settings;
@@ -47,12 +48,26 @@ pub struct Standing {
   pub removable: bool,
   /// The names of what the project sets apart from the supervisor's own settings in its room.
   pub apart: Vec<String>,
+  /// Whether it is this project's alone.
+  pub own: bool,
+  /// Whether it rests here because its maker left the project.
+  pub resting: bool,
 }
 
-/// Every supervisor agency holds, read on the deployment's own call, which reaches every row.
-async fn every_supervisor(app: &App) -> Answer<Vec<Value>> {
-  let found = app.agency.get("/supervisors").await.map_err(upstream)?;
+async fn listed(app: &App, path: &str) -> Answer<Vec<Value>> {
+  let found = app.agency.get(path).await.map_err(upstream)?;
   Ok(found["items"].as_array().cloned().unwrap_or_default())
+}
+
+/// Every supervisor agency holds that may be brought into any room, read on the deployment's own call, which
+/// reaches every row.
+async fn every_supervisor(app: &App) -> Answer<Vec<Value>> {
+  listed(app, "/supervisors").await
+}
+
+/// Every supervisor agency holds, those of one room among them.
+pub(crate) async fn every_bound_and_not(app: &App) -> Answer<Vec<Value>> {
+  listed(app, "/supervisors?bound=all").await
 }
 
 async fn shown(directory: &Directory, row: &Value) -> Supervisor {
@@ -112,7 +127,8 @@ pub async fn standing(
   };
   let names = names_in(&app, &room).await?;
   // A supervisor agency holds no row of stands by its name alone; agency not answering fails the read.
-  let every = if names.is_empty() { vec![] } else { every_supervisor(&app).await? };
+  let every = if names.is_empty() { vec![] } else { every_bound_and_not(&app).await? };
+  let own = app.store.own_supervisors_of(&id)?;
   let set_apart = match names.is_empty() {
     true => vec![],
     false => supervisor_settings::apart(&app, &room).await.map_err(upstream)?,
@@ -130,7 +146,9 @@ pub async fn standing(
       },
     };
     // An owner bmo-web cannot judge now is offered no removal; the route judges again when it is asked.
-    let removable = opened.live().is_ok()
+    let kept = own.iter().find(|one| one.supervisor == supervisor.name);
+    let removable = kept.is_none()
+      && opened.live().is_ok()
       && (manages || owns(&opened.directory, &opened.caller.account, &supervisor).await.unwrap_or(false));
     let apart = set_apart
       .iter()
@@ -141,6 +159,8 @@ pub async fn standing(
       .filter_map(|field| field.as_str().map(str::to_owned))
       .collect();
     items.push(Standing {
+      own: kept.is_some(),
+      resting: kept.is_some_and(|one| one.resting),
       supervisor,
       removable,
       apart,
@@ -223,7 +243,7 @@ pub async fn bring(
       if failed.is(reqwest::StatusCode::NOT_FOUND) {
         ApiError::of("not-found", format!("No supervisor {supervisor} is registered."))
       } else {
-        upstream(failed)
+        seating_refused(failed)
       }
     })?;
   keep_own_program(&app, &room).await;
@@ -241,6 +261,7 @@ pub async fn take_out(
 ) -> Answer<Json<Value>> {
   let opened = open(&app, &headers, query.account.as_deref(), &id).await?;
   opened.live()?;
+  refuse_own(&app, &id, &name)?;
   let row = match app.agency.get(&format!("/supervisors/{name}")).await {
     Ok(row) => Some(row),
     Err(failed) if failed.is(reqwest::StatusCode::NOT_FOUND) => None,

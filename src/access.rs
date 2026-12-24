@@ -32,6 +32,8 @@ pub struct Caller {
   pub administrator: bool,
   /// The agent that made the call through the tool.
   pub holder: Option<String>,
+  /// The one room the holder is a supervisor of; that room's project is the only one it reaches.
+  pub bound_room: Option<String>,
   pub via: Via,
 }
 
@@ -42,6 +44,7 @@ impl Caller {
       account,
       administrator: false,
       holder: None,
+      bound_room: None,
       via: Via::Unit,
     }
   }
@@ -105,6 +108,7 @@ pub(crate) struct Named {
   pub account: String,
   /// The agent whose tool session named them.
   holder: Option<String>,
+  bound_room: Option<String>,
   /// Whether `Owner-Key` named them, the console's road.
   by_owner_key: bool,
 }
@@ -112,13 +116,14 @@ pub(crate) struct Named {
 /// Whom a key's call acts for: its `Owner-Key`, else its holder's account, else its `account` query. A call naming
 /// nobody, or a key that is no account's id, is refused: a unit's key alone acts for no one.
 pub(crate) async fn named(app: &App, headers: &HeaderMap, account: Option<&str>) -> Answer<Named> {
-  let (account, holder, by_owner_key) = if let Some(owner) = header(headers, "owner-key") {
-    (owner.to_owned(), None, true)
+  let (account, holder, bound_room, by_owner_key) = if let Some(owner) = header(headers, "owner-key") {
+    (owner.to_owned(), None, None, true)
   } else if let Some(holder) = header(headers, "holder-name") {
-    (holder_account(app, holder).await?, Some(holder.to_owned()), false)
+    let (account, bound_room) = holder_account(app, holder).await?;
+    (account, Some(holder.to_owned()), bound_room, false)
   } else {
     let account = account.unwrap_or_default().to_owned();
-    (account, None, false)
+    (account, None, None, false)
   };
   let id =
     account.bytes().all(|byte| byte.is_ascii_digit()) && account.parse::<i64>().is_ok_and(|id| id > 0);
@@ -127,6 +132,7 @@ pub(crate) async fn named(app: &App, headers: &HeaderMap, account: Option<&str>)
     Ok(Named {
       account,
       holder,
+      bound_room,
       by_owner_key,
     })
   } else {
@@ -153,6 +159,7 @@ pub async fn caller(app: &App, headers: &HeaderMap, account: Option<&str>) -> An
         account: key.to_owned(),
         administrator,
         holder: None,
+        bound_room: None,
         via: Via::Console,
       });
     }
@@ -168,17 +175,19 @@ pub async fn caller(app: &App, headers: &HeaderMap, account: Option<&str>) -> An
         account: named.account,
         administrator: console && header(headers, "owner-role") == Some("administrator"),
         holder: named.holder,
+        bound_room: named.bound_room,
         via,
       });
     }
     Credential::Service => {}
   }
   if let Some(holder) = header(headers, "holder-name") {
-    let account = holder_account(app, holder).await?;
+    let (account, bound_room) = holder_account(app, holder).await?;
     return Ok(Caller {
       account,
       administrator: false,
       holder: Some(holder.to_owned()),
+      bound_room,
       via: Via::Tool,
     });
   }
@@ -192,15 +201,19 @@ pub async fn caller(app: &App, headers: &HeaderMap, account: Option<&str>) -> An
   }
 }
 
-/// The account agency files `holder` under: a supervisor's, else a role agent's.
-async fn holder_account(app: &App, holder: &str) -> Answer<String> {
+/// The account agency files `holder` under, a supervisor's else a role agent's, with the one room of a supervisor of
+/// one room.
+async fn holder_account(app: &App, holder: &str) -> Answer<(String, Option<String>)> {
   let refused = || {
     ApiError::of("forbidden", format!("Agency files the holder {holder} under no account."))
       .who_may("an agent agency files under an account")
       .next("Call through the tool of an agent that stands for a person.")
   };
   match app.agency.get(&format!("/supervisors/{holder}")).await {
-    Ok(supervisor) => return owner_account(&supervisor).ok_or_else(refused),
+    Ok(supervisor) => {
+      let account = owner_account(&supervisor).ok_or_else(refused)?;
+      return Ok((account, crate::directory::id_text(&supervisor["boundRoom"])));
+    }
     Err(failed) if failed.is(reqwest::StatusCode::NOT_FOUND) => {}
     Err(failed) => return Err(upstream(failed)),
   }
@@ -209,6 +222,7 @@ async fn holder_account(app: &App, holder: &str) -> Answer<String> {
     .map_err(upstream)?
     .as_ref()
     .and_then(owner_account)
+    .map(|account| (account, None))
     .ok_or_else(refused)
 }
 
@@ -219,13 +233,16 @@ fn owner_account(row: &Value) -> Option<String> {
 /// What `caller` holds on `project`, or none where they do not read it (`docs/design.md`, 「Who owns a project」):
 /// the owner holds every permission; a permission set for the person stands over what their units give; with none
 /// set, the highest a joined unit that reaches them gives; the administrator reads every project; nobody outside
-/// the project's company holds anything.
+/// the project's company holds anything. A supervisor of one room reads that room's project alone.
 pub async fn permission(
   app: &App,
   directory: &Directory,
   caller: &Caller,
   project: &Row,
 ) -> Answer<Option<Permission>> {
+  if caller.bound_room.is_some() && caller.bound_room != project.room {
+    return Ok(None);
+  }
   let account = caller.account.as_str();
   let read_floor = caller.administrator.then_some(Permission::Read);
   if project.owner_account.as_deref() == Some(account) {

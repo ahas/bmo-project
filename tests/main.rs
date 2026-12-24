@@ -9,6 +9,7 @@ mod health;
 mod jobs;
 mod keys;
 mod notices;
+mod own_supervisors;
 mod owned;
 mod projects;
 mod records;

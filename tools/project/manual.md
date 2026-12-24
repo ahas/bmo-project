@@ -1,7 +1,8 @@
 # The project tool
 
 Every entry acts for the person you work for, with their own reach on each project: you read what they read and
-change what they may change. A project is named by its id, which `project_list` gives.
+change what they may change. A project is named by its id, which `project_list` gives. A supervisor that is one
+project's alone reaches that project and no other.
 
 ## When to use it
 

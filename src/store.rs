@@ -10,7 +10,7 @@ use crate::error::ApiError;
 
 /// The schema's steps, in order; the store's version is how many of them it has taken. A test of what a step moves
 /// brings a store up to the step before it and writes the records that step meets.
-pub const STEPS: [&str; 13] = [
+pub const STEPS: [&str; 14] = [
   // The projects: their own words, who owns them, who else is in them, what they link and track, and the
   // keys of what stands up with them in other units.
   "CREATE TABLE projects (
@@ -333,6 +333,17 @@ pub const STEPS: [&str; 13] = [
      PRIMARY KEY (project, account)
    );
    CREATE INDEX reader_marks_account ON reader_marks (account);",
+
+  // The supervisors a project alone holds, by the names agency keeps them under; `resting` while one is turned off
+  // because its maker left the project (docs/design.md, 「What a project carries」).
+  "CREATE TABLE own_supervisors (
+     supervisor TEXT PRIMARY KEY,
+     project TEXT NOT NULL REFERENCES projects (id) ON DELETE CASCADE,
+     account TEXT NOT NULL,
+     made_at INTEGER NOT NULL,
+     resting INTEGER NOT NULL DEFAULT 0 CHECK (resting IN (0, 1))
+   );
+   CREATE INDEX own_supervisors_project ON own_supervisors (project);",
 ];
 
 /// The open store, shared by every route.

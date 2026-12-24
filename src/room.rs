@@ -206,6 +206,9 @@ pub async fn members(app: &App, id: &str) -> Result<(), String> {
       app.store.wait(id, "worker-remove", &worker.agent)?;
     }
   }
+  if !app.store.own_supervisors_of(id)?.is_empty() {
+    app.store.wait(id, crate::own_supervisors::SETTLE, "")?;
+  }
   Ok(())
 }
 

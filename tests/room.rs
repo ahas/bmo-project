@@ -163,9 +163,9 @@ async fn the_room_lists_its_supervisors_with_whose_each_is_and_the_choices_hold_
     standing["items"],
     json!([
       { "name": "u4", "label": "Helper 4", "icon": "i-material-symbols-face-outline",
-        "owner": { "kind": "person", "account": "4" }, "removable": false, "apart": [] },
+        "owner": { "kind": "person", "account": "4" }, "removable": false, "apart": [], "own": false, "resting": false },
       { "name": "team10", "label": "Team helper", "icon": null,
-        "owner": { "kind": "unit", "unit": "10", "name": "Development" }, "removable": true, "apart": [] },
+        "owner": { "kind": "unit", "unit": "10", "name": "Development" }, "removable": true, "apart": [], "own": false, "resting": false },
     ])
   );
   assert_eq!(offered, StatusCode::OK, "{choices}");
