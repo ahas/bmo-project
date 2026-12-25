@@ -69,7 +69,7 @@ async fn health(settings: &Settings) -> Result<(), String> {
 async fn main() -> ExitCode {
   let Command { verb } = Command::parse();
   if let Verb::Settle = verb {
-    return match bmo_project::settle::retire_console_lines() {
+    return match bmo_app_settings::retire_console_lines("PROJECT") {
       Ok(_) => ExitCode::SUCCESS,
       Err(why) => {
         eprintln!("bmo-project: {why}");

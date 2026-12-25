@@ -139,13 +139,7 @@ impl Settings {
 
   /// The service's own base address, as a caller on this machine reaches it.
   pub fn base_address(&self) -> String {
-    let listen = self.server.listen;
-    let host = if listen.ip().is_unspecified() {
-      "127.0.0.1".to_owned()
-    } else {
-      listen.ip().to_string()
-    };
-    format!("http://{host}:{}", listen.port())
+    bmo_app_settings::base_address(self.server.listen)
   }
 }
 

@@ -11,6 +11,9 @@ license = "MIT"
 
 [workspace.dependencies]
 axum = { version = "0.8.9", features = ["macros", "multipart", "ws"] }
+bmo-app-settings = { path = "../../base/app-sdk/crates/settings" }
+bmo-app-testing = { path = "../../base/app-sdk/crates/testing" }
+bmo-app-tool = { path = "../../base/app-sdk/crates/tool" }
 bmo-app-transport = { path = "../../base/app-sdk/crates/transport" }
 clap = { version = "4.6.7", features = ["derive", "env"] }
 config = { version = "0.15", default-features = false, features = ["toml"] }
@@ -51,6 +54,8 @@ bmo-app-attach = { path = "../../base/app-sdk/crates/attach" }
 axum.workspace = true
 # The shared service skeleton: the answer envelope, the serving loop and the health checks.
 bmo-app-service = { path = "../../base/app-sdk/crates/service" }
+# The service's own base address, the tool's env file and what an earlier install left behind.
+bmo-app-settings.workspace = true
 # The road a call to another unit of this machine takes: the socket beside its port where one answers.
 bmo-app-transport.workspace = true
 # The console face: the manifest, the bundle's files and their guard, by bmo-ui's console plugin contract.
@@ -74,6 +79,10 @@ serde_json.workspace = true
 # A query the receiver is asked.
 serde_urlencoded.workspace = true
 tokio.workspace = true
+
+[dev-dependencies]
+# The road checks the services share.
+bmo-app-testing.workspace = true
 
 [[test]]
 name = "main"

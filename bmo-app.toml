@@ -18,7 +18,7 @@ port_name = "project.server"
 checkout = "~/repos/ahas/bmo/services/project"
 holder = "project"
 extension = "bmo-extension.toml"
-base_libraries = ["bmo-app-attach", "bmo-app-transport", "bmo-console-face", "bmo-ui"]
+base_libraries = ["bmo-app-attach", "bmo-app-settings", "bmo-app-testing", "bmo-app-tool", "bmo-app-transport", "bmo-console-face", "bmo-ui"]
 shared_versions = "bmo-chat"
 
 # What the service tells the account service it offers (bmo-app-sdk's docs/attach.md); the skeleton states it as
