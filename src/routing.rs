@@ -67,7 +67,7 @@ fn line(project: &Row, held: Permission) -> String {
 }
 
 fn row(key: &str, text: &str, recall: &str) -> Value {
-  json!({ "key": key, "type": "tip", "text": text, "recallCondition": recall })
+  json!({ "key": key, "type": "tip", "text": text, "situations": [recall], "always": true })
 }
 
 /// The live projects `account` may file work into with what it holds on each, newest changed first.

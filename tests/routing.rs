@@ -54,7 +54,7 @@ async fn a_new_project_declares_the_rules_and_its_line_to_its_makers_agents() {
       .all(|named| memory.contains(named)),
     "{memory}"
   );
-  assert_ne!(rows[1]["recallCondition"], rows[0]["recallCondition"]);
+  assert_ne!(rows[1]["situations"], rows[0]["situations"]);
   let line = rows[2]["text"].as_str().unwrap();
   let start = format!("\"Platform\" is project {id}, room 77: The platform and its services. xxx");
   assert!(line.starts_with(&start) && line.ends_with("x…") && line.len() < 260, "{line}");
