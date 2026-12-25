@@ -306,12 +306,12 @@ async fn archiving_rests_the_room_queue_and_workers_and_refuses_writes() {
   assert_eq!(world.agency.calls_to("PATCH", "/role-agents/coder-4-new")[1].body["enabled"], true);
 }
 
-/// A restore switches on every worker but passes over a copy whose source's project use has gone off (agency refuses
-/// it 409 `project-use-off`), leaving that copy off and switching the rest on, with `workers-on` holding (docs/api.md,
+/// A restore switches on every worker but passes over a copy whose source's place use has gone off (agency refuses
+/// it 409 `place-use-off`), leaving that copy off and switching the rest on, with `workers-on` holding (docs/api.md,
 /// 「Workers」).
 #[tokio::test]
-async fn restoring_leaves_a_copy_whose_source_s_project_use_is_off_off_and_switches_the_rest_on() {
-  let world = World::start("restore-project-use").await;
+async fn restoring_leaves_a_copy_whose_source_s_place_use_is_off_off_and_switches_the_rest_on() {
+  let world = World::start("restore-place-use").await;
   // The source seat is named first so its copy sorts before the declared worker, and the loop must reach past it.
   world.agents.lock().unwrap().push(seat("aaa-u4", "coder", 4));
   let id = world.project("4", json!({ "name": "Restore" })).await;
@@ -326,12 +326,12 @@ async fn restoring_leaves_a_copy_whose_source_s_project_use_is_off_off_and_switc
 
   answered(world.as_person("POST", &format!("/projects/{id}/archive"), "4")).await;
 
-  // The member turns their seat's project use off; agency had switched the existing copy off with it.
+  // The member turns their seat's place use off; agency had switched the existing copy off with it.
   {
     let mut held = world.agents.lock().unwrap();
     for agent in held.iter_mut() {
       if agent["name"] == "aaa-u4" {
-        agent["projectUse"] = json!(false);
+        agent["placeUse"] = json!(false);
       }
       if agent["name"] == copy {
         agent["enabled"] = json!(false);
@@ -348,7 +348,7 @@ async fn restoring_leaves_a_copy_whose_source_s_project_use_is_off_off_and_switc
   assert_eq!(
     enabled_of(&copy),
     Some(json!(false)),
-    "the copy whose source's project use is off stays off"
+    "the copy whose source's place use is off stays off"
   );
   assert_eq!(enabled_of("coder-4-new"), Some(json!(true)), "and the worker after it is switched on");
   drop(held);
@@ -805,7 +805,7 @@ async fn a_copy_stays_off_while_archived_whatever_its_source_does() {
 }
 
 /// An archive never switches a copy on: every request it sends to a copy carries `enabled` false with `own`, and a
-/// copy of a source whose project use is off, which is then switched on while the project is archived, stays off.
+/// copy of a source whose place use is off, which is then switched on while the project is archived, stays off.
 #[tokio::test]
 async fn archiving_never_switches_a_copy_on_and_a_source_switched_on_later_leaves_its_copy_off() {
   let world = World::start("archive-own").await;
@@ -819,11 +819,11 @@ async fn archiving_never_switches_a_copy_on_and_a_source_switched_on_later_leave
   let off_source = format!("aaa-u4-project-{id}");
   let on_source = format!("bbb-u4-project-{id}");
   {
-    // The source's project use is off, and its copy was switched off with it by following.
+    // The source's place use is off, and its copy was switched off with it by following.
     let mut held = world.agents.lock().unwrap();
     for agent in held.iter_mut() {
       if agent["name"] == "aaa-u4" {
-        agent["projectUse"] = json!(false);
+        agent["placeUse"] = json!(false);
       }
       if agent["name"] == off_source.as_str() {
         agent["enabled"] = json!(false);
@@ -848,11 +848,11 @@ async fn archiving_never_switches_a_copy_on_and_a_source_switched_on_later_leave
   }
 
   {
-    // The member switches the source's project use on again and agency carries it to the copies that follow.
+    // The member switches the source's place use on again and agency carries it to the copies that follow.
     let mut held = world.agents.lock().unwrap();
     for agent in held.iter_mut() {
       if agent["name"] == "aaa-u4" {
-        agent["projectUse"] = json!(true);
+        agent["placeUse"] = json!(true);
       }
       let own = agent["overrides"].as_array().is_some_and(|set| set.contains(&json!("enabled")));
       if agent["copiedFrom"] == "aaa-u4" && !own {

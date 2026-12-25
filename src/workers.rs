@@ -271,10 +271,10 @@ pub async fn declare(
   Ok((StatusCode::CREATED, Json(worker)).into_response())
 }
 
-/// Whether agency refused a call because the seat's project use is off: a seat to pass over, not a failure to
+/// Whether agency refused a call because the seat's place use is off: a seat to pass over, not a failure to
 /// record (docs/api.md, 「Workers」).
-fn project_use_off(failed: &crate::upstream::Failed) -> bool {
-  failed.is(reqwest::StatusCode::CONFLICT) && failed.code() == Some("project-use-off")
+fn place_use_off(failed: &crate::upstream::Failed) -> bool {
+  failed.is(reqwest::StatusCode::CONFLICT) && failed.code() == Some("place-use-off")
 }
 
 /// Removes the copies agency no longer holds, then copies into the project's queue each switched-on global seat of
@@ -355,8 +355,8 @@ async fn copy(app: &App, project: &str, source: &str, role: &str, account: &str)
     .await
   {
     Ok(made) => made,
-    // A seat whose project use is off is not the project's to place: it is skipped, and the rest go on copying.
-    Err(failed) if project_use_off(&failed) => return Ok(()),
+    // A seat whose place use is off is not the project's to place: it is skipped, and the rest go on copying.
+    Err(failed) if place_use_off(&failed) => return Ok(()),
     Err(why) => return Err(why.to_string()),
   };
   let name = made["name"].as_str().ok_or("Agency answered the copy with no name.")?;
@@ -529,11 +529,11 @@ pub async fn switch(app: &App, project: &str, on: bool) -> Result<(), String> {
     };
     match sent {
       Ok(_) => {}
-      // A seat agency no longer holds, one whose project use is off and a copy whose source is gone are passed
+      // A seat agency no longer holds, one whose place use is off and a copy whose source is gone are passed
       // over and the rest go on.
       Err(failed)
         if failed.is(reqwest::StatusCode::NOT_FOUND)
-          || project_use_off(&failed)
+          || place_use_off(&failed)
           || source_removed(&failed) => {}
       Err(failed) => return Err(failed.to_string()),
     }

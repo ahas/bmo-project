@@ -159,8 +159,8 @@ the supervisors brought into it answer; they file and launch the project's work.
     member it finds without one. A copy follows its source: agency carries the source's settings to it, except those
     the project set itself, which its `overrides` name and the member can hand back to the global value. A copy whose
     source agency no longer holds is removed here by the beat, its open items' agent label freed.
-  - **A seat with its project use off is left out:** agency refuses to copy it (409 `project-use-off`), which this
-    unit skips rather than fails, so the member's other seats are still copied; a copy whose source's project use
+  - **A seat with its place use off is left out:** agency refuses to copy it (409 `place-use-off`), which this
+    unit skips rather than fails, so the member's other seats are still copied; a copy whose source's place use
     goes off takes no work (agency switches it off with it), and a restore passes over it, leaving it off. Archiving
     notes a copy's own switch, then switches it off and marks the switch the copy's own in one request, never
     switching a copy on; a restore gives it back: a copy that followed its

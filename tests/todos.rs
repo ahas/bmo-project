@@ -701,13 +701,13 @@ async fn each_member_s_own_global_seats_are_copied_into_the_project_once() {
   assert_eq!(copied(&world, &id).await.len(), 2);
 }
 
-/// A seat whose project use is off is put to agency and refused 409 `project-use-off`; the project skips it, copies
+/// A seat whose place use is off is put to agency and refused 409 `place-use-off`; the project skips it, copies
 /// the seats after it, and leaves the `worker-copies` step holding rather than failed (docs/api.md, 「Workers」).
 #[tokio::test]
-async fn a_seat_with_project_use_off_is_skipped_and_the_rest_are_copied() {
-  let world = World::start("project-use-off").await;
+async fn a_seat_with_place_use_off_is_skipped_and_the_rest_are_copied() {
+  let world = World::start("place-use-off").await;
   let mut off = seat("coder-u4-off", "coder", 4);
-  off["projectUse"] = json!(false);
+  off["placeUse"] = json!(false);
   // The off seat stands first, so the copy made of the seat after it shows the loop went on past the refusal.
   world.agents.lock().unwrap().extend([off, seat("coder-u4", "coder", 4)]);
 
@@ -728,7 +728,7 @@ async fn a_seat_with_project_use_off_is_skipped_and_the_rest_are_copied() {
   assert_eq!(
     copied(&world, &id).await,
     [(format!("coder-u4-{queue}"), "4".to_owned(), json!("coder-u4"))],
-    "only the seat with its project use on is copied in"
+    "only the seat with its place use on is copied in"
   );
   assert!(
     !world.pending_steps(&id).contains(&"worker-copies".to_owned()),
@@ -737,7 +737,7 @@ async fn a_seat_with_project_use_off_is_skipped_and_the_rest_are_copied() {
   );
 
   let mut off3 = seat("coder-u3-off", "coder", 3);
-  off3["projectUse"] = json!(false);
+  off3["placeUse"] = json!(false);
   world.agents.lock().unwrap().extend([off3, seat("coder-u3", "coder", 3)]);
   world.member(&id, "4", "3", "read").await;
 

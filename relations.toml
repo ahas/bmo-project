@@ -121,6 +121,12 @@ why = "The project unit calls for the person it names."
 [[relation]]
 subject = "service:project"
 relation = "editor"
+object = "receiver/instruction:*"
+why = "The project unit posts its notices into rooms."
+
+[[relation]]
+subject = "service:project"
+relation = "editor"
 object = "agency/route:role-agents"
 why = "The project unit registers and ends the role agents of its projects."
 

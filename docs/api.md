@@ -435,9 +435,9 @@ A copy whose source agency removed goes with it: agency removes the copy (once i
 its own rows before agency's list, takes a copy agency's list no longer holds out of the list and, on the next
 `worker-copies` step, relabels the open items naming it and deletes its row.
 
-A seat whose project use is off is not the project's to place: agency refuses its copy with 409
-`project-use-off`, which this unit takes as a seat to skip rather than a failure, so the rest go on copying and the
-`worker-copies` step holds. A copy already standing takes no work once its source's project use is switched off
+A seat whose place use is off is not the project's to place: agency refuses its copy with 409
+`place-use-off`, which this unit takes as a seat to skip rather than a failure, so the rest go on copying and the
+`worker-copies` step holds. A copy already standing takes no work once its source's place use is switched off
 (agency switches it off with it), and a restore passes over such a copy (and one whose source is gone, 409 `source-removed`), leaving it off while it switches the rest
 on.
 

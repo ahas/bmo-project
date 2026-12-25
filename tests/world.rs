@@ -125,7 +125,7 @@ fn unit(id: &str) -> Option<Value> {
 pub fn seat(name: &str, role: &str, owner: i64) -> Value {
   json!({
     "name": name, "role": role, "ownerAccount": owner, "model": "model-a", "label": "Coder", "place": "todo",
-    "rest": false, "enabled": true, "declared": false, "projectUse": true,
+    "rest": false, "enabled": true, "declared": false, "placeUse": true,
   })
 }
 
@@ -303,10 +303,10 @@ impl World {
             let mut held = agents.lock().unwrap();
             let place = call.body["place"].as_str()?;
 
-            // Agency refuses to copy a seat whose project use is off, before it looks for a copy already standing.
-            if held.iter().any(|agent| agent["name"] == *source && agent["projectUse"] == json!(false)) {
+            // Agency refuses to copy a seat whose place use is off, before it looks for a copy already standing.
+            if held.iter().any(|agent| agent["name"] == *source && agent["placeUse"] == json!(false)) {
               return Some(
-                (StatusCode::CONFLICT, json!({ "code": "project-use-off", "error": "The seat's project use is off." })),
+                (StatusCode::CONFLICT, json!({ "code": "place-use-off", "error": "The seat's place use is off." })),
               );
             }
 
@@ -330,16 +330,16 @@ impl World {
             // The seat's own fields change; its rest is what the project reads back beside its name.
             let mut held = agents.lock().unwrap();
 
-            // Agency refuses to switch a copy on while its source's project use is off (its `project_use_refused`).
+            // Agency refuses to switch a copy on while its source's place use is off (its `place_use_refused`).
             if call.body["enabled"] == json!(true) {
               let refused = held.iter().find(|agent| agent["name"] == *name).is_some_and(|copy| {
                 copy["copiedFrom"].as_str().is_some_and(|source| {
-                  held.iter().any(|agent| agent["name"] == source && agent["projectUse"] == json!(false))
+                  held.iter().any(|agent| agent["name"] == source && agent["placeUse"] == json!(false))
                 })
               });
               if refused {
                 return Some(
-                  (StatusCode::CONFLICT, json!({ "code": "project-use-off", "error": "The seat's project use is off." })),
+                  (StatusCode::CONFLICT, json!({ "code": "place-use-off", "error": "The seat's place use is off." })),
                 );
               }
             }
@@ -349,17 +349,17 @@ impl World {
               .find(|agent| agent["name"] == *name)
               .and_then(|copy| copy["copiedFrom"].as_str())
               .and_then(|source| held.iter().find(|agent| agent["name"] == source))
-              .map(|source| (source["enabled"].clone(), source["projectUse"] != json!(false)));
+              .map(|source| (source["enabled"].clone(), source["placeUse"] != json!(false)));
 
             // A copy handed back to its source's values follows it again; a setting set on a copy is its own.
             if let Some(follow) = call.body["follow"].as_array() {
               let follow: Vec<&str> = follow.iter().filter_map(Value::as_str).collect();
-              let Some((enabled, project_use)) = source_enabled else {
+              let Some((enabled, place_use)) = source_enabled else {
                 return Some((StatusCode::CONFLICT, json!({ "code": "source-removed", "error": "The source is gone." })));
               };
-              if follow.contains(&"enabled") && !project_use {
+              if follow.contains(&"enabled") && !place_use {
                 return Some(
-                  (StatusCode::CONFLICT, json!({ "code": "project-use-off", "error": "The seat's project use is off." })),
+                  (StatusCode::CONFLICT, json!({ "code": "place-use-off", "error": "The seat's place use is off." })),
                 );
               }
               if let Some(one) = held.iter_mut().find(|agent| agent["name"] == *name) {
