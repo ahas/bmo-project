@@ -5,6 +5,7 @@
 
 app = 1
 name = "bmo-project"
+settle = "settle"
 # The namespace the unit's objects and its key stand in at the account service.
 namespace = "project"
 description = "the space one undertaking is carried on in: its links, context, goals, issues, workers, queue and room"
@@ -63,16 +64,6 @@ token = "{{token.project.console}}"
 [store]
 path = "{{data_root}}/project/project.db"
 """
-
-[[line]]
-file = "env/web-console.env"
-key = "PROJECT_ADDRESS"
-value = "http://127.0.0.1:{{port.project.server}}"
-
-[[line]]
-file = "env/web-console.env"
-key = "PROJECT_TOKEN"
-value = "{{token.project.console}}"
 
 # The service's standing line in every agent's brain, held by its holder: when to reach for it.
 [[memory]]

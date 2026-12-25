@@ -24,6 +24,7 @@ enum Verb {
   Health,
   /// Prints how a console reaches the service, as one JSON object, for a deployment's console probe.
   ConsoleReach,
+  Settle,
   /// Writes the env file the tool reads the service's address and token from, under the data root.
   ToolEnv {
     /// The data root; the settings' where none is given.
@@ -67,12 +68,22 @@ async fn health(settings: &Settings) -> Result<(), String> {
 #[tokio::main]
 async fn main() -> ExitCode {
   let Command { verb } = Command::parse();
+  if let Verb::Settle = verb {
+    return match bmo_project::settle::retire_console_lines() {
+      Ok(_) => ExitCode::SUCCESS,
+      Err(why) => {
+        eprintln!("bmo-project: {why}");
+        ExitCode::FAILURE
+      }
+    };
+  }
   let ended = match Settings::load() {
     Err(why) => Err(why),
     Ok(settings) => match verb {
       Verb::Serve => bmo_project::serve(settings).await,
       Verb::Health => health(&settings).await,
       Verb::ToolEnv { data_root } => tool_env(&settings, data_root),
+      Verb::Settle => Ok(()),
       Verb::ConsoleReach => {
         println!("{}", bmo_project::console::reach(&settings));
         Ok(())

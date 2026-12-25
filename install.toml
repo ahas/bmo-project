@@ -47,13 +47,3 @@ token = "{{token.project.console}}"
 [store]
 path = "{{data_root}}/project/project.db"
 """
-
-[[line]]
-file = "env/web-console.env"
-key = "PROJECT_ADDRESS"
-value = "http://127.0.0.1:{{port.project.server}}"
-
-[[line]]
-file = "env/web-console.env"
-key = "PROJECT_TOKEN"
-value = "{{token.project.console}}"
