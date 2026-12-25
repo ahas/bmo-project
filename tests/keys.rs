@@ -20,6 +20,7 @@ const KEY_TESTBED: &str = "key-testbed";
 /// A unit the account service holds `act_for` for and no line of this unit's.
 const KEY_ACTING: &str = "key-acting";
 const KEY_UNKNOWN: &str = "key-unknown";
+const KEY_RECEIVER: &str = "key-receiver";
 
 const OWNER: &str = "2";
 /// An account of another company, who reads the project only as an administrator.
@@ -56,6 +57,7 @@ pub async fn served(name: &str) -> (World, String, Arc<AtomicBool>) {
       KEY_AGENCY => "service:agency",
       KEY_TESTBED => "service:testbed",
       KEY_ACTING => "service:acting",
+      KEY_RECEIVER => "service:receiver",
       _ => return Some((StatusCode::OK, json!({ "caller": null, "holds": false }))),
     };
     let holds = match call.body["for"].as_str() {
@@ -130,6 +132,20 @@ async fn a_key_holding_no_line_is_refused_even_where_its_unit_acts_for_the_perso
   assert_eq!(status(&world, "GET", "/health", KEY_TESTBED, None).await, 200);
   assert_eq!(status(&world, "GET", "/health", KEY_WEB, None).await, 403);
   assert_eq!(status(&world, "GET", "/projects", KEY_TESTBED, Some(OWNER)).await, 403);
+}
+
+#[tokio::test]
+async fn a_room_holding_answers_the_projects_naming_the_room_to_the_receiver_alone() {
+  let (world, id, _) = served("keys-rooms").await;
+  world.name_room(&id, -100);
+
+  for (room, rows) in [("-100", 1), ("6", 0)] {
+    let held = world.ran.call("GET", &format!("/room-holdings/{room}"), KEY_RECEIVER);
+    assert_eq!(answered(held).await, (StatusCode::OK, json!({ "rows": rows })), "{room}");
+  }
+  for key in [KEY_WEB, KEY_AGENCY, KEY_UNKNOWN] {
+    assert_eq!(status(&world, "GET", "/room-holdings/6", key, None).await, 403, "{key}");
+  }
 }
 
 #[tokio::test]

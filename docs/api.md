@@ -38,6 +38,7 @@ unit's design (`relations.toml`, declared at each start under the project unit's
 | Routes | The key's unit holds | The person |
 |---|---|---|
 | `GET /health` | `viewer` on `project/health:root` | none |
+| `GET /room-holdings/{room}` | `viewer` on `project/room-holding:root`, the receiver's line | none |
 | the console face | `editor` on `project/console:root` | the face's own reading of the call |
 | `POST /beats` | nothing: a key is 403 | none |
 | `POST /hooks/room-queue` | `editor` on `project/hook:room-queue`, agency's line | none: the hook judges the ask's `account` on the project |
@@ -104,6 +105,14 @@ Every code the service answers, with its status:
 | `unreachable` | 502 | A unit the call needed is not named, did not answer, or answered 5xx |
 | `unavailable` | 503 | The service is not ready to answer |
 | `access-unchecked` | 503 | bmo-web did not answer what a unit's key may reach |
+
+## Rooms named
+
+| Method | Path | Does |
+|---|---|---|
+| GET | `/room-holdings/{room}` | `rows`: how many projects name the room, asked before it is given another number |
+
+The attachment fills `receiver/room-holder` (bmo-app-sdk's `docs/slots.md`).
 
 ## Health
 

@@ -388,6 +388,17 @@ impl Store {
   }
 
   /// Runs `work` on the store's one connection; a failure of the store is `failed`.
+  /// How many projects name the room.
+  pub fn room_held(&self, room: i64) -> Result<i64, ApiError> {
+    self.with(|connection| {
+      connection.query_row(
+        "SELECT COUNT(*) FROM projects WHERE CAST(room AS TEXT) = ?1",
+        [room.to_string()],
+        |row| row.get(0),
+      )
+    })
+  }
+
   pub fn with<T>(&self, work: impl FnOnce(&Connection) -> rusqlite::Result<T>) -> Result<T, ApiError> {
     let connection =
       self.connection.lock().map_err(|_| ApiError::failed("The store's lock is poisoned."))?;

@@ -782,6 +782,15 @@ impl World {
       .collect()
   }
 
+  /// The room the project's own row names, written beside the service.
+  pub fn name_room(&self, project: &str, room: i64) {
+    let store =
+      bmo_project::store::Store::open(&self._scratch.join("project.db")).expect("the store opens");
+    store
+      .with(|db| db.execute("UPDATE projects SET room = ?2 WHERE id = ?1", (project, room.to_string())))
+      .expect("the room is written");
+  }
+
   /// The steps of `project` still waiting, read from the service's store beside it: a step that holds is gone, one
   /// that failed stays.
   pub fn pending_steps(&self, project: &str) -> Vec<String> {

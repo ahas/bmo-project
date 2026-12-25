@@ -27,6 +27,9 @@ shared_versions = "bmo-chat"
 name = { en = "Project" }
 icon = "i-material-symbols-folder-managed-outline"
 
+[[attach.fills]]
+slot = "receiver/room-holder"
+
 [console]
 project = "client"
 install = "bun install --frozen-lockfile"

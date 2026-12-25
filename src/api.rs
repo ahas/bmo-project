@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use axum::Router;
-use axum::extract::{DefaultBodyLimit, State};
+use axum::extract::{DefaultBodyLimit, Path, State};
 use axum::http::HeaderMap;
 use axum::middleware;
 use axum::response::Json;
@@ -12,7 +12,7 @@ use axum::routing::{delete, get, post, put};
 use crate::access::{Answer, Credential, credential};
 use crate::app::App;
 use crate::error::ApiError;
-use crate::wire::Health;
+use crate::wire::{Health, RoomHeld};
 use crate::{
   brief, callers, checklist, choices, context, events, goals, issues, items, jobs, linked_rooms, marks,
   members, notices, own_supervisors, owned, pictures, projects, repositories, room_queue, sorting, sources,
@@ -27,6 +27,7 @@ pub fn router(app: Arc<App>, face: Option<bmo_console_face::ConsoleFace>) -> Rou
   let routes = Router::new()
     .route("/health", get(health))
     .route("/beats", post(beat))
+    .route("/room-holdings/{room}", get(room_holding))
     .route("/events", get(events::stream))
     .route(room_queue::PATH, post(room_queue::ask));
   let guarded = match &face {
@@ -149,6 +150,18 @@ async fn health(State(app): State<Arc<App>>, headers: HeaderMap) -> Answer<Json<
     ready: reason.is_none(),
     reason,
     version: crate::VERSION.to_owned(),
+  }))
+}
+
+/// `GET /room-holdings/{room}` (`docs/api.md`, 「Rooms named」).
+async fn room_holding(
+  State(app): State<Arc<App>>,
+  headers: HeaderMap,
+  Path(room): Path<i64>,
+) -> Answer<Json<RoomHeld>> {
+  credential(&app, &headers)?;
+  Ok(Json(RoomHeld {
+    rows: app.store.room_held(room)?,
   }))
 }
 

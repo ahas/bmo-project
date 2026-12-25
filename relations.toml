@@ -1,8 +1,16 @@
 # What this unit's own design allows, declared to the account service under the unit's key every time it starts
 # (docs/api.md, 「Who calls」). Each line's object stands in this unit's own namespace. The classes of route a key
 # is judged on are `project/screen:*` (every route of the screens and the tool), `project/health:root`,
-# `project/stream:events` (the event stream read with no person named), the console's own standing and agency's
+# `project/stream:events` (the event stream read with no person named),
+# `project/room-holding:root`, the console's own standing and agency's
 # `room-queue` hook; what a person holds on one project is judged by this unit on that project.
+
+# The receiver asks what names a room before it gives the room another number.
+[[relation]]
+subject = "service:receiver"
+relation = "viewer"
+object = "project/room-holding:root"
+why = "The receiver counts the records that name a room before it moves the room."
 
 # The console acts for every signed-in person.
 [[relation]]

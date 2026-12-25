@@ -23,6 +23,8 @@ const EDITOR: &str = "editor";
 /// Every route of the screens and the tool.
 const SCREENS: &str = "project/screen:*";
 const HEALTH: &str = "project/health:root";
+/// The count of the records that name a room.
+const ROOM_HOLDINGS: &str = "project/room-holding:root";
 /// The event stream read with no person named.
 const STREAM: &str = "project/stream:events";
 /// What the console's unit alone holds.
@@ -53,6 +55,8 @@ async fn judged(app: &App, key: &str, request: &Parts) -> Answer<()> {
   let account = query.as_ref().and_then(|query| query.account.as_deref());
   let (relation, object, person) = if path == "/health" {
     (VIEWER, HEALTH, None)
+  } else if path.starts_with("/room-holdings/") {
+    (VIEWER, ROOM_HOLDINGS, None)
   } else if path == room_queue::PATH {
     // The hook's account comes in its body, and the hook judges it on the project.
     (changing, ROOM_QUEUE, None)
