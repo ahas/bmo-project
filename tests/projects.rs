@@ -491,6 +491,38 @@ async fn the_sidebar_count_names_the_rooms_of_the_readers_live_projects() {
 }
 
 #[tokio::test]
+async fn a_projects_own_room_names_its_screen_to_its_readers_alone() {
+  let world = World::start("room-place").await;
+  let shown = world.project("4", json!({ "name": "Shown" })).await;
+  let hidden = world.project("4", json!({ "name": "Hidden" })).await;
+  let archived = world.project("4", json!({ "name": "Archived" })).await;
+  let theirs = world.project("2", json!({ "name": "Theirs" })).await;
+  let marking = json!({ "pinned": false, "hidden": true });
+  world.call("PUT", &format!("/projects/{hidden}/marks"), "4", marking).await;
+  let mut rooms = Vec::new();
+  for (id, owner) in [(&shown, "4"), (&hidden, "4"), (&archived, "4"), (&theirs, "2")] {
+    let (_, held) = answered(world.as_person("GET", &format!("/projects/{id}"), owner)).await;
+    rooms.push(held["room"].as_str().unwrap().to_owned());
+  }
+  answered(world.as_person("POST", &format!("/projects/{archived}/archive"), "4")).await;
+  let asked = [
+    (&rooms[0], json!(format!("/project/{shown}"))),
+    (&rooms[1], json!(format!("/project/{hidden}"))),
+    (&rooms[2], json!(format!("/project/{archived}"))),
+    (&rooms[3], Value::Null),
+    (&"404".to_owned(), Value::Null),
+  ];
+
+  for (room, place) in asked {
+    let (status, answer) =
+      answered(world.as_person("GET", &format!("/projects/rooms?room={room}"), "4")).await;
+
+    assert_eq!(status, StatusCode::OK, "{answer}");
+    assert_eq!(answer, json!({ "place": place }), "room {room}");
+  }
+}
+
+#[tokio::test]
 async fn a_readers_marks_are_their_own_and_change_nothing_of_the_project() {
   let world = World::start("marks").await;
   let id = world.project("4", json!({ "name": "Shop" })).await;

@@ -154,7 +154,7 @@
                   <UIcon name="i-material-symbols-inventory-2-outline" class="size-5 shrink-0 text-warning" />
                   <span class="text-highlighted" :class="PROSE">{{ $t("project.message.archived") }}</span>
                 </div>
-                <ProjectRoom :project="project" :back="narrow && offer !== null" @back="router.push('/project')" />
+                <ProjectRoom :project="project" :back="narrow && offer !== null" :target="target" @back="router.push('/project')" @went="target = null" />
               </template>
             </section>
 
@@ -222,6 +222,7 @@ import type { LentSideTab } from "../../composables/useSidePanel";
 import type { ListSort, MenuAct } from "../../domain/list";
 import type { Notices, Project, ProjectMark, Source } from "../../../shared/types";
 import type { ProjectView } from "../../domain/views";
+import type { RoomTarget } from "../../domain/room-frame";
 
 definePageMeta({ key: "project" });
 
@@ -591,8 +592,21 @@ function listen(): void {
   for (const kind of EVENT_KINDS) source.addEventListener(`${EVENT_PREFIX}${kind}`, heard);
 }
 
+// A message the address comes to name (`?at=`) is kept for the chosen project's room and taken off the address, so
+// the same link pressed again goes there again.
+const target = shallowRef<RoomTarget | null>(null);
+
+function takeTarget(): void {
+  const at = route.query.at;
+  if (!onProject.value || id.value === "" || typeof at !== "string") return;
+  target.value = { project: id.value, at };
+  void router.replace({ query: { ...route.query, at: undefined }, hash: route.hash });
+}
+watch(() => route.query.at, takeTarget);
+
 watch(id, (chosen) => {
   if (!onProject.value) return;
+  if (target.value?.project !== chosen) target.value = null;
   const row = [...live.value, ...archived.value].find((one) => one.id === chosen) ?? (lastTalked?.id === chosen ? lastTalked : null);
   lastTalked = null;
   project.value = row;
@@ -616,6 +630,7 @@ watch(asideShown, (wide) => {
 
 onMounted(() => {
   release = offer?.lend(() => tabs.value) ?? null;
+  takeTarget();
   firstList = loadList();
   void pickLastTalked();
   void load();

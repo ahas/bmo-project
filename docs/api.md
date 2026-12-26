@@ -134,6 +134,9 @@ where bmo-web is named, and the service token is then 403 `forbidden` on the fac
 stands outside the guard. With no console credential set, or no bundle built, the face is
 not served and the routes stand without it. `bmo-project console-reach` prints how a console reaches the service.
 
+At the sidebar count's address the console also asks where a room it is opening stands: `?room=` answers `{place}`
+(「Projects」), and the console opens `place` instead of the room, the address's query kept.
+
 ## Projects
 
 | Method | Path | Does |
@@ -141,7 +144,7 @@ not served and the routes stand without it. `bmo-project console-reach` prints h
 | GET | `/projects?group=&archived=&room=&after=&limit=` | The projects the caller reads, newest changed first — `{items, more}`; `group` is `own`, `member` or `unit` to read one group alone; `archived=true` answers the archived ones instead of the live; `room` answers the one whose room it is, or whose room it is linked to (「Linked rooms」) |
 | POST | `/projects` | Makes a project: `name`, `description?`, `icon?`, and `unit?`, the organisation unit that owns it, a person's project where it is left out — 201 the project, its room and its members there `pending` until made (「What stands up with a project」) |
 | GET | `/projects/last-talked` | The live project the caller reads and has not hidden whose room spoke last, `{project, talkedAt}`, both null where none has spoken; the receiver's `lastMessageAt` is read for the newest projects of the caller's company, a room it does not answer passed over |
-| GET | `/projects/rooms` | `{unread: 0, rooms}`: the room of every live project the caller reads and has not hidden whose room is made, which the console counts the reader's unread messages in for the sidebar (「The console face」) |
+| GET | `/projects/rooms?room=` | `{unread: 0, rooms}`: the room of every live project the caller reads and has not hidden whose room is made, which the console counts the reader's unread messages in for the sidebar. With `room`, `{place}` alone: `/project/<id>` of the project whose own room it is, live or archived, hidden or not, where the caller reads it, else null; a linked room names none (「The console face」) |
 | GET | `/projects/marks` | The caller's own marks — `{items: [{project, pinned, hidden}], more}`, `more` false |
 | PUT | `/projects/{projectId}/marks` | Sets the caller's own marks: `pinned`, `hidden` — 200 the mark; `read`, an archived project too. No one else's list changes and `changedAt` stands; a hidden project is still listed by `GET /projects` |
 | GET | `/projects/{projectId}` | One project |

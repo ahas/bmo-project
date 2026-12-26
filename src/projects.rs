@@ -478,15 +478,26 @@ pub async fn last_talked(
   }
 }
 
+#[derive(Debug, Deserialize)]
+pub struct RoomsQuery {
+  pub account: Option<String>,
+  pub room: Option<String>,
+}
+
 /// `GET /projects/rooms`: the room of every live project the caller reads and has not hidden whose room is made,
-/// for the console's sidebar count; the unit itself counts nothing unread.
+/// for the console's sidebar count; the unit itself counts nothing unread. With `room`, only where in the console
+/// that room stands.
 pub async fn rooms(
   State(app): State<Arc<App>>,
   headers: HeaderMap,
-  Query(query): Query<AccountQuery>,
+  Query(query): Query<RoomsQuery>,
 ) -> Answer<Json<serde_json::Value>> {
   let caller = caller(&app, &headers, query.account.as_deref()).await?;
   let directory = app.directory();
+  if let Some(room) = &query.room {
+    let place = room_place(&app, &directory, &caller, room).await?;
+    return Ok(Json(serde_json::json!({ "place": place })));
+  }
   let mut rooms = Vec::new();
   if let Some(company) = company_read(&directory, &caller).await? {
     let hidden = app.store.hidden_projects(&caller.account)?;
@@ -503,6 +514,22 @@ pub async fn rooms(
     }
   }
   Ok(Json(serde_json::json!({ "unread": 0, "rooms": rooms })))
+}
+
+/// The screen of the project whose own room `room` is, live or archived, hidden or not, where the caller reads it.
+/// A room only linked to a project stays a room of its own.
+async fn room_place(app: &App, directory: &Directory, caller: &Caller, room: &str) -> Answer<Option<String>> {
+  let Some(company) = company_read(directory, caller).await? else {
+    return Ok(None);
+  };
+  for archived in [false, true] {
+    for row in app.store.projects_in(company.as_deref(), archived, Some(room), None)? {
+      if permission(app, directory, caller, &row).await?.is_some() {
+        return Ok(Some(format!("/project/{}", row.id)));
+      }
+    }
+  }
+  Ok(None)
 }
 
 /// The moment of the room's newest message, none where it holds none or the receiver does not answer: a room the
