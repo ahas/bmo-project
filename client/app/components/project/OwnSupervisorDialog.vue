@@ -81,9 +81,9 @@ import ContentSkeleton from "bmo-ui/app/components/ContentSkeleton.vue";
 import GrowingTextarea from "bmo-ui/app/components/GrowingTextarea.vue";
 import SettingsDialog from "bmo-ui/app/components/SettingsDialog.vue";
 import SkeletonBar from "bmo-ui/app/components/SkeletonBar.vue";
+import { Refusal } from "bmo-ui/app/domain/relay-failure";
 
 import { useProject } from "../../composables/useProject";
-import { Refusal } from "../../domain/api";
 import { blankForm, changedFields, DEFAULT_ICON, formOfOwn, itemKey, listedItems, switchedItems, switchedTools, toolsOn } from "../../domain/own-supervisor";
 import { PICKER_LIST } from "../../domain/pickers";
 import { FIELD_HELP, PROSE } from "../../domain/prose";

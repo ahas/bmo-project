@@ -2,6 +2,9 @@
 // caller hands the call itself — through the console's relay in the browser, to a stand-in in a test — so this
 // module names no address and no fetcher, and a screen never reaches another unit.
 
+import { sorted } from "bmo-ui/app/domain/relay-failure";
+
+import type { Call } from "bmo-ui/app/domain/relay-failure";
 import type {
   ChecklistEntry,
   Choice,
@@ -37,39 +40,8 @@ import type {
   Worker
 } from "../../shared/types";
 
-export type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
-
-export type Call = <T>(path: string, options?: { method?: Method; body?: unknown; query?: Record<string, string> }) => Promise<T>;
-
-/** A call the service answered with a refusal: its status, its code and its words. */
-export class Refusal extends Error {
-  constructor(
-    readonly status: number,
-    readonly code: string,
-    message: string
-  ) {
-    super(message);
-  }
-}
-
-/** A call that never reached the project service. */
-export class Unreachable extends Error {}
-
-/** What the fetcher threw, sorted into a refusal of the call itself and a call that never landed. */
-export function sorted(error: unknown): Error {
-  const failed = error as { response?: { status?: number }; status?: number; statusCode?: number; data?: Record<string, unknown> | null } | null;
-  const status = failed?.response?.status ?? failed?.statusCode ?? failed?.status;
-
-  if (typeof status === "number" && status > 0 && status !== 503) {
-    const data = failed?.data !== null && typeof failed?.data === "object" ? failed.data : {};
-    const code = typeof data.code === "string" ? data.code : "failed";
-    const message = typeof data.error === "string" ? data.error : String(status);
-
-    return new Refusal(status, code, message);
-  }
-
-  return new Unreachable(error instanceof Error ? error.message : String(error));
-}
+// A 503 is the service not there to ask, never a fault of the call.
+const UNREACHABLE = [503];
 
 /** What a tag is made of, as its form writes it. */
 export type TagFields = Pick<Tag, "name" | "description" | "color">;
@@ -82,7 +54,7 @@ export function createProjectApi(raw: Call) {
     try {
       return await raw(path, options);
     } catch (error) {
-      throw sorted(error);
+      throw sorted(error, UNREACHABLE);
     }
   };
   const at = (id: string, tail = "") => `/projects/${seg(id)}${tail}`;

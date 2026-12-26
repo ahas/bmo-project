@@ -1,9 +1,10 @@
 import { describe, expect, test } from "bun:test";
+import { Refusal, Unreachable } from "bmo-ui/app/domain/relay-failure";
 
-import { Refusal, Unreachable, createProjectApi } from "../app/domain/api";
+import { createProjectApi } from "../app/domain/api";
 import { EN, KO, keysOf } from "./words";
 
-import type { Call } from "../app/domain/api";
+import type { Call } from "bmo-ui/app/domain/relay-failure";
 
 // The screens' calls go to the paths the service writes, each segment encoded; a refusal is told from a call that
 // never landed; and the two word packs hold the same keys.

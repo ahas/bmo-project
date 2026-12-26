@@ -1,11 +1,12 @@
 import { useI18n } from "vue-i18n";
 import { relayCall } from "bmo-ui/app/domain/relay";
 import { useIsland } from "bmo-ui/app/domain/island";
+import { Refusal } from "bmo-ui/app/domain/relay-failure";
 
-import { Refusal, createProjectApi } from "../domain/api";
+import { createProjectApi } from "../domain/api";
 
 import type { RelayOptions } from "bmo-ui/app/domain/relay";
-import type { Call } from "../domain/api";
+import type { Call } from "bmo-ui/app/domain/relay-failure";
 
 // What every project screen holds: the service's calls through the console's relay to this unit alone, and the words
 // for what went wrong, put on the console's message pill.

@@ -69,9 +69,9 @@ import { useI18n } from "vue-i18n";
 import ChoiceSelect from "bmo-ui/app/components/ChoiceSelect.vue";
 import SettingsDialog from "bmo-ui/app/components/SettingsDialog.vue";
 import { useOpenedWith } from "bmo-ui/app/domain/form-save";
+import { Refusal } from "bmo-ui/app/domain/relay-failure";
 
 import { useProject } from "../../composables/useProject";
-import { Refusal } from "../../domain/api";
 import { kindLabel, sourceLabel } from "../../domain/kinds";
 import { PICKER_LIST } from "../../domain/pickers";
 import { FIELD_HELP, PROSE } from "../../domain/prose";

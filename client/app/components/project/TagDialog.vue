@@ -31,9 +31,9 @@ import GrowingTextarea from "bmo-ui/app/components/GrowingTextarea.vue";
 import HintTip from "bmo-ui/app/components/HintTip.vue";
 import SettingsDialog from "bmo-ui/app/components/SettingsDialog.vue";
 import { useOpenedWith } from "bmo-ui/app/domain/form-save";
+import { Refusal } from "bmo-ui/app/domain/relay-failure";
 
 import { useProject } from "../../composables/useProject";
-import { Refusal } from "../../domain/api";
 import { COLOR_TONES } from "../../domain/pickers";
 import { FIELD_HELP } from "../../domain/prose";
 
