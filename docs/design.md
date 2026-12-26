@@ -388,8 +388,9 @@ to the agents the account owns.
 - **The projects screen** stands the list on the left and the chosen project's room on the right, the two divided
   by a splitter whose widths the reader draws, the room as the console's own page of the room asked embedded
   (bmo-web's `docs/web.md`, 「A room embedded」). The room's frame moves to another project's room in place (the same
-  section). A message a project's address names (`?at=`) is handed to that room and taken off the address. The refresh and the add stand at the right of the first group title's row, or on a title-height row of
-  their own when no group shows.
+  section). A message a project's address names (`?at=`) is handed to that room and taken off the address. The
+  refresh and the add stand at the right of the first group title's row, or on a title-height row of their own when
+  no group shows.
   Opened with no project named at a desk's width, it opens the project whose room spoke last (`docs/api.md`,
   「Projects」), else the first in the list. On a phone the list and the room each fill the screen. Under a console
   that lends its side panel the way back from the room to the list is a button in the room's own bar, which the

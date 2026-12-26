@@ -4,8 +4,8 @@
        room is still being made. The page is handed the project's colour for its header's face. Asked for a way back,
        that page draws a back button and hands its press up. The frame is kept for another address: the page in it is told
        to go there in place once it has said it listens, so the console is not loaded again, and no change of the address
-       is a step of the history. A message the screen was asked for rides on one move and
-       is then given up, so a page loaded anew later is not taken back to it. -->
+       is a step of the history. A message the screen was
+       asked for rides on one move and is then given up, so a page loaded anew later is not taken back to it. -->
   <iframe v-if="props.project.room !== null" ref="frame" :src="src" :title="$t('project.view.chat')" class="size-full min-h-0 flex-1 border-0" />
   <p v-else class="px-4 py-10 text-center text-sm text-muted">{{ $t("project.message.room_pending") }}</p>
 </template>
