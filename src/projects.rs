@@ -518,7 +518,12 @@ pub async fn rooms(
 
 /// The screen of the project whose own room `room` is, live or archived, hidden or not, where the caller reads it.
 /// A room only linked to a project stays a room of its own.
-async fn room_place(app: &App, directory: &Directory, caller: &Caller, room: &str) -> Answer<Option<String>> {
+async fn room_place(
+  app: &App,
+  directory: &Directory,
+  caller: &Caller,
+  room: &str,
+) -> Answer<Option<String>> {
   let Some(company) = company_read(directory, caller).await? else {
     return Ok(None);
   };
