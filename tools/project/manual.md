@@ -13,6 +13,10 @@ project's alone reaches that project and no other.
 - **Link the thing where it already stands** — the note, the artifact, the file. An answer worth keeping
   that stands only as words is written into a note or an artifact first, and that is linked. A chat message is
   never linked.
+- **Keep every lasting address in the project,** in the same turn it is given: a site put live, a tool's page, a
+  document. Link the thing itself where a service keeps it. A web address no service keeps goes as one line, its name
+  and what it is for, into the project's one link-list artifact, which you file and link at the first such address and
+  add to afterwards. Tell the room where it stands. An access key or a password is never written there.
 - **A repository made or taken up for a project's work belongs to the project.** Where agency does not hold it yet,
   add it with `bmo repository add`, then add it to the project with `project_repository` before filing the item that
   names it. A repository for work outside any project stays global.
