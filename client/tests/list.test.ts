@@ -145,15 +145,15 @@ describe("carrying a project", () => {
 
 describe("a row's menu", () => {
   test("offers what the reader's permission reaches, deleting to the owner alone", () => {
-    expect(menuActs(project("p", { access: "read" }), undefined)).toEqual([["pin", "hide"]]);
-    expect(menuActs(project("p", { access: "edit" }), { pinned: true, hidden: false })).toEqual([["unpin", "hide"]]);
-    expect(menuActs(project("p", { access: "manage" }), undefined)).toEqual([["pin", "rename", "hide"], ["archive"]]);
-    expect(menuActs(project("p"), undefined)).toEqual([["pin", "rename", "hide"], ["archive"], ["delete"]]);
+    expect(menuActs(project("p", { access: "read" }), undefined)).toEqual([["pin", "settings", "hide"]]);
+    expect(menuActs(project("p", { access: "edit" }), { pinned: true, hidden: false })).toEqual([["unpin", "settings", "hide"]]);
+    expect(menuActs(project("p", { access: "manage" }), undefined)).toEqual([["pin", "rename", "settings", "hide"], ["archive"]]);
+    expect(menuActs(project("p"), undefined)).toEqual([["pin", "rename", "settings", "hide"], ["archive"], ["delete"]]);
   });
 
   test("offers no pin to a hidden or archived project and no new name to an archived one", () => {
-    expect(menuActs(project("p"), { pinned: true, hidden: true })).toEqual([["rename", "unhide"], ["archive"], ["delete"]]);
-    expect(menuActs(project("p", { archivedAt: 2 }), undefined)).toEqual([["hide"], ["restore"], ["delete"]]);
+    expect(menuActs(project("p"), { pinned: true, hidden: true })).toEqual([["rename", "settings", "unhide"], ["archive"], ["delete"]]);
+    expect(menuActs(project("p", { archivedAt: 2 }), undefined)).toEqual([["settings", "hide"], ["restore"], ["delete"]]);
   });
 });
 

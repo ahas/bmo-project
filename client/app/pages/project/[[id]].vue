@@ -205,6 +205,16 @@
 
       <NewProjectDialog v-model:open="creating" @made="made" />
       <RenameDialog v-model:open="renameOpen" :project="renaming" @renamed="(one) => kept(one.id)" />
+      <ProjectSettingsWindow
+        v-if="settled !== null"
+        :key="settingsAsk?.turn"
+        v-model:open="settingsOpen"
+        :project="settled"
+        :stamp="stamp"
+        :asked="settingsAsk?.asked ?? null"
+        @changed="kept(settled.id)"
+        @deleted="deleted(settled.id)"
+      />
     </template>
   </ProjectFrame>
 </template>
@@ -234,6 +244,7 @@ import ProjectPanel from "../../components/project/ProjectPanel.vue";
 import ProjectRoom from "../../components/project/ProjectRoom.vue";
 import ProjectRow from "../../components/project/ProjectRow.vue";
 import ProjectRows from "../../components/project/ProjectRows.vue";
+import ProjectSettingsWindow from "../../components/project/ProjectSettingsWindow.vue";
 import ProjectTab from "../../components/project/ProjectTab.vue";
 import RenameDialog from "../../components/project/RenameDialog.vue";
 import { useKeeping } from "../../composables/useKeeping";
@@ -426,7 +437,8 @@ const tabs = computed<LentSideTab[]>(() => {
     asked: asked.value?.project === id.value ? asked.value.goal : null,
     beside: lending,
     onChoose: choose,
-    onAsked: () => (asked.value = null)
+    onAsked: () => (asked.value = null),
+    onSettings: () => openSettings(id.value, null)
   });
   const own: LentSideTab[] = views.map((view) => ({
     value: view,
@@ -585,10 +597,29 @@ function kept(changedId: string): void {
   else void loadList();
 }
 
-async function deleteProject(one: Project): Promise<void> {
-  if (!(await remove(one))) return;
+async function deleted(gone: string): Promise<void> {
+  settingsOpen.value = false;
   await loadList();
-  if (one.id === id.value) await router.push("/project");
+  if (gone === id.value) await router.push("/project");
+}
+
+async function deleteProject(one: Project): Promise<void> {
+  if (await remove(one)) await deleted(one.id);
+}
+
+// The settings window stands over the screen for the project it was opened on, mounted afresh at each opening.
+const settingsAsk = ref<{ project: string; asked: string | null; turn: number } | null>(null);
+const settingsOpen = ref(false);
+const settled = computed<Project | null>(() => {
+  const wanted = settingsAsk.value?.project;
+  if (wanted === undefined) return null;
+  if (project.value?.id === wanted) return project.value;
+  return [...live.value, ...archived.value].find((one) => one.id === wanted) ?? null;
+});
+
+function openSettings(chosen: string, asked: string | null): void {
+  settingsAsk.value = { project: chosen, asked, turn: (settingsAsk.value?.turn ?? 0) + 1 };
+  settingsOpen.value = true;
 }
 
 async function act(one: Project, picked: MenuAct): Promise<void> {
@@ -602,6 +633,9 @@ async function act(one: Project, picked: MenuAct): Promise<void> {
     case "rename":
       renaming.value = one;
       renameOpen.value = true;
+      return;
+    case "settings":
+      openSettings(one.id, null);
       return;
     case "archive":
     case "restore":
@@ -682,20 +716,26 @@ function listen(): void {
 }
 
 // What an address comes to name is taken once and off it, so the same link pressed again goes there again: a message
-// (`?at=`) is kept for the chosen project's room, and a goal or a TODO item (`?goal=`, `?todo=`) opens the TODO tab,
-// whatever `?tab=` says. `?todo=` itself stays, for the TODO panel to open the item. All in one step of the address,
-// since a second one read off the old address would put back what the first took off.
+// (`?at=`) is kept for the chosen project's room, a former members or settings tab opens the settings window, and a
+// goal or a TODO item (`?goal=`, `?todo=`) opens the TODO tab whatever `?tab=` says. `?todo=` itself stays, for the
+// TODO panel to open the item. All in one step of the address, since a second one read off the old address would put
+// back what the first took off.
 const target = shallowRef<RoomTarget | null>(null);
 
 function takeAddress(): void {
   if (!onProject.value || id.value === "") return;
-  const { at, goal } = route.query;
+  const { at, goal, tab: named } = route.query;
   const rest = { ...route.query };
   if (typeof at === "string") {
     target.value = { project: id.value, at };
     delete rest.at;
   }
   const arrival = todoPanel === null ? null : askedArrival(route.query);
+  // Members and settings were tabs, and their former addresses open the settings window there.
+  if (named === "people" || named === "settings") {
+    openSettings(id.value, named === "people" ? "people" : "project");
+    delete rest.tab;
+  }
   // The screen's own panel standing in the room's place is open only while the address names its tab.
   const inPlace = offer === null && !asideShown.value;
   if (arrival !== null) {
@@ -707,11 +747,12 @@ function takeAddress(): void {
   if (typeof at === "string" || goal !== undefined || rest.tab !== route.query.tab) void router.replace({ query: rest, hash: route.hash });
   if (arrival !== null && !inPlace) choose("todos");
 }
-watch([id, () => route.query.at, () => route.query.goal, () => route.query.todo], takeAddress);
+watch([id, () => route.query.at, () => route.query.goal, () => route.query.todo, () => route.query.tab], takeAddress);
 
 watch(id, (chosen) => {
   if (!onProject.value) return;
   if (target.value?.project !== chosen) target.value = null;
+  if (settingsAsk.value?.project !== chosen) settingsOpen.value = false;
   const row = [...live.value, ...archived.value].find((one) => one.id === chosen) ?? (lastTalked?.id === chosen ? lastTalked : null);
   lastTalked = null;
   project.value = row;

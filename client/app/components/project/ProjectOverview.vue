@@ -3,6 +3,10 @@
        version that stands. Its goals and their work stand in the TODO view; only the line that leads there, with how
        many goals stand in each state, is kept here. -->
   <div class="flex flex-col gap-6 p-4">
+    <div class="flex justify-end">
+      <UButton size="sm" color="neutral" variant="outline" icon="i-material-symbols-settings-outline" :label="$t('project.action.settings')" data-project-settings @click="emit('settings')" />
+    </div>
+
     <MarkdownText v-if="props.project.description" class="text-sm text-default" :body="props.project.description" />
 
     <section class="flex flex-col gap-2" aria-labelledby="project-context">
@@ -52,7 +56,7 @@ import MarkdownText from "./MarkdownText.vue";
 import type { Context, Goal, Project } from "../../../shared/types";
 
 const props = defineProps<{ project: Project }>();
-const emit = defineEmits<{ goals: [] }>();
+const emit = defineEmits<{ goals: []; settings: [] }>();
 
 const { t } = useI18n();
 const { api, failed, attempt } = useProject();

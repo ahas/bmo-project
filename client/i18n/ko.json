@@ -13,8 +13,6 @@
       "overview": "개요",
       "items": "항목",
       "todos": "TODO",
-      "people": "멤버",
-      "settings": "설정",
       "chat": "채팅",
       "notices": "알림"
     },
@@ -53,7 +51,8 @@
       "picture": "프로젝트 사진",
       "tags": "태그",
       "pipelines": "파이프라인",
-      "linked_rooms": "연결한 방"
+      "linked_rooms": "연결한 방",
+      "identity": "이름과 사진"
     },
     "label": {
       "name": "이름",
@@ -186,7 +185,6 @@
       "remove_picture": "사진 삭제",
       "new_tag": "태그 추가",
       "remove_tag": "태그 삭제",
-      "tags": "태그",
       "copy": "복사",
       "supervisor_settings": "설정",
       "follow_supervisor": "감독관 설정으로 되돌리기",
@@ -202,7 +200,8 @@
       "arrange": "커스터마이즈",
       "arranged": "완료",
       "new_own_supervisor": "전용 감독관 만들기",
-      "set_state": "상태 변경: {state}"
+      "set_state": "상태 변경: {state}",
+      "settings": "설정"
     },
     "status": {
       "unpinned": "{name} 고정 해제됨",
@@ -368,6 +367,7 @@
       "search": "검색",
       "study": "학습",
       "notice": "알림"
-    }
+    },
+    "title_settings": "프로젝트 설정"
   }
 }

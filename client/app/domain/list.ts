@@ -164,7 +164,7 @@ export function keepSort(sort: ListSort): void {
   }
 }
 
-export type MenuAct = "pin" | "unpin" | "rename" | "hide" | "unhide" | "archive" | "restore" | "delete";
+export type MenuAct = "pin" | "unpin" | "rename" | "settings" | "hide" | "unhide" | "archive" | "restore" | "delete";
 
 /** What a row's menu offers its reader, in the groups the menu parts, `delete` alone in the last. */
 export function menuActs(project: Project, mark: Pick<ProjectMark, "pinned" | "hidden"> | undefined): MenuAct[][] {
@@ -174,6 +174,7 @@ export function menuActs(project: Project, mark: Pick<ProjectMark, "pinned" | "h
   const own: MenuAct[] = [];
   if (!archived && !hidden) own.push(mark?.pinned ? "unpin" : "pin");
   if (!archived && manages) own.push("rename");
+  own.push("settings");
   own.push(hidden ? "unhide" : "hide");
   const keeping: MenuAct[] = manages ? [archived ? "restore" : "archive"] : [];
   const ending: MenuAct[] = project.access === "owner" ? ["delete"] : [];

@@ -1,9 +1,9 @@
 <template>
-  <!-- What the project owns in another service beside the shared ones, one section of the settings tab: its default and
+  <!-- What the project owns in another service beside the shared ones, one section of the settings window: its default and
        each one by name. -->
   <section class="flex flex-col gap-2" :aria-labelledby="props.id">
-    <div class="flex items-center gap-2">
-      <h2 :id="props.id" class="min-w-0 flex-1 text-sm font-medium text-highlighted">{{ props.heading }}</h2>
+    <div class="flex justify-end">
+      <h2 :id="props.id" class="sr-only">{{ props.heading }}</h2>
       <UButton v-if="props.editable && props.lent && props.list !== null" color="neutral" variant="outline" icon="i-material-symbols-edit-outline" :label="$t('project.action.edit')" @click="emit('open', null)" />
     </div>
     <EmptyState v-if="props.failed && props.list === null" :text="$t('project.message.owned_failed')" />

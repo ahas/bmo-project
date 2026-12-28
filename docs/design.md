@@ -168,8 +168,9 @@ the supervisors brought into it answer; they file and launch the project's work.
     and the seat rests again when that job ends with the switch untouched. It is another thing than `enabled`,
     which archiving a project switches off, and another thing than the global place's or a second project's switch,
     none of which reaches it.
-  - **The people view shows what a copy sets apart from its global seat** (the `overrides` agency answers) under its
-    name, and its member puts each setting back to the global value by a press, which sends `follow`.
+  - **The settings window's agent section shows what a copy sets apart from its global seat** (the `overrides` agency
+    answers) under its name, and its member puts each setting back to the global value by a press, which sends
+    `follow`.
   - **Declaring a worker asks the `edit` permission** on the project; a manager may take a member's worker off
     the project (「Who owns a project」).
 - **Its repositories.** The code repositories the project works in, any number, each a repository agency's
@@ -368,8 +369,8 @@ to the agents the account owns.
   updated, newest or name, kept in the browser), the show of hidden projects and, last, the customize button, disabled
   while nothing is pinned. Turning it on empties the search and stands the words saying the order is being changed in
   its place, the button showing a check; until it is pressed again a press on a row opens nothing. A right press or a
-  held finger on a row offers pinning, renaming, hiding, archiving or restoring, and deleting, each where the reader
-  may.
+  held finger on a row offers pinning, renaming, its settings, hiding, archiving or restoring, and deleting, each
+  where the reader may.
 - **The projects screen** stands the list on the left and the chosen project's room on the right, the two divided
   by a splitter whose widths the reader draws, the room as the console's own page of the room asked embedded
   (bmo-web's `docs/web.md`, 「A room embedded」). The room's frame moves to another project's room in place (the same
@@ -381,63 +382,65 @@ to the agents the account owns.
   that lends its side panel the way back from the room to the list is a button in the room's own bar, which the
   embedded room is asked to draw (bmo-web's `docs/web.md`, 「A room embedded」), and the screen draws no bar above it;
   without one the screen's head over the room holds it.
-- **The project's views are tabs of the right panel:** 개요, 알림, 목표, 항목, then one tab for each kind an
-  attached service asks a tab for, named as the service announced it, then 멤버 and 설정. A tab's word in the
+- **The project's views are tabs of the right panel:** 개요, 알림, TODO, 항목, then one tab for each kind an
+  attached service asks a tab for, named as the service announced it. A tab's word in the
   address is its kind, with the service's name in front where the word is taken; a kind no service announces has no
   tab. Where the console lends its side panel (bmo-ui's `docs/console-bundles.md`, 「How a bundle mounts」, the side
   panel) the tabs are lent to it at every width, so on a phone they open from the console's panel button. Without a
   console the screen draws its own panel: from 1280 pixels beside the room, and below that width opened from the
-  room's head, standing in the room's place as a place of the address (`?tab=`), so the back gesture closes it and a
-  goal chosen in it is a step of the history. The tabs stand from the moment a project is chosen, so the console never
+  room's head, standing in the room's place as a place of the address (`?tab=`), so the back gesture closes it. An
+  address naming a goal (`?goal=`) or a TODO item (`?todo=`) opens the TODO tab, the goal unfolded and brought into
+  view. The tabs stand from the moment a project is chosen, so the console never
   shows its own tabs between two projects. A project chosen from the list stands at once from its row; the loading
   outline shows only for one the list does not hold.
-- **Its notices tab** holds what waits on the project's people (`docs/api.md`, 「Notices」), its count on the tab:
-  the questions its jobs put to a person, each answered where the console answers questions, and the checks left
-  on its done items, each marked done by one who may edit.
+- **Its notices tab** is the console's notices panel (bmo-ui's `docs/console-bundles.md`, 「How a bundle mounts」,
+  the notices panel), handed the questions and checks that wait on the project's people (`docs/api.md`, 「Notices」),
+  checks marked done by one who may edit. Its reads are kept under the project, apart from every other list's, and
+  the tab carries the count of the unread.
 - **A kind's tab** lists the things of that kind the project links. Where the console's panel holds the tab, a
   thing pressed there opens inside the panel, and a share link pressed in the room opens in the first of these
   tabs, else in the items tab; without one a thing opens at its source's path.
-- **Its people view** shows its members, its joined units, the supervisors standing in its room, the rooms linked to
-  its room (for one who manages the project, who links and unlinks them there), its workers and its
-  repositories, in that order. The workers stand under their roles, each role marked as default or as the reader's own,
-  and each copy marked default with no key to take it off. Each supervisor stands with its picture, or its icon
-  where the console lends none, its name and whose it is; one who may edit brings another in from a list of the
-  supervisors they own, and one who may take a supervisor out does it on its row. A supervisor the project sets
-  something apart for is marked for every reader; one who manages the project opens its settings on its row, where
-  each setting says whether it follows the supervisor and goes back to it.
 - **Its items view** shows its sections, called groups on the screen, with their items, each item resolved as the
   reader with its source's icon, its kind as the service announced it, its title, who added it and why, and opens
   the thing at the path its source gave, inside the console's panel where it holds the tab, as its share button
   does. A kind with a tab of its own is left to that tab, by this view and its picker alike. An item whose service is
   not attached stands here saying so, its keys in the kind's place.
-- **Its goals view** is two panes. The list on the left holds the goals grouped by state, `진행 중` first, `계획 중`
-  next and `완료` last and folded, each row carrying its progress, with `목표 추가` at its head, `전체` (everything
-  the project holds, whatever its goal) first among the rows and `미분류` at its
-  end. The pane on the right stands for the chosen goal and has no title row: at its top stand the tabs `전체`,
-  `Job`, `Todo` and `Issue` and a search box matching the words an entry shows, its title and number among them.
-  Under them are the goal's job list, its checklist and its issues. The job list is the console's job queue rows
-  (bmo-ui's `docs/console-bundles.md`, the job queue rows), handed the numbers of the items the search leaves, with
-  the row menu, drag and item window of the console's own panel; it stays standing while another tab hides it, so
-  `?todo=` opens an item from any tab. A console that offers no such rows leaves the job list out. `Job 추가` at the
-  job list's head raises an item into that goal, its repository chosen from that goal's own. The `Todo` tab is the
-  checklist: the lines of the chosen goal, or of none under `미분류`, which one who may edit ticks, takes out and
-  drags into order, the drag off while a search is typed. The checklist and the issues each have their own add:
-  `할 일 추가` writes a line under that goal, and the issues' add raises an issue under it. An issue shows its tags in
-  their colours and takes them on and off.
-  One goal still open stands chosen as the view opens, the first `진행 중`, else the first `계획 중`, else `전체`, and
-  the address names it, so a link and the back
-  gesture carry the same goal. On a phone the list opens over the body from a button carrying the chosen goal's
-  name, and choosing closes it.
-- **Its settings** hold, for one who manages the project, the list of its tags, each made, changed and deleted
-  there. Under the tags stand its pipelines, where that service is installed: the default and every one by name,
-  its own and the shared ones. One who may read the project sees them; one who may edit chooses the default, deletes
-  its own, and makes, edits and copies them in the console's lent editor (bmo-web's `docs/web.md`, 「Lent
-  editors」), which a console that lends none leaves out. A service that does not answer marks its own section alone.
-  `Job 추가` offers the pipeline the job runs, the default where none is chosen. After them stand the panels other
-  services offer for what a project owns there (bmo-ui's `docs/console-bundles.md`, panels), each under its own
-  heading, handed the project's owner label and whether the reader may edit.
+- **Its TODO tab** is the console's job queue panel (bmo-ui's `docs/console-bundles.md`, 「How a bundle mounts」, the
+  job queue panel), handed the project's queue, so its state tabs, search, filter, rows and item window are the
+  console's own. The goals are headings in its one list, `진행 중` first, `계획 중` next and `완료` last and folded,
+  each with its state, due day and progress, its reason and repositories shown while unfolded; items under no goal
+  stand under `미분류`. One who may edit adds a goal or a Job at the panel's head, raises a Job into a goal, edits it,
+  changes its state or deletes it from its heading's menu, and moves an item to another goal from its row's menu.
+  Setting a goal done while items stand says how many and asks. A console that offers no such panel, or no notices
+  panel, leaves that tab out.
+- **Its settings are a window over the screen,** opened from the overview, from a project row's menu, and by the
+  former `?tab=people` and `?tab=settings` addresses: the sections listed at the left and the open one beside them,
+  and on a narrow screen the list filling the screen with a section standing over it as a sheet. What is typed or
+  picked for the name, description and picture stands while another section is read, and closing the window over it
+  unsaved asks first. The sections:
+  - 멤버: the members and the joined units.
+  - 감독관: the supervisors standing in the project's room, each with its picture, or its icon where the console
+    lends none, its name and whose it is; one who may edit brings another in from a list of the supervisors they own,
+    and one who may take a supervisor out does it on its row. A supervisor the project sets something apart for is
+    marked for every reader; one who manages the project opens its settings on its row, where each setting says
+    whether it follows the supervisor and goes back to it, and links and unlinks the rooms linked to its room.
+  - 에이전트: the workers under their roles, each role marked as default or as the reader's own, and each copy marked
+    default with no key to take it off.
+  - 저장소: its repositories.
+  - For one who manages a project not archived, its name, description and picture, and its tags, each made, changed
+    and deleted there.
+  - Its pipelines, where that service is installed: the default and every one by name, its own and the shared ones.
+    One who may read the project sees them; one who may edit chooses the default, deletes its own, and makes, edits
+    and copies them in the console's lent editor (bmo-web's `docs/web.md`, 「Lent editors」), which a console that
+    lends none leaves out. A service that does not answer marks its own section alone. `Job 추가` offers the pipeline
+    the job runs, the default where none is chosen.
+  - A section for each panel another service offers for what a project owns there (bmo-ui's
+    `docs/console-bundles.md`, panels), handed the project's owner label and whether the reader may edit.
+  - For one who manages the project, handing it over (its owner, where it is a person's), archiving, restoring and
+    deleting it.
 - **Its overview** holds the project's description and its context, both drawn as markdown and edited as typed, and
-  a line or two about its goals leading to the goals view, and holds no list of them.
+  a line or two about its goals leading to the TODO tab, and holds no list of them; a button on it opens the
+  settings.
 - **Adding** opens one picker over every attached source: a kind chosen by its words and icon, the
   source's find answering the words as they are typed, and a pick adds the item, its group and its note optional.
 - **Every name a screen asks for is chosen, never typed:** a person, a unit, a role, a model, a repository and an

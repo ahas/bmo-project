@@ -13,8 +13,6 @@
       "overview": "Overview",
       "items": "Items",
       "todos": "TODO",
-      "people": "Members",
-      "settings": "Settings",
       "chat": "Chat",
       "notices": "Notices"
     },
@@ -53,7 +51,8 @@
       "picture": "Project picture",
       "tags": "Tags",
       "pipelines": "Pipelines",
-      "linked_rooms": "Linked rooms"
+      "linked_rooms": "Linked rooms",
+      "identity": "Name and picture"
     },
     "label": {
       "name": "Name",
@@ -186,7 +185,6 @@
       "remove_picture": "Delete picture",
       "new_tag": "Add tag",
       "remove_tag": "Delete tag",
-      "tags": "Tags",
       "copy": "Copy",
       "supervisor_settings": "Settings",
       "follow_supervisor": "Back to the supervisor setting",
@@ -202,7 +200,8 @@
       "arrange": "Customize",
       "arranged": "Done",
       "new_own_supervisor": "New own supervisor",
-      "set_state": "Set status: {state}"
+      "set_state": "Set status: {state}",
+      "settings": "Settings"
     },
     "status": {
       "unpinned": "{name} unpinned",
@@ -368,6 +367,7 @@
       "search": "Search",
       "study": "Study",
       "notice": "Notice"
-    }
+    },
+    "title_settings": "Project settings"
   }
 }

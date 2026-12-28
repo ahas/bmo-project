@@ -54,6 +54,7 @@ const ICONS: Record<MenuAct, string> = {
   pin: "i-material-symbols-keep-outline",
   unpin: "i-material-symbols-keep-off-outline",
   rename: "i-material-symbols-edit-outline",
+  settings: "i-material-symbols-settings-outline",
   hide: "i-material-symbols-visibility-off-outline",
   unhide: "i-material-symbols-visibility-outline",
   archive: "i-material-symbols-inventory-2-outline",

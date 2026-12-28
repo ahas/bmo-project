@@ -9,7 +9,7 @@
         <SkeletonLine width="w-56" />
       </ContentSkeleton>
     </div>
-    <ProjectOverview v-else-if="props.view === 'overview'" :key="key" :project="props.project" @goals="props.onChoose?.('todos')" />
+    <ProjectOverview v-else-if="props.view === 'overview'" :key="key" :project="props.project" @goals="props.onChoose?.('todos')" @settings="props.onSettings?.()" />
     <ProjectTodos
       v-else-if="props.view === 'todos' && props.todoPanel"
       :key="props.project.id"
@@ -72,6 +72,7 @@ const props = defineProps<{
   beside?: boolean;
   onChoose?: (view: ProjectView) => void;
   onAsked?: () => void;
+  onSettings?: () => void;
 }>();
 
 const key = computed(() => `${props.project?.id}-${props.stamp}`);
