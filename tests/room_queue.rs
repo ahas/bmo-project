@@ -323,6 +323,16 @@ async fn a_project_the_account_may_not_edit_shows_in_no_answer() {
   assert_eq!(elsewhere(&world, 3, json!(["app"]), json!(read)).await["code"], "forbidden");
 
   holding(&world, "3", "Mine", &["app"]).await;
+  let partly = elsewhere(&world, 3, json!(["app", "site"]), Value::Null).await;
+  let said = partly.to_string();
+  assert_eq!(partly["code"], "not-in-project", "{said}");
+  assert!(said.contains("Mine"), "{said}");
+  assert!(
+    ![hidden.as_str(), read.as_str(), "Hidden", "Readable"]
+      .iter()
+      .any(|name| said.contains(name))
+  );
+
   holding(&world, "3", "Also mine", &["app"]).await;
   let several = elsewhere(&world, 3, json!(["app", "site"]), Value::Null).await;
   let said = several.to_string();
