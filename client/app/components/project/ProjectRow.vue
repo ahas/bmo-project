@@ -2,10 +2,10 @@
   <!-- One project in the list: its face, its name, a line of what it is for, and, on a project the reader does not own,
        their role on it, and the reader's unread messages in its room; the one whose room stands beside the list is
        marked as the current one. A right press or a held finger opens its menu; the act picked is the screen's to make.
-       A drag handle the list hands it stands before it, outside the menu's press. -->
+       A drag handle the list hands it stands before it, outside the menu's press and taking no room while absent. -->
   <div
     class="flex items-center border-b border-default transition-colors hover:has-[a:hover]:bg-elevated has-[a:active]:bg-accented"
-    :class="[$slots.handle ? 'ps-1' : '', props.chosen ? 'bg-elevated' : '']"
+    :class="props.chosen ? 'bg-elevated' : ''"
   >
     <slot name="handle" />
     <UContextMenu :items="menu" :modal="false" @update:open="onMenu">
@@ -14,8 +14,7 @@
           :to="props.to"
           :aria-current="props.chosen ? 'page' : undefined"
           :aria-description="props.unread ? $t('project.aria.unread', { count: countText(props.unread) }) : undefined"
-          class="flex min-h-14 items-center gap-3 py-2 focus-inset"
-          :class="$slots.handle ? 'ps-2 pe-4' : 'px-4'"
+          class="flex min-h-14 items-center gap-3 px-4 py-2 focus-inset"
         >
           <UAvatar v-bind="projectFace(props.project)" size="md" class="shrink-0" />
           <span class="flex min-w-0 flex-1 flex-col">

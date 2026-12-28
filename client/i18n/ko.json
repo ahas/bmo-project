@@ -235,11 +235,14 @@
       "unhide": "숨김 해제",
       "show_hidden": "숨긴 프로젝트 표시",
       "sort": "정렬",
+      "arrange": "프로젝트 순서 변경",
+      "arranged": "완료",
       "new_own_supervisor": "전용 감독관 만들기"
     },
     "status": {
       "pinned": "{name} 고정됨",
       "unpinned": "{name} 고정 해제됨",
+      "arranging": "순서 변경 중",
       "loading": "프로젝트를 불러오는 중…",
       "reading": "불러오는 중…",
       "goals_count": "{n}건 · 완료 {done}건",

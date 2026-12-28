@@ -235,11 +235,14 @@
       "unhide": "Unhide",
       "show_hidden": "Show hidden projects",
       "sort": "Sort",
+      "arrange": "Reorder projects",
+      "arranged": "Done",
       "new_own_supervisor": "New own supervisor"
     },
     "status": {
       "pinned": "{name} pinned",
       "unpinned": "{name} unpinned",
+      "arranging": "Reordering",
       "loading": "Loading projects…",
       "reading": "Loading…",
       "goals_count": "{n} goals · {done} done",

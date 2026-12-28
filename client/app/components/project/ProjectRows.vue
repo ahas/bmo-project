@@ -1,13 +1,13 @@
 <template>
   <!-- The pinned and unpinned projects as one sortable list (`docs/design.md`, 「The console surface」): each project
-       behind its drag handle, the titles that part the groups and the lines saying a side holds none pushed aside and
-       landed on but never picked up. The list stands still while a row is carried. -->
+       behind its drag handle while the list is being arranged, the titles that part the groups and the lines saying a
+       side holds none pushed aside and landed on but never picked up. The list stands still while a row is carried. -->
   <SortableList :items="stood.rows" :item-key="keyOf" :item-label="labelOf" :movable="movable" list-class="flex flex-col" :on-move="move" @carry="hold">
     <template #row="{ item: row, index }">
       <h2 v-if="row.kind === 'title'" class="px-4 pt-4 pb-1 text-sm font-medium text-muted">{{ labelOf(row) }}</h2>
-      <div v-else-if="row.kind === 'none'" class="flex min-h-14 items-center border-b border-default ps-1">
-        <SortableHandle />
-        <p class="flex min-w-0 flex-1 items-center gap-3 ps-2 pe-4 text-sm text-muted">
+      <div v-else-if="row.kind === 'none'" class="flex min-h-14 items-center border-b border-default">
+        <ArrangeHandle :shown="handled" />
+        <p class="flex min-w-0 flex-1 items-center gap-3 px-4 text-sm text-muted">
           <span class="w-8 shrink-0" aria-hidden="true" />
           <span class="truncate">{{ labelOf(row) }}</span>
         </p>
@@ -22,8 +22,8 @@
         :to="props.addressOf(row.project)"
         @act="(picked) => emit('act', row.project, picked)"
       >
-        <template v-if="stood.carriable" #handle>
-          <SortableHandle :index="index" />
+        <template #handle>
+          <ArrangeHandle :shown="handled" :index="index" />
         </template>
       </ProjectRow>
     </template>
@@ -34,9 +34,9 @@
 <script setup lang="ts">
 import { computed, nextTick, ref } from "vue";
 import { useI18n } from "vue-i18n";
-import SortableHandle from "bmo-ui/app/components/SortableHandle.vue";
 import SortableList from "bmo-ui/app/components/SortableList.vue";
 
+import ArrangeHandle from "./ArrangeHandle.vue";
 import ProjectRow from "./ProjectRow.vue";
 import { useCarryHold } from "../../composables/useCarryHold";
 import { carriedChange } from "../../domain/list";
@@ -47,6 +47,8 @@ import type { Project, ProjectMark } from "../../../shared/types";
 const props = defineProps<{
   rows: ListRow[];
   carriable: boolean;
+  /** Whether the reader is changing the order, which alone brings the handles out. */
+  arranging: boolean;
   marks: ProjectMark[];
   query: string;
   /** The id of the project whose room stands beside the list. */
@@ -62,6 +64,8 @@ const { t } = useI18n();
 const markOf = computed(() => new Map(props.marks.map((mark) => [mark.project, mark])));
 // What a carry reads its places off.
 const { value: stood, hold } = useCarryHold(() => ({ rows: props.rows, carriable: props.carriable, marks: props.marks }));
+
+const handled = computed(() => props.arranging && stood.value.carriable);
 
 const keyOf = (row: ListRow): string => row.key;
 const movable = (): boolean => stood.value.carriable;

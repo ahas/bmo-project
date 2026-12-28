@@ -2,9 +2,9 @@
   <!-- The projects (`docs/design.md`, 「The console surface」): the list the reader reads on the left and the chosen
        project's room on the right, the two divided by a splitter whose widths the reader draws to, its views tabs of
        the right panel — the console's side panel where it lends one, at every width, else the screen's own. The refresh
-       and the add stand on the first group title's row of the list, and above the list the search, the sort and the show
-       of hidden projects. At a desk's width the page opens on the project
-       last talked in; on a phone the list and the room each fill the screen, the way back to the list in the room's
+       and the add stand on the first group title's row of the list, and above the list the search, the sort, the show
+       of hidden projects and the arrange button, which brings the drag handles out. At a desk's width the page opens on
+       the project last talked in; on a phone the list and the room each fill the screen, the way back to the list in the room's
        own bar under a console and in the room's head without one. Where the screen's own panel has no width to stand
        beside the room, it is a place of the address (`?tab=`) standing where the room stood, so the back gesture
        closes it and the goal chosen inside it is a step of the history like any other. -->
@@ -23,10 +23,12 @@
             class="flex min-h-0 min-w-0 flex-1 flex-col"
             :aria-label="$t('project.aria.list')"
           >
+            <p class="sr-only" role="status">{{ arranging ? $t("project.status.arranging") : "" }}</p>
             <!-- What narrows and orders the list, held above it. -->
             <div class="flex h-12 shrink-0 items-center gap-1 border-b border-default px-2">
               <div ref="searchPlace" class="flex min-w-0 flex-1 items-center">
-                <SearchButton v-if="searchFolded" v-model="query" size="sm" :label="$t('project.title')" />
+                <span v-if="arranging" class="min-w-0 truncate px-2 text-sm font-medium text-highlighted">{{ $t("project.status.arranging") }}</span>
+                <SearchButton v-else-if="searchFolded" v-model="query" size="sm" :label="$t('project.title')" />
                 <UInput v-else v-model="query" size="sm" icon="i-material-symbols-search" class="w-full" :placeholder="$t('project.placeholder.search_projects')" :aria-label="$t('project.placeholder.search_projects')" />
               </div>
               <!-- The sort is a value chosen from a list, its control an icon key named by its tooltip. -->
@@ -56,10 +58,23 @@
                 :aria-pressed="showHidden"
                 @click="showHidden = !showHidden"
               />
+              <!-- One button in both states, so the keyboard's focus stays on it. -->
+              <HintTip v-if="arrangeable" class="inline-flex shrink-0" :text="$t('project.action.arrange')" :disabled="arranging" press>
+                <UButton
+                  size="sm"
+                  :icon="arranging ? undefined : 'i-material-symbols-tune'"
+                  :label="arranging ? $t('project.action.arranged') : undefined"
+                  :color="arranging ? 'primary' : 'neutral'"
+                  :variant="arranging ? 'soft' : 'ghost'"
+                  :aria-label="arranging ? undefined : $t('project.action.arrange')"
+                  data-arrange
+                  @click="toggleArranging"
+                />
+              </HintTip>
             </div>
 
             <!-- The list itself, scrolling on its own edge. -->
-            <div class="flex min-h-0 flex-1 flex-col overflow-y-auto">
+            <div class="flex min-h-0 flex-1 flex-col overflow-y-auto" @click.capture="stayWhileArranging">
               <!-- The refresh and the add stand on the first group title's row. -->
               <div class="flex shrink-0 items-center ps-4 pe-2 py-2">
                 <h2 v-if="heading" class="text-sm font-medium text-muted">{{ $t(`project.group.${heading}`) }}</h2>
@@ -90,6 +105,7 @@
                   v-if="rows.length > 0"
                   :rows="rows"
                   :carriable="carriable"
+                  :arranging="arranging"
                   :marks="marks"
                   :query="query"
                   :chosen="id"
@@ -104,7 +120,7 @@
                   <ul class="flex flex-col">
                     <li v-for="one in hiddenGroup.projects" :key="one.id">
                       <ProjectRow :project="one" :mark="markOf.get(one.id)" :query="query" :chosen="one.id === id" :unread="unreadOf(one)" :to="addressOf(one)" @act="(picked) => act(one, picked)">
-                        <template v-if="carriable" #handle><SortableHandle /></template>
+                        <template #handle><ArrangeHandle :shown="arranging && carriable" /></template>
                       </ProjectRow>
                     </li>
                   </ul>
@@ -117,7 +133,7 @@
                     <ul class="flex flex-col">
                       <li v-for="one in putAway" :key="one.id">
                         <ProjectRow :project="one" :mark="markOf.get(one.id)" :query="query" :chosen="one.id === id" :unread="unreadOf(one)" :to="addressOf(one)" @act="(picked) => act(one, picked)">
-                          <template v-if="carriable" #handle><SortableHandle /></template>
+                          <template #handle><ArrangeHandle :shown="arranging && carriable" /></template>
                         </ProjectRow>
                       </li>
                     </ul>
@@ -207,11 +223,11 @@ import ChoiceSelect from "bmo-ui/app/components/ChoiceSelect.vue";
 import ContentSkeleton from "bmo-ui/app/components/ContentSkeleton.vue";
 import CreateButton from "bmo-ui/app/components/CreateButton.vue";
 import EmptyState from "bmo-ui/app/components/EmptyState.vue";
+import HintTip from "bmo-ui/app/components/HintTip.vue";
 import IconButton from "bmo-ui/app/components/IconButton.vue";
 import SearchButton from "bmo-ui/app/components/SearchButton.vue";
 import SkeletonBar from "bmo-ui/app/components/SkeletonBar.vue";
 import SkeletonLine from "bmo-ui/app/components/SkeletonLine.vue";
-import SortableHandle from "bmo-ui/app/components/SortableHandle.vue";
 import { relayAddress } from "bmo-ui/app/domain/relay";
 import { Refusal } from "bmo-ui/app/domain/relay-failure";
 import { useNarrow } from "bmo-ui/app/domain/screen";
@@ -219,6 +235,7 @@ import { useSearchFolds } from "bmo-ui/app/domain/search-fold";
 import { SPLIT_HANDLE, SIDE_LIST_REGION } from "bmo-ui/app/domain/side-parts";
 import { searchPhrase } from "bmo-ui/shared/search";
 
+import ArrangeHandle from "../../components/project/ArrangeHandle.vue";
 import NewProjectDialog from "../../components/project/NewProjectDialog.vue";
 import ProjectFrame from "../../components/project/ProjectFrame.vue";
 import ProjectPanel from "../../components/project/ProjectPanel.vue";
@@ -322,6 +339,26 @@ const carriable = computed(() => !searching.value && groups.value.some((section)
 const rows = computed(() => listRows(groups.value, carriable.value));
 // The first group's title, which where rows are carried is the pinned group's whether or not it holds any.
 const heading = computed(() => (carriable.value ? "pinned" : groups.value[0]?.key));
+
+const arranging = ref(false);
+// Read off every listed project, not the ones a search leaves, since arranging empties the search.
+const arrangeable = computed(() => arranging.value || live.value.some((one) => !markOf.value.get(one.id)?.hidden));
+
+function toggleArranging(): void {
+  arranging.value = !arranging.value;
+  if (arranging.value) query.value = "";
+}
+
+/** While the order is being changed a press on a row opens nothing, the keyboard's press among them. */
+function stayWhileArranging(event: MouseEvent): void {
+  if (!arranging.value || !(event.target instanceof Element) || event.target.closest("a[href]") === null) return;
+  event.preventDefault();
+  event.stopPropagation();
+}
+
+watch(listShown, (shown) => {
+  if (!shown) arranging.value = false;
+});
 
 function sortBy(picked: ListSort): void {
   sort.value = picked;
