@@ -11,7 +11,7 @@
     <UContextMenu :items="menu" :modal="false" @update:open="onMenu">
       <div ref="surface" class="min-w-0 flex-1" @pointerdown.capture="notePointer" @click.capture="swallowLift">
         <RouterLink
-          :to="`/project/${encodeURIComponent(props.project.id)}`"
+          :to="props.to"
           :aria-current="props.chosen ? 'page' : undefined"
           :aria-description="props.unread ? $t('project.aria.unread', { count: countText(props.unread) }) : undefined"
           class="flex min-h-14 items-center gap-3 py-2 focus-inset"
@@ -45,7 +45,7 @@ import type { ContextMenuItem } from "@nuxt/ui";
 import type { MenuAct } from "../../domain/list";
 import type { Project, ProjectMark } from "../../../shared/types";
 
-const props = defineProps<{ project: Project; mark?: ProjectMark; query?: string; chosen?: boolean; unread?: number }>();
+const props = defineProps<{ project: Project; to: string; mark?: ProjectMark; query?: string; chosen?: boolean; unread?: number }>();
 
 const emit = defineEmits<{ act: [act: MenuAct] }>();
 

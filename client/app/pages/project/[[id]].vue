@@ -94,6 +94,7 @@
                   :query="query"
                   :chosen="id"
                   :unread-of="unreadOf"
+                  :address-of="addressOf"
                   @act="act"
                   @moved="putMark"
                 />
@@ -102,7 +103,7 @@
                   <h2 v-if="heading !== 'hidden'" class="px-4 pt-4 pb-1 text-sm font-medium text-muted">{{ $t("project.group.hidden") }}</h2>
                   <ul class="flex flex-col">
                     <li v-for="one in hiddenGroup.projects" :key="one.id">
-                      <ProjectRow :project="one" :mark="markOf.get(one.id)" :query="query" :chosen="one.id === id" :unread="unreadOf(one)" @act="(picked) => act(one, picked)">
+                      <ProjectRow :project="one" :mark="markOf.get(one.id)" :query="query" :chosen="one.id === id" :unread="unreadOf(one)" :to="addressOf(one)" @act="(picked) => act(one, picked)">
                         <template v-if="carriable" #handle><SortableHandle /></template>
                       </ProjectRow>
                     </li>
@@ -115,7 +116,7 @@
                   <template #content>
                     <ul class="flex flex-col">
                       <li v-for="one in putAway" :key="one.id">
-                        <ProjectRow :project="one" :mark="markOf.get(one.id)" :query="query" :chosen="one.id === id" :unread="unreadOf(one)" @act="(picked) => act(one, picked)">
+                        <ProjectRow :project="one" :mark="markOf.get(one.id)" :query="query" :chosen="one.id === id" :unread="unreadOf(one)" :to="addressOf(one)" @act="(picked) => act(one, picked)">
                           <template v-if="carriable" #handle><SortableHandle /></template>
                         </ProjectRow>
                       </li>
@@ -233,12 +234,12 @@ import { useRoomUnread } from "../../composables/useRoomUnread";
 import { useSidePanel } from "../../composables/useSidePanel";
 import { PROSE } from "../../domain/prose";
 import { named } from "../../domain/kinds";
-import { LIST_SORTS, keepSort, listRows, listSections, openingPick, readSort } from "../../domain/list";
+import { LIST_SORTS, keepSort, listRows, listSections, openingPick, readSort, rowAddress } from "../../domain/list";
 import { VIEWS, VIEW_ICONS, askedView, kindTabs } from "../../domain/views";
 
 import type { SplitterItem } from "@nuxt/ui";
 import type { LentSideTab } from "../../composables/useSidePanel";
-import type { ListSort, MenuAct } from "../../domain/list";
+import type { ListSort, MenuAct, ProjectPlace } from "../../domain/list";
 import type { Notices, Project, Source } from "../../../shared/types";
 import type { ProjectView } from "../../domain/views";
 import type { RoomTarget } from "../../domain/room-frame";
@@ -329,6 +330,7 @@ function sortBy(picked: ListSort): void {
 
 const unread = useRoomUnread(() => [...live.value, ...archived.value].flatMap((one) => (one.room === null ? [] : [one.room])));
 const unreadOf = (one: Project): number => (one.room === null ? 0 : (unread[one.room] ?? 0));
+const addressOf = (one: Project): string => rowAddress(one, { id: id.value, fullPath: route.fullPath }, left.value);
 
 const project = ref<Project | null>(null);
 const missing = ref(false);
@@ -574,6 +576,17 @@ async function refresh(): Promise<void> {
 // The screen stands at the bare project address or under one of its projects only while the reader is on this
 // screen; once they have left, the redirect back to the last-talked project belongs to no address but this one.
 const onProject = computed(() => route.path === "/project" || route.path.startsWith("/project/"));
+
+// The project last open here and the goal chosen in it, so that its row leads back to that goal once the list alone
+// stands.
+const left = shallowRef<ProjectPlace | null>(null);
+watch(
+  [id, () => String(route.query.goal ?? "")],
+  ([open, goal]) => {
+    if (onProject.value && open !== "") left.value = { id: open, goal };
+  },
+  { immediate: true }
+);
 
 // At a desk's width the bare address opens the project last talked in, or the first the list holds where no room
 // has spoken; on a phone it stays the list.

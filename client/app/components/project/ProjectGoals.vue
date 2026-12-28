@@ -215,6 +215,7 @@ import { filterRecords } from "bmo-ui/shared/search";
 import { useProject } from "../../composables/useProject";
 import { useTodoRows } from "../../composables/useTodoRows";
 import { reaches } from "../../domain/access";
+import { keptGoal } from "../../domain/list";
 import { PICKER_LIST } from "../../domain/pickers";
 import { PROSE } from "../../domain/prose";
 import GoalChecklist from "./GoalChecklist.vue";
@@ -431,14 +432,24 @@ async function load(): Promise<void> {
 }
 
 // The view opens on a goal still open: the first one under way, else the first planned, else the whole project; never a
-// done one. A goal taken out from under the address lands the same way.
-async function stand(): Promise<void> {
+// done one. A goal taken out from under the address lands the same way. A goal wanted before the goals are read is
+// taken as it is, and the read checks it.
+async function stand(wanted = chosen.value): Promise<void> {
   const held = goals.value ?? [];
-  const here = chosen.value;
-  if (here !== "" && (here === NONE || here === ALL || held.some((one) => one.id === here))) return;
+  const known = wanted !== "" && (goals.value === null || wanted === NONE || wanted === ALL || held.some((one) => one.id === wanted));
   const first = held.find((one) => one.state === "active") ?? held.find((one) => one.state === "planned");
-  await router.replace({ query: { ...route.query, goal: first?.id ?? ALL } });
+  const next = known ? wanted : (first?.id ?? ALL);
+  if (next !== chosen.value) await router.replace({ query: { ...route.query, goal: next } });
 }
+
+// A link to the project already open may name no goal (`?at=`), which keeps the one chosen.
+watch(
+  () => ({ id: route.path.startsWith("/project/") ? String(route.params.id ?? "") : "", goal: chosen.value }),
+  (now, before) => {
+    const goal = keptGoal(before, now);
+    if (goal !== null) void stand(goal);
+  }
+);
 
 function openEditor(standing: Goal | null): void {
   edited.value = standing;

@@ -193,3 +193,22 @@ export function menuActs(project: Project, mark: Pick<ProjectMark, "pinned" | "h
 
   return [own, keeping, ending].filter((group) => group.length > 0);
 }
+
+/** A project an address opens and the goal it names, each empty where it has none. */
+export interface ProjectPlace {
+  id: string;
+  goal: string;
+}
+
+/** Where a project's row leads: the open project's to the address it stands at, so a press on it changes nothing, and
+ *  the last open one's back to the goal chosen in it. */
+export function rowAddress(project: Pick<Project, "id">, here: { id: string; fullPath: string }, left: ProjectPlace | null): string {
+  if (project.id === here.id) return here.fullPath;
+  const address = `/project/${encodeURIComponent(project.id)}`;
+  return left?.id === project.id && left.goal !== "" ? `${address}?goal=${encodeURIComponent(left.goal)}` : address;
+}
+
+/** The goal to put back where the address lost it while the same project stayed open, else null. */
+export function keptGoal(before: ProjectPlace, now: ProjectPlace): string | null {
+  return now.id === before.id && now.goal === "" && before.goal !== "" ? before.goal : null;
+}

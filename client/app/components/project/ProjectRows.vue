@@ -19,6 +19,7 @@
         :query="props.query"
         :chosen="row.project.id === props.chosen"
         :unread="props.unreadOf(row.project)"
+        :to="props.addressOf(row.project)"
         @act="(picked) => emit('act', row.project, picked)"
       >
         <template v-if="stood.carriable" #handle>
@@ -51,6 +52,7 @@ const props = defineProps<{
   /** The id of the project whose room stands beside the list. */
   chosen: string;
   unreadOf: (project: Project) => number;
+  addressOf: (project: Project) => string;
 }>();
 
 const emit = defineEmits<{ act: [project: Project, picked: MenuAct]; moved: [change: MarkChange] }>();
