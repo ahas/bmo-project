@@ -530,7 +530,7 @@ async fn a_readers_marks_are_their_own_and_change_nothing_of_the_project() {
   let path = format!("/projects/{id}/marks");
   let (_, before) = world.call("GET", &format!("/projects/{id}"), "4", Value::Null).await;
   let marking = json!({ "pinned": true, "hidden": false });
-  let mine = json!({ "project": id, "pinned": true, "hidden": false });
+  let mine = json!({ "project": id, "pinned": true, "hidden": false, "position": 1.0 });
 
   let (status, marked) = world.call("PUT", &path, "2", marking.clone()).await;
 
@@ -550,6 +550,39 @@ async fn a_readers_marks_are_their_own_and_change_nothing_of_the_project() {
   world.call("PUT", &path, "2", json!({ "pinned": false, "hidden": false })).await;
   let (_, cleared) = world.call("GET", "/projects/marks", "2", Value::Null).await;
   assert_eq!(cleared["items"], json!([]));
+}
+
+#[tokio::test]
+async fn a_readers_pins_keep_the_order_the_reader_gave_them() {
+  let world = World::start("pin-order").await;
+  let mut ids = Vec::new();
+  for name in ["A", "B", "C"] {
+    let id = world.project("4", json!({ "name": name })).await;
+    world.member(&id, "4", "2", "read").await;
+    ids.push(id);
+  }
+  let mark = async |account: &str, id: &str, marking: Value| {
+    let (status, marked) = world.call("PUT", &format!("/projects/{id}/marks"), account, marking).await;
+    assert_eq!(status, StatusCode::OK, "{marked}");
+    marked["position"].clone()
+  };
+  let pin = json!({ "pinned": true, "hidden": false });
+
+  assert_eq!(mark("4", &ids[2], pin.clone()).await, json!(1.0));
+  assert_eq!(mark("2", &ids[0], pin.clone()).await, json!(1.0));
+  assert_eq!(mark("2", &ids[1], pin.clone()).await, json!(2.0));
+  let moved = json!({ "pinned": true, "hidden": false, "position": 0.5 });
+  assert_eq!(mark("2", &ids[1], moved).await, json!(0.5));
+  assert_eq!(mark("2", &ids[1], json!({ "pinned": true, "hidden": true })).await, json!(0.5));
+  let (_, held) = world.call("GET", "/projects/marks", "2", Value::Null).await;
+  let kept = held["items"].as_array().unwrap().iter().find(|mark| mark["project"] == ids[1].as_str());
+  assert_eq!(kept.unwrap()["position"], json!(0.5));
+  let (_, others) = world.call("GET", "/projects/marks", "4", Value::Null).await;
+  assert_eq!(others["items"][0]["position"], json!(1.0));
+
+  let unpinned = json!({ "pinned": false, "hidden": true, "position": 7.0 });
+  assert_eq!(mark("2", &ids[1], unpinned).await, Value::Null);
+  assert_eq!(mark("2", &ids[1], pin).await, json!(2.0));
 }
 
 #[tokio::test]
@@ -1009,6 +1042,33 @@ async fn started_over(name: &str, schema: usize, rows: &str, told: impl Fn(&Worl
   .await
   .expect("what stood before the start is told");
   world
+}
+
+#[tokio::test]
+async fn the_pins_standing_before_places_were_kept_start_newest_changed_first() {
+  let rows = "INSERT INTO projects (id, name, company, made_by, owner_account, created_at, changed_at)
+                VALUES ('a', 'A', '1', '4', '4', 1, 1), ('c', 'C', '1', '4', '4', 1, 5),
+                       ('b', 'B', '1', '4', '4', 1, 5), ('d', 'D', '1', '4', '4', 1, 9);
+              INSERT INTO reader_marks (project, account, pinned, hidden)
+                VALUES ('a', '4', 1, 0), ('c', '4', 1, 0), ('b', '4', 1, 1), ('d', '4', 0, 1),
+                       ('a', '2', 1, 0), ('d', '2', 1, 0);";
+
+  let world = started_over("pin-places", 14, rows, |_| true).await;
+
+  let places = async |account: &str| {
+    let (_, held) = world.call("GET", "/projects/marks", account, Value::Null).await;
+    let items = held["items"].as_array().unwrap().clone();
+    items
+      .iter()
+      .map(|mark| (mark["project"].clone(), mark["position"].clone()))
+      .collect::<Vec<_>>()
+  };
+  let place = |id: &str, position: Option<f64>| (json!(id), json!(position));
+  assert_eq!(
+    places("4").await,
+    [place("a", Some(3.0)), place("b", Some(1.0)), place("c", Some(2.0)), place("d", None)]
+  );
+  assert_eq!(places("2").await, [place("a", Some(2.0)), place("d", Some(1.0))]);
 }
 
 #[tokio::test]

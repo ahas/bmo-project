@@ -10,7 +10,7 @@ use crate::error::ApiError;
 
 /// The schema's steps, in order; the store's version is how many of them it has taken. A test of what a step moves
 /// brings a store up to the step before it and writes the records that step meets.
-pub const STEPS: [&str; 14] = [
+pub const STEPS: [&str; 15] = [
   // The projects: their own words, who owns them, who else is in them, what they link and track, and the
   // keys of what stands up with them in other units.
   "CREATE TABLE projects (
@@ -344,6 +344,17 @@ pub const STEPS: [&str; 14] = [
      resting INTEGER NOT NULL DEFAULT 0 CHECK (resting IN (0, 1))
    );
    CREATE INDEX own_supervisors_project ON own_supervisors (project);",
+
+  // The place each reader keeps a pinned project in, smaller standing higher; the pins standing already start
+  // newest changed first.
+  "ALTER TABLE reader_marks ADD COLUMN position REAL;
+   UPDATE reader_marks SET position = ranked.position
+     FROM (SELECT reader_marks.project, reader_marks.account,
+                  ROW_NUMBER() OVER (PARTITION BY reader_marks.account
+                                     ORDER BY projects.changed_at DESC, projects.id) AS position
+             FROM reader_marks JOIN projects ON projects.id = reader_marks.project
+            WHERE reader_marks.pinned) AS ranked
+    WHERE reader_marks.project = ranked.project AND reader_marks.account = ranked.account;",
 ];
 
 /// The open store, shared by every route.

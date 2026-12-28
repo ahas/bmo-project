@@ -6,7 +6,7 @@ use std::sync::Arc;
 use axum::extract::{Path, Query, State};
 use axum::http::HeaderMap;
 use axum::response::Json;
-use rusqlite::params;
+use rusqlite::{OptionalExtension, params};
 use serde::{Deserialize, Serialize};
 
 use crate::access::{Answer, caller};
@@ -20,6 +20,8 @@ pub struct Mark {
   pub project: String,
   pub pinned: bool,
   pub hidden: bool,
+  /// Where the pinned group holds it, smaller standing higher; none where it is not pinned.
+  pub position: Option<f64>,
 }
 
 impl crate::store::Store {
@@ -27,13 +29,14 @@ impl crate::store::Store {
   pub fn reader_marks(&self, account: &str) -> Result<Vec<Mark>, ApiError> {
     self.with(|db| {
       let mut statement = db.prepare_cached(
-        "SELECT project, pinned, hidden FROM reader_marks WHERE account = ?1 ORDER BY project",
+        "SELECT project, pinned, hidden, position FROM reader_marks WHERE account = ?1 ORDER BY project",
       )?;
       let rows = statement.query_map([account], |row| {
         Ok(Mark {
           project: row.get(0)?,
           pinned: row.get(1)?,
           hidden: row.get(2)?,
+          position: row.get(3)?,
         })
       })?;
       rows.collect()
@@ -52,19 +55,47 @@ impl crate::store::Store {
     )
   }
 
-  /// Keeps `mark` as `account`'s; one that marks nothing is not kept.
-  pub fn set_reader_mark(&self, account: &str, mark: &Mark) -> Result<(), ApiError> {
+  /// Keeps `marking` as `account`'s on `project` and answers the mark as kept; one that marks nothing is not
+  /// kept. A pin with no position sent keeps its place, and a new one stands last.
+  pub fn set_reader_mark(&self, account: &str, project: &str, marking: &Marking) -> Result<Mark, ApiError> {
     self.with(|db| {
-      if mark.pinned || mark.hidden {
+      let position = match (marking.pinned, marking.position) {
+        (false, _) => None,
+        (true, Some(sent)) => Some(sent),
+        (true, None) => {
+          let held = db
+            .query_row(
+              "SELECT position FROM reader_marks WHERE project = ?1 AND account = ?2 AND pinned",
+              [project, account],
+              |row| row.get(0),
+            )
+            .optional()?;
+          match held {
+            Some(held) => Some(held),
+            None => Some(db.query_row(
+              "SELECT COALESCE(MAX(position), 0) + 1 FROM reader_marks WHERE account = ?1",
+              [account],
+              |row| row.get(0),
+            )?),
+          }
+        }
+      };
+      if marking.pinned || marking.hidden {
         db.execute(
-          "INSERT INTO reader_marks (project, account, pinned, hidden) VALUES (?1, ?2, ?3, ?4)
-           ON CONFLICT (project, account) DO UPDATE SET pinned = excluded.pinned, hidden = excluded.hidden",
-          params![mark.project, account, mark.pinned, mark.hidden],
-        )
+          "INSERT INTO reader_marks (project, account, pinned, hidden, position) VALUES (?1, ?2, ?3, ?4, ?5)
+           ON CONFLICT (project, account) DO UPDATE
+           SET pinned = excluded.pinned, hidden = excluded.hidden, position = excluded.position",
+          params![project, account, marking.pinned, marking.hidden, position],
+        )?;
       } else {
-        db.execute("DELETE FROM reader_marks WHERE project = ?1 AND account = ?2", [&mark.project, account])
+        db.execute("DELETE FROM reader_marks WHERE project = ?1 AND account = ?2", [project, account])?;
       }
-      .map(drop)
+      Ok(Mark {
+        project: project.to_owned(),
+        pinned: marking.pinned,
+        hidden: marking.hidden,
+        position,
+      })
     })
   }
 }
@@ -88,6 +119,7 @@ pub async fn list(
 pub struct Marking {
   pub pinned: bool,
   pub hidden: bool,
+  pub position: Option<f64>,
 }
 
 /// `PUT /projects/{projectId}/marks`: a reader's own, so reading the project is enough, archived or not.
@@ -99,11 +131,5 @@ pub async fn set(
   Json(body): Json<Marking>,
 ) -> Answer<Json<Mark>> {
   let opened = open(&app, &headers, query.account.as_deref(), &id).await?;
-  let mark = Mark {
-    project: id,
-    pinned: body.pinned,
-    hidden: body.hidden,
-  };
-  app.store.set_reader_mark(&opened.caller.account, &mark)?;
-  Ok(Json(mark))
+  Ok(Json(app.store.set_reader_mark(&opened.caller.account, &id, &body)?))
 }
