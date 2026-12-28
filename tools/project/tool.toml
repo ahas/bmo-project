@@ -14,7 +14,7 @@ run = ["project-tool"]
 [app]
 key = "project"
 name = "Projects"
-description = "The space one undertaking is carried on in: its links, context, goals, issues and TODO queue."
+description = "The space one undertaking is carried on in: its links, context, goals and TODO queue."
 icon = "i-lucide-folder-kanban"
 
 [[entry]]
@@ -31,7 +31,7 @@ capabilities = ["room.tools"]
 namespace = "bmo"
 name = "project_open"
 title = "Open a project"
-description = "A project's brief (context, goals, open issues), its sections and its linked items with what each source answers of them."
+description = "A project's brief (context, goals), its sections and its linked items with what each source answers of them."
 manual = "manual.md"
 input = "project_open.json"
 hints = { read_only = true }
@@ -72,15 +72,6 @@ title = "List or add a project's repositories"
 description = "Lists the project's repositories; with repository adds one agency already holds to the project, which needs the manage permission."
 manual = "manual.md"
 input = "project_repository.json"
-capabilities = ["room.tools"]
-
-[[entry]]
-namespace = "bmo"
-name = "project_issue"
-title = "Raise, change or comment on an issue"
-description = "Raises an issue in the project; with issue changes it, and with comment comments on it."
-manual = "manual.md"
-input = "project_issue.json"
 capabilities = ["room.tools"]
 
 [[entry]]

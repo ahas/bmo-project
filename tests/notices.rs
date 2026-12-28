@@ -45,24 +45,45 @@ async fn the_notices_hold_the_queues_questions_to_a_person_and_its_checks() {
 }
 
 #[tokio::test]
-async fn a_check_marked_done_takes_its_label_alone_off_the_item() {
+async fn the_checks_named_are_marked_done_and_nothing_else_is_touched() {
   let world = World::start("notice-done").await;
   let id = world.project("4", json!({ "name": "Shop" })).await;
+  world.member(&id, "4", "3", "read").await;
   item(&world, json!("601"), &id, "Sign-in", json!({ "owner-check": "Try it.", "goal": "g1" }));
+  item(&world, json!("602"), &id, "Pay", json!({ "owner-check": "Pay once." }));
+  item(&world, json!("603"), &id, "Cart", json!({}));
+  item(&world, json!("604"), "elsewhere", "Other", json!({ "owner-check": "Not ours." }));
+  item(&world, json!("605"), &id, "Unnamed", json!({ "owner-check": "Later." }));
+  let path = format!("/projects/{id}/notices/checks");
+  let named = json!({ "items": ["601", "602", "601", "603", "604", "none"] });
 
-  let (status, _) =
-    answered(world.as_person("DELETE", &format!("/projects/{id}/notices/checks/601"), "4")).await;
+  let (refused, _) = world.call("POST", &path, "3", named.clone()).await;
+  assert_eq!(refused, StatusCode::FORBIDDEN);
+  assert!(world.job.calls_to("PATCH", "/items").is_empty());
+  let (empty, _) = world.call("POST", &path, "4", json!({ "items": [] })).await;
+  assert_eq!(empty, StatusCode::BAD_REQUEST);
 
-  assert_eq!(status, StatusCode::NO_CONTENT);
-  // An item's own change would replace its labels whole, so the check goes through the relabelling, which merges.
-  assert!(world.job.calls_to("PATCH", "/items/601").is_empty());
-  let patched = &world.job.calls_to("PATCH", "/items")[0].body;
-  assert_eq!(patched, &json!({ "ids": [601], "labels": { "owner-check": null } }));
-  let standing = world.items.lock().unwrap().iter().find(|one| one["id"] == "601").cloned().unwrap();
-  assert_eq!(standing["labels"], json!({ "goal": "g1" }));
-  let (again, _) =
-    answered(world.as_person("DELETE", &format!("/projects/{id}/notices/checks/601"), "4")).await;
-  assert_eq!(again, StatusCode::NOT_FOUND);
+  let (status, answer) = world.call("POST", &path, "4", named.clone()).await;
+
+  assert_eq!(status, StatusCode::OK, "{answer}");
+  assert_eq!(answer, json!({ "cleared": 2 }));
+  // An item's own change would replace its labels whole, so the checks go through the relabelling, which merges.
+  let patched = world.job.calls_to("PATCH", "/items");
+  assert_eq!(patched.len(), 1);
+  assert_eq!(patched[0].body, json!({ "ids": [601, 602], "labels": { "owner-check": null } }));
+  let labels: Vec<_> = world.items.lock().unwrap().iter().map(|one| one["labels"].clone()).collect();
+  assert_eq!(
+    labels,
+    [
+      json!({ "goal": "g1" }),
+      json!({}),
+      json!({}),
+      json!({ "owner-check": "Not ours." }),
+      json!({ "owner-check": "Later." })
+    ]
+  );
+  let (_, again) = world.call("POST", &path, "4", named).await;
+  assert_eq!(again, json!({ "cleared": 0 }));
 }
 
 #[tokio::test]

@@ -171,27 +171,6 @@ async fn each_entry_calls_its_route_naming_the_holder() {
       "/projects/p1/repositories/app",
       "",
     ),
-    (
-      "project_issue",
-      json!({ "project": "p1", "title": "Broken" }),
-      "POST",
-      "/projects/p1/issues",
-      "",
-    ),
-    (
-      "project_issue",
-      json!({ "project": "p1", "issue": "s1", "state": "resolved" }),
-      "PATCH",
-      "/projects/p1/issues/s1",
-      "",
-    ),
-    (
-      "project_issue",
-      json!({ "project": "p1", "issue": "s1", "comment": "Seen" }),
-      "POST",
-      "/projects/p1/issues/s1/comments",
-      "",
-    ),
     ("project_goal", json!({ "project": "p1" }), "GET", "/projects/p1/goals", ""),
     (
       "project_goal",
@@ -280,20 +259,11 @@ async fn each_entry_calls_its_route_naming_the_holder() {
     assert_eq!((last.0.as_str(), last.1.as_str(), last.2.as_str()), (method, path, query), "{entry}");
     assert_eq!(last.4, "agent-a", "{entry}");
     if method != "GET" {
-      for name in ["project", "item", "issue", "comment", "unlink", "delete", "ungoal", "unsorted"] {
+      for name in ["project", "item", "unlink", "delete", "ungoal", "unsorted"] {
         assert!(last.3.get(name).is_none(), "{entry} sent {name} in its body");
       }
     }
   }
-  let comment = stand
-    .asked
-    .lock()
-    .unwrap()
-    .iter()
-    .find(|asked| asked.1.ends_with("/comments"))
-    .cloned()
-    .unwrap();
-  assert_eq!(comment.3, json!({ "body": "Seen" }));
   assert!(
     stand
       .asked

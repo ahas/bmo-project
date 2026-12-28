@@ -1,7 +1,7 @@
 # Working in this repository
 
 This repository is bmo-project: the space one undertaking is carried on in, holding links to what other units
-keep, its own context, goals and issues, the workers its members declare for it, its repositories, its TODO queue
+keep, its own context and goals, the workers its members declare for it, its repositories, its TODO queue
 in bmo-job and its room in the receiver. `docs/design.md` states what the unit is and `docs/api.md` is the
 boundary contract.
 

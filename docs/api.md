@@ -95,7 +95,7 @@ Every code the service answers, with its status:
 | `unknown-repository` | 422 | A repository agency does not hold |
 | `not-in-project` | 422 | A repository that is not one of the project's |
 | `project-ambiguous`, `room-of-project` | 422 | The `room-queue` hook's refusals of a filing whose project is not settled, or names another than its room's (「The room-queue hook」) |
-| `unknown-goal`, `unknown-issue`, `unknown-tag` | 422 | A goal, an issue or a tag that is not the project's |
+| `unknown-goal`, `unknown-tag` | 422 | A goal or a tag that is not the project's |
 | `duplicate-tag` | 422 | A tag name the project already holds, whatever its case |
 | `not-in-goal` | 422 | A repository the goal does not concern |
 | `goal-done` | 422 | An item not ended put under a done goal |
@@ -156,7 +156,7 @@ At the sidebar count's address the console also asks where a room it is opening 
 | POST | `/projects/{projectId}/archive` | Archives it — 200; `manage` |
 | POST | `/projects/{projectId}/restore` | Restores it — 200; `manage` |
 | POST | `/projects/{projectId}/handover` | Hands a person's project to another member: `to`, an account — 200; the owner alone |
-| DELETE | `/projects/{projectId}` | Deletes a project whatever it holds — 204; the owner alone. Its items and issues go with it; its jobs, TODO items, room and workers are ended after (「What stands up with a project」) |
+| DELETE | `/projects/{projectId}` | Deletes a project whatever it holds — 204; the owner alone. Its items go with it; its jobs, TODO items, room and workers are ended after (「What stands up with a project」) |
 
 A project is `id`, `name` (1 to 120 characters), `description` (at most 1,000), `icon` (at most 16 characters,
 empty for none), `owner` (`{kind: "person", account}` or `{kind: "unit", unit}`), `access` (what the caller holds:
@@ -321,7 +321,7 @@ The text is plain text in the line grammar, at most `[project] max_context_chars
 
 A goal is `id`, `title`, `why`, `dueAt` (null for none), `state`, `position`, `setBy` (a person's account or an
 agent's name), `setAt`, `repositories` (the project repositories it concerns, empty where it concerns all of them),
-`issues` (the ids of the issues that bear on it), `todos` (the TODO items naming it, each `itemId`, `title`,
+`todos` (the TODO items naming it, each `itemId`, `title`,
 `state` as bmo-job holds them and `tags`, the ids of the tags on it) and `progress` (`done` and `total`, counted from those states). An item names the
 goal it belongs to with its `goal` label (「The TODO queue」).
 
@@ -338,40 +338,6 @@ Setting or changing a goal with a `repository` the project does not hold is 422 
 choice no longer holds one takes it out with the repository (「Repositories」). Taking a goal out 404s where it is
 not the project's, changes nothing else, and leaves every item that named it standing under `미분류`.
 
-## Issues
-
-| Method | Path | Does |
-|---|---|---|
-| GET | `/projects/{projectId}/issues?state=&severity=&label=&q=&after=&limit=` | Issues, open ones first and the most severe first among them, then newest — `{items, more}` |
-| POST | `/projects/{projectId}/issues` | Raises one: `title`, `body?`, `severity?` (`normal` where left out), `labels?`, `assignee?`, `goal?`, `items?` (the project items it links) — 201; `edit` |
-| GET | `/projects/{projectId}/issues/{issueId}` | One issue with its comments |
-| PATCH | `/projects/{projectId}/issues/{issueId}` | Changes `title`, `body`, `state`, `severity`, `labels`, `assignee`, `goal`, `items` or `tags` (each the whole list) — 200; `edit` |
-| POST | `/projects/{projectId}/issues/{issueId}/comments` | Adds a comment: `body` — 201; `edit` |
-| POST | `/projects/{projectId}/issues/{issueId}/todos` | Raises a TODO item from the issue into the project's queue, as `POST /projects/{projectId}/todos` with its `issue` set to this one — 201 the item as bmo-job answers it; `edit` |
-
-An issue is `id`, `number` (from 1 within its project), `title` (1 to 200 characters), `body` (line grammar),
-`state` (`open`, `in-progress`, `resolved`, `closed`), `severity` (`low`, `normal`, `high`, `critical`), `labels`,
-`raisedBy`, `raisedAt`, `assignee` (an account, or null), `goal` (a goal's id, or null), `items` (the
-project items it links), `tags` (the ids of the tags on it; an id the project does not hold is 422 `unknown-tag`)
-and `todos` (the TODO items raised from it, read from bmo-job as a goal's are). A comment is
-`id`, `body`, `by`, `at`. An assignee must hold `edit` (422 `not-a-member`).
-
-## Checklist
-
-| Method | Path | Does |
-|---|---|---|
-| GET | `/projects/{projectId}/checklist` | Every line of the project's checklist in its order, those of every goal and of none — `{items, more}`, `more` false; `read` |
-| POST | `/projects/{projectId}/checklist` | Writes a line: `text`, `goal?` — 201 the line, standing last; `edit` |
-| PATCH | `/projects/{projectId}/checklist/{entryId}` | Changes `text`, `done`, `goal` (null takes it off) or `position` — 200 the line; `edit` |
-| DELETE | `/projects/{projectId}/checklist/{entryId}` | Takes the line out — 204; `edit` |
-
-A line is `id`, `text` (1 to 500 characters on one line, its runs of white space made one space, else 400
-`bad-request`), `done`, `goal` (a goal's id, or null), `position`, `madeBy` (a person's account or an agent's name),
-`madeAt` and `changedAt`. A `goal` not of the project is 422 `unknown-goal`; a line the project does not hold is 404
-`not-found`. The lines are kept here and nowhere else: no line raises or changes anything in bmo-job, enters a goal's
-`progress` or stands in the turn's brief. Deleting a goal leaves its lines with a `goal` of null, and deleting the
-project takes its lines with it.
-
 ## Tags
 
 | Method | Path | Does |
@@ -379,7 +345,7 @@ project takes its lines with it.
 | GET | `/projects/{projectId}/tags` | The project's tags in their order — `{items, more}`; `read` |
 | POST | `/projects/{projectId}/tags` | Makes one: `name`, `description?`, `color` — 201; `manage` |
 | PATCH | `/projects/{projectId}/tags/{tagId}` | Changes `name`, `description`, `color` or `position` — 200; `manage` |
-| DELETE | `/projects/{projectId}/tags/{tagId}` | Deletes it, taking it off every issue and job — 204; `manage` |
+| DELETE | `/projects/{projectId}/tags/{tagId}` | Deletes it, taking it off every job — 204; `manage` |
 
 A tag is `id`, `name` (1 to 40 characters, unique within the project ignoring case, else 422 `duplicate-tag`),
 `description` (at most 500 characters), `color` (`red`, `orange`, `amber`, `emerald`, `teal`, `sky`, `violet` or
@@ -544,7 +510,7 @@ What waits on the project's people, read from bmo-job as it stands; nothing of i
 | Method | Path | Does |
 |---|---|---|
 | GET | `/projects/{projectId}/notices` | `{questions, checks}`; `read`. `questions` are those put to a person and still open or paused whose item stands in the project's queue, oldest first, each `id`, `itemId`, `title` (its item's), `text`, `choices`, `recommendation`, `state` and `dueAt`; `checks` are the project's items carrying the label `owner-check`, newest first, each `itemId`, `title` and `check` |
-| DELETE | `/projects/{projectId}/notices/checks/{itemId}` | Marks the check done, taking the item's `owner-check` label off and leaving its other labels — 204; `edit`; 404 where no check stands on it |
+| POST | `/projects/{projectId}/notices/checks` | Marks checks done: `items`, 1 to 200 item ids — 200 `{cleared}`, how many were; `edit`. Each item named that stands in the project's queue and carries `owner-check` has that label taken off and its other labels left; any other id is passed over |
 
 Ids are answered as text.
 
@@ -559,9 +525,9 @@ been told they stand unsorted (「Items standing unsorted」).
 
 | Method | Path | Does |
 |---|---|---|
-| GET | `/projects/{projectId}/todos?state=&goal=&issue=&after=&limit=` | The project's TODO items in queue order, as bmo-job answers them — `{items, more}`; `read`. A `goal` of `none` answers the items that name no goal of this project, which this unit picks out of the queue as it reads it; any other `goal` is bmo-job's own label filter |
-| POST | `/projects/{projectId}/todos` | Raises one: `title`, `goalText`, `background?`, `role`, `model?`, `repository?`, `repositories?`, `goal?`, `issue?`, `pipeline?`, `priority?` — 201 the item as bmo-job answers it; `edit` |
-| PATCH | `/projects/{projectId}/todos/{itemId}` | Changes `title`, `goalText`, `background` (a rewrite in bmo-job, refused 409 once the item has ended), `priority`, `position`, `goal` (with `asked?`), `issue` or `pipeline` (null takes it off), or `tags` (the whole list, written as the item's `tags` label; an empty list takes the label off), or holds it (`held` true, with a `reason`) or releases it (`held` false) — 200; `edit` |
+| GET | `/projects/{projectId}/todos?state=&goal=&after=&limit=` | The project's TODO items in queue order, as bmo-job answers them — `{items, more}`; `read`. A `goal` of `none` answers the items that name no goal of this project, which this unit picks out of the queue as it reads it; any other `goal` is bmo-job's own label filter |
+| POST | `/projects/{projectId}/todos` | Raises one: `title`, `goalText`, `background?`, `role`, `model?`, `repository?`, `repositories?`, `goal?`, `pipeline?`, `priority?` — 201 the item as bmo-job answers it; `edit` |
+| PATCH | `/projects/{projectId}/todos/{itemId}` | Changes `title`, `goalText`, `background` (a rewrite in bmo-job, refused 409 once the item has ended), `priority`, `position`, `goal` (with `asked?`) or `pipeline` (null takes it off), or `tags` (the whole list, written as the item's `tags` label; an empty list takes the label off), or holds it (`held` true, with a `reason`) or releases it (`held` false) — 200; `edit` |
 | PATCH | `/projects/{projectId}/todos` | Moves several at once: `items` (1 to 200 ids), `goal` (null takes them off), `asked?` — 200 `{changed, refused}`, each refused one `itemId`, `code`, `error` and where it has them `whoMay` and `next`; `edit` |
 | GET | `/projects/{projectId}/unsorted` | The items standing unsorted (「Items standing unsorted」), each `itemId`, `title`, `state` and `repository` — `{items, more}`, `more` false; `read` |
 | POST | `/projects/{projectId}/todos/{itemId}/close` | Closes it as dropped, with a `reason`, which is left on the item as a note — 200; `edit` |
@@ -585,8 +551,7 @@ bmo-job with the project's queue and scope and:
   for where the item is worked, and the `repositories` label — the project's repositories a change reaching
   several of them is lent. Where the item names a goal that concerns repositories of its own, every repository it
   names is one of that goal's;
-- the `goal` and `issue` labels — the goal the item belongs to and the issue it was raised from, where given
-  (「Where an item stands」);
+- the `goal` label — the goal the item belongs to, where given (「Where an item stands」);
 - the `pipeline` label, where the call names a `pipeline`: one the project runs, its own or a shared one, else 422
   `unknown-pipeline`; an item naming none runs the project's default;
 - its `goal`, the caller's `goalText`, and its `background`: the caller's `background` where one is written, then the
@@ -603,8 +568,7 @@ bmo-job holds it, and the beat gives the approval again from the item's id it ke
 for any item.
 
 A `repository` or a `repositories` entry that is not one of the project's is 422 `not-in-project`, and one the
-item's goal does not concern is 422 `not-in-goal`; a `goal` or `issue` not of the project is 422 `unknown-goal` or
-`unknown-issue`. Moving an item changes its `goal` and `goal-by` labels and nothing else of it: its place in the
+item's goal does not concern is 422 `not-in-goal`; a `goal` not of the project is 422 `unknown-goal`. Moving an item changes its `goal` and `goal-by` labels and nothing else of it: its place in the
 queue, its state and its history stand as they were.
 
 ### Where an item stands
@@ -613,8 +577,7 @@ A call on the console credential is a person's; every other is an agent's. The `
 `none`, which says no goal fits and reads as no goal everywhere, `미분류` included. The `goal-by` label, `person`,
 says a person decided the place.
 
-- A person may raise with no `goal`. An agent names a goal or `none`, else 422 `goal-needed`. An item raised from
-  an issue takes the issue's goal where the call names none.
+- A person may raise with no `goal`. An agent names a goal or `none`, else 422 `goal-needed`.
 - A goal that is `done` takes no item that has not ended: 422 `goal-done`.
 - A goal a person chose as they raised the item, or a move a person made, sets `goal-by`. A person taking an item
   off every goal takes the `goal` label off; an agent doing it writes `none`.
@@ -675,7 +638,7 @@ Where a permission or the room's link cannot be read the call itself fails, and 
 
 | Method | Path | Does |
 |---|---|---|
-| GET | `/projects/{projectId}/brief?account=&goal=` | What an agent working on the project is handed, in the order it is handed: `context`, `goal` (the goal of the item it works, where `goal` names one), `goals` (the ones not done, `active` before `planned`, that goal left out where it is one of them), `issues` (the open ones, most severe first), each as its route answers it, and `text`, all of them laid out as one block of plain text |
+| GET | `/projects/{projectId}/brief?account=&goal=` | What an agent working on the project is handed, in the order it is handed: `context`, `goal` (the goal of the item it works, where `goal` names one), `goals` (the ones not done, `active` before `planned`, that goal left out where it is one of them), each as its route answers it, and `text`, all of them laid out as one block of plain text |
 
 A `goal` names the goal of the item the agent works: its own block stands ahead of the project's other goals,
 whatever its state, and holds its title, state, why, due moment, repositories and id; one the project does not hold
@@ -694,13 +657,12 @@ It reaches an agent by these roads:
 - **A turn in the project's room** opens it with the `project_open` tool, told to by the standing line this unit
   keeps in every agent's brain as its holder (its manifest's holder line, which the gate hands every turn): in a
   room the `project_list` tool answers as a project's, open that project before answering. A holder's rows reach
-  every turn of the agents whose brains hold them, whatever room the turn is in, so no project's context, goals or
-  issues are left there. Each account's routing rules stand there beside the line (`docs/design.md`, 「Routing
+  every turn of the agents whose brains hold them, whatever room the turn is in, so no project's context or goals
+  are left there. Each account's routing rules stand there beside the line (`docs/design.md`, 「Routing
   rules」).
 - **A turn elsewhere that carries on a project** reads it with the `project_open` tool.
 
-The text is bounded by `[project] max_brief_chars`; where the issues would pass it, the least severe are left out
-and the text says how many.
+The text is bounded by `[project] max_brief_chars`.
 
 ## The source contract
 
@@ -738,7 +700,7 @@ Each call names the round it is made in (「Who calls」): the room as the `run.
 it, none for a person's typed line or a session with no place, and the message as the `message` argument every
 entry takes. A record that stands and does not read refuses the call.
 
-The tool is one executable answering eleven entries in the `bmo` namespace, each one call of a route above:
+The tool is one executable answering ten entries in the `bmo` namespace, each one call of a route above:
 
 | Entry | Does | Route |
 |---|---|---|
@@ -748,13 +710,12 @@ The tool is one executable answering eleven entries in the `bmo` namespace, each
 | `project_link` | Links a thing: `project`, `source`, `kind`, `ref`, `why`, `section?`; with `item`, moves it or writes its line, and with `unlink` true unlinks it | `POST /projects/{projectId}/items`, `PATCH` or `DELETE /projects/{projectId}/items/{itemId}` |
 | `project_todo` | Raises a TODO item; with `item`, changes one: its `title`, `goalText` or `background`, or its place under another goal (`goal`) or none (`ungoal`); with `items`, moves several at once; with `unsorted` true, lists those standing unsorted | `POST` or `PATCH /projects/{projectId}/todos`, `PATCH` on one, `GET /projects/{projectId}/unsorted` |
 | `project_repository` | Lists the project's repositories; with `repository`, includes one agency holds | `GET /projects/{projectId}/repositories`, `PUT` on one |
-| `project_issue` | Raises an issue; with `issue`, changes it, or with `comment` comments on it | `POST /projects/{projectId}/issues`, `PATCH` or `POST .../comments` on one |
 | `project_goal` | Lists the project's goals with their state, repositories and progress; sets one; with `goal`, changes it or, with `delete` true, takes it out, leaving its items under `미분류` | `GET` or `POST /projects/{projectId}/goals`, `PATCH` or `DELETE` on one |
 | `project_context` | Reads the context; with `text` and `version`, writes it | `GET` or `PUT /projects/{projectId}/context` |
 | `project_pipeline` | Lists the pipelines the project's TODO items can name, with its default | `GET /projects/{projectId}/pipelines` |
 | `project_room` | Lists the rooms linked to the project's room; with `room`, links it, and with `unlink` true unlinks it | `GET /projects/{projectId}/linked-rooms`, `PUT` or `DELETE` on one |
 
-A filing by `project_link`, `project_todo` or `project_issue` is told in the room the agent is answering in by the agent itself, in one
+A filing by `project_link` or `project_todo` is told in the room the agent is answering in by the agent itself, in one
 line naming the project, as `docs/design.md` 「Agents and projects」 asks.
 
 ## Events
@@ -771,8 +732,6 @@ key naming no one is sent every event (「Who calls」).
 | `project.context` | The context written |
 | `project.goals` | A goal set, changed or deleted |
 | `project.tags` | A tag made, changed or deleted; a job's tags set |
-| `project.checklist` | A checklist line written, changed or taken out |
-| `project.issue` | An issue raised, changed or commented on |
 | `project.item` | An item linked, changed or unlinked; a section changed |
 | `project.workers` | A worker declared, copied or taken off |
 | `project.repositories` | A repository included or left out |
@@ -824,7 +783,7 @@ unit's holder only, and each routing-rule holder is an account's.
 Every `[beat] seconds` the service finishes what a request left pending: a room not yet made, a scope not yet bound
 to its room, an owner record bmo-web did not take, a deleted project's pipelines not yet removed, members not yet
 carried to the room, a member's seat not yet copied, a worker whose removal waited on its run, a queue to pause or release, an approval a
-screen-raised TODO item did not get, a room still to be kept off the console's room list or held, what a deleted
+screen-raised TODO item did not get, an entry a schema step left to be raised, a room still to be kept off the console's room list or held, what a deleted
 project left to end, a room's settings not yet removed, a project's own
 supervisor still to be seated, rested, woken or removed, an account's routing rules the brain did not take. As the service starts it leaves every
 project's owner record to be stated, and every project's room, archived ones among them, to be kept off that list,

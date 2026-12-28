@@ -8,7 +8,7 @@ name = "bmo-project"
 settle = "settle"
 # The namespace the unit's objects and its key stand in at the account service.
 namespace = "project"
-description = "the space one undertaking is carried on in: its links, context, goals, issues, workers, queue and room"
+description = "the space one undertaking is carried on in: its links, context, goals, workers, queue and room"
 env_prefix = "BMO_PROJECT"
 deploy_root = "~/.local/share/bmo-project"
 data_root = "~/.local/share/bmo/data"

@@ -36,8 +36,6 @@ pub struct Goal {
   pub set_at: i64,
   /// The project's repositories it concerns; none means all of them.
   pub repositories: Vec<String>,
-  /// The issues that bear on it.
-  pub issues: Vec<String>,
   /// The TODO items naming it, as bmo-job holds them.
   pub todos: Vec<Value>,
   pub progress: Progress,
@@ -56,10 +54,9 @@ pub fn stands(state: &str) -> bool {
   state != "dropped" && state != "merged"
 }
 
-/// What every reading of a goal takes out of the goals table, in this order, its two lists as JSON arrays.
+/// What every reading of a goal takes out of the goals table, in this order, its repositories as a JSON array.
 const GOAL_COLUMNS: &str = "g.id, g.title, g.why, g.due_at, g.state, g.position, g.set_by, g.set_at, \
-   COALESCE((SELECT json_group_array(r.repository) FROM goal_repositories r WHERE r.goal = g.id), '[]'), \
-   COALESCE((SELECT json_group_array(i.id) FROM issues i WHERE i.goal = g.id), '[]')";
+   COALESCE((SELECT json_group_array(r.repository) FROM goal_repositories r WHERE r.goal = g.id), '[]')";
 
 /// One goal as `GOAL_COLUMNS` answers it, with no items read from bmo-job yet.
 fn goal_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<Goal> {
@@ -73,7 +70,6 @@ fn goal_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<Goal> {
     set_by: row.get(6)?,
     set_at: row.get(7)?,
     repositories: crate::store::json_column(row, 8, "goals.repositories")?,
-    issues: crate::store::json_column(row, 9, "goals.issues")?,
     todos: Vec::new(),
     progress: Progress::default(),
   })

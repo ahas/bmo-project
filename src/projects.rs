@@ -838,7 +838,7 @@ pub async fn handover(
   Ok(Json(answer(&app, &row, held)?))
 }
 
-/// `DELETE /projects/{projectId}`: by its owner, whatever it holds. Its items and issues go with its row; what it
+/// `DELETE /projects/{projectId}`: by its owner, whatever it holds. Its items go with its row; what it
 /// stood up elsewhere is ended after: its jobs stopped, its TODO items dropped, its pipelines, room and
 /// workers, its own supervisors with their memory and the room's settings removed and its owner record marked
 /// deleted.

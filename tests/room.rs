@@ -97,7 +97,6 @@ async fn the_room_is_handed_anew_what_its_brief_is_built_from_and_nothing_else_s
     ),
     ("POST", "/goals", "3", json!({ "title": "Open the doors" }), Some("Open the doors")),
     ("PUT", "/context", "3", json!({ "text": "We ship the shop.", "version": 0 }), None),
-    ("POST", "/issues", "3", json!({ "title": "Checkout breaks" }), None),
     (
       "POST",
       "/todos",

@@ -35,7 +35,7 @@ pub struct Entry {
 }
 
 /// The entries this executable answers, as its manifest declares them.
-pub const ENTRIES: [Entry; 11] = [
+pub const ENTRIES: [Entry; 10] = [
   Entry {
     name: "project_list",
     method: "GET",
@@ -102,23 +102,6 @@ pub const ENTRIES: [Entry; 11] = [
       method: "PUT",
       path: "/projects/{project}/repositories/{repository}",
     }],
-  },
-  Entry {
-    name: "project_issue",
-    method: "POST",
-    path: "/projects/{project}/issues",
-    ways: &[
-      Way {
-        argument: "comment",
-        method: "POST",
-        path: "/projects/{project}/issues/{issue}/comments",
-      },
-      Way {
-        argument: "issue",
-        method: "PATCH",
-        path: "/projects/{project}/issues/{issue}",
-      },
-    ],
   },
   Entry {
     name: "project_goal",
@@ -398,9 +381,6 @@ pub async fn answer(handed: &Handed, service: &Service) -> Answer {
   // carry no clearing to the service.
   if arguments.remove("ungoal").is_some_and(|held| held != Value::Bool(false)) {
     arguments.insert("goal".into(), Value::Null);
-  }
-  if let Some(comment) = arguments.remove("comment") {
-    arguments.insert("body".into(), comment);
   }
   let segments = match filled_segments(path, &mut arguments) {
     Ok(segments) => segments,

@@ -29,6 +29,8 @@ pub struct App {
   pub key: String,
   /// Held while a project's owner record is read and sent.
   pub stating: Mutex<()>,
+  /// Held while an entry left to be raised is looked for in the queue and raised.
+  pub raising: Mutex<()>,
 }
 
 impl App {
@@ -61,6 +63,7 @@ impl App {
       account,
       key: key.unwrap_or_default(),
       stating: Mutex::new(()),
+      raising: Mutex::new(()),
     }))
   }
 

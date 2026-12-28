@@ -6,7 +6,7 @@
 name = "project"
 display_name = "Projects"
 publisher = "bmo"
-description = "Carries one undertaking: its links, context, goals, issues, workers, queue and room."
+description = "Carries one undertaking: its links, context, goals, workers, queue and room."
 icon_name = "i-material-symbols-folder-managed-outline"
 categories = ["app"]
 repository = "https://github.com/ahas/bmo-project"

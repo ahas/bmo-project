@@ -27,7 +27,7 @@ the next member start from what was already done.
 
 - **A project** has an id, a name, a description of a few lines, an icon, a picture, the colour of its face,
   its context (「The context」), its goals (「Goals」), its tags (「Tags」), its owner (「Who owns a project」), its members where it has them,
-  its sections, its items, its checklist, its issues (「Issues」), and its creation, change and archive moments.
+  its sections, its items, and its creation, change and archive moments.
 - **The colour is the project's own value,** one of the console's eight face tones, given when the project is made.
   Where the project has no picture, its letter face in the list and in its room's header stands in that colour: the
   screens read it, and the room's page is handed it (bmo-web's `docs/web.md`, 「A room embedded」).
@@ -44,10 +44,7 @@ the next member start from what was already done.
   and a deleted file shows as gone.
 - **Sections** order a project's items into named groups of the members' choosing; an item stands in one
   section or in none. Sections carry no meaning to any other unit.
-- **The checklist (할 일) is the project's own list,** kept in this unit: lines a member with `edit` writes, ticks,
-  takes out and orders, each under a goal or under none. A line is not an item of the project's queue: writing one
-  raises nothing in bmo-job, and no agent runs it.
-- **A project's own words are its description, its context, its goals and its issues.** Other writing about the project —
+- **A project's own words are its description, its context and its goals.** Other writing about the project —
   meeting notes, a specification, a write-up — is a note in bmo-note, linked as an item like any other, so the
   platform keeps one editor and one place for writing.
 - **One thing may be linked from any number of projects,** and once in each.
@@ -79,7 +76,7 @@ project holds any number of goals, in the members' order, and goals are one leve
 goals. What the project is for stands in its description and its context, not in a goal of its own.
 
 - **A goal holds** a title, a line of why, a due moment where it has one, its state, the project repositories it
-  concerns, its place in the members' order, who set it and when, and the issues that bear on it.
+  concerns, its place in the members' order, and who set it and when.
 - **Its state** is `planned` (계획 중), `active` (진행 중) or `done` (완료), set by a member with `edit` or by an
   agent through its tool; a new goal stands `planned`. The state is a word about the outcome, never read off the
   items: a goal set `done` with items still standing says how many are left before it is set, and all its items
@@ -104,28 +101,9 @@ goals. What the project is for stands in its description and its context, not in
   `active` before `planned`, after the context, and ahead of all of them the goal of the item it works, whatever that
   goal's state is.
 
-## Issues
-
-- **An issue is a problem, risk or open question the project tracks,** apart from the work that answers it: a
-  bug found, a blocker, a decision not yet taken. It is the project's own record, since no other unit keeps one;
-  bmo-job's items are orders of work, and an issue is not yet one.
-- **An issue holds** a title, a body in the line grammar, its state (`open`, `in-progress`, `resolved`,
-  `closed`), its severity (`low`, `normal`, `high`, `critical`), its labels, who raised it (person or agent) and
-  when, whom it is assigned to where it is, the items and TODO items it links, and a thread of comments.
-- **An issue raises work:** a member or an agent raises a TODO item from an issue into the project's queue,
-  and the item names the issue with its `issue` label; the issue lists the items raised from it with their
-  states read from bmo-job. An issue is resolved by a member's word or an agent's, never by its items closing
-  alone.
-- **An issue stands under its goal** in the goals view, or under `미분류` when it has none.
-- **Agents raise issues** as they meet them — a worker that finds a fault outside its item, a supervisor told
-  of a problem in the room — through this unit's tools, each told in the project's room in one line.
-- **Open issues are handed to an agent carrying on the project,** the critical and high ones ahead, after the
-  context and the goals.
-
 ## Tags
 
-A tag says what sort of thing a Job or an issue of the project is. The entry's kind stays what it is; a tag
-classifies it. A checklist line (할 일) carries no tag.
+A tag says what sort of thing a Job of the project is: it classifies the Job and changes nothing else of it.
 
 - **A tag is the project's own record:** a name of 1 to 40 characters, unique within the project whatever its
   case; a description of at most 500 characters saying what the tag is for; a colour, one of the eight face tones
@@ -134,10 +112,9 @@ classifies it. A checklist line (할 일) carries no tag.
   settings do; putting one on an entry or taking it off asks `edit`.
 - **A Job's tags are bmo-job's `tags` label** on its item, the tag ids joined by commas, so nothing of the item
   is kept here. A run working the item does not stop it being tagged.
-- **The tags of an issue and of agency's job are kept here,** since agency's job has nowhere to hold one. An issue's
-  free-text labels are another thing and stay.
-- **A tag the project no longer holds is dropped from every reading.** Deleting a tag takes it off the issues and
-  agency's jobs; the id left in an item's label is passed over.
+- **The tags of agency's job are kept here,** since agency's job has nowhere to hold one.
+- **A tag the project no longer holds is dropped from every reading.** Deleting a tag takes it off agency's
+  jobs; the id left in an item's label is passed over.
 
 ## What a project carries
 
@@ -245,7 +222,7 @@ the supervisors brought into it answer; they file and launch the project's work.
 - **A name follows the project:** a rename renames the room.
 - **Archiving rests them:** the room is read only, the queue is paused, the project's workers are switched
   off, and its own supervisors rest; a restore brings them back.
-- **Deleting ends everything the project holds.** Its links, issues and the rest of its own rows go with it, and
+- **Deleting ends everything the project holds.** Its links and the rest of its own rows go with it, and
   its own supervisors with their memory; its
   queue is paused, the jobs at work on its items are stopped and the items not ended are dropped, since bmo-job
   keeps every item; its room is removed from the receiver and the workers made for it from agency.
@@ -261,9 +238,9 @@ A project belongs either to one person or to one organisation unit, chosen when 
 comes from people invited one by one and from units joined whole, and every member holds one permission on it.
 
 - **The permissions,** from least to most:
-  - `read` opens the project: its context, goals, issues, items, queue and room.
+  - `read` opens the project: its context, goals, items, queue and room.
   - `edit` adds, moves and removes items and sections; writes the context; sets, orders and deletes the goals;
-    writes the issues; raises and orders TODO items; talks in the room and brings any supervisor into it; and
+    raises and orders TODO items; talks in the room and brings any supervisor into it; and
     declares the member's own workers.
     Every member with `edit` reaches a goal the same way: none of them is a goal's owner.
   - `manage` invites and removes people, joins and removes units, sets each member's permission, takes a

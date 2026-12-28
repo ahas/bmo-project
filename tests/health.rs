@@ -119,14 +119,15 @@ fn making_one_kind_of_goal_loses_nothing_that_named_one() {
     "the goals keep their ids, so the items naming them in bmo-job still name them"
   );
 
-  let issue: Option<String> = connection
-    .query_row("SELECT goal FROM issues WHERE id = 'i1'", [], |row| row.get(0))
-    .expect("the issue reads");
-  assert_eq!(issue.as_deref(), Some("g1"), "and the issue still bears on its goal");
-  let comments: i64 = connection
-    .query_row("SELECT COUNT(*) FROM comments", [], |row| row.get(0))
-    .expect("the comments read");
-  assert_eq!(comments, 1, "a goal built again takes an issue's thread with it");
+  let left: String = connection
+    .query_row("SELECT subject FROM pending WHERE step = 'raise-left'", [], |row| row.get(0))
+    .expect("the issue is left to be raised");
+  let left: serde_json::Value = serde_json::from_str(&left).expect("it reads");
+  assert_eq!(left["goal"], "g1", "and the issue still bears on its goal");
+  assert!(
+    left["background"].as_str().unwrap().contains("On the page."),
+    "a goal built again takes an issue's thread with it: {left}"
+  );
 
   let context: String = connection
     .query_row("SELECT text FROM context_versions WHERE version = 2", [], |row| row.get(0))
@@ -154,6 +155,50 @@ fn making_one_kind_of_goal_loses_nothing_that_named_one() {
     .expect("every column reads");
   assert!(!columns.iter().any(|name| name == "goal_reached_at"), "{columns:?}");
   assert_eq!(store.version().expect("the version reads"), bmo_project::store::STEPS.len());
+}
+
+/// The names of the store's tables.
+fn tables(store: &Store) -> Vec<String> {
+  store
+    .with(|db| {
+      let mut statement = db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'")?;
+      let rows = statement.query_map([], |row| row.get(0))?;
+      rows.collect()
+    })
+    .expect("the schema reads")
+}
+
+#[test]
+fn dropping_the_checklist_and_the_issues_keeps_the_tags_of_the_jobs() {
+  let (scratch, connection) = taken("drop-kinds", 15);
+  connection
+    .execute_batch(
+      "INSERT INTO projects (id, name, company, made_by, owner_account, created_at, changed_at)
+         VALUES ('p','Shop','c','4','4',1,1);
+       INSERT INTO tags (id, project, name, color, position) VALUES ('t1','p','Bug','sky',1), ('t2','p','Idea','red',2);
+       INSERT INTO tag_marks (tag, kind, ref) VALUES ('t2','job','9'), ('t1','job','9'), ('t1','issue','i1');
+       INSERT INTO issues (id, project, number, title, state, severity, raised_by, raised_at, changed_at)
+         VALUES ('i1','p',1,'Bare','open','low','4',1,1);",
+    )
+    .expect("the records of the earlier step are written");
+  drop(connection);
+  let (empty, connection) = taken("drop-kinds-empty", 15);
+  drop(connection);
+
+  let store = Store::open(&scratch.join("project.db")).expect("the store takes the step");
+  let bare = Store::open(&empty.join("project.db")).expect("an empty store takes the step");
+
+  assert_eq!(store.job_tags("p").expect("the tags read")["9"], ["t2", "t1"]);
+  for gone in ["issues", "comments", "issue_items", "checklist", "tag_marks"] {
+    assert!(!tables(&store).iter().any(|name| name == gone), "{gone}");
+    assert!(!tables(&bare).iter().any(|name| name == gone), "{gone}");
+  }
+  assert_eq!(store.pending_steps("p").expect("the steps read"), ["raise-left"]);
+  // An issue with no body, goal, assignee or comment still says what it was.
+  let subject: String = store
+    .with(|db| db.query_row("SELECT subject FROM pending", [], |row| row.get(0)))
+    .expect("the entry left reads");
+  assert!(subject.contains("Severity: low"), "{subject}");
 }
 
 #[test]

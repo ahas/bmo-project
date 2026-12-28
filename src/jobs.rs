@@ -58,7 +58,7 @@ async fn of(app: &App, project: &str) -> Answer<Vec<Job>> {
   let queued = crate::todos::queue_items(app, project).await?;
   let items: BTreeMap<&str, &QueueItem> = queued.iter().map(|item| (item.item.as_str(), item)).collect();
   let goals: HashSet<String> = app.store.goals(project, None)?.into_iter().map(|goal| goal.id).collect();
-  let mut marks = app.store.marks(project, "job")?;
+  let mut tags = app.store.job_tags(project)?;
   let mut found = BTreeMap::new();
   for read in READS {
     let page = app.agency.get(read).await.map_err(upstream)?;
@@ -74,7 +74,7 @@ async fn of(app: &App, project: &str) -> Answer<Vec<Job>> {
         let item = items.get(job.item_id.to_string().as_str())?;
         let id = job.id.to_string();
         Some(Job {
-          tags: marks.remove(&id).unwrap_or_default(),
+          tags: tags.remove(&id).unwrap_or_default(),
           id,
           item_id: item.item.clone(),
           title: item.title.clone(),
@@ -124,7 +124,7 @@ pub async fn set_tags(
     .into_iter()
     .find(|held| held.id == job)
     .ok_or_else(|| ApiError::of("not-found", format!("No job {job} stands in the project.")))?;
-  app.store.set_marks("job", &job, &tags)?;
+  app.store.set_job_tags(&job, &tags)?;
   app.store.touch(&id)?;
   app.events.publish("project.tags", &id, Some(&job));
   found.tags = tags;

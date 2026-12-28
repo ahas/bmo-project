@@ -1,4 +1,4 @@
-//! The project's tags: what sort of thing an entry of the goals view is (`docs/design.md`, 「Tags」).
+//! The project's tags: what sort of thing a Job of the project is (`docs/design.md`, 「Tags」).
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -61,30 +61,29 @@ impl crate::store::Store {
     Ok(chosen)
   }
 
-  /// The project's tags marked on the entries of `kind`, by entry, each in the order they were put.
-  pub fn marks(&self, project: &str, kind: &str) -> Result<HashMap<String, Vec<String>>, ApiError> {
+  /// The project's tags on agency's jobs, by job, each in the order they were put.
+  pub fn job_tags(&self, project: &str) -> Result<HashMap<String, Vec<String>>, ApiError> {
     self.with(|db| {
       let mut statement = db.prepare_cached(
-        "SELECT m.ref, m.tag FROM tag_marks m JOIN tags t ON t.id = m.tag
-         WHERE t.project = ?1 AND m.kind = ?2 ORDER BY m.rowid",
+        "SELECT m.job, m.tag FROM job_tags m JOIN tags t ON t.id = m.tag WHERE t.project = ?1 ORDER BY m.rowid",
       )?;
-      let rows = statement.query_map([project, kind], |row| Ok((row.get(0)?, row.get(1)?)))?;
-      let mut marks: HashMap<String, Vec<String>> = HashMap::new();
+      let rows = statement.query_map([project], |row| Ok((row.get(0)?, row.get(1)?)))?;
+      let mut held: HashMap<String, Vec<String>> = HashMap::new();
       for row in rows {
-        let (entry, tag): (String, String) = row?;
-        marks.entry(entry).or_default().push(tag);
+        let (job, tag): (String, String) = row?;
+        held.entry(job).or_default().push(tag);
       }
-      Ok(marks)
+      Ok(held)
     })
   }
 
-  /// Lays `tags` as the whole set on the entry `entry` of `kind`.
-  pub fn set_marks(&self, kind: &str, entry: &str, tags: &[String]) -> Result<(), ApiError> {
+  /// Lays `tags` as the whole set on the job `job`.
+  pub fn set_job_tags(&self, job: &str, tags: &[String]) -> Result<(), ApiError> {
     self.with(|db| {
       let tx = db.unchecked_transaction()?;
-      tx.execute("DELETE FROM tag_marks WHERE kind = ?1 AND ref = ?2", [kind, entry])?;
+      tx.execute("DELETE FROM job_tags WHERE job = ?1", [job])?;
       for tag in tags {
-        tx.execute("INSERT INTO tag_marks (tag, kind, ref) VALUES (?1, ?2, ?3)", [tag, kind, entry])?;
+        tx.execute("INSERT INTO job_tags (tag, job) VALUES (?1, ?2)", [tag.as_str(), job])?;
       }
       tx.commit()
     })

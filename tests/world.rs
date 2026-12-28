@@ -770,6 +770,11 @@ impl World {
     made["id"].as_str().unwrap().to_owned()
   }
 
+  /// The file the service keeps its store in.
+  pub fn store_path(&self) -> std::path::PathBuf {
+    self._scratch.join("project.db")
+  }
+
   /// The agents the project's own store holds a worker row for.
   pub fn worker_rows(&self, project: &str) -> Vec<String> {
     let store =

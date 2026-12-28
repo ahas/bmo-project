@@ -198,6 +198,86 @@ pub async fn approve(app: &App, item: &str) -> Result<(), String> {
   Ok(())
 }
 
+/// An entry of a kind this unit no longer keeps, as the schema step that dropped its table left it.
+#[derive(Debug, Deserialize)]
+struct Left {
+  /// The entry's kind and id, which the item raised from it carries as its `moved-from` label.
+  from: String,
+  title: String,
+  goal: Option<String>,
+  ended: bool,
+  by: String,
+  tags: Vec<String>,
+  background: String,
+}
+
+const MOVED_FROM: &str = "moved-from";
+
+/// Raises the entry `subject` holds into the project's queue, once: an item already carrying its label is the one.
+/// The item of an entry that had ended is dropped. This unit gives it no approval.
+pub async fn raise_left(app: &App, project: &str, subject: &str) -> Result<(), String> {
+  let left: Left =
+    serde_json::from_str(subject).map_err(|why| format!("the entry left does not read: {why}"))?;
+  if app.store.project(project)?.is_none() {
+    return Ok(());
+  }
+  let _one_at_a_time = app.raising.lock().await;
+  let raised = labelled(app, project, &format!("{MOVED_FROM}={}", left.from)).await?.pop();
+  let (item, state) = match raised {
+    Some(raised) => (raised["itemId"].clone(), raised["state"].clone()),
+    None => {
+      let made = post_left(app, project, &left).await?;
+      (made["id"].clone(), made["state"].clone())
+    }
+  };
+  if !left.ended || state.as_str().is_some_and(|state| ENDED.contains(&state)) {
+    return Ok(());
+  }
+  let item = crate::directory::id_text(&item).ok_or("bmo-job answered no item id")?;
+  app
+    .job
+    .send(Method::PATCH, &format!("/items/{item}"), &json!({ "state": "dropped" }))
+    .await?;
+  Ok(())
+}
+
+async fn post_left(app: &App, project: &str, left: &Left) -> Result<Value, String> {
+  let row = app.store.project(project)?.ok_or("the project is gone")?;
+  // An agent's name is no account: what an agent wrote stands for the project's maker.
+  let account = if left.by.bytes().all(|byte| byte.is_ascii_digit()) { &left.by } else { &row.made_by };
+  let mut labels = Map::new();
+  labels.insert("account".into(), json!(account));
+  labels.insert(MOVED_FROM.into(), json!(left.from));
+  if let Some(goal) = &left.goal
+    && app.store.goal_in(project, goal)?
+  {
+    labels.insert("goal".into(), json!(goal));
+  }
+  let held = app.store.tags(project)?;
+  let tags: Vec<&str> = left
+    .tags
+    .iter()
+    .map(String::as_str)
+    .filter(|id| held.iter().any(|tag| tag.id == *id))
+    .collect();
+  if !tags.is_empty() {
+    labels.insert("tags".into(), json!(tags.join(",")));
+  }
+  let title: String = left.title.chars().take(200).collect();
+  let mut body = json!({
+    "title": title,
+    "goal": left.title,
+    "background": left.background,
+    "queueName": queue_of(project),
+    "scope": scope_of(project),
+    "labels": labels,
+  });
+  if let Some(requester) = crate::room::supervisor_of(app, account).await? {
+    body["requesterName"] = json!(requester);
+  }
+  Ok(app.job.send(Method::POST, "/items", &body).await?)
+}
+
 /// The item `item` where it stands in the project's queue, else 404.
 pub(crate) async fn item_of(app: &App, project: &str, item: &str) -> Answer<Value> {
   let refused = || ApiError::of("not-found", format!("No TODO item {item} stands in the project."));
@@ -229,7 +309,6 @@ pub struct TodosQuery {
   pub account: Option<String>,
   pub state: Option<String>,
   pub goal: Option<String>,
-  pub issue: Option<String>,
   pub after: Option<String>,
   pub limit: Option<usize>,
 }
@@ -270,9 +349,8 @@ pub async fn list(
 ) -> Answer<Json<Value>> {
   open(&app, &headers, query.account.as_deref(), &id).await?;
   let goalless = query.goal.as_deref() == Some(NO_GOAL);
-  let label = match (&query.goal, &query.issue) {
-    (Some(goal), _) if !goalless => format!("goal={goal}"),
-    (None, Some(issue)) => format!("issue={issue}"),
+  let label = match &query.goal {
+    Some(goal) if !goalless => format!("goal={goal}"),
     _ => String::new(),
   };
   let limit = crate::projects::limit_of(query.limit).to_string();
@@ -341,10 +419,6 @@ pub struct NewTodo {
   #[serde(default)]
   pub repositories: Vec<String>,
   pub goal: Option<String>,
-  /// The `goal` was taken from the issue the item is raised from, not chosen by the caller.
-  #[serde(skip)]
-  pub goal_inherited: bool,
-  pub issue: Option<String>,
   /// The pipeline the item's job runs; left out, the project's default.
   pub pipeline: Option<String>,
   pub priority: Option<i64>,
@@ -374,11 +448,6 @@ pub async fn raise(app: &App, opened: &Opened, todo: NewTodo) -> Answer<Value> {
         .next(crate::brief::goal_guide(app, &opened.project)?),
     );
   }
-  if let Some(issue) = &todo.issue
-    && !app.store.issue_in(id, issue)?
-  {
-    return Err(crate::issues::unknown(issue));
-  }
   if let Some(pipeline) = &todo.pipeline {
     crate::owned::runnable(app, id, pipeline).await?;
   }
@@ -401,12 +470,9 @@ pub async fn raise(app: &App, opened: &Opened, todo: NewTodo) -> Answer<Value> {
   }
   if let Some(chosen) = &todo.goal {
     labels.insert("goal".into(), json!(chosen));
-    if by_person && !todo.goal_inherited {
+    if by_person {
       labels.insert(PLACED_BY.into(), json!(PERSON));
     }
-  }
-  if let Some(issue) = &todo.issue {
-    labels.insert("issue".into(), json!(issue));
   }
   if let Some(pipeline) = &todo.pipeline {
     labels.insert("pipeline".into(), json!(pipeline));
@@ -581,8 +647,6 @@ pub struct TodoPatch {
   /// A person asked the agent to move an item a person placed.
   #[serde(default)]
   pub asked: bool,
-  #[serde(default)]
-  pub issue: Patch<String>,
   /// A pipeline's name, or null to give the item back to the default.
   #[serde(default)]
   pub pipeline: Patch<String>,
@@ -626,14 +690,6 @@ pub async fn change(
     if mover.judge(&app, &id, &standing, goal)? {
       labels.extend(mover.labels(goal));
     }
-  }
-  if let Some(issue) = given(&patch.issue) {
-    if let Some(issue) = issue
-      && !app.store.issue_in(&id, issue)?
-    {
-      return Err(crate::issues::unknown(issue));
-    }
-    labels.insert("issue".into(), json!(issue));
   }
   if let Some(pipeline) = given(&patch.pipeline) {
     if let Some(pipeline) = pipeline {

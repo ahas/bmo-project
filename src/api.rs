@@ -14,8 +14,8 @@ use crate::app::App;
 use crate::error::ApiError;
 use crate::wire::{Health, RoomHeld};
 use crate::{
-  brief, callers, checklist, choices, context, events, goals, issues, items, jobs, linked_rooms, marks,
-  members, notices, own_supervisors, owned, pictures, projects, repositories, room_queue, sorting, sources,
+  brief, callers, choices, context, events, goals, items, jobs, linked_rooms, marks, members, notices,
+  own_supervisors, owned, pictures, projects, repositories, room_queue, sorting, sources,
   supervisor_settings, supervisors, tags, todos, workers,
 };
 
@@ -105,17 +105,8 @@ fn screens() -> Router<Arc<App>> {
     )
     .route("/projects/{id}/tags", get(tags::list).post(tags::create))
     .route("/projects/{id}/tags/{tag}", axum::routing::patch(tags::change).delete(tags::remove))
-    .route("/projects/{id}/checklist", get(checklist::list).post(checklist::create))
-    .route(
-      "/projects/{id}/checklist/{entry}",
-      axum::routing::patch(checklist::change).delete(checklist::remove),
-    )
     .route("/projects/{id}/jobs", get(jobs::list))
     .route("/projects/{id}/jobs/{job}/tags", put(jobs::set_tags))
-    .route("/projects/{id}/issues", get(issues::list).post(issues::create))
-    .route("/projects/{id}/issues/{issue}", get(issues::show).patch(issues::change))
-    .route("/projects/{id}/issues/{issue}/comments", post(issues::comment))
-    .route("/projects/{id}/issues/{issue}/todos", post(issues::todo))
     .route("/projects/{id}/items", get(items::list).post(items::create))
     .route("/projects/{id}/items/{item}", axum::routing::patch(items::change).delete(items::delete))
     .route("/projects/{id}/sections", get(items::sections).post(items::add_section))
@@ -136,7 +127,7 @@ fn screens() -> Router<Arc<App>> {
     .route("/projects/{id}/todos/{item}/close", post(todos::close))
     .route("/projects/{id}/brief", get(brief::show))
     .route("/projects/{id}/notices", get(notices::list))
-    .route("/projects/{id}/notices/checks/{item}", delete(notices::check_done))
+    .route("/projects/{id}/notices/checks", post(notices::checks_done))
     .route("/projects/{id}/open", get(sources::opening))
     .route("/projects/{id}/items/{item}/text", get(sources::text))
     .merge(owned::routes())

@@ -1,5 +1,5 @@
 //! What an agent working on a project is handed. A turn's brief (`docs/api.md`, 「The turn's brief」) is the context,
-//! the goals not done with the goal of the item it works ahead of them, and the open issues most severe first, all
+//! and the goals not done with the goal of the item it works ahead of them, all
 //! of them as one block of plain text bounded by the brief's limit. The goal guide is the goals and how an item is
 //! placed under one, which the project's room holds.
 
@@ -15,7 +15,6 @@ use crate::access::Answer;
 use crate::app::App;
 use crate::context::Context;
 use crate::goals::Goal;
-use crate::issues::{Issue, IssuesQuery};
 use crate::projects::{Row, open};
 
 /// The brief.
@@ -27,7 +26,6 @@ pub struct Brief {
   pub goal: Option<Goal>,
   /// The goals not done, `active` before `planned`, the item's own left out where it is one of them.
   pub goals: Vec<Goal>,
-  pub issues: Vec<Issue>,
   pub text: String,
 }
 
@@ -83,12 +81,6 @@ pub fn goal_guide(app: &App, project: &Row) -> Answer<String> {
   Ok(guide)
 }
 
-fn open_issues(app: &App, project: &str) -> Answer<Vec<Issue>> {
-  let mut issues = app.store.issues(project, &IssuesQuery::default())?;
-  issues.retain(|issue| matches!(issue.state.as_str(), "open" | "in-progress"));
-  Ok(issues)
-}
-
 /// The brief of `project` as it stands, with `goal`'s own block ahead of the project's other goals where one is
 /// named. A `goal` the project does not hold is refused: an agent is never handed a brief that quietly left its
 /// own goal out.
@@ -104,40 +96,22 @@ pub async fn of(app: &App, project: &Row, goal: Option<&str>) -> Answer<Brief> {
   if let Some(held) = &held {
     goals.retain(|standing| standing.id != held.id);
   }
-  let issues = open_issues(app, id)?;
   let max = app.settings.project.max_brief_chars;
-  let mut head = format!("# Project: {} ({id})\n", project.name);
+  let mut text = format!("# Project: {} ({id})\n", project.name);
   if !project.description.is_empty() {
-    let _ = writeln!(head, "\n{}", project.description);
+    let _ = writeln!(text, "\n{}", project.description);
   }
   if !context.text.is_empty() {
-    let _ = writeln!(head, "\n## Context\n\n{}", context.text);
+    let _ = writeln!(text, "\n## Context\n\n{}", context.text);
   }
   if let Some(held) = &held {
-    let _ = write!(head, "\n{}", written(held));
+    let _ = write!(text, "\n{}", written(held));
   }
   if !goals.is_empty() {
-    let _ = writeln!(head, "\n## Goals\n");
+    let _ = writeln!(text, "\n## Goals\n");
     for goal in &goals {
       let why = if goal.why.is_empty() { String::new() } else { format!(" — {}", goal.why) };
-      let _ = writeln!(head, "- {} [{}] {}{why}", goal.title, goal.id, goal.state);
-    }
-  }
-  let mut text = head;
-  if !issues.is_empty() {
-    let _ = writeln!(text, "\n## Open issues\n");
-    let mut left_out = 0;
-    for (at, issue) in issues.iter().enumerate() {
-      let entry = format!("- #{} [{}] {} ({})\n", issue.number, issue.severity, issue.title, issue.state);
-      if text.chars().count() + entry.chars().count() + 80 > max {
-        left_out = issues.len() - at;
-        break;
-      }
-      text.push_str(&entry);
-    }
-    if left_out > 0 {
-      let _ =
-        writeln!(text, "- … {left_out} less severe issues left out; read them with the project's issues.");
+      let _ = writeln!(text, "- {} [{}] {}{why}", goal.title, goal.id, goal.state);
     }
   }
   if text.chars().count() > max {
@@ -147,7 +121,6 @@ pub async fn of(app: &App, project: &Row, goal: Option<&str>) -> Answer<Brief> {
     context,
     goal: held,
     goals,
-    issues,
     text,
   })
 }

@@ -89,13 +89,6 @@
       ],
       "description": "The id of the project goal the item belongs under, or none where no goal fits. An agent raises no item without it."
     },
-    "issue": {
-      "type": [
-        "string",
-        "null"
-      ],
-      "description": "The issue it was raised from."
-    },
     "pipeline": {
       "type": [
         "string",

@@ -367,10 +367,6 @@ async fn a_project_is_deleted_whatever_it_holds_and_its_jobs_items_and_room_end_
   let (linked, _) =
     answered(world.as_person("POST", &format!("/projects/{id}/items"), "4").json(&item)).await;
   assert_eq!(linked, StatusCode::CREATED);
-  let issue = json!({ "title": "Leak" });
-  let (filed, _) =
-    answered(world.as_person("POST", &format!("/projects/{id}/issues"), "4").json(&issue)).await;
-  assert_eq!(filed, StatusCode::CREATED);
   let todo = json!({ "title": "Fix it", "goalText": "The leak.", "role": "coder" });
   let (raised, _) =
     answered(world.as_person("POST", &format!("/projects/{id}/todos"), "4").json(&todo)).await;
@@ -1108,4 +1104,67 @@ async fn a_removal_of_presets_left_waiting_before_the_upgrade_becomes_the_record
   let world = started_over("record-upgrade", 10, rows, settled).await;
 
   assert!(!world.web.calls_to("DELETE", "/owners/project:gone").is_empty());
+}
+
+/// The items raised from entries left by the store's earlier kinds, by their `moved-from` label.
+fn moved(world: &World, from: &str) -> Vec<Value> {
+  let items = world.items.lock().unwrap();
+  items.iter().filter(|item| item["labels"]["moved-from"] == from).cloned().collect()
+}
+
+#[tokio::test]
+async fn what_stood_in_the_checklist_and_the_issues_becomes_one_job_each() {
+  let rows = "INSERT INTO projects (id, name, company, made_by, owner_account, created_at, changed_at, archived_at)
+                VALUES ('live', 'A', '1', '4', '4', 1, 1, NULL), ('shelved', 'B', '1', '4', '4', 1, 1, 2);
+              INSERT INTO goals (id, project, title, state, position, set_by, set_at, changed_at)
+                VALUES ('g1', 'live', 'Open the shop', 'active', 1, '4', 1, 1);
+              INSERT INTO tags (id, project, name, color, position) VALUES ('t1', 'live', 'Bug', 'sky', 1);
+              INSERT INTO checklist (id, project, text, done, goal, position, made_by, made_at, changed_at)
+                VALUES ('c1', 'live', 'Write the sign', 0, 'g1', 1, 'helper', 1, 1),
+                       ('c2', 'shelved', 'Order shelves', 1, NULL, 1, '3', 1, 1);
+              INSERT INTO issues (id, project, number, title, state, severity, raised_by, raised_at, changed_at)
+                VALUES ('i1', 'live', 1, 'Door sticks', 'resolved', 'high', '4', 1, 1);
+              INSERT INTO comments (id, issue, body, by, at) VALUES ('m1', 'i1', 'Oiled it.', '4', 1);
+              INSERT INTO tag_marks (tag, kind, ref) VALUES ('t1', 'issue', 'i1');";
+  let raised = |world: &World| {
+    ["live", "shelved"]
+      .iter()
+      .all(|id| !world.pending_steps(id).contains(&"raise-left".to_owned()))
+  };
+
+  let world = started_over("moved", 15, rows, raised).await;
+  world.beat().await;
+
+  assert_eq!(world.job.calls_to("POST", "/items").len(), 3);
+  let (line, shelved, issue) =
+    (moved(&world, "checklist:c1"), moved(&world, "checklist:c2"), moved(&world, "issue:i1"));
+  assert_eq!([line.len(), shelved.len(), issue.len()], [1, 1, 1]);
+  assert_eq!(line[0]["queueName"], "project-live");
+  assert_eq!(line[0]["title"], "Write the sign");
+  assert_eq!(line[0]["state"], "draft", "nothing gives it an approval");
+  assert_eq!(line[0]["labels"]["goal"], "g1");
+  assert_eq!(line[0]["labels"]["account"], "4", "an agent's line stands for the project's maker");
+  assert_eq!(line[0]["requesterName"], "u4");
+  assert_eq!(shelved[0]["labels"]["account"], "3");
+  assert_eq!(shelved[0]["state"], "dropped");
+  assert_eq!(issue[0]["state"], "dropped");
+  assert_eq!(issue[0]["labels"]["tags"], "t1");
+  assert!(
+    issue[0]["background"].as_str().unwrap().contains("Oiled it."),
+    "{}",
+    issue[0]["background"]
+  );
+
+  // A try that raised the item and failed before dropping it finds the item and only drops it.
+  for item in world.items.lock().unwrap().iter_mut() {
+    item["state"] = json!("draft");
+  }
+  let store = bmo_project::store::Store::open(&world.store_path()).expect("the store opens");
+  let again = json!({ "from": "checklist:c2", "title": "Order shelves", "goal": null, "ended": true,
+    "by": "3", "tags": [], "background": "" });
+  store.wait("shelved", "raise-left", &again.to_string()).expect("the step is left");
+  world.beat().await;
+
+  assert_eq!(world.job.calls_to("POST", "/items").len(), 3);
+  assert_eq!(moved(&world, "checklist:c2")[0]["state"], "dropped");
 }

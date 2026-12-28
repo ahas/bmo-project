@@ -129,6 +129,7 @@ async fn take(app: &App, step: &Step) -> Result<(), String> {
     "worker-remove" => crate::workers::remove(app, project, subject).await,
     "worker-copies" => crate::workers::copies(app, project).await,
     "approve" => crate::todos::approve(app, subject).await,
+    "raise-left" => crate::todos::raise_left(app, project, subject).await,
     "routing-spread" => crate::routing::spread(app, project).await,
     "routing" => crate::routing::write(app, subject).await,
     other => Err(format!("no step is called {other}")),

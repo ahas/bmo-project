@@ -480,34 +480,6 @@ async fn a_to_do_is_tagged_by_its_label_and_its_goal_shows_the_tags_still_held()
 }
 
 #[tokio::test]
-async fn an_issue_raises_a_todo_that_names_it() {
-  let (world, id) = setup("issue-todo").await;
-  let goal = goal_in_state(&world, &id, "Ship", "active").await;
-  let (_, issue) = answered(
-    world
-      .as_person("POST", &format!("/projects/{id}/issues"), "4")
-      .json(&json!({ "title": "Broken", "goal": goal })),
-  )
-  .await;
-  let issue_id = issue["id"].as_str().unwrap();
-
-  let (status, _) = answered(
-    world
-      .as_person("POST", &format!("/projects/{id}/issues/{issue_id}/todos"), "4")
-      .json(&json!({ "title": "Fix", "goalText": "Fix it", "role": "coder", "model": "m" })),
-  )
-  .await;
-  let (_, shown) =
-    answered(world.as_person("GET", &format!("/projects/{id}/issues/{issue_id}"), "4")).await;
-
-  assert_eq!(status, StatusCode::CREATED);
-  assert_eq!(shown["todos"][0]["title"], "Fix");
-  let labels = &world.job.calls_to("POST", "/items")[0].body["labels"];
-  assert_eq!(labels["goal"], goal);
-  assert!(labels.get("goal-by").is_none(), "{labels}");
-}
-
-#[tokio::test]
 async fn a_worker_is_made_in_agency_for_the_member_who_declares_it() {
   let (world, id) = setup("make-worker").await;
 
@@ -643,7 +615,7 @@ async fn a_worker_agency_answers_with_no_model_field_is_not_taken_off_by_a_blank
 }
 
 #[tokio::test]
-async fn the_goals_and_the_issues_are_not_read_without_the_queue_they_stand_in() {
+async fn the_goals_are_not_read_without_the_queue_they_stand_in() {
   let (world, id) = setup("queue-down").await;
   answered(
     world
@@ -651,21 +623,13 @@ async fn the_goals_and_the_issues_are_not_read_without_the_queue_they_stand_in()
       .json(&json!({ "title": "Ship" })),
   )
   .await;
-  answered(
-    world
-      .as_person("POST", &format!("/projects/{id}/issues"), "4")
-      .json(&json!({ "title": "Bug" })),
-  )
-  .await;
   world.job.answer("GET", "/items", 503, json!({}));
 
-  for route in ["goals", "issues"] {
-    let (status, body) = answered(world.as_person("GET", &format!("/projects/{id}/{route}"), "4")).await;
+  let (status, body) = answered(world.as_person("GET", &format!("/projects/{id}/goals"), "4")).await;
 
-    assert_eq!(status, StatusCode::BAD_GATEWAY, "{route}: {body}");
-    assert_eq!(body["code"], "unreachable", "{route}");
-    assert!(body["error"].as_str().unwrap().contains("bmo-job"), "{route}: {body}");
-  }
+  assert_eq!(status, StatusCode::BAD_GATEWAY, "{body}");
+  assert_eq!(body["code"], "unreachable");
+  assert!(body["error"].as_str().unwrap().contains("bmo-job"), "{body}");
 }
 
 async fn copied(world: &World, id: &str) -> Vec<(String, String, Value)> {

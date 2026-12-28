@@ -10,7 +10,7 @@ use crate::error::ApiError;
 
 /// The schema's steps, in order; the store's version is how many of them it has taken. A test of what a step moves
 /// brings a store up to the step before it and writes the records that step meets.
-pub const STEPS: [&str; 15] = [
+pub const STEPS: [&str; 16] = [
   // The projects: their own words, who owns them, who else is in them, what they link and track, and the
   // keys of what stands up with them in other units.
   "CREATE TABLE projects (
@@ -355,6 +355,57 @@ pub const STEPS: [&str; 15] = [
              FROM reader_marks JOIN projects ON projects.id = reader_marks.project
             WHERE reader_marks.pinned) AS ranked
     WHERE reader_marks.project = ranked.project AND reader_marks.account = ranked.account;",
+
+  // The checklist and the issues are no longer kinds of their own: each entry is left for the beat to raise as a
+  // TODO item (docs/api.md, 「The beat」), all it held in the step's subject, and their tables go with them. Only
+  // agency's jobs keep their tags here.
+  "INSERT INTO pending (project, step, subject, next_at)
+     SELECT project, 'raise-left', json_object(
+              'from', 'checklist:' || id,
+              'title', text,
+              'goal', goal,
+              'ended', json(CASE WHEN done THEN 'true' ELSE 'false' END),
+              'by', made_by,
+              'tags', json('[]'),
+              'background', 'Moved from the project''s checklist.' || char(10, 10) || text), 0
+       FROM checklist ORDER BY project, position, id;
+
+   INSERT INTO pending (project, step, subject, next_at)
+     SELECT i.project, 'raise-left', json_object(
+              'from', 'issue:' || i.id,
+              'title', i.title,
+              'goal', i.goal,
+              'ended', json(CASE WHEN i.state IN ('resolved', 'closed') THEN 'true' ELSE 'false' END),
+              'by', i.raised_by,
+              'tags', json((SELECT json_group_array(tag) FROM
+                             (SELECT tag FROM tag_marks WHERE kind = 'issue' AND ref = i.id ORDER BY rowid))),
+              'background', 'Moved from issue #' || i.number || ' of the project.' || char(10, 10)
+                || '- State: ' || i.state || char(10) || '- Severity: ' || i.severity
+                || COALESCE(char(10) || '- Labels: ' || (SELECT group_concat(value, ', ') FROM json_each(i.labels)), '')
+                || COALESCE(char(10) || '- Assignee: ' || i.assignee, '')
+                || COALESCE(char(10) || '- Linked items: ' ||
+                     (SELECT group_concat(t.source || ' ' || t.kind || ' ' || t.ref, ', ')
+                        FROM issue_items l JOIN items t ON t.id = l.item WHERE l.issue = i.id), '')
+                || COALESCE(char(10, 10) || NULLIF(i.body, ''), '')
+                || COALESCE(char(10, 10) || 'Comments:' || char(10) ||
+                     (SELECT group_concat('- ' || c.by || ' (' || c.at || '): ' || c.body, char(10))
+                        FROM (SELECT by, at, body FROM comments WHERE issue = i.id ORDER BY at, id) AS c), '')), 0
+       FROM issues i ORDER BY i.project, i.number;
+
+   CREATE TABLE job_tags (
+     tag TEXT NOT NULL REFERENCES tags (id) ON DELETE CASCADE,
+     job TEXT NOT NULL,
+     PRIMARY KEY (tag, job)
+   );
+   CREATE INDEX job_tags_job ON job_tags (job);
+   INSERT INTO job_tags (tag, job) SELECT tag, ref FROM tag_marks WHERE kind = 'job' ORDER BY rowid;
+
+   DROP TABLE tag_marks;
+   DROP TABLE issue_items;
+   DROP TABLE comments;
+   DROP TABLE issues;
+   DROP TABLE checklist;
+   ALTER TABLE projects DROP COLUMN issue_count;",
 ];
 
 /// The open store, shared by every route.

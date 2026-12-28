@@ -1,7 +1,7 @@
 # Generated from bmo-app.toml by bmo-app-sdk's bmo-app-declare.
 # The bmo-project service, run from its deploy tree.
 [Unit]
-Description=bmo-project: the space one undertaking is carried on in: its links, context, goals, issues, workers, queue and room
+Description=bmo-project: the space one undertaking is carried on in: its links, context, goals, workers, queue and room
 After=network-online.target
 # Without its deployed settings the service has no credential, so it does not
 # start where the deployment wrote none.

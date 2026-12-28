@@ -38,7 +38,7 @@ entry takes, and the call is held to that person alone. An outsider's asking is 
 `name`, `description`, `access`, `room`.
 
 **`project_open`** — `project`, and `goal` where the work is an item of one. Answer: `owner` (the project's label), `brief` (`text`, the context,
-the goal of that item ahead of the goals not done, the open issues), `sections`, and `items`, each with
+the goal of that item ahead of the goals not done), `sections`, and `items`, each with
 `source`, `kind`, `ref`, `why`, and `resolved`, what its source answers of it for the person (`state` `ok` with
 `title` and `path`, or `gone`, `refused`, `unreachable`, or `absent` where that service is not installed here and the
 link stays).
@@ -50,7 +50,7 @@ linked answers the item standing. With `item`, any of `why`, `section` and `posi
 with `item` and `unlink` true, it is unlinked.
 
 **`project_todo`** — `project`, `title`, `goalText` (what the item is to reach), `background` if wanted, `role`, and `model` if wanted where the person declared no worker
-of the role (left out, any of their project seats of the role takes it), `repository`, `repositories`, `goal`, `issue`,
+of the role (left out, any of their project seats of the role takes it), `repository`, `repositories`, `goal`,
 `pipeline`, `priority` to raise one. The item waits as a draft for the person's supervisor to approve. `background` holds
 your own words only, since the service adds the project's brief behind them. `goal` is a project goal's id, or `none`
 where no goal fits: an agent raises no item without it, and no unfinished item goes under a done goal (set that goal
@@ -65,9 +65,6 @@ the default.
 
 **`project_repository`** — `project` lists the project's repositories, each `repository`, `addedBy`, `addedAt` and
 `resolved`; with `repository`, the key as `bmo repository list` prints it, adds one agency already holds.
-
-**`project_issue`** — `project`, `title`, `body`, `severity`, `labels`, `goal` to raise one; with `issue`, any of
-those and `state` change it; with `issue` and `comment`, a comment.
 
 **`project_goal`** — `project` lists the goals with their `state`, `repositories`, `todos` and `progress`, `state`
 narrowing the list; `title`, and `why`, `dueAt`, `position` and `repositories` beside it, set one, which starts

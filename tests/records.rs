@@ -1,4 +1,4 @@
-//! The project's own records: the context, the goals, the issues, the items and sections, the repositories and the
+//! The project's own records: the context, the goals, the items and sections, the repositories and the
 //! brief (`docs/api.md`).
 
 use axum::http::StatusCode;
@@ -305,91 +305,6 @@ async fn a_deleted_goal_leaves_its_items_standing_under_no_goal() {
 }
 
 #[tokio::test]
-async fn issues_are_numbered_ordered_by_state_and_severity_and_carry_comments() {
-  let world = World::start("issues").await;
-  let id = world.project("4", json!({ "name": "Issues" })).await;
-  let path = format!("/projects/{id}/issues");
-
-  let (made, first) = world.call("POST", &path, "4", json!({ "title": "Slow page" })).await;
-  world
-    .call(
-      "POST",
-      &path,
-      "4",
-      json!({ "title": "Data loss", "severity": "critical", "labels": ["db"] }),
-    )
-    .await;
-  let (_, third) = world.call("POST", &path, "4", json!({ "title": "Old bug", "severity": "high" })).await;
-  let third_id = third["id"].as_str().unwrap();
-  world
-    .call("PATCH", &format!("{path}/{third_id}"), "4", json!({ "state": "closed" }))
-    .await;
-  let (bad, refused) = world.call("POST", &path, "4", json!({ "title": "X", "assignee": "3" })).await;
-
-  assert_eq!(made, StatusCode::CREATED);
-  assert_eq!(first["number"], 1);
-  assert_eq!(first["severity"], "normal");
-  assert_eq!(bad, StatusCode::UNPROCESSABLE_ENTITY);
-  assert_eq!(refused["code"], "not-a-member");
-
-  let (_, listed) = world.call("GET", &path, "4", Value::Null).await;
-  let titles: Vec<&str> = listed["items"]
-    .as_array()
-    .unwrap()
-    .iter()
-    .map(|i| i["title"].as_str().unwrap())
-    .collect();
-  assert_eq!(titles, vec!["Data loss", "Slow page", "Old bug"]);
-  let (_, labelled) = world.call("GET", &format!("{path}?label=db"), "4", Value::Null).await;
-  assert_eq!(labelled["items"].as_array().unwrap().len(), 1);
-
-  let first_id = first["id"].as_str().unwrap();
-  let (commented, comment) = world
-    .call(
-      "POST",
-      &format!("{path}/{first_id}/comments"),
-      "4",
-      json!({ "body": "Seen on mobile." }),
-    )
-    .await;
-  let (_, shown) = world.call("GET", &format!("{path}/{first_id}"), "4", Value::Null).await;
-  assert_eq!(commented, StatusCode::CREATED);
-  assert_eq!(comment["by"], "4");
-  assert_eq!(shown["comments"][0]["body"], "Seen on mobile.");
-}
-
-#[tokio::test]
-async fn an_issue_carries_the_tags_put_on_it_until_they_are_deleted() {
-  let world = World::start("issue-tags").await;
-  let id = world.project("4", json!({ "name": "Tagged" })).await;
-  let other = world.project("4", json!({ "name": "Other" })).await;
-  let (bug, idea) = (world.tag("4", &id, "Bug").await, world.tag("4", &id, "Idea").await);
-  let foreign = world.tag("4", &other, "Foreign").await;
-  let (_, issue) = world
-    .call("POST", &format!("/projects/{id}/issues"), "4", json!({ "title": "Slow page" }))
-    .await;
-  let path = format!("/projects/{id}/issues/{}", key_of(&issue, "id"));
-
-  let (tagged, marked) = world.call("PATCH", &path, "4", json!({ "tags": [idea, bug, idea] })).await;
-  let (refused, why) = world.call("PATCH", &path, "4", json!({ "tags": [foreign] })).await;
-  let (_, kept) = world.call("PATCH", &path, "4", json!({ "severity": "high" })).await;
-
-  assert_eq!(issue["tags"], json!([]));
-  assert_eq!(tagged, StatusCode::OK, "{marked}");
-  assert_eq!(marked["tags"], json!([idea, bug]));
-  assert_eq!(refused, StatusCode::UNPROCESSABLE_ENTITY);
-  assert_eq!(why["code"], "unknown-tag");
-  assert_eq!(kept["tags"], json!([idea, bug]));
-
-  world.call("DELETE", &format!("/projects/{id}/tags/{idea}"), "4", Value::Null).await;
-  let (_, listed) = world.call("GET", &format!("/projects/{id}/issues"), "4", Value::Null).await;
-  let (_, bare) = world.call("PATCH", &path, "4", json!({ "tags": [] })).await;
-
-  assert_eq!(listed["items"][0]["tags"], json!([bug]));
-  assert_eq!(bare["tags"], json!([]));
-}
-
-#[tokio::test]
 async fn a_thing_is_linked_once_and_sections_order_the_items() {
   let world = World::start("items").await;
   let id = world.project("4", json!({ "name": "Items" })).await;
@@ -477,7 +392,7 @@ async fn a_repository_agency_does_not_hold_is_refused() {
 }
 
 #[tokio::test]
-async fn the_brief_lays_out_context_goals_and_open_issues_most_severe_first() {
+async fn the_brief_lays_out_the_context_and_the_goals() {
   let world = World::start("brief").await;
   let id = world.project("4", json!({ "name": "Briefed" })).await;
   world
@@ -507,23 +422,6 @@ async fn the_brief_lays_out_context_goals_and_open_issues_most_severe_first() {
   let (_, later) = world
     .call("POST", &format!("/projects/{id}/goals"), "4", json!({ "title": "Planned later" }))
     .await;
-  world
-    .call(
-      "POST",
-      &format!("/projects/{id}/issues"),
-      "4",
-      json!({ "title": "Minor", "severity": "low" }),
-    )
-    .await;
-  world
-    .call(
-      "POST",
-      &format!("/projects/{id}/issues"),
-      "4",
-      json!({ "title": "Major", "severity": "critical" }),
-    )
-    .await;
-
   let (status, brief) = world.call("GET", &format!("/projects/{id}/brief"), "4", Value::Null).await;
 
   assert_eq!(status, StatusCode::OK);
@@ -535,8 +433,6 @@ async fn the_brief_lays_out_context_goals_and_open_issues_most_severe_first() {
     "active goals lead: {text}"
   );
   assert!(text.contains("planned"), "each goal is handed with its state");
-  assert!(text.find("Major").unwrap() < text.find("Minor").unwrap());
-  assert_eq!(brief["issues"][0]["title"], "Major");
   assert_eq!(brief["goal"], Value::Null, "no item's goal stands ahead of the rest");
   assert_eq!(brief["goals"].as_array().unwrap().len(), 2);
 
@@ -783,34 +679,4 @@ async fn a_source_that_refuses_is_not_told_as_one_that_did_not_answer() {
   assert_eq!(miss["code"], "not-found");
   assert_eq!(off_road["items"][0]["resolved"]["state"], "refused");
   assert_eq!(off_road_text, StatusCode::FORBIDDEN);
-}
-
-#[test]
-fn a_stored_list_that_does_not_read_fails_the_row_naming_the_column_and_its_value() {
-  let scratch = crate::support::Scratch::make("stored-labels");
-  let store = bmo_project::store::Store::open(&scratch.join("project.db")).expect("the store opens");
-  store
-    .with(|db| {
-      db.execute(
-        "INSERT INTO projects (id, name, owner_account, company, made_by, created_at, changed_at) \
-         VALUES ('p', 'P', '4', '1', '4', 1, 1)",
-        [],
-      )?;
-      db.execute(
-        "INSERT INTO issues (id, project, number, title, state, severity, labels, raised_by, raised_at, changed_at) \
-         VALUES ('i', 'p', 1, 'T', 'open', 'low', 'not json', '4', 1, 1)",
-        [],
-      )
-    })
-    .expect("the rows are written");
-
-  let failed = store
-    .issues("p", &bmo_project::issues::IssuesQuery::default())
-    .expect_err("a list that does not read is no empty list");
-
-  assert!(
-    failed.error.contains("issues.labels") && failed.error.contains("not json"),
-    "{}",
-    failed.error
-  );
 }

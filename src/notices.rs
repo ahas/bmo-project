@@ -2,13 +2,14 @@
 //! still wait on, and the checks a supervisor left on its items whose work is done. Both are bmo-job's and read from
 //! it on every call; nothing of them is kept here.
 
-use std::collections::HashSet;
+use std::collections::{BTreeSet, HashSet};
 use std::sync::Arc;
 
 use axum::extract::{Path, Query, State};
-use axum::http::{HeaderMap, StatusCode};
-use axum::response::{IntoResponse, Json, Response};
+use axum::http::HeaderMap;
+use axum::response::Json;
 use reqwest::Method;
+use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::access::{Answer, upstream};
@@ -17,7 +18,6 @@ use crate::directory::id_text;
 use crate::error::ApiError;
 use crate::model::Permission;
 use crate::projects::{AccountQuery, open, queue_of};
-use crate::todos::item_of;
 use crate::upstream::query_text;
 
 /// The label a supervisor leaves a check under on an item whose work is done, the check its value.
@@ -112,35 +112,56 @@ pub async fn list(
   Ok(Json(json!({ "questions": questions, "checks": checks })))
 }
 
-/// `DELETE /projects/{projectId}/notices/checks/{itemId}`: the check marked done, its label taken off the item and
-/// every other label left standing.
-pub async fn check_done(
+/// How many checks one call marks done.
+const CHECKS_MAX: usize = 200;
+
+#[derive(Debug, Deserialize)]
+pub struct Checks {
+  pub items: Vec<String>,
+}
+
+/// `POST /projects/{projectId}/notices/checks`: the checks on the items named marked done, their label taken off
+/// and every other label left standing. An item named that is not in the project's queue or carries no check is
+/// passed over.
+pub async fn checks_done(
   State(app): State<Arc<App>>,
   headers: HeaderMap,
-  Path((id, item)): Path<(String, String)>,
+  Path(id): Path<String>,
   Query(query): Query<AccountQuery>,
-) -> Answer<Response> {
+  Json(named): Json<Checks>,
+) -> Answer<Json<Value>> {
   let opened = open(&app, &headers, query.account.as_deref(), &id).await?;
   opened.writes(Permission::Edit)?;
-  let standing = item_of(&app, &id, &item).await?;
-  if standing["labels"].get(OWNER_CHECK).is_none() {
-    return Err(ApiError::of("not-found", format!("No check stands on TODO item {item}.")));
+  if named.items.is_empty() || named.items.len() > CHECKS_MAX {
+    return Err(ApiError::of("bad-request", format!("A call takes 1 to {CHECKS_MAX} items.")));
+  }
+  let numbers: BTreeSet<i64> = named.items.iter().filter_map(|item| item.parse().ok()).collect();
+  if numbers.is_empty() {
+    return Ok(Json(json!({ "cleared": 0 })));
+  }
+  let ids = numbers.iter().map(i64::to_string).collect::<Vec<_>>().join(",");
+  let path = format!(
+    "/items{}",
+    query_text(&[("queueName", &queue_of(&id)), ("ids", &ids), ("limit", READ_MAX)])
+  );
+  let page = app.job.get(&path).await.map_err(upstream)?;
+  let checked: Vec<i64> = page["items"]
+    .as_array()
+    .into_iter()
+    .flatten()
+    .filter(|item| item["labels"].get(OWNER_CHECK).is_some())
+    .filter_map(|item| id_text(&item["id"])?.parse().ok())
+    .collect();
+  if checked.is_empty() {
+    return Ok(Json(json!({ "cleared": 0 })));
   }
   // One item's own change replaces its labels whole, so the check is taken off through the relabelling of items,
   // which merges: the check's key given null is taken off, and every other key stands.
-  let number: i64 = item
-    .parse()
-    .map_err(|_| ApiError::of("not-found", format!("No check stands on TODO item {item}.")))?;
   let relabeled = app
     .job
-    .send(Method::PATCH, "/items", &json!({ "ids": [number], "labels": { OWNER_CHECK: null } }))
+    .send(Method::PATCH, "/items", &json!({ "ids": checked, "labels": { OWNER_CHECK: null } }))
     .await
     .map_err(upstream)?;
-  if relabeled["refused"].as_array().is_some_and(|refused| !refused.is_empty()) {
-    return Err(ApiError::of(
-      "failed",
-      format!("bmo-job kept the check on TODO item {item}: {}", relabeled["refused"][0]),
-    ));
-  }
-  Ok(StatusCode::NO_CONTENT.into_response())
+  let cleared = relabeled["changed"].as_array().map_or(0, Vec::len);
+  Ok(Json(json!({ "cleared": cleared })))
 }
