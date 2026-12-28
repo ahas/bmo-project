@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { carriedChange, changedMarks, listRows, listSections, menuActs, keptGoal, openingPick, rowAddress } from "../app/domain/list";
+import { carriedChange, changedMarks, listRows, listSections, menuActs, openingPick, rowAddress } from "../app/domain/list";
 
 import type { ListInput } from "../app/domain/list";
 import type { Project, ProjectMark } from "../shared/types";
@@ -182,37 +182,10 @@ describe("the project the bare address opens", () => {
 });
 
 describe("where a row leads", () => {
-  const elsewhere = { id: "", fullPath: "/project" };
+  test("the open project's row keeps the address it stands at, any other leads to the project alone", () => {
+    const here = { id: "a", fullPath: "/project/a?tab=todos" };
 
-  test("the open project's row keeps the address it stands at", () => {
-    const here = { id: "a", fullPath: "/project/a?goal=g1&tab=goals" };
-    expect(rowAddress(project("a"), here, { id: "a", goal: "g2" })).toBe(here.fullPath);
-  });
-
-  test("the last open project's row leads back to the goal chosen in it", () => {
-    expect(rowAddress(project("a b"), elsewhere, { id: "a b", goal: "g&1" })).toBe("/project/a%20b?goal=g%261");
-  });
-
-  test("any other row leads to the project alone", () => {
-    expect(rowAddress(project("a b"), elsewhere, null)).toBe("/project/a%20b");
-    expect(rowAddress(project("b"), elsewhere, { id: "a", goal: "g1" })).toBe("/project/b");
-    expect(rowAddress(project("a"), elsewhere, { id: "a", goal: "" })).toBe("/project/a");
+    expect(rowAddress(project("a"), here)).toBe(here.fullPath);
+    expect(rowAddress(project("a b"), here)).toBe("/project/a%20b");
   });
 });
-
-describe("a goal the address lost", () => {
-  const before = { id: "a", goal: "g1" };
-
-  test("is put back while the same project stays open", () => {
-    expect(keptGoal(before, { id: "a", goal: "" })).toBe("g1");
-  });
-
-  test("is not carried to another project", () => {
-    expect(keptGoal(before, { id: "b", goal: "" })).toBeNull();
-  });
-
-  test("gives way to the goal a link names", () => {
-    expect(keptGoal(before, { id: "a", goal: "g2" })).toBeNull();
-  });
-});
-

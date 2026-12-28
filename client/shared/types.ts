@@ -70,7 +70,6 @@ export interface Goal {
   setAt: number;
   /** The project's repositories the goal concerns; none means all of them. */
   repositories: string[];
-  issues: string[];
   todos: TodoRef[];
   progress: GoalProgress;
 }
@@ -90,56 +89,15 @@ export interface Todo {
   labels?: Record<string, string>;
 }
 
-/** A line of the project's checklist (`docs/api.md`, 「Checklist」). */
-export interface ChecklistEntry {
-  id: string;
-  text: string;
-  done: boolean;
-  goal: string | null;
-  position: number;
-  madeBy: string;
-  madeAt: number;
-  changedAt: number;
-}
-
 export interface TodoRef {
   itemId: string;
   title: string;
   state: string;
-  /** The ids of the tags on it, as a goal's entry answers them; an issue's raised item carries none. */
+  /** The ids of the tags on it. */
   tags?: string[];
 }
 
-export type IssueState = "open" | "in-progress" | "resolved" | "closed";
-export type Severity = "low" | "normal" | "high" | "critical";
-
-export interface Comment {
-  id: string;
-  body: string;
-  by: string;
-  at: number;
-}
-
-export interface Issue {
-  id: string;
-  number: number;
-  title: string;
-  body: string;
-  state: IssueState;
-  severity: Severity;
-  labels: string[];
-  raisedBy: string;
-  raisedAt: number;
-  assignee: string | null;
-  goal: string | null;
-  items: string[];
-  /** The ids of the tags on it. */
-  tags: string[];
-  todos: TodoRef[];
-  comments?: Comment[];
-}
-
-/** A tag of the project, put on an entry of the goals view (`docs/api.md`, 「Tags」). */
+/** A tag of the project, put on a TODO item of the project (`docs/api.md`, 「Tags」). */
 export interface Tag {
   id: string;
   name: string;

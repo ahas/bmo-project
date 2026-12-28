@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { askedView, kindTabs } from "../app/domain/views";
+import { askedArrival, askedView, kindTabs } from "../app/domain/views";
 
 import type { Source } from "../shared/types";
 
@@ -15,12 +15,22 @@ describe("the views of attached kinds", () => {
     expect(tabs.map((tab) => tab.value)).toEqual(["artifact", "gadget"]);
     expect(askedView("artifacts", tabs)).toBe("artifact");
     expect(askedView("artifacts", [])).toBeNull();
-    expect(askedView("settings", [])).toBe("settings");
+    expect(askedView("goals", [])).toBe("todos");
   });
 
   test("a kind whose word is already taken is named with its source", () => {
     const tabs = kindTabs([source("a", "page", true), source("b", "page", true), source("c", "people", true)]);
 
     expect(tabs.map((tab) => tab.value)).toEqual(["a.page", "b.page", "c.people"]);
+  });
+});
+
+describe("an address that names a place", () => {
+  test("a goal or a TODO item opens the TODO tab, and only a single goal is asked to be shown", () => {
+    expect(askedArrival({ goal: "g1", todo: "12" })).toEqual({ goal: "g1" });
+    expect(askedArrival({ todo: "12" })).toEqual({ goal: null });
+    expect(askedArrival({ goal: "none" })).toEqual({ goal: null });
+    expect(askedArrival({ goal: "all" })).toEqual({ goal: null });
+    expect(askedArrival({ tab: "notices" } as { goal?: unknown })).toBeNull();
   });
 });

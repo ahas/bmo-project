@@ -52,11 +52,9 @@ import ChoicePick from "./ChoicePick.vue";
 
 import type { Goal, OwnedPipelines, Project } from "../../../shared/types";
 
-// `goal` is the goal the item is raised under, where the screen that opened this already stands for one: a goal's
-// own view passes it, the goal-less pane passes nothing at all, and a screen that lists the whole queue leaves it out
-// so the reader chooses here.
-const props = withDefaults(defineProps<{ project: Project; issue?: string | null; goal?: Goal | null }>(), {
-  issue: null,
+// `goal` is the goal the item is raised under: a goal's own heading passes it, and an act for the whole queue leaves
+// it out so the reader chooses here.
+const props = withDefaults(defineProps<{ project: Project; goal?: Goal | null | undefined }>(), {
   goal: undefined
 });
 
@@ -163,7 +161,6 @@ async function save(): Promise<void> {
   const held = under.value;
   try {
     await api.raiseTodo(props.project.id, {
-      ...(props.issue !== null ? { issue: props.issue } : {}),
       title: title.value.trim(),
       goalText: goalText.value,
       ...(background.value.trim() ? { background: background.value } : {}),

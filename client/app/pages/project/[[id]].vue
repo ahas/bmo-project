@@ -7,7 +7,7 @@
        the project last talked in; on a phone the list and the room each fill the screen, the way back to the list in the room's
        own bar under a console and in the room's head without one. Where the screen's own panel has no width to stand
        beside the room, it is a place of the address (`?tab=`) standing where the room stood, so the back gesture
-       closes it and the goal chosen inside it is a step of the history like any other. -->
+       closes it. An address naming a goal or a TODO item (`?goal=`, `?todo=`) opens the TODO tab. -->
   <ProjectFrame id="project">
     <template #body>
       <USplitter
@@ -190,8 +190,7 @@
                  console's stands at, and in the room's place below it. -->
             <aside
               v-if="!lending && tabs.length > 0 && asideShown"
-              class="flex shrink-0 flex-col border-s border-default"
-              :class="tabs.find((one) => one.value === tab)?.wide ? 'w-1/2' : 'w-[26rem]'"
+              class="flex w-[26rem] shrink-0 flex-col border-s border-default"
               :aria-label="$t('project.aria.panel')"
               data-project-panel
             >
@@ -239,17 +238,21 @@ import ProjectTab from "../../components/project/ProjectTab.vue";
 import RenameDialog from "../../components/project/RenameDialog.vue";
 import { useKeeping } from "../../composables/useKeeping";
 import { useMarks } from "../../composables/useMarks";
+import { useNoticesPanel } from "../../composables/useNoticesPanel";
 import { SERVICE, useProject } from "../../composables/useProject";
 import { useRoomUnread } from "../../composables/useRoomUnread";
 import { useSidePanel } from "../../composables/useSidePanel";
+import { useTodoPanel } from "../../composables/useTodoPanel";
+import { reaches } from "../../domain/access";
 import { PROSE } from "../../domain/prose";
 import { named } from "../../domain/kinds";
 import { LIST_SORTS, keepSort, listRows, listSections, openingPick, readSort, rowAddress } from "../../domain/list";
-import { VIEWS, VIEW_ICONS, askedView, kindTabs } from "../../domain/views";
+import { noticeSource } from "../../domain/notices";
+import { VIEWS, VIEW_ICONS, askedArrival, askedView, kindTabs } from "../../domain/views";
 
 import type { SplitterItem } from "@nuxt/ui";
 import type { LentSideTab } from "../../composables/useSidePanel";
-import type { ListSort, MenuAct, ProjectPlace } from "../../domain/list";
+import type { ListSort, MenuAct } from "../../domain/list";
 import type { Notices, Project, Source } from "../../../shared/types";
 import type { ProjectView } from "../../domain/views";
 import type { RoomTarget } from "../../domain/room-frame";
@@ -258,7 +261,7 @@ definePageMeta({ key: "project" });
 
 // The service's event types a project's screen reads again on (`docs/api.md`, 「Events」), each its prefix and kind.
 const EVENT_PREFIX = "project.";
-const EVENT_KINDS = ["changed", "members", "item", "issue", "goals", "context", "workers", "repositories", "checklist", "pipelines"];
+const EVENT_KINDS = ["changed", "members", "item", "goals", "context", "workers", "repositories", "pipelines"];
 // How often the notices are read again while a project stands chosen: a question or a check arrives from bmo-job,
 // which tells this unit nothing of it.
 const NOTICES_EVERY_MS = 60_000;
@@ -268,6 +271,8 @@ const { api, failed } = useProject();
 const route = useRoute();
 const router = useRouter();
 const offer = useSidePanel();
+const todoPanel = useTodoPanel();
+const noticesPanel = useNoticesPanel();
 
 // On a phone the list and the room each fill the screen; the screen's own right panel stands beside the room from
 // the width the console's side panel stands beside the page at.
@@ -361,7 +366,7 @@ function sortBy(picked: ListSort): void {
 
 const unread = useRoomUnread(() => [...live.value, ...archived.value].flatMap((one) => (one.room === null ? [] : [one.room])));
 const unreadOf = (one: Project): number => (one.room === null ? 0 : (unread[one.room] ?? 0));
-const addressOf = (one: Project): string => rowAddress(one, { id: id.value, fullPath: route.fullPath }, left.value);
+const addressOf = (one: Project): string => rowAddress(one, { id: id.value, fullPath: route.fullPath });
 
 const project = ref<Project | null>(null);
 const missing = ref(false);
@@ -370,7 +375,24 @@ const readFailed = ref(false);
 // Bumped on each read of the project after a change, so the view standing reads its own afresh.
 const stamp = ref(0);
 const notices = ref<Notices | null>(null);
-const noticeCount = computed(() => (notices.value === null ? 0 : notices.value.questions.length + notices.value.checks.length));
+// The goal an address asked to see in a project, until its TODO view has shown it.
+const asked = shallowRef<{ project: string; goal: string } | null>(null);
+
+// What the console's notices panel lists for the chosen project: its reads and marks are kept under the project.
+const noticesOf = computed(() => {
+  const standing = project.value;
+  const editable = standing !== null && standing.archivedAt === null && reaches(standing.access, "edit");
+  return noticeSource({
+    name: standing?.id ?? "project",
+    queue: standing?.queue ?? "",
+    notices: notices.value,
+    done: editable ? (items) => checksDone(standing.id, items) : undefined,
+    onItem: () => choose("todos")
+  });
+});
+const unreadNotices = noticesPanel?.unread(() => noticesOf.value);
+// The views the console lends no panel for do not stand.
+const views = VIEWS.filter((view) => (view !== "todos" || todoPanel !== null) && (view !== "notices" || noticesPanel !== null));
 
 // The attached services, none until first read. Where they cannot be read, the screen stands without their parts.
 const sources = ref<Source[] | null>(null);
@@ -398,19 +420,19 @@ const tabs = computed<LentSideTab[]>(() => {
     project: project.value,
     readFailed: readFailed.value,
     stamp: stamp.value,
-    notices: notices.value,
+    todoPanel,
+    noticesPanel,
+    noticeSource: noticesOf.value,
+    asked: asked.value?.project === id.value ? asked.value.goal : null,
     beside: lending,
-    answer: offer?.openQuestions,
     onChoose: choose,
-    onDone: checked,
-    onChanged: changed
+    onAsked: () => (asked.value = null)
   });
-  const own: LentSideTab[] = VIEWS.map((view) => ({
+  const own: LentSideTab[] = views.map((view) => ({
     value: view,
     label: t(`project.view.${view}`),
     icon: VIEW_ICONS[view],
-    count: view === "notices" ? noticeCount.value : undefined,
-    wide: view === "goals",
+    count: view === "notices" && project.value !== null ? unreadNotices?.value : undefined,
     shares: lending && view === "items" && ofKinds.value.length === 0,
     component: markRaw(ProjectTab),
     props: shared(view)
@@ -425,7 +447,7 @@ const tabs = computed<LentSideTab[]>(() => {
     component: markRaw(ProjectTab),
     props: { ...shared(one.value), shares: lending && index === 0, kindTab: one }
   }));
-  const after = VIEWS.indexOf("items") + 1;
+  const after = views.indexOf("items") + 1;
   return [...own.slice(0, after), ...kinds, ...own.slice(after)];
 });
 
@@ -590,9 +612,10 @@ async function act(one: Project, picked: MenuAct): Promise<void> {
   }
 }
 
-// A check marked done leaves the list at once.
-function checked(item: string): void {
-  if (notices.value !== null) notices.value = { ...notices.value, checks: notices.value.checks.filter((one) => one.itemId !== item) };
+async function checksDone(chosen: string, items: string[]): Promise<number> {
+  const { cleared } = await api.checksDone(chosen, items);
+  void loadNotices();
+  return cleared;
 }
 
 async function refresh(): Promise<void> {
@@ -607,17 +630,6 @@ async function refresh(): Promise<void> {
 // The screen stands at the bare project address or under one of its projects only while the reader is on this
 // screen; once they have left, the redirect back to the last-talked project belongs to no address but this one.
 const onProject = computed(() => route.path === "/project" || route.path.startsWith("/project/"));
-
-// The project last open here and the goal chosen in it, so that its row leads back to that goal once the list alone
-// stands.
-const left = shallowRef<ProjectPlace | null>(null);
-watch(
-  [id, () => String(route.query.goal ?? "")],
-  ([open, goal]) => {
-    if (onProject.value && open !== "") left.value = { id: open, goal };
-  },
-  { immediate: true }
-);
 
 // At a desk's width the bare address opens the project last talked in, or the first the list holds where no room
 // has spoken; on a phone it stays the list.
@@ -669,17 +681,33 @@ function listen(): void {
   for (const kind of EVENT_KINDS) source.addEventListener(`${EVENT_PREFIX}${kind}`, heard);
 }
 
-// A message the address comes to name (`?at=`) is kept for the chosen project's room and taken off the address, so
-// the same link pressed again goes there again.
+// What an address comes to name is taken once and off it, so the same link pressed again goes there again: a message
+// (`?at=`) is kept for the chosen project's room, and a goal or a TODO item (`?goal=`, `?todo=`) opens the TODO tab,
+// whatever `?tab=` says. `?todo=` itself stays, for the TODO panel to open the item. All in one step of the address,
+// since a second one read off the old address would put back what the first took off.
 const target = shallowRef<RoomTarget | null>(null);
 
-function takeTarget(): void {
-  const at = route.query.at;
-  if (!onProject.value || id.value === "" || typeof at !== "string") return;
-  target.value = { project: id.value, at };
-  void router.replace({ query: { ...route.query, at: undefined }, hash: route.hash });
+function takeAddress(): void {
+  if (!onProject.value || id.value === "") return;
+  const { at, goal } = route.query;
+  const rest = { ...route.query };
+  if (typeof at === "string") {
+    target.value = { project: id.value, at };
+    delete rest.at;
+  }
+  const arrival = askedArrival(route.query);
+  // The screen's own panel standing in the room's place is open only while the address names its tab.
+  const inPlace = offer === null && !asideShown.value;
+  if (arrival !== null) {
+    if (arrival.goal !== null) asked.value = { project: id.value, goal: arrival.goal };
+    delete rest.goal;
+    if (inPlace) rest.tab = "todos";
+    else delete rest.tab;
+  }
+  if (typeof at === "string" || goal !== undefined || rest.tab !== route.query.tab) void router.replace({ query: rest, hash: route.hash });
+  if (arrival !== null && !inPlace) choose("todos");
 }
-watch(() => route.query.at, takeTarget);
+watch([id, () => route.query.at, () => route.query.goal, () => route.query.todo], takeAddress);
 
 watch(id, (chosen) => {
   if (!onProject.value) return;
@@ -707,7 +735,7 @@ watch(asideShown, (wide) => {
 
 onMounted(() => {
   release = offer?.lend(() => tabs.value) ?? null;
-  takeTarget();
+  takeAddress();
   firstList = loadList();
   void pickLastTalked();
   void load();

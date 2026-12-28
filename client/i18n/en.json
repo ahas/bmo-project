@@ -5,21 +5,17 @@
     "title_link": "Link an item",
     "title_job": "Add job",
     "aria": {
-      "check_done": "#{id} checked",
       "panel": "Project panel",
-      "kinds": "Kind",
       "list": "Projects",
       "unread": "{count} unread messages"
     },
     "view": {
       "overview": "Overview",
       "items": "Items",
-      "issues": "Issues",
-      "todos": "To-dos",
+      "todos": "TODO",
       "people": "Members",
       "settings": "Settings",
       "chat": "Chat",
-      "goals": "Goals",
       "notices": "Notices"
     },
     "group": {
@@ -35,24 +31,6 @@
       "edit": "Edit",
       "manage": "Manage",
       "owner": "Owner"
-    },
-    "severity": {
-      "low": "Low",
-      "normal": "Normal",
-      "high": "High",
-      "critical": "Critical"
-    },
-    "issue_state": {
-      "open": "Open",
-      "in-progress": "In progress",
-      "resolved": "Resolved",
-      "closed": "Closed"
-    },
-    "issue_to": {
-      "open": "Reopen",
-      "in-progress": "Start",
-      "resolved": "Resolve",
-      "closed": "Close"
     },
     "item": {
       "ok": "Open",
@@ -72,8 +50,6 @@
       "handover": "Hand over",
       "goals": "Goals",
       "supervisors": "Supervisors",
-      "questions": "Decide",
-      "checks": "Check",
       "picture": "Project picture",
       "tags": "Tags",
       "pipelines": "Pipelines",
@@ -87,7 +63,6 @@
       "source": "What to link",
       "section": "Group (optional)",
       "why": "Note (optional)",
-      "severity": "Severity",
       "title": "Title",
       "goal_job": "Job goal",
       "background_job": "Background (optional)",
@@ -164,9 +139,6 @@
     },
     "placeholder": {
       "section": "New group name",
-      "issue": "New issue title",
-      "todo": "New to-do",
-      "comment": "Comment",
       "account": "Find the new owner",
       "unit": "Find a unit",
       "repository": "Find a repository",
@@ -176,7 +148,6 @@
       "why": "Why it is linked",
       "own_project": "My own project",
       "supervisor": "Find a supervisor",
-      "search": "Find by title or number",
       "search_projects": "Search projects",
       "room": "Find a room"
     },
@@ -190,9 +161,6 @@
       "add_section": "Add a group",
       "remove_section": "Delete group",
       "unlink": "Unlink",
-      "raise": "Add",
-      "comment": "Comment",
-      "new_todo": "Add a to-do",
       "new_job": "Add job",
       "invite": "Add",
       "take_out": "Remove",
@@ -208,15 +176,10 @@
       "delete": "Delete",
       "share": "Share",
       "handover": "Hand over",
-      "job_from_issue": "Add job",
       "new_goal": "Add goal",
       "remove_goal": "Delete goal",
       "move_goal": "Move to goal",
-      "unfold_done": "Expand {n} done",
-      "fold_done": "Collapse {n} done",
       "bring_supervisor": "Add",
-      "answer": "Answer",
-      "check_done": "Checked",
       "close_panel": "Close panel",
       "open_panel": "Open panel",
       "choose_picture": "Choose picture",
@@ -238,7 +201,8 @@
       "sort": "Sort",
       "arrange": "Customize",
       "arranged": "Done",
-      "new_own_supervisor": "New own supervisor"
+      "new_own_supervisor": "New own supervisor",
+      "set_state": "Set status: {state}"
     },
     "status": {
       "unpinned": "{name} unpinned",
@@ -263,9 +227,6 @@
       "source_refused": "You cannot search {service} here.",
       "source_unreachable": "{service} does not answer.",
       "pick_another": "Choose another kind.",
-      "no_jobs": "No jobs",
-      "no_issues": "No issues",
-      "no_todos": "No to-dos",
       "no_units": "No units",
       "no_workers": "No agents",
       "no_repositories": "No repositories",
@@ -273,19 +234,14 @@
       "no_models": "No model runs this role",
       "no_people": "No people",
       "no_goals": "No goals yet",
-      "no_goal_todos": "This goal has no to-dos yet",
       "goal_removed": "The goal was deleted",
       "goal_left": "{n} jobs left standing",
-      "issue_moved": "The issue was moved",
-      "item_count": "{n} items",
       "no_supervisors": "No supervisors",
-      "no_notices": "Nothing waits on you",
       "choose": "Choose a project",
       "picture_removed": "The picture was deleted",
       "not_a_picture": "This file can't be read as a picture",
       "picture_too_large": "The picture file is too large",
       "no_tags": "No tags",
-      "no_matches": "No matches",
       "no_pipelines": "No pipelines",
       "owned_failed": "Could not be read",
       "no_skills": "No skills",
@@ -319,7 +275,8 @@
       "follow_all_effect": "The instructions, model, effort, skills and MCP set for this project are deleted",
       "delete_supervisor": "Delete this supervisor?",
       "delete_supervisor_effect": "Its memory and settings are deleted with it. This cannot be undone",
-      "delete_own_effect": "The memory and settings of the project supervisors {names} are deleted too"
+      "delete_own_effect": "The memory and settings of the project supervisors {names} are deleted too",
+      "finish_goal": "Set this goal done?"
     },
     "code": {
       "not-found": "Not found",
@@ -393,12 +350,6 @@
       "sky": "Sky blue",
       "violet": "Violet",
       "pink": "Pink"
-    },
-    "entry": {
-      "all": "All",
-      "job": "Job",
-      "todo": "Todo",
-      "issue": "Issue"
     },
     "setting": {
       "instructions": "Instructions",

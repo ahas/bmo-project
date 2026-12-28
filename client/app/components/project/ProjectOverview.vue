@@ -1,6 +1,6 @@
 <template>
   <!-- What the project is (`docs/design.md`, 「The context」): its description and its context written from the
-       version that stands. Its goals and their work stand in the goals view; only the line that leads there, with how
+       version that stands. Its goals and their work stand in the TODO view; only the line that leads there, with how
        many goals stand in each state, is kept here. -->
   <div class="flex flex-col gap-6 p-4">
     <MarkdownText v-if="props.project.description" class="text-sm text-default" :body="props.project.description" />
@@ -82,7 +82,7 @@ async function load(): Promise<void> {
   }
 }
 
-// The goals are a tab of the panel the overview stands in, which shows them.
+// The goals are headings of the TODO tab of the panel the overview stands in.
 function toGoals(): void {
   emit("goals");
 }

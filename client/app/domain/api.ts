@@ -6,14 +6,11 @@ import { sorted } from "bmo-ui/app/domain/relay-failure";
 
 import type { Call } from "bmo-ui/app/domain/relay-failure";
 import type {
-  ChecklistEntry,
   Choice,
   ChoiceKind,
-  Comment,
   Context,
   Found,
   Goal,
-  Issue,
   Item,
   JoinedUnit,
   LinkedRoom,
@@ -69,7 +66,7 @@ export function createProjectApi(raw: Call) {
     marks: () => call<ListPage<ProjectMark>>("/projects/marks"),
     setMarks: (id: string, marks: Pick<ProjectMark, "pinned" | "hidden"> & Partial<Pick<ProjectMark, "position">>) => call<ProjectMark>(at(id, "/marks"), { method: "PUT", body: marks }),
     notices: (id: string) => call<Notices>(at(id, "/notices")),
-    checkDone: (id: string, item: string) => call<null>(at(id, `/notices/checks/${seg(item)}`), { method: "DELETE" }),
+    checksDone: (id: string, items: string[]) => call<{ cleared: number }>(at(id, "/notices/checks"), { method: "POST", body: { items } }),
     change: (id: string, body: { name?: string; description?: string }) => call<Project>(at(id), { method: "PATCH", body }),
     setPicture: (id: string, file: File) => call<Project>(at(id, "/picture"), { method: "PUT", body: file }),
     dropPicture: (id: string) => call<Project>(at(id, "/picture"), { method: "DELETE" }),
@@ -86,12 +83,6 @@ export function createProjectApi(raw: Call) {
     changeGoal: (id: string, goal: string, body: Record<string, unknown>) =>
       call<Goal>(at(id, `/goals/${seg(goal)}`), { method: "PATCH", body }),
     removeGoal: (id: string, goal: string) => call<null>(at(id, `/goals/${seg(goal)}`), { method: "DELETE" }),
-
-    issues: (id: string) => call<ListPage<Issue>>(at(id, "/issues"), { query: { limit: "200" } }),
-    issue: (id: string, issue: string) => call<Issue>(at(id, `/issues/${seg(issue)}`)),
-    raiseIssue: (id: string, body: { title: string; body?: string; severity?: string; goal?: string }) => call<Issue>(at(id, "/issues"), { method: "POST", body }),
-    changeIssue: (id: string, issue: string, body: Record<string, unknown>) => call<Issue>(at(id, `/issues/${seg(issue)}`), { method: "PATCH", body }),
-    comment: (id: string, issue: string, body: string) => call<Comment>(at(id, `/issues/${seg(issue)}/comments`), { method: "POST", body: { body } }),
 
     tags: (id: string) => call<ListPage<Tag>>(at(id, "/tags")),
     addTag: (id: string, body: TagFields) => call<Tag>(at(id, "/tags"), { method: "POST", body }),
@@ -110,8 +101,10 @@ export function createProjectApi(raw: Call) {
     todos: (id: string, query: Record<string, string> = {}) => call<ListPage<Todo>>(at(id, "/todos"), { query: { limit: "200", ...query } }),
     raiseTodo: (
       id: string,
-      body: { title: string; goalText: string; background?: string; role: string; model?: string; repository?: string; goal?: string; issue?: string; pipeline?: string }
+      body: { title: string; goalText: string; background?: string; role: string; model?: string; repository?: string; goal?: string; pipeline?: string }
     ) => call<Todo>(at(id, "/todos"), { method: "POST", body }),
+    moveTodos: (id: string, items: string[], goal: string | null) =>
+      call<{ refused: { itemId: string; code: string; error: string }[] }>(at(id, "/todos"), { method: "PATCH", body: { items, goal } }),
 
     pipelines: (id: string) => call<OwnedPipelines>(at(id, "/pipelines")),
     choosePipeline: (id: string, name: string | null) => call<OwnedPipelines>(at(id, "/pipelines"), { method: "PATCH", body: { default: name } }),
@@ -121,12 +114,6 @@ export function createProjectApi(raw: Call) {
     changePipeline: (id: string, name: string, body: object) => call<unknown>(at(id, `/pipelines/${seg(name)}`), { method: "PUT", body }),
     removePipeline: (id: string, name: string) => call<null>(at(id, `/pipelines/${seg(name)}`), { method: "DELETE" }),
     pipelineChoices: (id: string) => call<unknown>(at(id, "/pipeline-choices")),
-    checklist: (id: string) => call<ListPage<ChecklistEntry>>(at(id, "/checklist")),
-    addCheck: (id: string, body: { text: string; goal?: string }) => call<ChecklistEntry>(at(id, "/checklist"), { method: "POST", body }),
-    changeCheck: (id: string, entry: string, body: { done?: boolean; position?: number }) =>
-      call<ChecklistEntry>(at(id, `/checklist/${seg(entry)}`), { method: "PATCH", body }),
-    removeCheck: (id: string, entry: string) => call<null>(at(id, `/checklist/${seg(entry)}`), { method: "DELETE" }),
-
     members: (id: string) => call<ListPage<Member>>(at(id, "/members"), { query: { limit: "200" } }),
     setMember: (id: string, account: string, permission: string) =>
       call<Member>(at(id, `/members/${seg(account)}`), { method: "PUT", body: { permission } }),
