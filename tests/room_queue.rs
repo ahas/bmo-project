@@ -327,7 +327,11 @@ async fn a_project_the_account_may_not_edit_shows_in_no_answer() {
   let several = elsewhere(&world, 3, json!(["app", "site"]), Value::Null).await;
   let said = several.to_string();
   assert_eq!(several["code"], "project-ambiguous", "{said}");
-  assert!(![hidden.as_str(), read.as_str(), "Hidden", "Readable"].iter().any(|name| said.contains(name)));
+  assert!(
+    ![hidden.as_str(), read.as_str(), "Hidden", "Readable"]
+      .iter()
+      .any(|name| said.contains(name))
+  );
 }
 
 #[tokio::test]
@@ -357,7 +361,8 @@ async fn a_projects_room_files_no_other_projects_work() {
   let world = World::start("room-queue-own-room").await;
   let id = holding(&world, "4", "Harbor", &[]).await;
   let chosen = async |project: &str| {
-    let ask = json!({ "room": 77, "account": 4, "repositories": [], "byRepository": true, "project": project });
+    let ask =
+      json!({ "room": 77, "account": 4, "repositories": [], "byRepository": true, "project": project });
     let request = world.ran.call("POST", "/hooks/room-queue", TOKEN);
     answer_to(request.json(&json!({ "ask": ask }))).await
   };
