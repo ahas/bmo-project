@@ -8,6 +8,7 @@ use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Json, Response};
 use rusqlite::{OptionalExtension, Row as SqlRow, params};
 use serde::{Deserialize, Serialize};
+use serde_json::json;
 
 use crate::access::{
   Answer, Caller, caller, held_by, outsiders_words, permission, short_of, unread, upstream,
@@ -105,6 +106,21 @@ impl Store {
          ORDER BY changed_at DESC, id DESC"
       ))?;
       let rows = statement.query_map(params![company, archived, room, after_at, after_id], row_of)?;
+      rows.collect()
+    })
+  }
+
+  /// The live projects including any of `repositories`, newest changed first.
+  pub fn projects_holding(&self, repositories: &[&str]) -> Result<Vec<Row>, ApiError> {
+    let repositories = json!(repositories).to_string();
+    self.with(|db| {
+      let mut statement = db.prepare_cached(&format!(
+        "SELECT {COLUMNS} FROM projects
+         WHERE archived_at IS NULL AND EXISTS (SELECT 1 FROM repositories
+           WHERE project = projects.id AND repository IN (SELECT value FROM json_each(?1)))
+         ORDER BY changed_at DESC, id DESC"
+      ))?;
+      let rows = statement.query_map([repositories], row_of)?;
       rows.collect()
     })
   }

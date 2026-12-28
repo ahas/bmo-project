@@ -10,6 +10,9 @@ project's alone reaches that project and no other.
   `project_open` before answering, and file what you produce there into it with `project_link`.
 - **Elsewhere,** file into a project only when the person tells you to record something there, or the talk is
   about the project's matter and you produce something for it. Where you cannot tell which project, ask.
+- **Work asked for outside the project's rooms** is raised with `file_item`, not `project_todo`: naming its
+  repository lands it in the queue of the one project you may edit that holds it, and the news of its end still
+  comes to the room that asked. `project` there takes a project's id, or `none` for work of no project.
 - **Link the thing where it already stands** — the note, the artifact, the file. An answer worth keeping
   that stands only as words is written into a note or an artifact first, and that is linked. A chat message is
   never linked.
@@ -92,7 +95,9 @@ A refusal comes back with why, who may and the next step. `not-found` is a proje
 read; `forbidden` asks a permission they lack; `version-conflict` asks to read the context again before writing.
 `project_link` answers `bad-request` for a source that is not attached or a kind it does not offer, naming those
 offered: link again with one of them. `not-in-project` is a repository the project does not include: add it with
-`project_repository`. `unknown-pipeline` is a name
+`project_repository`. A `file_item` filing is also refused as `project-ambiguous` where several projects hold its
+repository (ask which where you cannot tell, and file again with its id in `project`, or `none`) and as
+`room-of-project` where a project's room names another `project` (leave it out). `unknown-pipeline` is a name
 `project_pipeline` does not list. `unknown-repository` is one agency does not hold: run `bmo repository add` first. `forbidden`
 on adding a repository asks the `manage` permission. `goal-needed` is an item raised with no goal and lists the
 goals to choose from; `goal-done` is an unfinished item put under a done goal; `placed-by-person` is a move of an item

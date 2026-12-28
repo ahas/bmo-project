@@ -94,6 +94,7 @@ Every code the service answers, with its status:
 | `not-a-member` | 422 | A person named who does not hold what the change needs |
 | `unknown-repository` | 422 | A repository agency does not hold |
 | `not-in-project` | 422 | A repository that is not one of the project's |
+| `project-ambiguous`, `room-of-project` | 422 | The `room-queue` hook's refusals of a filing whose project is not settled, or names another than its room's (「The room-queue hook」) |
 | `unknown-goal`, `unknown-issue`, `unknown-tag` | 422 | A goal, an issue or a tag that is not the project's |
 | `duplicate-tag` | 422 | A tag name the project already holds, whatever its case |
 | `not-in-goal` | 422 | A repository the goal does not concern |
@@ -635,22 +636,37 @@ take is not recorded, so the next pass sends it again.
 ## The room-queue hook
 
 Agency asks its `room-queue` hook point (agency `docs/api.md`, 「Hook points」) as an item is filed from a room,
-and this unit answers it, so an item filed in a project's room stands in the project's TODO queue whichever tool
-raised it. As the service starts it registers its route there, `PUT /hooks/room-queue` with `url` (its own
+and this unit answers it, so an item stands in the TODO queue of the project of the room it was filed in, or of
+the project holding its repositories, whichever tool raised it. As the service starts it registers its route there, `PUT /hooks/room-queue` with `url` (its own
 address with the route's path) and `token` (the service token), asking again with a growing wait until agency
 takes it; with no agency or no service token set it registers nothing.
 
 | Method | Path | Does |
 |---|---|---|
-| POST | `/hooks/room-queue` | Answers one ask — `{point, ask}`, `ask` being `room`, `account` (or null), `repository` (or null) and `repositories` — 200 `{answer}`; agency's key (「Who calls」) or the service token, with no `Holder-Name` |
+| POST | `/hooks/room-queue` | Answers one ask — `{point, ask}`, `ask` being `room`, `account` (or null), `repository` (or null), `repositories`, `byRepository`, `project` (an id, `none` or null) and `boundRoom` (or null) — 200 `{answer}`; agency's key (「Who calls」) or the service token, with no `Holder-Name` |
 
-The room asked about is a project's own or one linked to it (「Linked rooms」). The answer is null where no live
-project has that room; `{queueName, scope}`, the project's, where the account
-holds `edit` on it and every repository named is one of the project's; else `{code, error, next}`, `forbidden`
-or `not-in-project`, which agency refuses the filing with. In a room whose program serves several rooms, every
-account speaking there also holds `edit`, else `forbidden`; an ask made while no round stands there is judged on its
-account alone. Where the permission or the room's link cannot be read the
-call itself fails, and agency files nothing.
+The answer is null, `{queueName, scope, placed?}`, or `{code, error, next}`, which agency refuses the filing with.
+`placed` is the sentence telling the filer where the item went, given from a room that is no project's.
+
+**In a project's room or one linked to it** (「Linked rooms」) the item is that project's: the place where the
+account holds `edit` on it and every repository named is one of the project's; else `forbidden` or
+`not-in-project`. A `project` naming `none` or another project is `room-of-project`. In a room whose program serves
+several rooms, every account speaking there also holds `edit`, else `forbidden`; an ask made while no round stands
+there is judged on its account alone.
+
+**In any other room** the answer is null without `byRepository`, or with `project` `none`. A `project` id is judged:
+`not-found` where no live project of that id is read, `forbidden` short of `edit`, `not-in-project` for a repository
+it lacks. With no `project`, only the live projects that hold one of the named repositories and that the account
+holds `edit` on count, a `boundRoom` supervisor reaching that room's project alone:
+
+| Counted | Answer |
+|---|---|
+| None, or no repository named | null |
+| One, holding every repository named | its place and `placed` |
+| One, lacking some | `not-in-project`, naming those it lacks |
+| Several | `project-ambiguous`, naming each with its id and what it lacks |
+
+Where a permission or the room's link cannot be read the call itself fails, and agency files nothing.
 
 ## The turn's brief
 
@@ -777,7 +793,7 @@ key naming no one is sent every event (「Who calls」).
 | agency | `GET /repositories/{repositoryName}` | Whether a repository is held |
 | agency | `GET /jobs?running=true&limit=500`, `GET /jobs?limit=500` | The jobs of the project's items, the two answers merged by id |
 | agency | `PATCH /jobs/{jobId}` (`state` `stopped`, `report`) | Stopping a deleted project's running jobs |
-| agency | `PUT /hooks/room-queue` | Registering this unit's answer for an item filed from a project's room (「The room-queue hook」) |
+| agency | `PUT /hooks/room-queue` | Registering this unit's answer for where an item filed from a room goes (「The room-queue hook」) |
 | bmo-job | `POST /items`, `GET /items`, `PATCH /items/{itemId}`, `POST /items/{itemId}/rewrites`, `POST /items/{itemId}/notes` | Raising, approving, reading and changing the project's TODO items, as the caller `project` its settings name an approver; reading the items carrying a check |
 | bmo-job | `PATCH /items` (`ids`, `labels`) | Taking a check off, the relabelling that merges: an item's own change replaces its labels whole |
 | bmo-job | `GET /questions?addressee=person&state=open,paused` | The questions waiting on a person, for the notices |

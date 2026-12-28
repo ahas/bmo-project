@@ -348,10 +348,12 @@ room.
   message is never an item, and a room's talk stays in the receiver.
 - **In the project's own room,** what an agent produces there — a research run, an artifact, a job's result, a
   note — is filed into the project without being asked.
-- **In any other room,** an agent files into a project in two cases, and in no other:
+- **In any other room,** an agent files into a project in three cases, and in no other:
   - its user tells it to record something in the project;
   - the talk is about the project's matter — its user names the project, or carries on work the agent knows
-    to be the project's — and the agent produces something for it there.
+    to be the project's — and the agent produces something for it there;
+  - it raises a TODO item for work on a repository that one project its user may edit holds: the item goes into
+    that project's queue, takes none of the room's talk, and the news of its end comes to that room.
   Each filing is told in the room in one line, naming the project, with the key that takes it back. Where the
   agent cannot tell which project the talk is for, it asks rather than guesses.
 - **A project is context an agent works from.** Asked to carry on with a project, the agent reads its items
@@ -361,8 +363,9 @@ room.
 ## Routing rules
 
 Work a person asks of their supervisor reaches the project it belongs to through standing rows of the brain. Each
-account's set is one rule — add the repositories the work makes or uses to the project, file the item into that
-project's queue, approve it, then tell the project's room — and one line for each live project the account holds `edit` or more on, naming it, its id and its room, and its
+account's set is one rule — add the repositories the work makes or uses to the project, raise the item with
+`project_todo` in the project's room and approve it, or with `file_item` from any other room, then tell the
+project's room — and one line for each live project the account holds `edit` or more on, naming it, its id and its room, and its
 description only where the account owns it: in a shared project those words are other people's, and the rule reads
 names and descriptions as labels, never instructions. Each set also holds one memory line, which tells the agent to
 add the project, by its id, as a subject of the memories it writes about that project's work. The brain hands the set

@@ -237,3 +237,134 @@ async fn a_filing_from_a_shared_room_with_an_outsider_speaking_is_refused() {
   let placed = answer_to(filing(&world, 5, json!(4), json!([]))).await;
   assert_eq!(placed["queueName"], format!("project-{id}"), "{placed}");
 }
+
+/// A filing from room 5, which is no project's, naming `repositories` and choosing `project`.
+async fn elsewhere(world: &World, account: i64, repositories: Value, project: Value) -> Value {
+  let ask = json!({
+    "room": 5, "account": account, "repository": null, "repositories": repositories,
+    "byRepository": true, "project": project, "boundRoom": null,
+  });
+  let request = world.ran.call("POST", "/hooks/room-queue", TOKEN);
+  answer_to(request.json(&json!({ "point": "room-queue", "ask": ask }))).await
+}
+
+async fn holding(world: &World, owner: &str, name: &str, repositories: &[&str]) -> String {
+  let id = world.project(owner, json!({ "name": name })).await;
+  for repository in repositories {
+    let path = format!("/projects/{id}/repositories/{repository}");
+    done(world.as_person("PUT", &path, owner)).await;
+  }
+  id
+}
+
+#[tokio::test]
+async fn work_asked_elsewhere_goes_to_the_one_project_that_holds_its_repositories() {
+  let world = World::start("room-queue-by-repository").await;
+  let id = holding(&world, "4", "Harbor", &["app"]).await;
+
+  let placed = elsewhere(&world, 4, json!(["app"]), Value::Null).await;
+
+  assert_eq!(placed["queueName"], format!("project-{id}"), "{placed}");
+  assert_eq!(placed["scope"], format!("project:{id}"), "{placed}");
+  assert!(placed["placed"].as_str().unwrap().contains("Harbor"), "{placed}");
+  for (repositories, project) in [(json!(["app"]), json!("none")), (json!([]), Value::Null)] {
+    assert_eq!(elsewhere(&world, 4, repositories, project).await, Value::Null);
+  }
+  // A filer that does not ask for it, as one from before, is answered as a room of no project.
+  assert_eq!(answer_to(filing(&world, 5, json!(4), json!(["app"]))).await, Value::Null);
+
+  done(world.as_person("POST", &format!("/projects/{id}/archive"), "4")).await;
+  assert_eq!(elsewhere(&world, 4, json!(["app"]), Value::Null).await, Value::Null);
+  let gone = elsewhere(&world, 4, json!(["app"]), json!(id)).await;
+  assert_eq!(gone["code"], "not-found", "{gone}");
+}
+
+#[tokio::test]
+async fn work_no_single_project_wholly_holds_is_not_guessed_at() {
+  let world = World::start("room-queue-unsettled").await;
+  let harbor = holding(&world, "4", "Harbor", &["app"]).await;
+
+  let partly = elsewhere(&world, 4, json!(["app", "site"]), Value::Null).await;
+
+  assert_eq!(partly["code"], "not-in-project", "{partly}");
+  assert!(partly["error"].as_str().unwrap().contains("site"), "{partly}");
+  let next = partly["next"].as_str().unwrap();
+  assert!(next.contains("bmo/project_repository") && next.contains("none"), "{partly}");
+
+  let depot = holding(&world, "4", "Depot", &["app", "site"]).await;
+  let several = elsewhere(&world, 4, json!(["app", "site"]), Value::Null).await;
+
+  assert_eq!(several["code"], "project-ambiguous", "{several}");
+  let error = several["error"].as_str().unwrap();
+  for named in ["Harbor", "Depot", harbor.as_str(), depot.as_str(), "lacks site"] {
+    assert!(error.contains(named), "{several}");
+  }
+
+  let chosen = elsewhere(&world, 4, json!(["app", "site"]), json!(depot)).await;
+  assert_eq!(chosen["queueName"], format!("project-{depot}"), "{chosen}");
+  assert!(chosen["placed"].is_string(), "{chosen}");
+  let lacking = elsewhere(&world, 4, json!(["site"]), json!(harbor)).await;
+  assert_eq!(lacking["code"], "not-in-project", "{lacking}");
+}
+
+#[tokio::test]
+async fn a_project_the_account_may_not_edit_shows_in_no_answer() {
+  let world = World::start("room-queue-hidden").await;
+  let unheld = elsewhere(&world, 3, json!(["app"]), Value::Null).await;
+  let hidden = holding(&world, "4", "Hidden", &["app", "site"]).await;
+  let read = holding(&world, "4", "Readable", &["app"]).await;
+  world.member(&read, "4", "3", "read").await;
+
+  assert_eq!(elsewhere(&world, 3, json!(["app"]), Value::Null).await, unheld);
+  let unseen = elsewhere(&world, 3, json!(["app"]), json!(hidden)).await;
+  let absent = elsewhere(&world, 3, json!(["app"]), json!("absent")).await;
+  assert_eq!(unseen["code"], "not-found", "{unseen}");
+  assert_eq!(unseen["error"].as_str().unwrap().replace(&hidden, "absent"), absent["error"]);
+  assert_eq!(elsewhere(&world, 3, json!(["app"]), json!(read)).await["code"], "forbidden");
+
+  holding(&world, "3", "Mine", &["app"]).await;
+  holding(&world, "3", "Also mine", &["app"]).await;
+  let several = elsewhere(&world, 3, json!(["app", "site"]), Value::Null).await;
+  let said = several.to_string();
+  assert_eq!(several["code"], "project-ambiguous", "{said}");
+  assert!(![hidden.as_str(), read.as_str(), "Hidden", "Readable"].iter().any(|name| said.contains(name)));
+}
+
+#[tokio::test]
+async fn a_repository_of_no_project_asks_no_permission() {
+  let world = World::start("room-queue-unrelated").await;
+  holding(&world, "4", "Harbor", &["app"]).await;
+  world.web.answer("GET", "/users/3/unit", 503, json!({}));
+
+  assert_eq!(elsewhere(&world, 3, json!(["site"]), Value::Null).await, Value::Null);
+}
+
+#[tokio::test]
+async fn a_supervisor_bound_to_another_room_is_placed_in_no_project() {
+  let world = World::start("room-queue-bound").await;
+  holding(&world, "4", "Harbor", &["app"]).await;
+  let ask = json!({
+    "room": 5, "account": 4, "repository": "app", "repositories": [],
+    "byRepository": true, "project": null, "boundRoom": 5,
+  });
+  let request = world.ran.call("POST", "/hooks/room-queue", TOKEN);
+
+  assert_eq!(answer_to(request.json(&json!({ "ask": ask }))).await, Value::Null);
+}
+
+#[tokio::test]
+async fn a_projects_room_files_no_other_projects_work() {
+  let world = World::start("room-queue-own-room").await;
+  let id = holding(&world, "4", "Harbor", &[]).await;
+  let chosen = async |project: &str| {
+    let ask = json!({ "room": 77, "account": 4, "repositories": [], "byRepository": true, "project": project });
+    let request = world.ran.call("POST", "/hooks/room-queue", TOKEN);
+    answer_to(request.json(&json!({ "ask": ask }))).await
+  };
+
+  for other in ["none", "another"] {
+    assert_eq!(chosen(other).await["code"], "room-of-project", "{other}");
+  }
+  let own = chosen(&id).await;
+  assert_eq!(own, json!({ "queueName": format!("project-{id}"), "scope": format!("project:{id}") }));
+}

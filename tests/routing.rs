@@ -42,7 +42,7 @@ async fn a_new_project_declares_the_rules_and_its_line_to_its_makers_agents() {
   );
   let rule = rows[0]["text"].as_str().unwrap();
   assert!(
-    ["bmo/project_todo", "bmo/project_repository", "file_item", "approve", "bmo/say"]
+    ["bmo/project_todo", "bmo/project_repository", "file_item", "`project`", "approve", "bmo/say"]
       .iter()
       .all(|step| rule.contains(step)),
     "{rule}"
