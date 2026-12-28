@@ -322,15 +322,6 @@
       "program-room-differs": "이 프로젝트에 연결된 방이 아닙니다",
       "no-shared-supervisor": "그 방과 프로젝트 방 모두에 답하는 감독관이 없습니다"
     },
-    "todo_state": {
-      "draft": "초안",
-      "open": "대기",
-      "leased": "진행 중",
-      "held": "보류",
-      "done": "완료",
-      "dropped": "버림",
-      "merged": "합쳐짐"
-    },
     "goal_state": {
       "planned": "계획 중",
       "active": "진행 중",

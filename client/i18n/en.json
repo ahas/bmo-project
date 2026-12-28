@@ -322,15 +322,6 @@
       "program-room-differs": "That room is not linked to this project",
       "no-shared-supervisor": "No supervisor answers both in that room and in the project room"
     },
-    "todo_state": {
-      "draft": "Draft",
-      "open": "Waiting",
-      "leased": "Under way",
-      "held": "Held",
-      "done": "Done",
-      "dropped": "Dropped",
-      "merged": "Merged"
-    },
     "goal_state": {
       "planned": "Planned",
       "active": "Under way",

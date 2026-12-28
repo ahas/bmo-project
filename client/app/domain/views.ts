@@ -35,9 +35,9 @@ export function kindTabs(sources: readonly Source[]): KindTab[] {
 const FORMER: Record<string, string> = { artifacts: "artifact", goals: "todos" };
 
 /** The tab an address asks for, or none where no tab standing answers to the word. */
-export function askedView(asked: string, tabs: readonly KindTab[]): string | null {
+export function askedView(asked: string, tabs: readonly KindTab[], views: readonly string[] = VIEWS): string | null {
   const word = FORMER[asked] ?? asked;
-  return (VIEWS as readonly string[]).includes(word) || tabs.some((tab) => tab.value === word) ? word : null;
+  return views.includes(word) || tabs.some((tab) => tab.value === word) ? word : null;
 }
 
 /** What an address that names a goal or a TODO item asks for: the TODO tab, and the goal to show under it. None where

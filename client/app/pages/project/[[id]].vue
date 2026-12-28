@@ -401,7 +401,7 @@ const ofKinds = computed(() => kindTabs(sources.value ?? []));
 // The tab the screen's own panel shows: held by the screen while the panel stands beside the room, and the
 // address's `?tab=` below that width, where a tab named there stands the panel open in the room's place.
 const tab = ref<string>("overview");
-const askedTab = computed(() => askedView(String(route.query.tab ?? ""), ofKinds.value));
+const askedTab = computed(() => askedView(String(route.query.tab ?? ""), ofKinds.value, views));
 const panelShown = computed(() => offer === null && !asideShown.value && project.value !== null && askedTab.value !== null);
 const shownTab = computed<string>({
   get: () => (asideShown.value ? tab.value : (askedTab.value ?? "overview")),
@@ -422,7 +422,7 @@ const tabs = computed<LentSideTab[]>(() => {
     stamp: stamp.value,
     todoPanel,
     noticesPanel,
-    noticeSource: noticesOf.value,
+    noticeSource: notices.value === null ? undefined : noticesOf.value,
     asked: asked.value?.project === id.value ? asked.value.goal : null,
     beside: lending,
     onChoose: choose,
@@ -432,7 +432,7 @@ const tabs = computed<LentSideTab[]>(() => {
     value: view,
     label: t(`project.view.${view}`),
     icon: VIEW_ICONS[view],
-    count: view === "notices" && project.value !== null ? unreadNotices?.value : undefined,
+    count: view === "notices" && project.value !== null && notices.value !== null ? unreadNotices?.value : undefined,
     shares: lending && view === "items" && ofKinds.value.length === 0,
     component: markRaw(ProjectTab),
     props: shared(view)
@@ -695,7 +695,7 @@ function takeAddress(): void {
     target.value = { project: id.value, at };
     delete rest.at;
   }
-  const arrival = askedArrival(route.query);
+  const arrival = todoPanel === null ? null : askedArrival(route.query);
   // The screen's own panel standing in the room's place is open only while the address names its tab.
   const inPlace = offer === null && !asideShown.value;
   if (arrival !== null) {

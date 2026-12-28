@@ -19,7 +19,14 @@
       :asked="props.asked"
       :on-asked="props.onAsked"
     />
-    <component :is="props.noticesPanel.component" v-else-if="props.view === 'notices' && props.noticesPanel" :key="props.project.id" :source="props.noticeSource" />
+    <template v-else-if="props.view === 'notices' && props.noticesPanel">
+      <component :is="props.noticesPanel.component" v-if="props.noticeSource" :key="props.project.id" :source="props.noticeSource" />
+      <div v-else class="p-4">
+        <ContentSkeleton :rows="2" list-class="flex flex-col gap-2" :label="$t('project.status.loading')">
+          <SkeletonLine width="w-56" />
+        </ContentSkeleton>
+      </div>
+    </template>
     <ProjectItems v-else-if="props.view === 'items'" :key="key" :project="props.project" :sources="props.sources" :beside="props.beside" />
     <ProjectKind v-else-if="props.kindTab" :key="key" :project="props.project" :tab="props.kindTab" :shares="props.shares" :beside="props.beside" />
   </div>
@@ -55,6 +62,7 @@ const props = defineProps<{
   stamp: number;
   todoPanel?: TodoPanelOffer | null;
   noticesPanel?: NoticesPanelOffer | null;
+  /** None until the project's notices are read, so none is taken as read or absent before then. */
   noticeSource?: NoticeSource | undefined;
   /** The goal an address asked to see, until the TODO view has shown it. */
   asked?: string | null;

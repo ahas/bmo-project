@@ -112,20 +112,30 @@ function revealed(): void {
   else props.onAsked?.();
 }
 
-async function load(): Promise<void> {
+async function load(): Promise<boolean> {
   failure.value = false;
   try {
     goals.value = (await api.goals(props.project.id)).items;
+    return true;
   } catch (error) {
     failure.value = true;
     failed(error);
+    return false;
   }
 }
 
-// The panel passes over a heading it was not handed, so a goal the project does not hold is let go of here.
-watch([goals, reveal], () => {
-  if (goals.value !== null && reveal.value !== null && !goals.value.some((goal) => goal.id === reveal.value)) revealed();
-});
+const held = (id: string): boolean => goals.value?.some((goal) => goal.id === id) ?? false;
+
+// The panel passes over a heading it was not handed, so a goal the project does not hold is let go of here, once a
+// fresh read says so: the list standing may be older than the goal asked for.
+watch(
+  reveal,
+  async (wanted) => {
+    if (wanted === null || held(wanted)) return;
+    if ((await load()) && reveal.value === wanted && !held(wanted)) revealed();
+  },
+  { immediate: true }
+);
 
 function openEditor(goal: Goal | null): void {
   edited.value = goal;
