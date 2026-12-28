@@ -242,6 +242,17 @@ pub const NO_GOAL: &str = "none";
 const PLACED_BY: &str = "goal-by";
 const PERSON: &str = "person";
 
+/// The label naming the room an item placed from elsewhere was asked in.
+const ASKED_IN: &str = "asked-in";
+
+/// `item` as an answer of this unit hands it on: a member of the project may not know the room it was asked in.
+fn shown(mut item: Value) -> Value {
+  if let Some(labels) = item.get_mut("labels").and_then(Value::as_object_mut) {
+    labels.remove(ASKED_IN);
+  }
+  item
+}
+
 /// Whether the item belongs to no goal of this project: its label names none, or one this unit no longer holds.
 fn names_nothing_held(item: &Value, held: &[String]) -> bool {
   match item["labels"]["goal"].as_str() {
@@ -292,6 +303,7 @@ pub async fn list(
   } else {
     page["items"].clone()
   };
+  let items: Vec<Value> = items.as_array().into_iter().flatten().cloned().map(shown).collect();
   Ok(Json(json!({ "items": items, "more": page["more"].as_bool().unwrap_or(false) })))
 }
 
@@ -438,7 +450,7 @@ pub async fn raise(app: &App, opened: &Opened, todo: NewTodo) -> Answer<Value> {
       Err(_) => app.store.wait(id, "approve", &item_id)?,
     }
   }
-  Ok(item)
+  Ok(shown(item))
 }
 
 /// Whether an item filed to the repositories `filed` may be put under `goal`: the goal is the project's, concerns
@@ -690,7 +702,7 @@ pub async fn change(
       .await
       .map_err(carried)?;
   }
-  Ok(Json(changed))
+  Ok(Json(shown(changed)))
 }
 
 /// How many items one move takes.
@@ -785,6 +797,7 @@ pub async fn move_items(
       refused.push(one);
     }
   }
+  let changed: Vec<Value> = changed.into_iter().map(shown).collect();
   Ok(Json(json!({ "changed": changed, "refused": refused })))
 }
 
@@ -819,5 +832,5 @@ pub async fn close(
     )
     .await
     .map_err(upstream)?;
-  Ok(Json(closed))
+  Ok(Json(shown(closed)))
 }

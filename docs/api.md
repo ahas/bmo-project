@@ -566,6 +566,9 @@ been told they stand unsorted (「Items standing unsorted」).
 | GET | `/projects/{projectId}/unsorted` | The items standing unsorted (「Items standing unsorted」), each `itemId`, `title`, `state` and `repository` — `{items, more}`, `more` false; `read` |
 | POST | `/projects/{projectId}/todos/{itemId}/close` | Closes it as dropped, with a `reason`, which is left on the item as a note — 200; `edit` |
 
+No answer about an item hands on its `asked-in` label, the room an item placed from elsewhere was asked in: a
+member of the project may not know that room.
+
 An item another queue holds, or one of another project, is 404 `not-found` here. Raising writes the item into
 bmo-job with the project's queue and scope and:
 

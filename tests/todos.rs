@@ -381,6 +381,31 @@ async fn a_place_a_person_chose_is_kept_from_agents_unless_one_asked() {
 }
 
 #[tokio::test]
+async fn no_answer_about_an_item_names_the_room_it_was_asked_in() {
+  let (world, id) = setup("asked-in").await;
+  let goal = goal_in_state(&world, &id, "Ship", "active").await;
+  let (item, path) = raised(&world, &id, None).await;
+  world.items.lock().unwrap()[0]["labels"]["asked-in"] = json!("71");
+  let todos = format!("/projects/{id}/todos");
+
+  let (_, listed) = answered(world.as_person("GET", &todos, "4")).await;
+  let (_, changed) = answered(world.as_person("PATCH", &path, "4").json(&json!({ "title": "X" }))).await;
+  let (_, moved) =
+    answered(world.as_person("PATCH", &todos, "4").json(&json!({ "items": [item], "goal": goal }))).await;
+  let (_, stayed) =
+    answered(world.as_person("PATCH", &todos, "4").json(&json!({ "items": [item], "goal": goal }))).await;
+  let (_, closed) =
+    answered(world.as_person("POST", &format!("{path}/close"), "4").json(&json!({ "reason": "No" }))).await;
+
+  assert_eq!(world.items.lock().unwrap()[0]["labels"]["asked-in"], "71");
+  let answers = [&listed["items"][0], &changed, &moved["changed"][0], &stayed["changed"][0], &closed];
+  for answer in answers {
+    assert_eq!(answer["labels"]["role"], "coder", "{answer}");
+    assert!(answer["labels"].get("asked-in").is_none(), "{answer}");
+  }
+}
+
+#[tokio::test]
 async fn several_items_move_at_once_and_the_refused_ones_stay() {
   let (world, id) = setup("bulk").await;
   let goal = goal_in_state(&world, &id, "Ship", "active").await;
