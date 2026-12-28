@@ -1,9 +1,9 @@
 import { describe, expect, test } from "bun:test";
 
-import { listSections, menuActs, openingPick } from "../app/domain/list";
+import { carriedChange, changedMarks, listRows, listSections, menuActs, openingPick } from "../app/domain/list";
 
 import type { ListInput } from "../app/domain/list";
-import type { Project } from "../shared/types";
+import type { Project, ProjectMark } from "../shared/types";
 
 // Where each project stands in its reader's list under their marks, sort and search, and what a row's menu offers.
 
@@ -28,6 +28,8 @@ function project(id: string, over: Partial<Project> = {}): Project {
   };
 }
 
+const pin = (id: string, position: number): ProjectMark => ({ project: id, pinned: true, hidden: false, position });
+
 const laid = (input: Partial<ListInput>): [string, string[]][] =>
   listSections({ own: [], member: [], unit: [], archived: [], marks: [], sort: "changed", query: "", showHidden: false, locale: "en", ...input }).map(
     (section) => [section.key, section.projects.map((one) => one.id)]
@@ -40,10 +42,10 @@ describe("the project list", () => {
       member: [project("joined")],
       archived: [project("kept", { archivedAt: 2 }), project("put-away", { archivedAt: 2 })],
       marks: [
-        { project: "pinned", pinned: true, hidden: false },
-        { project: "both", pinned: true, hidden: true },
-        { project: "kept", pinned: true, hidden: false },
-        { project: "put-away", pinned: false, hidden: true }
+        pin("pinned", 1),
+        { ...pin("both", 2), hidden: true },
+        pin("kept", 3),
+        { project: "put-away", pinned: false, hidden: true, position: null }
       ]
     };
     const open: [string, string[]][] = [
@@ -68,6 +70,19 @@ describe("the project list", () => {
     expect(laid({ own, sort: "name" })).toEqual([["own", ["a", "b", "c"]]]);
   });
 
+  test("the pinned keep the reader's own order under every sort and search", () => {
+    const own = [
+      project("b", { changedAt: 3, createdAt: 1 }),
+      project("c", { changedAt: 2, createdAt: 3 }),
+      project("a", { changedAt: 1, createdAt: 2 })
+    ];
+    const marks = [pin("a", 0), pin("b", 2), pin("c", 1)];
+    const searched = { own: [project("x-a"), project("x-b")], marks: [pin("x-a", 2), pin("x-b", 1)], query: "x" };
+
+    for (const sort of ["changed", "created", "name"] as const) expect(laid({ own, marks, sort })).toEqual([["pinned", ["a", "c", "b"]]]);
+    expect(laid({ ...searched, sort: "name" })).toEqual([["pinned", ["x-b", "x-a"]]]);
+  });
+
   test("a search reads names and descriptions and leaves no empty section", () => {
     const input = { own: [project("Shop")], unit: [project("other", { description: "The shop's books" })], member: [project("ledger")] };
 
@@ -76,6 +91,79 @@ describe("the project list", () => {
       ["unit", ["other"]]
     ]);
     expect(laid({ ...input, query: " " })).toHaveLength(3);
+  });
+});
+
+describe("carrying a project", () => {
+  const sectionsOf = (own: string[], marks: ProjectMark[], member: string[] = []) =>
+    listSections({
+      own: own.map((id) => project(id)),
+      member: member.map((id) => project(id)),
+      unit: [],
+      archived: [],
+      marks,
+      sort: "name",
+      query: "",
+      showHidden: false,
+      locale: "en"
+    });
+  const keys = (rows: ReturnType<typeof listRows>) => rows.map((row) => row.key);
+  const carried = (own: string[], marks: ProjectMark[], key: string, to: number) => {
+    const rows = listRows(sectionsOf(own, marks), true);
+
+    return carriedChange(rows, marks, keys(rows).indexOf(key), to);
+  };
+  const three = [pin("a", 1), pin("b", 2), pin("c", 4)];
+
+  test("the rows keep the titles that part them and a line for a side that holds none", () => {
+    expect(keys(listRows(sectionsOf(["a", "b"], [pin("a", 1)], ["m"]), true))).toEqual(["a", "title-own", "b", "title-member", "m"]);
+    expect(keys(listRows(sectionsOf(["b"], []), true))).toEqual(["pinned-none", "title-own", "b"]);
+    expect(keys(listRows(sectionsOf(["a"], [pin("a", 1)]), true))).toEqual(["a", "rest-none"]);
+    expect(keys(listRows(sectionsOf(["b"], [], ["m"]), false))).toEqual(["b", "title-member", "m"]);
+  });
+
+  test("among the pinned it lands between its neighbours", () => {
+    const own = ["a", "b", "c", "d"];
+
+    expect(carried(own, three, "c", 1)).toEqual(pin("c", 1.5));
+    expect(carried(own, three, "c", 0)).toEqual(pin("c", 0));
+    expect(carried(own, three, "a", 2)).toEqual(pin("a", 5));
+    expect(carried(own, three, "a", 0)).toBeNull();
+  });
+
+  test("into the pinned it is pinned where it lands and out of them it is let go", () => {
+    const own = ["a", "b", "c", "d", "e"];
+
+    expect(carried(own, three, "d", 2)).toEqual(pin("d", 3));
+    expect(carried(own, three, "e", 3)).toEqual(pin("e", 5));
+    expect(carried(own, three, "a", 3)).toEqual({ project: "a", pinned: false, hidden: false });
+  });
+
+  test("with none pinned it takes no position of its own, and with all pinned one can still be let go", () => {
+    const unplaced = { project: "e", pinned: true, hidden: false };
+
+    expect(carried(["d", "e"], [], "e", 0)).toEqual(unplaced);
+    expect(carried(["d", "e"], [], "e", 1)).toEqual(unplaced);
+    expect(carried(["a", "b"], [pin("a", 1), pin("b", 2)], "a", 2)).toEqual({ project: "a", pinned: false, hidden: false });
+  });
+
+  test("between the unpinned, or by a line that is no project, nothing changes", () => {
+    expect(carried(["a", "d", "e"], [pin("a", 1)], "e", 2)).toBeNull();
+    expect(carried(["d", "e"], [], "title-own", 0)).toBeNull();
+  });
+
+  test("a change is held as the service keeps it", () => {
+    const marks = [pin("a", -2), { ...pin("b", -1), hidden: true }];
+    const held = (project: string, pinned: boolean, hidden: boolean, position?: number) =>
+      changedMarks(marks, { project, pinned, hidden, position }).find((mark) => mark.project === project);
+
+    expect(held("c", true, false)).toEqual(pin("c", 0));
+    expect(held("a", true, true)).toEqual({ ...pin("a", -2), hidden: true });
+    expect(held("a", true, false, 0)).toEqual(pin("a", 0));
+    expect(held("b", false, true)).toEqual({ project: "b", pinned: false, hidden: true, position: null });
+    expect(held("a", false, false)).toBeUndefined();
+    expect(changedMarks([], { project: "c", pinned: true, hidden: false })).toEqual([pin("c", 1)]);
+    expect(marks).toEqual([pin("a", -2), { ...pin("b", -1), hidden: true }]);
   });
 });
 
@@ -106,7 +194,7 @@ describe("the project the bare address opens", () => {
         member: [],
         unit: [],
         archived: [],
-        marks: [{ project: "away", pinned: false, hidden: true }],
+        marks: [{ project: "away", pinned: false, hidden: true, position: null }],
         sort: "changed",
         query: "",
         showHidden: true,

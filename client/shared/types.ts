@@ -35,6 +35,8 @@ export interface ProjectMark {
   project: string;
   pinned: boolean;
   hidden: boolean;
+  /** Where the pinned group holds it, smaller standing higher; null where it is not pinned. */
+  position: number | null;
 }
 
 /** The default a project chose, and whether it is one of the shared ones; none where the shared default holds. */

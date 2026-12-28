@@ -67,7 +67,7 @@ export function createProjectApi(raw: Call) {
     project: (id: string) => call<Project>(at(id)),
     lastTalked: () => call<{ project: Project | null; talkedAt: number | null }>("/projects/last-talked"),
     marks: () => call<ListPage<ProjectMark>>("/projects/marks"),
-    setMarks: (id: string, marks: Pick<ProjectMark, "pinned" | "hidden">) => call<ProjectMark>(at(id, "/marks"), { method: "PUT", body: marks }),
+    setMarks: (id: string, marks: Pick<ProjectMark, "pinned" | "hidden"> & Partial<Pick<ProjectMark, "position">>) => call<ProjectMark>(at(id, "/marks"), { method: "PUT", body: marks }),
     notices: (id: string) => call<Notices>(at(id, "/notices")),
     checkDone: (id: string, item: string) => call<null>(at(id, `/notices/checks/${seg(item)}`), { method: "DELETE" }),
     change: (id: string, body: { name?: string; description?: string }) => call<Project>(at(id), { method: "PATCH", body }),

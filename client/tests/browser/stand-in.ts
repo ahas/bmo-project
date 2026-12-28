@@ -1,3 +1,5 @@
+import { changedMarks } from "../../app/domain/list";
+
 import type { ChecklistEntry, Goal, Issue, Item, Project, ProjectMark, Section, Source, StandingSupervisor, Supervisor, SupervisorSettings, Tag, Todo, Worker } from "../../shared/types";
 
 // A stand-in of the project service for the browser tests: the reads the screens make and the writes they press,
@@ -255,10 +257,12 @@ export function standIn(): {
       if (found === undefined) return Response.json({ code: "not-found", error: "Not found." }, { status: 404 });
       if (tail === "") return Response.json(found);
       if (tail === "/marks" && request.method === "PUT") {
-        const mark = { project: found.id, pinned: body?.pinned === true, hidden: body?.hidden === true };
-        if (mark.pinned || mark.hidden) marks.set(found.id, mark);
+        const position = typeof body?.position === "number" ? body.position : null;
+        const change = { project: found.id, pinned: body?.pinned === true, hidden: body?.hidden === true, position };
+        const kept = changedMarks([...marks.values()], change).find((one) => one.project === found.id);
+        if (kept !== undefined) marks.set(found.id, kept);
         else marks.delete(found.id);
-        return Response.json(mark);
+        return Response.json(kept ?? { ...change, position: null });
       }
       const owned = /^\/pipelines(?:\/([^/]+))?$/.exec(tail);
       if (owned !== null) {
