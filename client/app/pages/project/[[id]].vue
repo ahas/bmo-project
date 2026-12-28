@@ -62,7 +62,7 @@
             <div class="flex min-h-0 flex-1 flex-col overflow-y-auto">
               <!-- The refresh and the add stand on the first group title's row. -->
               <div class="flex shrink-0 items-center ps-4 pe-2 py-2">
-                <h2 v-if="groups[0]" class="text-sm font-medium text-muted">{{ $t(`project.group.${groups[0].key}`) }}</h2>
+                <h2 v-if="heading" class="text-sm font-medium text-muted">{{ $t(`project.group.${heading}`) }}</h2>
                 <div class="ms-auto flex items-center gap-1">
                   <UTheme :props="{ button: { size: 'sm' } }">
                     <IconButton :label="$t('common.action.refresh')" icon="i-material-symbols-refresh" :loading="refreshing" @click="refresh" />
@@ -86,11 +86,25 @@
               <template v-else>
                 <EmptyState v-if="sections.length === 0" :text="$t(searching ? 'project.message.no_match' : 'project.message.all_hidden')" class="px-4 py-16" />
 
-                <section v-for="(group, index) in groups" :key="group.key" :aria-label="$t(`project.group.${group.key}`)">
-                  <h2 v-if="index > 0" class="px-4 pt-4 pb-1 text-sm font-medium text-muted">{{ $t(`project.group.${group.key}`) }}</h2>
+                <ProjectRows
+                  v-if="rows.length > 0"
+                  :rows="rows"
+                  :carriable="carriable"
+                  :marks="marks"
+                  :query="query"
+                  :chosen="id"
+                  :unread-of="unreadOf"
+                  @act="act"
+                  @moved="putMark"
+                />
+
+                <section v-if="hiddenGroup" :aria-label="$t('project.group.hidden')">
+                  <h2 v-if="heading !== 'hidden'" class="px-4 pt-4 pb-1 text-sm font-medium text-muted">{{ $t("project.group.hidden") }}</h2>
                   <ul class="flex flex-col">
-                    <li v-for="one in group.projects" :key="one.id">
-                      <ProjectRow :project="one" :mark="markOf.get(one.id)" :query="query" :chosen="one.id === id" :unread="unreadOf(one)" @act="(picked) => act(one, picked)" />
+                    <li v-for="one in hiddenGroup.projects" :key="one.id">
+                      <ProjectRow :project="one" :mark="markOf.get(one.id)" :query="query" :chosen="one.id === id" :unread="unreadOf(one)" @act="(picked) => act(one, picked)">
+                        <template v-if="carriable" #handle><SortableHandle /></template>
+                      </ProjectRow>
                     </li>
                   </ul>
                 </section>
@@ -101,7 +115,9 @@
                   <template #content>
                     <ul class="flex flex-col">
                       <li v-for="one in putAway" :key="one.id">
-                        <ProjectRow :project="one" :mark="markOf.get(one.id)" :query="query" :chosen="one.id === id" :unread="unreadOf(one)" @act="(picked) => act(one, picked)" />
+                        <ProjectRow :project="one" :mark="markOf.get(one.id)" :query="query" :chosen="one.id === id" :unread="unreadOf(one)" @act="(picked) => act(one, picked)">
+                          <template v-if="carriable" #handle><SortableHandle /></template>
+                        </ProjectRow>
                       </li>
                     </ul>
                   </template>
@@ -194,6 +210,7 @@ import IconButton from "bmo-ui/app/components/IconButton.vue";
 import SearchButton from "bmo-ui/app/components/SearchButton.vue";
 import SkeletonBar from "bmo-ui/app/components/SkeletonBar.vue";
 import SkeletonLine from "bmo-ui/app/components/SkeletonLine.vue";
+import SortableHandle from "bmo-ui/app/components/SortableHandle.vue";
 import { relayAddress } from "bmo-ui/app/domain/relay";
 import { Refusal } from "bmo-ui/app/domain/relay-failure";
 import { useNarrow } from "bmo-ui/app/domain/screen";
@@ -206,21 +223,23 @@ import ProjectFrame from "../../components/project/ProjectFrame.vue";
 import ProjectPanel from "../../components/project/ProjectPanel.vue";
 import ProjectRoom from "../../components/project/ProjectRoom.vue";
 import ProjectRow from "../../components/project/ProjectRow.vue";
+import ProjectRows from "../../components/project/ProjectRows.vue";
 import ProjectTab from "../../components/project/ProjectTab.vue";
 import RenameDialog from "../../components/project/RenameDialog.vue";
 import { useKeeping } from "../../composables/useKeeping";
+import { useMarks } from "../../composables/useMarks";
 import { SERVICE, useProject } from "../../composables/useProject";
 import { useRoomUnread } from "../../composables/useRoomUnread";
 import { useSidePanel } from "../../composables/useSidePanel";
 import { PROSE } from "../../domain/prose";
 import { named } from "../../domain/kinds";
-import { LIST_SORTS, keepSort, listSections, openingPick, readSort } from "../../domain/list";
+import { LIST_SORTS, keepSort, listRows, listSections, openingPick, readSort } from "../../domain/list";
 import { VIEWS, VIEW_ICONS, askedView, kindTabs } from "../../domain/views";
 
 import type { SplitterItem } from "@nuxt/ui";
 import type { LentSideTab } from "../../composables/useSidePanel";
 import type { ListSort, MenuAct } from "../../domain/list";
-import type { Notices, Project, ProjectMark, Source } from "../../../shared/types";
+import type { Notices, Project, Source } from "../../../shared/types";
 import type { ProjectView } from "../../domain/views";
 import type { RoomTarget } from "../../domain/room-frame";
 
@@ -268,7 +287,11 @@ const creating = ref(false);
 const grouped = ref<Record<"own" | "member" | "unit", Project[]>>({ own: [], member: [], unit: [] });
 const archived = ref<Project[]>([]);
 const live = computed(() => [...grouped.value.own, ...grouped.value.member, ...grouped.value.unit]);
-const marks = ref<ProjectMark[]>([]);
+const { confirmed: readMarks, shown: marks, put: putMark } = useMarks({
+  save: ({ project: marked, ...body }) => api.setMarks(marked, body),
+  failed,
+  settled: () => loadList()
+});
 const markOf = computed(() => new Map(marks.value.map((mark) => [mark.project, mark])));
 const sort = ref<ListSort>(readSort());
 const sortChoices = computed(() => LIST_SORTS.map((value) => ({ value, label: t(`project.sort.${value}`) })));
@@ -292,6 +315,12 @@ const sections = computed(() =>
 // The archived stand under their own fold, apart from the groups.
 const groups = computed(() => sections.value.filter((section) => section.key !== "archived"));
 const putAway = computed(() => sections.value.find((section) => section.key === "archived")?.projects ?? []);
+const hiddenGroup = computed(() => groups.value.find((section) => section.key === "hidden"));
+// Rows are carried while no search narrows them and a pinned or unpinned project stands among them.
+const carriable = computed(() => !searching.value && groups.value.some((section) => section.key !== "hidden"));
+const rows = computed(() => listRows(groups.value, carriable.value));
+// The first group's title, which where rows are carried is the pinned group's whether or not it holds any.
+const heading = computed(() => (carriable.value ? "pinned" : groups.value[0]?.key));
 
 function sortBy(picked: ListSort): void {
   sort.value = picked;
@@ -392,7 +421,17 @@ function closePanel(): void {
   else void router.replace({ query: rest });
 }
 
-async function loadList(): Promise<void> {
+// Only the read started last is taken, so an older answer arriving late never puts an order back.
+let reads = 0;
+let lastRead = Promise.resolve();
+
+function loadList(): Promise<void> {
+  reads += 1;
+  lastRead = readList(reads);
+  return lastRead;
+}
+
+async function readList(turn: number): Promise<void> {
   try {
     const [own, member, unit, gone, marked] = await Promise.all([
       api.projects({ group: "own", limit: "200" }),
@@ -401,14 +440,15 @@ async function loadList(): Promise<void> {
       api.projects({ archived: "true", limit: "200" }),
       api.marks()
     ]);
+    if (turn !== reads) return lastRead;
     grouped.value = { own: own.items, member: member.items, unit: unit.items };
     archived.value = gone.items;
-    marks.value = marked.items;
+    readMarks.value = marked.items;
   } catch (error) {
+    if (turn !== reads) return lastRead;
     failed(error);
-  } finally {
-    listRead.value = true;
   }
+  listRead.value = true;
 }
 
 // A view the address names (`?tab=`) is shown once its project is read, in the console's panel or in the screen's own
@@ -490,13 +530,6 @@ function kept(changedId: string): void {
   else void loadList();
 }
 
-// The route writes both marks at once, so the one not asked about is sent as it stands.
-async function mark(one: Project, change: Partial<ProjectMark>): Promise<void> {
-  const held = markOf.value.get(one.id);
-  const next = { pinned: held?.pinned ?? false, hidden: held?.hidden ?? false, ...change };
-  if (await attempt(() => api.setMarks(one.id, next))) await loadList();
-}
-
 async function deleteProject(one: Project): Promise<void> {
   if (!(await remove(one))) return;
   await loadList();
@@ -507,10 +540,10 @@ async function act(one: Project, picked: MenuAct): Promise<void> {
   switch (picked) {
     case "pin":
     case "unpin":
-      return mark(one, { pinned: picked === "pin" });
+      return putMark({ project: one.id, pinned: picked === "pin" });
     case "hide":
     case "unhide":
-      return mark(one, { hidden: picked === "hide" });
+      return putMark({ project: one.id, hidden: picked === "hide" });
     case "rename":
       renaming.value = one;
       renameOpen.value = true;

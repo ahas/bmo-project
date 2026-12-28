@@ -51,8 +51,8 @@ the next member start from what was already done.
   meeting notes, a specification, a write-up — is a note in bmo-note, linked as an item like any other, so the
   platform keeps one editor and one place for writing.
 - **One thing may be linked from any number of projects,** and once in each.
-- **A reader pins or hides a project for themselves alone:** the marks are kept per account and change nothing of
-  the project.
+- **A reader pins or hides a project for themselves alone:** the marks are kept per account, a pinned one's place
+  among the reader's pins with them, and change nothing of the project.
 - **A project is archived to be put away and deleted to be ended.** An archived project is read only and leaves
   the default lists; its owner restores it. Its owner may delete it whatever it holds.
 
@@ -380,8 +380,10 @@ to the agents the account owns.
 
 - **The sidebar entry** lists the projects the reader reads: their own, those they are a member of, and those
   of their units, each group apart; archived ones under a fold.
-- **The list is each reader's to order and narrow.** Those they pinned stand first, in a group of their own, and
-  those they hid stand only in a group shown on demand, out of the sidebar count too. Above the list stand a search
+- **The list is each reader's to order and narrow.** Those they pinned stand first, in a group of their own, in the
+  order the reader gave them whatever the sort. Each project's drag handle reorders the pinned, pins one carried into
+  their group and unpins one carried out of it; an empty side holds a line to carry onto, and a search shows no
+  handle. Those they hid stand only in a group shown on demand, out of the sidebar count too. Above the list stand a search
   over names and descriptions, a sort (last updated, newest or name, kept in the browser) and the show of hidden
   projects. A right press or a held finger on a row offers pinning, renaming, hiding, archiving or restoring, and
   deleting, each where the reader may.

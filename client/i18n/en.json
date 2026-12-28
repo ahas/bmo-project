@@ -238,6 +238,8 @@
       "new_own_supervisor": "New own supervisor"
     },
     "status": {
+      "pinned": "{name} pinned",
+      "unpinned": "{name} unpinned",
       "loading": "Loading projects…",
       "reading": "Loading…",
       "goals_count": "{n} goals · {done} done",
@@ -247,6 +249,8 @@
       "default_effort": "Model default"
     },
     "message": {
+      "pinned_none": "No pinned projects",
+      "unpinned_none": "No unpinned projects",
       "none": "No projects yet",
       "missing": "This project does not stand, or you do not read it",
       "archived": "This project is archived",

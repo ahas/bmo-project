@@ -1,26 +1,30 @@
 <template>
   <!-- One project in the list: its face, its name, a line of what it is for, and, on a project the reader does not own,
        their role on it, and the reader's unread messages in its room; the one whose room stands beside the list is
-       marked as the current one. A right press or a held finger opens its menu; the act picked is the screen's to make. -->
-  <UContextMenu :items="menu" :modal="false" @update:open="onMenu">
-    <div ref="surface" @pointerdown.capture="notePointer" @click.capture="swallowLift">
-      <RouterLink
-        :to="`/project/${encodeURIComponent(props.project.id)}`"
-        :aria-current="props.chosen ? 'page' : undefined"
-        :aria-description="props.unread ? $t('project.aria.unread', { count: countText(props.unread) }) : undefined"
-        class="flex min-h-14 items-center gap-3 border-b border-default px-4 py-2 transition-colors hover:bg-elevated active:bg-accented focus-inset"
-        :class="props.chosen ? 'bg-elevated' : ''"
-      >
-        <UAvatar v-bind="projectFace(props.project)" size="md" class="shrink-0" />
-        <span class="flex min-w-0 flex-1 flex-col">
-          <SearchText :text="props.project.name" :query="props.query" class="truncate text-sm text-highlighted" />
-          <SearchText v-if="props.project.description" :text="props.project.description" :query="props.query" class="truncate text-sm text-muted" />
-        </span>
-        <UBadge v-if="props.project.access !== 'owner'" color="neutral" variant="subtle" size="sm" class="shrink-0">{{ $t(`project.permission.${props.project.access}`) }}</UBadge>
-        <UBadge v-if="props.unread" v-bind="COUNT_BADGE" color="primary" class="shrink-0" data-unread>{{ props.unread > 99 ? "99+" : props.unread }}</UBadge>
-      </RouterLink>
-    </div>
-  </UContextMenu>
+       marked as the current one. A right press or a held finger opens its menu; the act picked is the screen's to make.
+       A drag handle the list hands it stands before it, outside the menu's press. -->
+  <div class="flex items-center border-b border-default" :class="$slots.handle ? 'ps-1' : ''">
+    <slot name="handle" />
+    <UContextMenu :items="menu" :modal="false" @update:open="onMenu">
+      <div ref="surface" class="min-w-0 flex-1" @pointerdown.capture="notePointer" @click.capture="swallowLift">
+        <RouterLink
+          :to="`/project/${encodeURIComponent(props.project.id)}`"
+          :aria-current="props.chosen ? 'page' : undefined"
+          :aria-description="props.unread ? $t('project.aria.unread', { count: countText(props.unread) }) : undefined"
+          class="flex min-h-14 items-center gap-3 py-2 transition-colors hover:bg-elevated active:bg-accented focus-inset"
+          :class="[$slots.handle ? 'ps-2 pe-4' : 'px-4', props.chosen ? 'bg-elevated' : '']"
+        >
+          <UAvatar v-bind="projectFace(props.project)" size="md" class="shrink-0" />
+          <span class="flex min-w-0 flex-1 flex-col">
+            <SearchText :text="props.project.name" :query="props.query" class="truncate text-sm text-highlighted" />
+            <SearchText v-if="props.project.description" :text="props.project.description" :query="props.query" class="truncate text-sm text-muted" />
+          </span>
+          <UBadge v-if="props.project.access !== 'owner'" color="neutral" variant="subtle" size="sm" class="shrink-0">{{ $t(`project.permission.${props.project.access}`) }}</UBadge>
+          <UBadge v-if="props.unread" v-bind="COUNT_BADGE" color="primary" class="shrink-0" data-unread>{{ props.unread > 99 ? "99+" : props.unread }}</UBadge>
+        </RouterLink>
+      </div>
+    </UContextMenu>
+  </div>
 </template>
 
 <script setup lang="ts">

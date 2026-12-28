@@ -238,6 +238,8 @@
       "new_own_supervisor": "전용 감독관 만들기"
     },
     "status": {
+      "pinned": "{name} 고정됨",
+      "unpinned": "{name} 고정 해제됨",
       "loading": "프로젝트를 불러오는 중…",
       "reading": "불러오는 중…",
       "goals_count": "{n}건 · 완료 {done}건",
@@ -247,6 +249,8 @@
       "default_effort": "모델 기본값"
     },
     "message": {
+      "pinned_none": "고정된 프로젝트 없음",
+      "unpinned_none": "고정되지 않은 프로젝트 없음",
       "none": "아직 프로젝트가 없습니다",
       "missing": "이 프로젝트를 찾을 수 없거나 볼 권한이 없습니다",
       "archived": "보관된 프로젝트입니다",
