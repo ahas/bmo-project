@@ -253,7 +253,7 @@ const EVENT_KINDS = ["changed", "members", "item", "issue", "goals", "context", 
 const NOTICES_EVERY_MS = 60_000;
 
 const { t, locale } = useI18n();
-const { api, failed, attempt } = useProject();
+const { api, failed } = useProject();
 const route = useRoute();
 const router = useRouter();
 const offer = useSidePanel();
