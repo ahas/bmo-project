@@ -623,23 +623,24 @@ take is not recorded, so the next pass sends it again.
 
 ## The room-queue hook
 
-Agency asks its `room-queue` hook point (agency `docs/api.md`, 「Hook points」) as an item is filed from a room,
-and this unit answers it, so an item stands in the TODO queue of the project of the room it was filed in, or of
-the project holding its repositories, whichever tool raised it. As the service starts it registers its route there, `PUT /hooks/room-queue` with `url` (its own
+Agency asks its `room-queue` hook point (agency `docs/api.md`, 「Hook points」) as an item is filed in a turn,
+and this unit answers it, so an item stands in the TODO queue of the project of the room it was asked in, or of
+the project chosen or holding its repositories, whichever tool raised it. As the service starts it registers its route there, `PUT /hooks/room-queue` with `url` (its own
 address with the route's path) and `token` (the service token), asking again with a growing wait until agency
 takes it; with no agency or no service token set it registers nothing.
 
 | Method | Path | Does |
 |---|---|---|
-| POST | `/hooks/room-queue` | Answers one ask — `{point, ask}`, `ask` being `room`, `account` (or null), `repository` (or null), `repositories`, `byRepository`, `project` (an id, `none` or null), `boundRoom` (or null) and `messages` (the numbers of the messages the filing answers, none where left out) — 200 `{answer}`; agency's key (「Who calls」) or the service token, with no `Holder-Name` |
+| POST | `/hooks/room-queue` | Answers one ask — `{point, ask}`, `ask` being `room` (the room the item was asked in, or null), `turnRoom` (the room of the turn that files, or null), `account` (or null), `repository` (or null), `repositories`, `byRepository`, `project` (an id, `none` or null), `boundRoom` (or null) and `messages` (the numbers of the messages the filing answers, none where left out) — 200 `{answer}`; agency's key (「Who calls」) or the service token, with no `Holder-Name` |
 
 The answer is null, `{queueName, scope, placed?, toldWhereAsked?}`, or `{code, error, next}`, which agency refuses the
-filing with. `placed` and `toldWhereAsked` are given with a place from a room that is no project's. `placed` is the
-sentence telling the filer where the item went and where its later news comes.
+filing with. `placed` and `toldWhereAsked` are given with a place for a filing not asked in a project's room.
+`placed` is the sentence telling the filer where the item went and where its later news comes; it has the filer
+tell the turn's room only where `room` is that room, or no `turnRoom` is named.
 
 `toldWhereAsked` is true where the item's news goes to the room asked in: the project's room is not made yet, or the
 speaker of one of `messages` holds nothing on the project or cannot be named. A filing that names no message is its
-account's own, and it is false where the room is made.
+account's own, and it is false where the room is made. It is false where `room` is null.
 
 **In a project's room or one linked to it** (「Linked rooms」) the item is that project's: the place where the
 account holds `edit` on it and every repository named is one of the project's; else `forbidden` or
@@ -647,7 +648,7 @@ account holds `edit` on it and every repository named is one of the project's; e
 several rooms, every account speaking there also holds `edit`, else `forbidden`; an ask made while no round stands
 there is judged on its account alone.
 
-**In any other room** the answer is null without `byRepository`, or with `project` `none`. A `project` id is judged:
+**In any other room, or with `room` null,** the answer is null without `byRepository`, or with `project` `none`. A `project` id is judged:
 `not-found` where no live project of that id is read, `forbidden` short of `edit`, `not-in-project` for a repository
 it lacks. With no `project`, only the live projects that hold one of the named repositories and that the account
 holds `edit` on count, a `boundRoom` supervisor reaching that room's project alone:
@@ -658,6 +659,10 @@ holds `edit` on count, a `boundRoom` supervisor reaching that room's project alo
 | One, holding every repository named | its place and `placed` |
 | One, lacking some | `not-in-project`, naming those it lacks |
 | Several | `project-ambiguous`, naming each with its id and what it lacks |
+
+**A turn in a project's room** other than `room`, `room` null included, is judged as that project's room is:
+where the item goes to that project and the room's program serves several rooms, every account speaking there
+holds `edit` on it, else `forbidden`.
 
 Where a permission, the room's link or who said a message cannot be read the call itself fails, and agency files
 nothing.

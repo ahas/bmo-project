@@ -419,3 +419,50 @@ async fn an_item_is_told_where_it_was_asked_when_someone_who_asked_does_not_see_
     }
   }
 }
+
+/// A filing asked in no room, from a turn in `turn_room`, naming the repository `app` and choosing `project`.
+async fn roomless(world: &World, turn_room: i64, project: Value) -> Value {
+  let ask = json!({
+    "room": null, "turnRoom": turn_room, "account": 4, "repository": "app", "repositories": [],
+    "byRepository": true, "project": project,
+  });
+  let request = world.ran.call("POST", "/hooks/room-queue", TOKEN);
+  answer_to(request.json(&json!({ "point": "room-queue", "ask": ask }))).await
+}
+
+#[tokio::test]
+async fn work_no_room_asked_for_is_placed_by_its_repository_and_told_to_no_asker() {
+  let world = World::start("room-queue-roomless").await;
+  let id = holding(&world, "4", "Harbor", &["app"]).await;
+
+  let placed = roomless(&world, 5, Value::Null).await;
+
+  assert_eq!(placed["queueName"], format!("project-{id}"), "{placed}");
+  assert_eq!(placed["toldWhereAsked"], false, "{placed}");
+}
+
+#[tokio::test]
+async fn an_outsider_in_the_turns_room_is_not_passed_by_naming_no_room_or_another() {
+  let world = World::start("room-queue-turn-outsider").await;
+  let id = holding(&world, "4", "Harbor", &["app"]).await;
+  let link = json!({ "programRoom": 77, "shared": true });
+  world.receiver.answer("GET", "/rooms/5/program-room", 200, link);
+  let spoken = json!({ "accounts": [4, 9], "unknown": false, "carried": true });
+  world.receiver.answer("GET", "/rooms/5/speaking", 200, spoken);
+
+  for project in [Value::Null, json!(id)] {
+    let refused = roomless(&world, 5, project).await;
+
+    assert_eq!(refused["code"], "forbidden", "{refused}");
+  }
+  let ask = json!({
+    "room": 8, "turnRoom": 5, "account": 4, "repository": "app", "repositories": [], "byRepository": true,
+  });
+  let request = world.ran.call("POST", "/hooks/room-queue", TOKEN);
+  let refused = answer_to(request.json(&json!({ "ask": ask }))).await;
+  assert_eq!(refused["code"], "forbidden", "{refused}");
+
+  // A turn in a room of no project of the item's is not judged.
+  let placed = roomless(&world, 6, Value::Null).await;
+  assert_eq!(placed["queueName"], format!("project-{id}"), "{placed}");
+}
