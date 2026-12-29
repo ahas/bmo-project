@@ -13,7 +13,7 @@
       <ContentSkeleton v-else-if="read === 'waiting'" list-class="flex flex-col" :label="$t('project.status.reading')">
         <div class="flex min-h-12 items-center gap-3 border-b border-default py-2"><SkeletonBar class="size-5 shrink-0 rounded" /><SkeletonLine width="w-32" /></div>
       </ContentSkeleton>
-      <p v-else-if="repositories.length === 0" :class="[EMPTY, PROSE]">{{ $t("project.message.no_repositories") }}</p>
+      <EmptyState v-else-if="repositories.length === 0" class="py-2" :text="$t('project.message.no_repositories')" />
       <ul class="flex flex-col">
         <li v-for="included in repositories" :key="included.repository" class="flex min-h-12 items-center gap-3 border-b border-default py-2">
           <UIcon name="i-material-symbols-code" class="size-5 shrink-0 text-muted" />
@@ -30,6 +30,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from "vue";
 import ContentSkeleton from "bmo-ui/app/components/ContentSkeleton.vue";
+import EmptyState from "bmo-ui/app/components/EmptyState.vue";
 import IconButton from "bmo-ui/app/components/IconButton.vue";
 import SkeletonBar from "bmo-ui/app/components/SkeletonBar.vue";
 import SkeletonLine from "bmo-ui/app/components/SkeletonLine.vue";

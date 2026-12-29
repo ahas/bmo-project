@@ -449,7 +449,7 @@ to the agents the account owns.
     deleting it.
 - **Its overview** holds the project's description and its context, both drawn as markdown and edited as typed, and
   a line or two about its goals leading to the TODO tab, and holds no list of them; a button on it opens the
-  settings.
+  settings. For a reader who may not write the context, one with nothing written is left out, title and all.
 - **Adding** opens one picker over every attached source: a kind chosen by its words and icon, the
   source's find answering the words as they are typed, and a pick adds the item, its group and its note optional.
 - **Every name a screen asks for is chosen, never typed:** a person, a unit, a role, a model, a repository and an

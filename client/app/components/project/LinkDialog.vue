@@ -5,7 +5,7 @@
        never answers is named under the kinds, in the words that tell the two apart, and the picker stands open for
        another kind to be chosen. A kind that stands in a tab of its own is not offered here. -->
   <SettingsDialog v-model:open="open" :title="$t('project.title_link')" :dirty="changes">
-    <p v-if="kinds.length === 0" class="text-sm text-muted" :class="PROSE">{{ $t("project.message.no_sources") }}</p>
+    <EmptyState v-if="kinds.length === 0" :text="$t('project.message.no_sources')" />
 
     <template v-else>
       <UFormField :label="$t('project.label.source')" :ui="FIELD_HELP">

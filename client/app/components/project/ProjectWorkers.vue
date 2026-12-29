@@ -17,7 +17,7 @@
       <ContentSkeleton v-else-if="read === 'waiting'" list-class="flex flex-col" :label="$t('project.status.reading')">
         <div class="flex min-h-12 items-center gap-3 border-b border-default py-2"><span class="min-w-0 flex-1"><SkeletonLine width="w-24" /></span><SkeletonBar class="h-5 w-10 shrink-0 rounded" /></div>
       </ContentSkeleton>
-      <p v-else-if="roleLines.length === 0" :class="[EMPTY, PROSE]">{{ $t("project.message.no_workers") }}</p>
+      <EmptyState v-else-if="roleLines.length === 0" class="py-2" :text="$t('project.message.no_workers')" />
       <ul class="flex flex-col">
         <template v-for="line in roleLines" :key="line.role">
           <li class="flex min-h-12 items-center gap-3 border-b border-default py-2" :data-role-line="line.role">
@@ -81,6 +81,7 @@
 import { computed, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import ContentSkeleton from "bmo-ui/app/components/ContentSkeleton.vue";
+import EmptyState from "bmo-ui/app/components/EmptyState.vue";
 import IconButton from "bmo-ui/app/components/IconButton.vue";
 import SkeletonBar from "bmo-ui/app/components/SkeletonBar.vue";
 import SkeletonLine from "bmo-ui/app/components/SkeletonLine.vue";

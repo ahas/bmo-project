@@ -43,9 +43,8 @@
         />
       </LaidField>
 
-      <LaidField v-for="kind in KINDS" :key="kind" list :field="kind" :label="$t(`project.setting.${kind}`)" :own="form[kind].some((change) => change !== null)" @follow="followKind(kind)">
-        <p v-if="listed(kind).length === 0" class="py-2 text-center text-sm text-muted">{{ $t(`project.message.no_${kind}`) }}</p>
-        <div v-else class="flex flex-col gap-2 py-1">
+      <LaidField v-for="kind in offeredKinds" :key="kind" list :field="kind" :label="$t(`project.setting.${kind}`)" :own="form[kind].some((change) => change !== null)" @follow="followKind(kind)">
+        <div class="flex flex-col gap-2 py-1">
           <USwitch
             v-for="{ item, at } in listed(kind)"
             :key="`${item.builtIn}:${item.name}`"
@@ -180,6 +179,8 @@ function listed(kind: Kind) {
   if (held === null) return [];
   return held[kind].map((item, at) => ({ item, at })).filter(({ item }) => item.supervisor || item.change !== null || held.mayAdd);
 }
+
+const offeredKinds = computed(() => KINDS.filter((kind) => listed(kind).length > 0));
 
 function followKind(kind: Kind): void {
   if (form.value !== null) form.value[kind] = form.value[kind].map(() => null);

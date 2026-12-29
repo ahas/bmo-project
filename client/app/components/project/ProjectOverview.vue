@@ -9,7 +9,7 @@
 
     <MarkdownText v-if="props.project.description" class="text-sm text-default" :body="props.project.description" />
 
-    <section class="flex flex-col gap-2" aria-labelledby="project-context">
+    <section v-if="editable || context?.text" class="flex flex-col gap-2" aria-labelledby="project-context">
       <div class="flex min-h-9 items-center gap-2">
         <h2 id="project-context" class="text-sm font-medium text-highlighted">{{ $t("project.heading.context") }}</h2>
         <UButton v-if="editable && !writingContext" class="ms-auto" size="sm" color="neutral" variant="ghost" icon="i-material-symbols-edit-outline" :label="$t('project.action.edit')" @click="startContext" />
@@ -22,7 +22,7 @@
         </div>
       </template>
       <MarkdownText v-else-if="context?.text" class="text-sm" :body="context.text" />
-      <p v-else class="text-sm text-muted" :class="PROSE">{{ $t("project.message.no_context") }}</p>
+      <EmptyState v-else :text="$t('project.message.no_context')" />
     </section>
 
     <section class="flex flex-col gap-2" aria-labelledby="project-goals">
@@ -45,6 +45,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
+import EmptyState from "bmo-ui/app/components/EmptyState.vue";
 import GrowingTextarea from "bmo-ui/app/components/GrowingTextarea.vue";
 import { countText } from "bmo-ui/app/domain/numbers";
 

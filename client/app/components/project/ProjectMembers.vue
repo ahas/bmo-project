@@ -28,7 +28,7 @@
       </ul>
     </section>
 
-    <section class="flex flex-col gap-2" aria-labelledby="project-units">
+    <section v-if="managing || read !== 'read' || units.length > 0" class="flex flex-col gap-2" aria-labelledby="project-units">
       <h2 id="project-units" class="text-sm font-medium text-highlighted">{{ $t("project.heading.units") }}</h2>
       <form v-if="managing" class="flex flex-wrap gap-2" @submit.prevent="join">
         <div class="min-w-0 flex-1 basis-48">
@@ -41,7 +41,7 @@
       <ContentSkeleton v-else-if="read === 'waiting'" list-class="flex flex-col" :label="$t('project.status.reading')">
         <div class="flex min-h-12 items-center gap-3 border-b border-default py-2"><SkeletonBar class="size-5 shrink-0 rounded" /><SkeletonLine width="w-32" /></div>
       </ContentSkeleton>
-      <p v-else-if="units.length === 0" :class="[EMPTY, PROSE]">{{ $t("project.message.no_units") }}</p>
+      <EmptyState v-else-if="units.length === 0" class="py-2" :text="$t('project.message.no_units')" />
       <ul class="flex flex-col">
         <li v-for="joined in units" :key="joined.unit" class="flex min-h-12 items-center gap-3 border-b border-default py-2">
           <UIcon name="i-material-symbols-groups-outline" class="size-5 shrink-0 text-muted" />
@@ -59,6 +59,7 @@ import { computed, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import ChoiceSelect from "bmo-ui/app/components/ChoiceSelect.vue";
 import ContentSkeleton from "bmo-ui/app/components/ContentSkeleton.vue";
+import EmptyState from "bmo-ui/app/components/EmptyState.vue";
 import IconButton from "bmo-ui/app/components/IconButton.vue";
 import SkeletonBar from "bmo-ui/app/components/SkeletonBar.vue";
 import SkeletonLine from "bmo-ui/app/components/SkeletonLine.vue";

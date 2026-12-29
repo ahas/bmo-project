@@ -13,7 +13,7 @@
       </form>
     </div>
 
-    <p v-if="read && shown.length === 0" class="px-4 py-10 text-center text-sm text-muted" :class="PROSE">{{ $t("project.message.no_items") }}</p>
+    <EmptyState v-if="read && shown.length === 0" class="px-4 py-10" :text="$t('project.message.no_items')" />
 
     <section v-for="group in groups" :key="group.id ?? 'none'" :aria-label="group.name">
       <div class="flex min-h-10 items-center gap-2 px-4 pt-3">
@@ -41,6 +41,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
+import EmptyState from "bmo-ui/app/components/EmptyState.vue";
 import IconButton from "bmo-ui/app/components/IconButton.vue";
 import { askQuestion } from "bmo-ui/app/domain/question";
 

@@ -48,7 +48,6 @@
 
       <div v-for="group in groups" :key="group.kind" role="group" :aria-label="group.title" class="flex flex-col gap-2">
         <span class="text-sm font-medium text-default">{{ group.title }}</span>
-        <p v-if="group.rows.length === 0" class="py-2 text-center text-sm text-muted">{{ group.empty }}</p>
         <USwitch
           v-for="row in group.rows"
           :key="row.key"
@@ -195,7 +194,6 @@ const groups = computed(() => {
     return {
       kind,
       title: t(`project.setting.${kind}`),
-      empty: t(`project.message.no_${kind}`),
       rows: listedItems(offered[kind], was[kind], mayAdd.value).map((item) => ({
         key: itemKey(item),
         label: item.name,
@@ -214,7 +212,6 @@ const groups = computed(() => {
   const tools = {
     kind: "tools" as const,
     title: t("project.label.tool_limit"),
-    empty: t("project.message.no_tools"),
     rows: [...new Set([...offered.capabilities, ...before])].map((capability) => ({
       key: capability,
       label: capability,
@@ -227,7 +224,7 @@ const groups = computed(() => {
     }))
   };
 
-  return [...extensions, tools];
+  return [...extensions, tools].filter((group) => group.rows.length > 0);
 });
 
 async function load(): Promise<void> {

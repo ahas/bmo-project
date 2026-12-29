@@ -12,7 +12,7 @@
       </ContentSkeleton>
     </div>
 
-    <p v-else-if="held.length === 0" class="px-4 py-10 text-center text-sm text-muted" :class="PROSE">{{ $t("project.message.no_items") }}</p>
+    <EmptyState v-else-if="held.length === 0" class="px-4 py-10" :text="$t('project.message.no_items')" />
 
     <ul v-else class="flex flex-col">
       <li v-for="item in held" :key="item.id" class="flex min-h-14 items-center gap-3 border-b border-default px-4 py-2" data-kind-item>

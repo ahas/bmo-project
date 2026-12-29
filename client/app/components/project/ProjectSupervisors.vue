@@ -30,7 +30,7 @@
       <ContentSkeleton v-else-if="supervisorsRead === 'waiting'" list-class="flex flex-col" :label="$t('project.status.reading')">
         <div class="flex min-h-12 items-center gap-3 border-b border-default py-2"><SkeletonBar class="size-8 shrink-0 rounded-full" /><SkeletonBar class="h-5 w-12 shrink-0 rounded" /><span class="flex min-w-0 flex-1 flex-col"><SkeletonLine width="w-40" /><SkeletonLine width="w-24" /></span></div>
       </ContentSkeleton>
-      <p v-else-if="supervisors.length === 0" :class="[EMPTY, PROSE]">{{ $t("project.message.no_supervisors") }}</p>
+      <EmptyState v-else-if="supervisors.length === 0" class="py-2" :text="$t('project.message.no_supervisors')" />
       <ul class="flex flex-col">
         <li v-for="standing in supervisors" :key="standing.name" class="flex min-h-12 items-center gap-3 border-b border-default py-2">
           <UAvatar v-bind="supervisorFace(standing)" class="shrink-0" />
@@ -74,7 +74,7 @@
       <ContentSkeleton v-else-if="linkedRoomsRead === 'waiting'" list-class="flex flex-col" :label="$t('project.status.reading')">
         <div class="flex min-h-12 items-center gap-3 border-b border-default py-2"><SkeletonBar class="size-5 shrink-0 rounded" /><SkeletonLine width="w-32" /></div>
       </ContentSkeleton>
-      <p v-else-if="linkedRooms.length === 0" :class="[EMPTY, PROSE]">{{ $t("project.message.no_linked_rooms") }}</p>
+      <EmptyState v-else-if="linkedRooms.length === 0" class="py-2" :text="$t('project.message.no_linked_rooms')" />
       <ul v-else class="flex flex-col">
         <li v-for="linked in linkedRooms" :key="linked.id" class="flex min-h-12 items-center gap-3 border-b border-default py-2">
           <UIcon name="i-material-symbols-chat-bubble-outline" class="size-5 shrink-0 text-muted" />
@@ -91,6 +91,7 @@ import { computed, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import ChoiceSelect from "bmo-ui/app/components/ChoiceSelect.vue";
 import ContentSkeleton from "bmo-ui/app/components/ContentSkeleton.vue";
+import EmptyState from "bmo-ui/app/components/EmptyState.vue";
 import IconButton from "bmo-ui/app/components/IconButton.vue";
 import SkeletonBar from "bmo-ui/app/components/SkeletonBar.vue";
 import SkeletonLine from "bmo-ui/app/components/SkeletonLine.vue";
