@@ -158,7 +158,7 @@ async fn what_is_said_in_a_projects_room_reaches_its_readers_alone() {
   }
   said(&feed, "message", their_room);
 
-  assert_eq!(heard_until(outsider, &theirs).await, [theirs.clone()]);
+  assert_eq!(heard_until(outsider, &theirs).await, std::slice::from_ref(&theirs));
   assert_eq!(heard_until(reader, &mine).await.first(), Some(&mine));
 }
 
