@@ -22,6 +22,7 @@
       :row-menu="editable ? rowMenu : undefined"
       :reveal="reveal"
       :on-revealed="revealed"
+      :on-changed="load"
     />
 
     <GoalDialog v-model:open="editing" :project="props.project.id" :goal="edited" @saved="afterSave" />
