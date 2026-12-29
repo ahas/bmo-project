@@ -424,17 +424,22 @@ pub async fn held_by(
 /// The account whose own list in the global queue the call reaches. A supervisor of one room reaches no such
 /// list, and a round holding anyone else's words reaches nothing of it.
 pub fn own_list(caller: &Caller) -> Answer<i64> {
-  let refused = |why: &str| {
+  let refused = |why: &str, next: &str| {
     ApiError::of("forbidden", why)
       .who_may("the person whose list it is, asking themself")
-      .next("Ask them to ask in a room or a session of their own.")
+      .next(next)
   };
   if caller.bound_room.is_some() {
-    return Err(refused("A supervisor of one room reaches that room's project alone."));
+    let why = "A supervisor of one room reaches that room's project alone.";
+    return Err(refused(why, "Ask them to ask in a room or a session of their own."));
   }
   let others = |shared: &Shared| shared.unknown || shared.accounts.iter().any(|one| *one != caller.account);
   if caller.shared.as_ref().is_some_and(others) {
-    return Err(refused("This round holds words of someone other than the list's person."));
+    let why = "This round holds words of someone other than the list's person.";
+    return Err(refused(
+      why,
+      "Name the person's own message in `message`, or ask them to ask in a round of their own.",
+    ));
   }
   caller
     .account

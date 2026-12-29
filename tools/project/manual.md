@@ -75,8 +75,8 @@ narrowing the list; `title`, and `why`, `dueAt`, `position` and `repositories` b
 `planned`; with `goal`, any of those change it; with `goal` and `delete` true it is taken out, and the items that
 named it go to no goal rather than being closed with it. A goal's `repositories` are the project's own narrowed to
 it, an empty list meaning all of them. With `project` left out, all of this is of your person's own goals in the global
-queue, whose repositories are kept as named. A supervisor of one project alone, and a round holding anyone else's
-words, reach nothing of them.
+queue, whose repositories are kept as named. A supervisor of one project alone reaches nothing of them; in a room
+where others speak, name your person's message in `message`, which holds the call to them.
 
 **`project_context`** — `project` reads it; `text` and `version` (the one read) write it. The context is written
 in the language the project's people use, never translated into English.
