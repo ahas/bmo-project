@@ -14,9 +14,10 @@ use serde::Deserialize;
 use serde_json::{Map, Value, json};
 use tokio::task::JoinSet;
 
-use crate::access::{Answer, Via, upstream};
+use crate::access::{Answer, Caller, Via, upstream};
 use crate::app::App;
 use crate::error::ApiError;
+use crate::goals::List;
 use crate::model::{Permission, given};
 use crate::projects::{AccountQuery, Opened, Row, open, queue_of, scope_of};
 use crate::repositories::not_in_project;
@@ -237,7 +238,7 @@ pub async fn raise_left(app: &App, project: &str, subject: &str) -> Result<(), S
   }
   if let Some(goal) = done {
     let number: i64 = item.parse().map_err(|why| format!("the item id {item} is no number: {why}"))?;
-    let (_, refused) = relocated(app, &[number], Some(&goal), false).await?;
+    let (_, refused) = relocated(app, List::Project(project), &[number], Some(&goal), false).await?;
     if let Some(refused) = refused.first() {
       return Err(format!("the item {item} was not put under its goal: {refused}"));
     }
@@ -316,6 +317,7 @@ pub(crate) fn carried(failed: crate::upstream::Failed) -> ApiError {
     crate::upstream::Failed::Refused(status, body) if status.is_client_error() => goal_refusal(body)
       .unwrap_or_else(|| {
         let code = match status.as_u16() {
+          403 => "forbidden",
           409 => "version-conflict",
           404 => "not-found",
           _ => "bad-request",
@@ -552,12 +554,13 @@ fn moved_label(by_person: bool, goal: Option<&str>) -> Option<&str> {
 /// a person decided the move.
 async fn relocated(
   app: &App,
+  list: List<'_>,
   items: &[i64],
   label: Option<&str>,
   by_person: bool,
 ) -> Answer<(Vec<Value>, Vec<Value>)> {
   let body = json!({ "ids": items, "goal": label, "byPerson": by_person });
-  let mut answer = app.job.send(Method::POST, "/goal-moves", &body).await.map_err(carried)?;
+  let mut answer = list.ask(app, Method::POST, "/goal-moves", &body).await.map_err(carried)?;
   let mut listed = |field: &str| answer[field].take().as_array().cloned().unwrap_or_default();
   Ok((listed("changed"), listed("refused")))
 }
@@ -676,7 +679,8 @@ pub async fn change(
       item.parse().map_err(|_| ApiError::of("not-found", format!("No TODO item {item}.")))?;
     let by_console = opened.caller.via == Via::Console;
     let label = moved_label(by_console, goal.map(String::as_str));
-    let (moved, refused) = relocated(&app, &[number], label, by_console || patch.asked).await?;
+    let (moved, refused) =
+      relocated(&app, List::Project(&id), &[number], label, by_console || patch.asked).await?;
     if let Some(refused) = refused.first() {
       return Err(move_refusal(refused));
     }
@@ -742,7 +746,7 @@ pub struct Moves {
 }
 
 /// One item a move left where it was, and why, in the shape bmo-job refuses one in.
-fn refusal(item: &str, why: ApiError) -> Value {
+pub(crate) fn refusal(item: &str, why: ApiError) -> Value {
   let mut refused = json!({ "itemId": item, "code": why.code, "error": why.error });
   if let Some(who) = why.who_may {
     refused["whoMay"] = json!(who);
@@ -751,6 +755,52 @@ fn refusal(item: &str, why: ApiError) -> Value {
     refused["next"] = json!(next);
   }
   refused
+}
+
+/// The goal a move names and the distinct ids it moves.
+pub(crate) fn asked_move(moves: &Moves) -> Answer<(Option<&str>, Vec<&str>)> {
+  let Some(goal) = given(&moves.goal) else {
+    return Err(ApiError::of("bad-request", "A move names its `goal`, or null for none."));
+  };
+  if moves.items.is_empty() || moves.items.len() > MOVE_MAX {
+    return Err(ApiError::of("bad-request", format!("A move takes 1 to {MOVE_MAX} items.")));
+  }
+  let mut named = HashSet::new();
+  let items = moves.items.iter().map(String::as_str).filter(|item| named.insert(*item)).collect();
+  Ok((goal.map(String::as_str), items))
+}
+
+/// Has bmo-job move `moving` to `goal` for `list`, and answers the move: the items changed, and after those
+/// `refused` already, each one bmo-job refused.
+pub(crate) async fn moved(
+  app: &App,
+  list: List<'_>,
+  caller: &Caller,
+  moving: &[i64],
+  goal: Option<&str>,
+  asked: bool,
+  mut refused: Vec<Value>,
+) -> Answer<Json<Value>> {
+  let mut changed = Vec::new();
+  if !moving.is_empty() {
+    let by_console = caller.via == Via::Console;
+    let label = moved_label(by_console, goal);
+    let (done, left) = relocated(app, list, moving, label, by_console || asked).await?;
+    changed = done;
+    for one in left {
+      let item = crate::directory::id_text(&one["itemId"]).unwrap_or_default();
+      refused.push(match goal_refusal(&one) {
+        Some(why) => refusal(&item, why),
+        None => {
+          let mut one = one;
+          one["itemId"] = json!(item);
+          one
+        }
+      });
+    }
+  }
+  let changed: Vec<Value> = changed.into_iter().map(shown).collect();
+  Ok(Json(json!({ "changed": changed, "refused": refused })))
 }
 
 /// `PATCH /projects/{projectId}/todos`: the project's own items among them moved by bmo-job, each judged by itself.
@@ -763,16 +813,7 @@ pub async fn move_items(
 ) -> Answer<Json<Value>> {
   let opened = open(&app, &headers, query.account.as_deref(), &id).await?;
   opened.writes(Permission::Edit)?;
-  let Some(goal) = given(&moves.goal) else {
-    return Err(ApiError::of("bad-request", "A move names its `goal`, or null for none."));
-  };
-  let goal = goal.map(String::as_str);
-  if moves.items.is_empty() || moves.items.len() > MOVE_MAX {
-    return Err(ApiError::of("bad-request", format!("A move takes 1 to {MOVE_MAX} items.")));
-  }
-  let mut named = HashSet::new();
-  let items: Vec<&str> =
-    moves.items.iter().map(String::as_str).filter(|item| named.insert(*item)).collect();
+  let (goal, items) = asked_move(&moves)?;
   let numbers: Vec<String> = items
     .iter()
     .filter(|item| item.parse::<i64>().is_ok())
@@ -800,27 +841,10 @@ pub async fn move_items(
     };
     moving.push(number);
   }
-  let mut changed = Vec::new();
   if !moving.is_empty() {
     crate::goals_carry::ensure(&app, &id).await?;
-    let by_console = opened.caller.via == Via::Console;
-    let label = moved_label(by_console, goal);
-    let (moved, left) = relocated(&app, &moving, label, by_console || moves.asked).await?;
-    changed = moved;
-    for one in left {
-      let item = crate::directory::id_text(&one["itemId"]).unwrap_or_default();
-      refused.push(match goal_refusal(&one) {
-        Some(why) => refusal(&item, why),
-        None => {
-          let mut one = one;
-          one["itemId"] = json!(item);
-          one
-        }
-      });
-    }
   }
-  let changed: Vec<Value> = changed.into_iter().map(shown).collect();
-  Ok(Json(json!({ "changed": changed, "refused": refused })))
+  moved(&app, List::Project(&id), &opened.caller, &moving, goal, moves.asked, refused).await
 }
 
 #[derive(Debug, Deserialize)]

@@ -11,6 +11,9 @@ use reqwest::{Client, ClientBuilder, Method, RequestBuilder, Response, StatusCod
 use serde::Serialize;
 use serde_json::Value;
 
+/// The header naming the person a call of bmo-job's is made for, whose rights it judges.
+pub(crate) const ACTING: &str = "Acting-Account";
+
 /// How long one call may take before it counts as unanswered.
 const CALL_TIMEOUT: Duration = Duration::from_secs(10);
 

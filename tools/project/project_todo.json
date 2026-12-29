@@ -1,13 +1,10 @@
 {
   "type": "object",
   "additionalProperties": false,
-  "required": [
-    "project"
-  ],
   "properties": {
     "project": {
       "type": "string",
-      "description": "The project's id."
+      "description": "The project's id; left out, the person's own items in the global queue: `unsorted`, or `goal` or `ungoal` with `item` or `items`. Raise one there with file_item."
     },
     "item": {
       "type": [
@@ -87,7 +84,7 @@
         "string",
         "null"
       ],
-      "description": "The id of the project goal the item belongs under, or none where no goal fits. An agent raises no item without it."
+      "description": "The id of the goal the item belongs under, one of its own list, or none where no goal fits. An agent raises no project item without it."
     },
     "pipeline": {
       "type": [

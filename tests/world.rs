@@ -207,8 +207,15 @@ fn goal_routes(job: &Standin, goals: Arc<Mutex<Vec<Value>>>, items: Arc<Mutex<Ve
     };
     match (call.method.as_str(), parts.as_slice()) {
       ("GET", ["", "goals"]) => {
-        let scope = query(call, "scope").unwrap_or_default();
-        let found: Vec<Value> = goals.iter().filter(|goal| goal["scope"] == scope).map(listed).collect();
+        let (scope, account) = (query(call, "scope"), query(call, "account"));
+        let found: Vec<Value> = goals
+          .iter()
+          .filter(|goal| match &account {
+            Some(account) => goal["account"].as_i64() == account.parse().ok(),
+            None => goal["scope"] == scope.clone().unwrap_or_default(),
+          })
+          .map(listed)
+          .collect();
         ok(json!({ "items": found, "more": false }))
       }
       ("POST", ["", "goals"]) => {

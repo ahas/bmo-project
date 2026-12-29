@@ -32,7 +32,14 @@ pub struct Entry {
   pub method: &'static str,
   pub path: &'static str,
   pub ways: &'static [Way],
+  /// Whether `project` may be left out, which takes it out of the path: the person's own list in the global queue.
+  pub own: bool,
 }
+
+/// Where a project's routes start, which a call of the person's own list leaves out.
+const PROJECT: &str = "/projects/{project}";
+/// What a change of the person's own items carries: their goal and nothing else.
+const OWN_MOVE: [&str; 3] = ["item", "goal", "asked"];
 
 /// The entries this executable answers, as its manifest declares them.
 pub const ENTRIES: [Entry; 10] = [
@@ -41,18 +48,21 @@ pub const ENTRIES: [Entry; 10] = [
     method: "GET",
     path: "/projects",
     ways: &[],
+    own: false,
   },
   Entry {
     name: "project_open",
     method: "GET",
     path: "/projects/{project}/open",
     ways: &[],
+    own: false,
   },
   Entry {
     name: "project_read",
     method: "GET",
     path: "/projects/{project}/items/{item}/text",
     ways: &[],
+    own: false,
   },
   Entry {
     name: "project_link",
@@ -70,6 +80,7 @@ pub const ENTRIES: [Entry; 10] = [
         path: "/projects/{project}/items/{item}",
       },
     ],
+    own: false,
   },
   Entry {
     name: "project_todo",
@@ -92,6 +103,7 @@ pub const ENTRIES: [Entry; 10] = [
         path: "/projects/{project}/todos/{item}",
       },
     ],
+    own: true,
   },
   Entry {
     name: "project_repository",
@@ -102,6 +114,7 @@ pub const ENTRIES: [Entry; 10] = [
       method: "PUT",
       path: "/projects/{project}/repositories/{repository}",
     }],
+    own: false,
   },
   Entry {
     name: "project_goal",
@@ -124,6 +137,7 @@ pub const ENTRIES: [Entry; 10] = [
         path: "/projects/{project}/goals",
       },
     ],
+    own: true,
   },
   Entry {
     name: "project_context",
@@ -134,12 +148,14 @@ pub const ENTRIES: [Entry; 10] = [
       method: "PUT",
       path: "/projects/{project}/context",
     }],
+    own: false,
   },
   Entry {
     name: "project_pipeline",
     method: "GET",
     path: "/projects/{project}/pipelines",
     ways: &[],
+    own: false,
   },
   Entry {
     name: "project_room",
@@ -157,6 +173,7 @@ pub const ENTRIES: [Entry; 10] = [
         path: "/projects/{project}/linked-rooms/{room}",
       },
     ],
+    own: false,
   },
 ];
 
@@ -374,6 +391,7 @@ pub async fn answer(handed: &Handed, service: &Service) -> Answer {
     .iter()
     .find(|way| arguments.get(way.argument).is_some_and(|value| !matches!(value, Value::Bool(false))))
     .map_or((entry.method, entry.path), |way| (way.method, way.path));
+  let own = entry.own && !arguments.contains_key("project");
   arguments.remove("unlink");
   arguments.remove("delete");
   arguments.remove("unsorted");
@@ -382,6 +400,14 @@ pub async fn answer(handed: &Handed, service: &Service) -> Answer {
   if arguments.remove("ungoal").is_some_and(|held| held != Value::Bool(false)) {
     arguments.insert("goal".into(), Value::Null);
   }
+  let (method, path) = match own {
+    true if name == "project_todo" => match own_todo(method, path, &mut arguments) {
+      Ok(route) => route,
+      Err(why) => return Answer::refusal(why),
+    },
+    true => (method, path.trim_start_matches(PROJECT)),
+    false => (method, path),
+  };
   let segments = match filled_segments(path, &mut arguments) {
     Ok(segments) => segments,
     Err(why) => return Answer::refusal(why),
@@ -390,6 +416,34 @@ pub async fn answer(handed: &Handed, service: &Service) -> Answer {
     Ok(value) => Answer::reading(value),
     Err(why) => Answer::refusal(why),
   }
+}
+
+/// The route of a `project_todo` call naming no project. The person's own items are listed unsorted and moved
+/// among their goals alone; raising one is `file_item`'s.
+fn own_todo(
+  method: &'static str,
+  path: &'static str,
+  arguments: &mut Map<String, Value>,
+) -> Result<(&'static str, &'static str), String> {
+  let own = path.trim_start_matches(PROJECT);
+  if path.ends_with("/todos/{item}") {
+    if !arguments.contains_key("goal") || arguments.keys().any(|name| !OWN_MOVE.contains(&name.as_str())) {
+      return Err(
+        "With no project, an item's change is its goal alone: name `goal`, or `ungoal` true, and nothing else."
+          .to_owned(),
+      );
+    }
+    let item = arguments.remove("item").unwrap_or_default();
+    arguments.insert("items".into(), Value::Array(vec![item]));
+    return Ok((method, "/todos"));
+  }
+  if method == "POST" {
+    return Err(
+      "With no project, project_todo raises nothing: file the item with file_item, which takes its goal."
+        .to_owned(),
+    );
+  }
+  Ok((method, own))
 }
 
 /// The executable's whole run: the call read from standard input, answered on standard output.

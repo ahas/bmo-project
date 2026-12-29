@@ -25,6 +25,8 @@ pub struct Call {
   pub owner: String,
   /// The unit's key the call names in `Caller-Key`, empty where it names none.
   pub caller_key: String,
+  /// The account the call names in `Acting-Account`, empty where it names none.
+  pub acting: String,
   pub body: Value,
   /// The body's media type and its bytes as they arrived.
   pub content_type: String,
@@ -147,6 +149,12 @@ async fn answer(State(held): State<Arc<Mutex<Held>>>, request: Request) -> Respo
     caller_key: parts
       .headers
       .get("caller-key")
+      .and_then(|value| value.to_str().ok())
+      .unwrap_or_default()
+      .to_owned(),
+    acting: parts
+      .headers
+      .get("acting-account")
       .and_then(|value| value.to_str().ok())
       .unwrap_or_default()
       .to_owned(),

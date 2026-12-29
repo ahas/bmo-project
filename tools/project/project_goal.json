@@ -1,13 +1,10 @@
 {
   "type": "object",
   "additionalProperties": false,
-  "required": [
-    "project"
-  ],
   "properties": {
     "project": {
       "type": "string",
-      "description": "The project's id."
+      "description": "The project's id; left out, the goals of the person's own list in the global queue."
     },
     "goal": {
       "type": [
@@ -46,7 +43,7 @@
         "number",
         "null"
       ],
-      "description": "Where the goal stands in the project's own order."
+      "description": "Where the goal stands in its list's own order."
     },
     "state": {
       "type": [
@@ -69,7 +66,7 @@
       "items": {
         "type": "string"
       },
-      "description": "The whole new choice of the project's repositories the goal concerns; an empty list means all of them."
+      "description": "The whole new choice of the repositories the goal concerns, a project's goal among the project's own; an empty list means all of them."
     },
     "message": {
       "type": [

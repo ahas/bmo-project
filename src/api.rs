@@ -14,7 +14,7 @@ use crate::app::App;
 use crate::error::ApiError;
 use crate::wire::{Health, RoomHeld};
 use crate::{
-  brief, callers, choices, context, events, goals, items, jobs, linked_rooms, marks, members, notices,
+  brief, callers, choices, context, events, goals, items, jobs, linked_rooms, marks, members, notices, own,
   own_supervisors, owned, pictures, projects, repositories, room_queue, sorting, sources,
   supervisor_settings, supervisors, tags, talks, todos, workers,
 };
@@ -47,6 +47,10 @@ pub fn router(app: Arc<App>, face: Option<bmo_console_face::ConsoleFace>) -> Rou
 /// The routes the screens call, which the console face guards where one stands.
 fn screens() -> Router<Arc<App>> {
   Router::new()
+    .route("/goals", get(own::list).post(own::create))
+    .route("/goals/{goal}", get(own::show).patch(own::change).delete(own::remove))
+    .route("/unsorted", get(own::unsorted))
+    .route("/todos", axum::routing::patch(own::move_items))
     .route("/sources", get(sources::list))
     .route("/choices/{kind}", get(choices::list))
     .route("/sources/{source}/find", get(sources::find))

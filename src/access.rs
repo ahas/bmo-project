@@ -421,6 +421,29 @@ pub async fn held_by(
   Ok(held.max(read_floor))
 }
 
+/// The account whose own list in the global queue the call reaches. A supervisor of one room reaches no such
+/// list, and a round holding anyone else's words reaches nothing of it.
+pub fn own_list(caller: &Caller) -> Answer<i64> {
+  let refused = |why: &str| {
+    ApiError::of("forbidden", why)
+      .who_may("the person whose list it is, asking themself")
+      .next("Ask them to ask in a room or a session of their own.")
+  };
+  if caller.bound_room.is_some() {
+    return Err(refused("A supervisor of one room reaches that room's project alone."));
+  }
+  let others = |shared: &Shared| shared.unknown || shared.accounts.iter().any(|one| *one != caller.account);
+  if caller.shared.as_ref().is_some_and(others) {
+    return Err(refused("This round holds words of someone other than the list's person."));
+  }
+  caller
+    .account
+    .parse()
+    .ok()
+    .filter(|account| *account > 0)
+    .ok_or_else(|| ApiError::of("bad-request", "The call names no account."))
+}
+
 /// The refusal of a project the caller does not read: as if it did not stand.
 pub fn unread(id: &str) -> ApiError {
   ApiError::of("not-found", format!("No project {id} stands."))

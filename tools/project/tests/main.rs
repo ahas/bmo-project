@@ -426,3 +426,44 @@ async fn the_room_entry_lists_links_and_unlinks() {
     assert_eq!((got_method.as_str(), got_path.as_str()), (method, path));
   }
 }
+
+#[tokio::test]
+async fn with_no_project_the_goal_and_todo_entries_reach_the_persons_own_list() {
+  let (stand, service) = stand().await;
+  let cases = [
+    ("project_goal", json!({}), "GET", "/goals"),
+    ("project_goal", json!({ "title": "T" }), "POST", "/goals"),
+    ("project_goal", json!({ "goal": "g1", "state": "done" }), "PATCH", "/goals/g1"),
+    ("project_goal", json!({ "goal": "g1", "delete": true }), "DELETE", "/goals/g1"),
+    ("project_todo", json!({ "unsorted": true }), "GET", "/unsorted"),
+    ("project_todo", json!({ "items": ["9"], "goal": "g1" }), "PATCH", "/todos"),
+    ("project_todo", json!({ "item": "9", "ungoal": true }), "PATCH", "/todos"),
+  ];
+
+  for (entry, arguments, method, path) in cases {
+    let answered = answer(&handed(entry, arguments.clone()), &service).await;
+    assert!(!answered.is_error, "{entry} {arguments}: {}", answered.text());
+    let last = stand.asked.lock().unwrap().last().cloned().unwrap();
+    assert_eq!((last.0.as_str(), last.1.as_str()), (method, path), "{entry} {arguments}");
+  }
+  let moved = stand.asked.lock().unwrap().last().cloned().unwrap();
+  assert_eq!(moved.3, json!({ "items": ["9"], "goal": null }));
+}
+
+#[tokio::test]
+async fn with_no_project_nothing_is_raised_and_no_words_of_an_item_change() {
+  let (stand, service) = stand().await;
+  let refused = [
+    json!({ "title": "T", "goalText": "B", "role": "coder" }),
+    json!({ "item": "9", "title": "New" }),
+    json!({ "item": "9", "goal": "g1", "goalText": "G" }),
+  ];
+
+  for arguments in refused {
+    let answered = answer(&handed("project_todo", arguments.clone()), &service).await;
+    assert!(answered.is_error, "{arguments}");
+  }
+  let empty = answer(&handed("project_goal", json!({ "project": "" })), &service).await;
+  assert!(empty.is_error, "{}", empty.text());
+  assert_eq!(asked(&stand), 0);
+}

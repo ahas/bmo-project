@@ -10,6 +10,7 @@ mod jobs;
 mod keys;
 mod linked_rooms;
 mod notices;
+mod own_goals;
 mod own_supervisors;
 mod owned;
 mod projects;
