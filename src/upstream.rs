@@ -79,6 +79,18 @@ impl From<Failed> for String {
   }
 }
 
+/// A form boundary `bytes` does not hold.
+fn boundary_outside(bytes: &[u8]) -> String {
+  let mut tried = 0_u64;
+  loop {
+    let boundary = format!("bmo-project-picture-{tried}");
+    if !bytes.windows(boundary.len()).any(|window| window == boundary.as_bytes()) {
+      return boundary;
+    }
+    tried += 1;
+  }
+}
+
 /// The query of an address, `?` and all, over the pairs that hold a value; empty where none does.
 pub(crate) fn query_text(pairs: &[(&str, &str)]) -> String {
   let mut url = reqwest::Url::parse("http://query.invalid/").expect("a fixed address parses");
@@ -181,6 +193,22 @@ impl Upstream {
       return Err(Failed::Unreachable(format!("{}'s answer to {path} is no event stream", self.name)));
     }
     Ok(response)
+  }
+
+  /// Puts `bytes`, of the media type `kind`, at `path` as a form's one `picture`. The form is written here as
+  /// bytes, so the call can be made again under the token: a streamed form cannot, and would skip the unit's key.
+  pub async fn put_picture(&self, path: &str, kind: &str, bytes: &[u8]) -> Result<Value, Failed> {
+    let boundary = boundary_outside(bytes);
+    let head = format!(
+      "--{boundary}\r\nContent-Disposition: form-data; name=\"picture\"; filename=\"picture\"\r\n\
+       Content-Type: {kind}\r\n\r\n"
+    );
+    let tail = format!("\r\n--{boundary}--\r\n");
+    let request = self
+      .request(Method::PUT, path)?
+      .header(CONTENT_TYPE, format!("multipart/form-data; boundary={boundary}"))
+      .body([head.as_bytes(), bytes, tail.as_bytes()].concat());
+    self.made(path, request).await
   }
 
   fn request(&self, method: Method, path: &str) -> Result<RequestBuilder, Failed> {

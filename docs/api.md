@@ -152,8 +152,8 @@ At the sidebar count's address the console also asks where a room it is opening 
 | GET | `/projects/{projectId}` | One project |
 | PATCH | `/projects/{projectId}` | Changes `name`, `description` or `icon` as a merge patch — 200 the project; `manage` |
 | GET | `/projects/{projectId}/picture` | The picture's bytes under their media type, with `nosniff`, kept by a browser for a year, so a screen asks with `?v=<pictureAt>`; 404 `not-found` where the project has none; `read` |
-| PUT | `/projects/{projectId}/picture` | Puts the picture: the body is the image file's own bytes, at most 5 MiB (413 `too-large`), a PNG, JPEG, GIF or WebP by its first bytes (400 otherwise; SVG can carry script) — 200 the project; `manage` |
-| DELETE | `/projects/{projectId}/picture` | Takes the picture away — 200 the project; `manage` |
+| PUT | `/projects/{projectId}/picture` | Puts the picture: the body is the image file's own bytes, at most 5 MiB (413 `too-large`), a PNG, JPEG, GIF or WebP by its first bytes (400 otherwise; SVG can carry script), and hands it to the project's room as the room's picture — 200 the project; `manage` |
+| DELETE | `/projects/{projectId}/picture` | Takes the picture away, from the project's room too — 200 the project; `manage` |
 | POST | `/projects/{projectId}/archive` | Archives it — 200; `manage` |
 | POST | `/projects/{projectId}/restore` | Restores it — 200; `manage` |
 | POST | `/projects/{projectId}/handover` | Hands a person's project to another member: `to`, an account — 200; the owner alone |
@@ -758,6 +758,7 @@ key naming no one is sent every event (「Who calls」).
 | receiver | `PUT /rooms/{roomId}/own-program` (with `ownProgram` true), `PUT /rooms/{roomId}/brief` (with `brief`) | The room's program of its own, and the project's goal guide handed to it as its brief |
 | receiver | `GET /last-messages?rooms=&account=`, at most 200 rooms a call | The newest message of each project's room (「Projects」) |
 | receiver | `GET /events` | Following which room was talked in, for `project.talked`; opened again after 1 second, doubling to 60 |
+| receiver | `PUT /avatars/room/{roomId}` (a form's `picture`), `DELETE /avatars/room/{roomId}`, naming no account | The project's picture as its room's, or none |
 | receiver | `POST /instructions` | Telling a project's room of the items standing unsorted |
 | receiver | `GET /answerers?room=`, `PUT /rooms/{roomId}/program-room` (with `by`), `DELETE /rooms/{roomId}/program-room?programRoom=`, `GET /rooms/{roomId}/program-rooms`, `GET /rooms/{roomId}/program-room`, `GET /program-rooms?by=`, `GET /rooms/{roomId}/speaking`, `GET /acting-account` | Linking a room to a project's room, unlinking and listing, finding a project by a linked room, the rooms to choose from, whose words a tool's round holds, and who said a message a filing answers |
 | agency | `GET /role-agents`, `POST /role-agents` (with `Owner-Key`), `PATCH /role-agents/{agentName}`, `DELETE /role-agents/{agentName}`, `POST /role-agents/{agentName}/copies` (with `Owner-Key`) | Making a member's worker, declared or copied, checking a declared one, switching it off and on, removing it |
@@ -793,7 +794,7 @@ unit's holder only, and each routing-rule holder is an account's.
 Every `[beat] seconds` the service finishes what a request left pending: a room not yet made, a scope not yet bound
 to its room, an owner record bmo-web did not take, a deleted project's pipelines not yet removed, members not yet
 carried to the room, a member's seat not yet copied, a worker whose removal waited on its run, a queue to pause or release, an approval a
-screen-raised TODO item did not get, an entry a schema step left to be raised, a room still to be kept off the console's room list or held, what a deleted
+screen-raised TODO item did not get, an entry a schema step left to be raised, a room still to be kept off the console's room list or held, a room still to be handed its project's picture, what a deleted
 project left to end, a room's settings not yet removed, a project's own
 supervisor still to be seated, rested, woken or removed, an account's routing rules the brain did not take. As the service starts it leaves every
 project's owner record to be stated, and every project's room, archived ones among them, to be kept off that list,

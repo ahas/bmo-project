@@ -221,6 +221,7 @@ the supervisors brought into it answer; they file and launch the project's work.
   the project is carried to the room's members through the receiver's member routes in the same request; the
   room never holds a member the project does not, nor misses one it does.
 - **A name follows the project:** a rename renames the room.
+- **A picture follows the project:** the room wears the project's picture, and none where the project has none.
 - **Archiving rests them:** the room is read only, the queue is paused, the project's workers are switched
   off, and its own supervisors rest; a restore brings them back.
 - **Deleting ends everything the project holds.** Its links and the rest of its own rows go with it, and

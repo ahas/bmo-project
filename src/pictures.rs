@@ -107,7 +107,7 @@ pub async fn set_picture(
   opened.writes(Permission::Manage)?;
   let bytes = body.map_err(unread_picture)?;
   app.store.set_picture(&id, Some((picture_kind(&bytes)?, &bytes)))?;
-  repictured(&app, &id, opened.held)
+  repictured(&app, &id, opened.held).await
 }
 
 /// `DELETE /projects/{projectId}/picture`.
@@ -120,11 +120,13 @@ pub async fn drop_picture(
   let opened = open(&app, &headers, query.account.as_deref(), &id).await?;
   opened.writes(Permission::Manage)?;
   app.store.set_picture(&id, None)?;
-  repictured(&app, &id, opened.held)
+  repictured(&app, &id, opened.held).await
 }
 
-/// Tells of the project's new picture and answers the project as it now stands.
-fn repictured(app: &App, id: &str, held: Permission) -> Answer<Json<Project>> {
+/// Hands the project's new picture to its room, tells of it and answers the project as it now stands.
+async fn repictured(app: &App, id: &str, held: Permission) -> Answer<Json<Project>> {
+  app.store.wait(id, "room-picture", "")?;
+  crate::steps::run_project(app, id).await;
   app.events.publish("project.changed", id, None);
   let row = app.store.project(id)?.ok_or_else(|| unread(id))?;
   Ok(Json(answer(app, &row, held)?))

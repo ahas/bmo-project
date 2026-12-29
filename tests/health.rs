@@ -240,8 +240,30 @@ fn a_room_made_before_its_scope_was_bound_is_left_for_the_beat_to_bind() {
   let store = Store::open(&path).expect("the store takes the binding step");
 
   let waiting = |id: &str| store.pending_steps(id).expect("the steps read");
-  assert_eq!(waiting("live"), ["scope-room"]);
-  assert_eq!(waiting("shelved"), ["scope-room"]);
+  assert_eq!(waiting("live"), ["scope-room", "room-picture"]);
+  assert_eq!(waiting("shelved"), ["scope-room", "room-picture"]);
+  assert!(waiting("roomless").is_empty());
+}
+
+#[test]
+fn every_room_standing_is_left_to_be_handed_its_project_s_picture() {
+  let (scratch, connection) = taken("room-picture-step", 16);
+  let path = scratch.join("project.db");
+  connection
+    .execute_batch(
+      "INSERT INTO projects (id, name, company, made_by, owner_account, room, created_at, changed_at, archived_at)
+         VALUES ('live','A','c','a','a','15',1,1,NULL),
+                ('shelved','B','c','a','a','16',1,1,2),
+                ('roomless','C','c','a','a',NULL,1,1,NULL);",
+    )
+    .expect("the records of the earlier step are written");
+  drop(connection);
+
+  let store = Store::open(&path).expect("the store takes the picture step");
+
+  let waiting = |id: &str| store.pending_steps(id).expect("the steps read");
+  assert_eq!(waiting("live"), ["room-picture"]);
+  assert_eq!(waiting("shelved"), ["room-picture"]);
   assert!(waiting("roomless").is_empty());
 }
 

@@ -70,7 +70,41 @@ pub async fn make(app: &App, id: &str) -> Result<(), String> {
   if row.archived_at.is_some() {
     app.store.wait(id, "room-archive", "")?;
   }
+  if row.picture_at.is_some() {
+    app.store.wait(id, "room-picture", "")?;
+  }
   Ok(())
+}
+
+/// Puts the project's picture on its room, or takes the room's away where the project has none; one the receiver
+/// cannot read leaves the room without. Sent again while the picture changed during the send, so calls crossing
+/// each other leave no old one.
+pub async fn picture(app: &App, id: &str) -> Result<(), String> {
+  let mut row = project(app, id)?;
+  loop {
+    let path = format!("/avatars/room/{}", room_of(&row)?);
+    let worn = match app.store.picture(id)? {
+      Some((kind, bytes)) => match app.receiver.put_picture(&path, &kind, &bytes).await {
+        Ok(_) => true,
+        Err(failed) if failed.code() == Some("not-a-picture") => {
+          eprintln!(
+            "bmo-project: the receiver cannot read the picture of {id}; its room is left without one"
+          );
+          false
+        }
+        Err(failed) => return Err(failed.to_string()),
+      },
+      None => false,
+    };
+    if !worn {
+      app.receiver.call::<Value>(Method::DELETE, &path, None).await?;
+    }
+    let now = project(app, id)?;
+    if now.picture_at == row.picture_at {
+      return Ok(());
+    }
+    row = now;
+  }
 }
 
 /// Tells bmo-job the project's scope belongs to its room, so what concerns its items is told there.

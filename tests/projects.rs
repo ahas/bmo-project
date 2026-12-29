@@ -2,11 +2,14 @@
 
 use std::time::Duration;
 
+use axum::body::Body;
+use axum::extract::{FromRequest, Multipart, Request};
 use axum::http::StatusCode;
 use bmo_project::store::STEPS;
 use serde_json::{Value, json};
 use tokio::time::timeout;
 
+use crate::standin::Call;
 use crate::support::{Scratch, answered};
 use crate::world::{KEY, World, seat};
 
@@ -717,6 +720,94 @@ async fn a_put_picture_is_answered_as_it_was_read_and_is_taken_away_again() {
   assert!(dropped["pictureAt"].is_null());
   assert_eq!(gone, StatusCode::NOT_FOUND);
   assert_eq!(body["code"], "not-found");
+}
+
+/// The `picture` field of the form a call carried, with its media type, read as the receiver reads it.
+async fn form_picture(call: &Call) -> (String, Vec<u8>) {
+  let request = Request::builder()
+    .header("content-type", &call.content_type)
+    .body(Body::from(call.raw.clone()))
+    .expect("the request is made");
+  let mut form = Multipart::from_request(request, &()).await.expect("the body is a form");
+  let field = form.next_field().await.expect("the form reads").expect("the form holds a field");
+  assert_eq!(field.name(), Some("picture"));
+  let kind = field.content_type().expect("the field names its type").to_owned();
+  (kind, field.bytes().await.expect("the field reads").to_vec())
+}
+
+#[tokio::test]
+async fn a_project_s_picture_is_its_room_s_as_it_is_put_replaced_and_taken_away() {
+  let world = World::start("room-picture").await;
+  let id = world.project("4", json!({ "name": "Faced" })).await;
+  // The first boundary tried stands inside the picture, so another is taken.
+  let replaced = b"\xff\xd8\xff\xe0 a picture\r\n--bmo-project-picture-0--\r\n".to_vec();
+
+  answered(put_picture(&world, &id, "4", PNG.to_vec())).await;
+  answered(put_picture(&world, &id, "4", replaced.clone())).await;
+  answered(world.as_person("DELETE", &format!("/projects/{id}/picture"), "4")).await;
+
+  let put = world.receiver.calls_to("PUT", "/avatars/room/77");
+  assert_eq!(put.len(), 2);
+  assert_eq!(form_picture(&put[0]).await, ("image/png".to_owned(), PNG.to_vec()));
+  assert_eq!(form_picture(&put[1]).await, ("image/jpeg".to_owned(), replaced));
+  let dropped = world.receiver.calls_to("DELETE", "/avatars/room/77");
+  assert_eq!(dropped.len(), 1);
+  for call in put.iter().chain(&dropped) {
+    assert_eq!(
+      (call.path.as_str(), call.token.as_str(), call.owner.as_str()),
+      ("/avatars/room/77", KEY, "")
+    );
+  }
+  assert_eq!(world.pending_steps(&id), Vec::<String>::new());
+}
+
+#[tokio::test]
+async fn a_picture_the_receiver_does_not_take_is_kept_and_sent_by_the_beat() {
+  let world = World::start("room-picture-later").await;
+  let id = world.project("4", json!({ "name": "Faced" })).await;
+  world.receiver.answer("PUT", "/avatars/room/77", 503, json!({}));
+
+  let (status, put) = answered(put_picture(&world, &id, "4", PNG.to_vec())).await;
+
+  assert_eq!(status, StatusCode::OK, "{put}");
+  assert_eq!(world.pending_steps(&id), ["room-picture"]);
+  world.receiver.forget_last();
+  world.beat().await;
+  let sent = world.receiver.calls_to("PUT", "/avatars/room/77");
+  assert_eq!(sent.len(), 2);
+  assert_eq!(form_picture(&sent[1]).await.1, PNG);
+  assert_eq!(world.pending_steps(&id), Vec::<String>::new());
+}
+
+#[tokio::test]
+async fn a_room_made_late_is_handed_the_picture_put_before_it() {
+  let world = World::start("room-picture-late-room").await;
+  world.receiver.answer("POST", "/rooms", 503, json!({}));
+  let id = world.project("4", json!({ "name": "Faced" })).await;
+  answered(put_picture(&world, &id, "4", PNG.to_vec())).await;
+  assert!(world.receiver.calls_to("PUT", "/avatars/room/77").is_empty());
+
+  world.receiver.forget_last();
+  world.beat().await;
+  world.beat().await;
+
+  let sent = world.receiver.calls_to("PUT", "/avatars/room/77");
+  assert_eq!(form_picture(sent.last().expect("the picture is sent")).await.1, PNG);
+  assert_eq!(world.pending_steps(&id), Vec::<String>::new());
+}
+
+#[tokio::test]
+async fn a_picture_the_receiver_cannot_read_leaves_the_room_without_one() {
+  let world = World::start("room-picture-unread").await;
+  let id = world.project("4", json!({ "name": "Faced" })).await;
+  world
+    .receiver
+    .answer("PUT", "/avatars/room/77", 400, json!({ "code": "not-a-picture" }));
+
+  answered(put_picture(&world, &id, "4", PNG.to_vec())).await;
+
+  assert_eq!(world.receiver.calls_to("DELETE", "/avatars/room/77").len(), 1);
+  assert_eq!(world.pending_steps(&id), Vec::<String>::new());
 }
 
 #[tokio::test]

@@ -108,6 +108,7 @@ async fn take(app: &App, step: &Step) -> Result<(), String> {
     "room" => crate::room::make(app, project).await,
     "room-title" => crate::room::title(app, project).await,
     "room-archive" => crate::room::archive(app, project).await,
+    "room-picture" => crate::room::picture(app, project).await,
     "unlist-room" => crate::room::unlist(app, project).await,
     "hold-room" => crate::room::hold(app, project).await,
     "hand-brief" => crate::room::send_brief(app, project).await,

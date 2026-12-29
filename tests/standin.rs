@@ -26,6 +26,9 @@ pub struct Call {
   /// The unit's key the call names in `Caller-Key`, empty where it names none.
   pub caller_key: String,
   pub body: Value,
+  /// The body's media type and its bytes as they arrived.
+  pub content_type: String,
+  pub raw: Bytes,
 }
 
 /// What a rule answers a call with: its status and its body.
@@ -148,6 +151,13 @@ async fn answer(State(held): State<Arc<Mutex<Held>>>, request: Request) -> Respo
       .unwrap_or_default()
       .to_owned(),
     body: serde_json::from_slice(&bytes).unwrap_or(Value::Null),
+    content_type: parts
+      .headers
+      .get("content-type")
+      .and_then(|value| value.to_str().ok())
+      .unwrap_or_default()
+      .to_owned(),
+    raw: bytes,
   };
   let mut held = held.lock().expect("the stand-in's lock");
   let bare = call.path.split('?').next().unwrap_or_default();
