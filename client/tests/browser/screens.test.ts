@@ -31,7 +31,7 @@ let host: Host;
 let browser: Browser;
 
 // The room's own page is the receiver's and stands outside the dev host, so a still page stands in for it: one that
-// navigates on its own would step the shared history the goals view keeps its chosen goal in. It says it takes a move
+// navigates on its own would step the shared history the screen keeps its view in. It says it takes a move
 // as the console's embedded page does, and keeps every word the screen hands it.
 const ROOM_PAGE = `<!doctype html><title>room</title><script>
   window.told = [];
@@ -87,32 +87,23 @@ async function openView(page: Page, view: string): Promise<Locator> {
   return tab;
 }
 
-// An Escape that finds a list opened by a finger may spend itself on the list's own words before it
-// closes the list, so the list is watched away rather than taken for one press to have ended it.
-async function closeLists(page: Page): Promise<void> {
-  for (let tries = 0; tries < 3 && (await page.locator('[role="listbox"]').count()) > 0; tries += 1) {
+// The settings window opened from the overview, on one of its sections.
+async function openSettings(page: Page, heading: string): Promise<void> {
+  const finger = await page.evaluate(() => navigator.maxTouchPoints > 0);
+  const press = (of: Locator) => (finger ? of.tap() : of.click());
+  await openView(page, "overview");
+  await press(page.locator("[data-project-settings]"));
+  await press(page.getByRole("dialog", { name: say("project.title_settings"), exact: true }).getByRole("button", { name: heading, exact: true }));
+}
+
+// Each Escape steps back once: on a phone from the section to the list, then out of the window.
+async function closeSettings(page: Page): Promise<void> {
+  for (let tries = 0; tries < 3 && (await page.getByRole("dialog").count()) > 0; tries += 1) {
     await page.keyboard.press("Escape");
-    await new Promise((resolve) => setTimeout(resolve, 250));
+    await page.waitForTimeout(250);
   }
+  expect(await page.getByRole("dialog").count()).toBe(0);
 }
-
-// A box read once it stands still: dialogs and lists arrive by a movement, and a box taken through
-// it says where the animation stood rather than where the control stands.
-async function settled(of: Locator): Promise<{ x: number; y: number; width: number; height: number } | null> {
-  let previous: Awaited<ReturnType<Locator["boundingBox"]>> = null;
-  for (let tries = 0; tries < 20; tries += 1) {
-    const now = await of.boundingBox();
-    if (now !== null && previous !== null && Math.abs(now.x - previous.x) < 0.5 && Math.abs(now.y - previous.y) < 0.5 && Math.abs(now.width - previous.width) < 0.5 && Math.abs(now.height - previous.height) < 0.5) return now;
-    previous = now;
-    await new Promise((resolve) => setTimeout(resolve, 50));
-  }
-  return previous;
-}
-
-const checkLines = (page: Page): Locator => page.locator("[data-check-id]");
-const checkLine = (page: Page, words: string): Locator => checkLines(page).filter({ hasText: words });
-// The console's job rows stand in as the numbers they are handed.
-const listed = (page: Page, ids: string): Promise<void> => page.locator(`[data-console-todo-rows="${ids}"]`).waitFor({ state: "attached" });
 
 describe.skipIf(!ready)("the project screens", () => {
   beforeAll(async () => {
@@ -146,7 +137,7 @@ describe.skipIf(!ready)("the project screens", () => {
       expect(await room.getAttribute("src")).toBe("/bmo/rooms/77?embed=1&color=teal");
       expect(await link.count()).toBe(0);
 
-      for (const view of ["notices", "goals"]) await openView(page, view);
+      for (const view of ["notices", "todos"]) await openView(page, view);
 
       // An item stands as its source answered it for the reader, and a linked document is no row here.
       await openView(page, "items");
@@ -166,7 +157,7 @@ describe.skipIf(!ready)("the project screens", () => {
       expect(await page.locator("[data-kind-item]").count()).toBe(1);
       await opening.waitFor({ state: "detached" });
 
-      for (const view of ["people", "settings", "overview"]) await openView(page, view);
+      await openView(page, "overview");
 
       // The context is drawn from its markdown, with nothing in it that runs, and is edited as it was typed.
       const context = page.locator('section[aria-labelledby="project-context"]');
@@ -212,7 +203,7 @@ describe.skipIf(!ready)("the project screens", () => {
       expect(await row.locator("img").count()).toBe(0);
 
       await row.tap();
-      await openView(page, "settings");
+      await openSettings(page, say("project.heading.identity"));
       const section = page.locator("section", { has: page.getByRole("heading", { name: say("project.heading.picture"), exact: true }) });
       const choose = section.getByRole("button", { name: say("project.action.choose_picture"), exact: true });
       const save = section.getByRole("button", { name: COMMON.action.save, exact: true });
@@ -241,16 +232,18 @@ describe.skipIf(!ready)("the project screens", () => {
       expect(host.pictures).toEqual([{ type: "image/png", bytes: PICTURE }]);
       expect(await drawn(section)).toContain(`/proxy/project/projects/${FIRST.id}/picture?v=`);
 
+      await closeSettings(page);
       await page.getByRole("button", { name: say("project.action.close_panel") }).tap();
       await page.getByLabel(say("project.action.back")).tap();
       await row.locator("img").waitFor();
       expect(await drawn(face)).toContain(`/proxy/project/projects/${FIRST.id}/picture?v=`);
 
       await row.tap();
-      await openView(page, "settings");
+      await openSettings(page, say("project.heading.identity"));
       await remove.tap();
       await remove.waitFor({ state: "detached" });
       expect(await section.locator("img").count()).toBe(0);
+      await closeSettings(page);
       await page.getByRole("button", { name: say("project.action.close_panel") }).tap();
       await page.getByLabel(say("project.action.back")).tap();
       await face.locator('[data-slot="fallback"]').waitFor();
@@ -265,7 +258,7 @@ describe.skipIf(!ready)("the project screens", () => {
     async () => {
       const page = await phone();
       await page.goto(`${host.address}/project/${FIRST.id}`);
-      await openView(page, "settings");
+      await openSettings(page, say("project.heading.tags"));
 
       const section = page.locator("section", { has: page.getByRole("heading", { name: say("project.heading.tags"), exact: true }) });
       const add = section.getByRole("button", { name: say("project.action.new_tag"), exact: true });
@@ -329,17 +322,23 @@ describe.skipIf(!ready)("the project screens", () => {
     "the notices tab counts what waits, and a check marked done leaves it",
     async () => {
       const page = await phone();
+      // A reader who may not edit sees the check and is offered no key to mark it done.
+      FIRST.access = "read";
+      try {
+        await page.goto(`${host.address}/project/${FIRST.id}`);
+        await openView(page, "notices");
+        await page.locator('[data-notice-check="101"]').waitFor();
+        expect(await page.locator("[data-check-done]").count()).toBe(0);
+      } finally {
+        FIRST.access = "owner";
+      }
       await page.goto(`${host.address}/project/${FIRST.id}`);
       const tab = await openView(page, "notices");
       expect(await tab.innerText()).toContain("2");
 
       await page.getByText("Which card goes first?").waitFor();
       const check = page.locator("[data-notice-check]").filter({ hasText: "Try the new sign-in form." });
-      await check.waitFor();
-      // No console offers the place questions are answered in here, so no answer key stands.
-      expect(await page.getByRole("button", { name: say("project.action.answer") }).count()).toBe(0);
-
-      await check.getByRole("button", { name: say("project.aria.check_done").replace("{id}", "101") }).tap();
+      await page.locator('[data-check-done="101"]').tap();
       await check.waitFor({ state: "detached" });
       expect(host.checksDone).toEqual(["101"]);
       for (let waited = 0; waited < FOLLOWS_MS && (await tab.innerText()).includes("2"); waited += 100) await page.waitForTimeout(100);
@@ -354,7 +353,7 @@ describe.skipIf(!ready)("the project screens", () => {
     async () => {
       const page = await phone();
       await page.goto(`${host.address}/project/${FIRST.id}`);
-      await openView(page, "people");
+      await openSettings(page, say("project.heading.workers"));
 
       // The row stands at rest as the service answered it, and a press writes this project's own rest.
       const declared = page.getByRole("listitem").filter({ hasText: "Shop hand" });
@@ -401,54 +400,15 @@ describe.skipIf(!ready)("the project screens", () => {
   );
 
   test(
-    "an issue is raised, worked, tagged and moved in the goals view, and a project made opens at once",
+    "a project made opens at once",
     async () => {
       const page = await phone();
-      const tags = `${host.address}/proxy/project/projects/${FIRST.id}/tags`;
-      const made = await page.request.post(tags, { data: { name: "hotfix", description: "", color: "red" } });
-      const tag = (await made.json()) as { id: string };
-      try {
-        await page.goto(`${host.address}/project/${FIRST.id}?tab=goals&goal=g1`);
-        await page.getByRole("textbox", { name: say("project.placeholder.issue") }).fill("Checkout breaks");
-        await page.getByRole("button", { name: say("project.action.raise"), exact: true }).tap();
-
-        const row = page.getByRole("listitem").filter({ hasText: "#1 Checkout breaks" });
-        await row.getByRole("button", { name: /Checkout breaks/ }).tap();
-        await row.getByRole("textbox", { name: say("project.placeholder.comment") }).fill("Seen on Visa");
-        await row.getByRole("button", { name: say("project.action.comment"), exact: true }).tap();
-        await row.getByText("Seen on Visa").waitFor();
-
-        await row.getByRole("button", { name: say("project.issue_to.resolved"), exact: true }).tap();
-        await row.getByText(say("project.issue_state.resolved"), { exact: true }).waitFor();
-
-        const tagged = page.waitForResponse((answer) => answer.request().method() === "PATCH" && /\/issues\/[^/]+$/.test(answer.url()));
-        await row.getByRole("button", { name: say("project.action.tags"), exact: true }).tap();
-        await page.getByRole("option", { name: "hotfix" }).tap();
-        await closeLists(page);
-        await tagged;
-        await page.reload();
-        await row.locator(".bg-red-700", { hasText: "hotfix" }).waitFor();
-
-        // Moved off its goal, the issue leaves the goal and stands under the row of no goal, counted with the job and
-        // the to-do there.
-        await row.getByRole("button", { name: say("project.action.move_goal") }).tap();
-        await page.getByRole("menuitem", { name: say("project.label.no_goal") }).tap();
-        await row.waitFor({ state: "detached" });
-        await page.locator("[data-choice-sidebar-open]").tap();
-        const none = page.locator('[data-choice-sidebar-list]:visible [data-choice-sidebar-row="none"]');
-        await none.getByText(say("project.message.item_count").replace("{n}", "3")).waitFor();
-        await none.tap();
-        await page.getByText("#1 Checkout breaks").waitFor();
-
-        await page.goto(`${host.address}/project`);
-        await page.getByRole("button", { name: say("project.action.new") }).tap();
-        const dialog = page.getByRole("dialog");
-        await dialog.getByRole("textbox").first().fill("Second shop");
-        await dialog.getByRole("button", { name: say("project.action.make") }).tap();
-        await page.waitForURL(/\/project\/p2$/);
-      } finally {
-        await page.request.delete(`${tags}/${tag.id}`);
-      }
+      await page.goto(`${host.address}/project`);
+      await page.getByRole("button", { name: say("project.action.new") }).tap();
+      const dialog = page.getByRole("dialog");
+      await dialog.getByRole("textbox").first().fill("Second shop");
+      await dialog.getByRole("button", { name: say("project.action.make") }).tap();
+      await page.waitForURL(/\/project\/p2$/);
       await page.close();
     },
     TEST_MS
@@ -537,7 +497,7 @@ describe.skipIf(!ready)("the project screens", () => {
       await room.waitFor();
       const panel = page.locator("[data-console-panel]");
       await panel.getByRole("tab").first().waitFor();
-      expect(await panel.getByRole("tab").count()).toBe(7);
+      expect(await panel.getByRole("tab").count()).toBe(5);
       expect(await page.locator("[data-project-panel]").count()).toBe(0);
       expect(await room.getAttribute("src")).toBe("/bmo/rooms/77?embed=1&color=teal&back=1");
       expect(await page.getByLabel(say("project.action.back")).count()).toBe(0);
@@ -601,49 +561,38 @@ describe.skipIf(!ready)("the project screens", () => {
   );
 
   test(
-    "the goals view keeps the goal chosen in the address, and saves a goal's state and a goal added",
+    "a goal's state, a goal added and deleted, and a job moved are written through the TODO panel's menus",
     async () => {
       const page = await desk();
-      await page.goto(`${host.address}/project/${FIRST.id}?tab=goals&goal=g1`);
-      const list = page.locator("[data-choice-sidebar-list]");
-      const chosen = (goal: string) => list.locator(`[data-choice-sidebar-row="${goal}"][aria-current="page"]`);
-      await chosen("g1").waitFor();
-      // The console's rows are handed the numbers of the goal's jobs.
-      await listed(page, "101,102");
+      await page.goto(`${host.address}/project/${FIRST.id}?tab=todos&goal=g1`);
+      // The goal the address asked for is shown, and leaves the address once it has been.
+      await page.locator('[data-group="g1"][data-revealed="true"]').waitFor();
+      await page.waitForURL((url) => !url.searchParams.has("goal"));
+      const goal = (id: string) => page.locator(`[data-group="${id}"]`);
 
-      // The done group stands shut until the head of the list opens it, and the way back returns to the goal left.
-      await list.getByText("Legacy shut").waitFor({ state: "hidden" });
-      await list.getByRole("button", { name: say("project.action.unfold_done").replace("{n}", "1") }).click();
-      await list.locator('[data-choice-sidebar-row="g2"]').click();
-      await chosen("g2").waitFor();
-      expect(page.url()).toContain("goal=g2");
-      await page.goBack();
-      await chosen("g1").waitFor();
-      expect(page.url()).toContain("goal=g1");
+      await page.locator("[data-line]").getByRole("button", { name: say("project.action.move_goal") }).click();
+      await page.getByRole("dialog", { name: say("project.action.move_goal") }).getByRole("button", { name: "Legacy shut" }).click();
+      await page.getByRole("dialog").waitFor({ state: "detached" });
+      expect(host.moved).toEqual([{ items: ["102"], goal: "g2" }]);
 
-      // The whole project shows every job, the done goals' among them.
-      await list.locator('[data-choice-sidebar-row="all"]').click();
-      await chosen("all").waitFor();
-      expect(page.url()).toContain("goal=all");
-      await listed(page, "101,102,103,104");
-      await page.goBack();
-      await chosen("g1").waitFor();
-
-      await page.getByRole("button", { name: say("project.goal_state.active") }).click();
-      await page.getByRole("menuitem", { name: say("project.goal_state.planned") }).click();
-      await page.getByRole("button", { name: say("project.goal_state.planned") }).waitFor();
+      const planned = say("project.action.set_state").replace("{state}", say("project.goal_state.planned"));
+      await goal("g1").getByRole("button", { name: planned }).click();
+      await goal("g1").getByRole("button", { name: planned }).waitFor({ state: "detached" });
       expect(host.states.at(-1)).toEqual({ id: "g1", state: "planned" });
 
-      await list.getByRole("button", { name: say("project.action.new_goal") }).click();
+      await page.getByRole("button", { name: say("project.action.new_goal"), exact: true }).click();
       const dialog = page.getByRole("dialog", { name: say("project.action.new_goal") });
       await dialog.getByRole("textbox", { name: say("project.label.title") }).fill("Beta");
       await dialog.getByRole("button", { name: say("project.action.new_goal") }).click();
       await dialog.waitFor({ state: "hidden" });
       expect(host.created).toEqual([expect.objectContaining({ title: "Beta", state: "planned" })]);
       const added = (host.created[0] as { id: string }).id;
-      await chosen(added).waitFor();
-      expect(page.url()).toContain(`goal=${added}`);
-      await page.close();
+
+      await goal(added).getByRole("button", { name: say("project.action.remove_goal") }).click();
+      await page.getByRole("dialog").getByRole("button", { name: say("project.action.delete"), exact: true }).click();
+      await goal(added).waitFor({ state: "detached" });
+      expect(host.removedGoals).toEqual([added]);
+      await page.context().close();
     },
     TEST_MS
   );
@@ -652,8 +601,8 @@ describe.skipIf(!ready)("the project screens", () => {
     "a job raised under a goal carries the role and model chosen from what the service offers",
     async () => {
       const page = await phone();
-      await page.goto(`${host.address}/project/${FIRST.id}?tab=goals&goal=g1`);
-      await page.getByRole("button", { name: say("project.action.new_job") }).tap();
+      await page.goto(`${host.address}/project/${FIRST.id}?tab=todos&goal=g1`);
+      await page.locator('[data-group="g1"]').getByRole("button", { name: say("project.action.new_job") }).tap();
       const dialog = page.getByRole("dialog", { name: say("project.title_job") });
       await dialog.getByRole("textbox", { name: say("project.label.title") }).fill("Refunds");
       await dialog.getByRole("textbox", { name: say("project.label.goal_job") }).fill("Refund a card");
@@ -674,66 +623,6 @@ describe.skipIf(!ready)("the project screens", () => {
     TEST_MS
   );
 
-  // A to-do is a line of the project's own checklist: written, ticked, dragged by a finger and deleted, it is kept
-  // across a reload and asks the queue for nothing.
-  test(
-    "a to-do is added, ticked, moved and deleted on the goal's checklist, and raises no job",
-    async () => {
-      const page = await phone();
-      const raised = host.raisedTodo.length;
-      await page.goto(`${host.address}/project/${FIRST.id}?tab=goals&goal=g2`);
-      await page.getByText(say("project.message.no_goal_todos")).waitFor();
-      // The answer to a write of a line, awaited so a reload reads what was written.
-      const answered = (method: string) => page.waitForResponse((response) => response.request().method() === method && /\/checklist(\/|$)/.test(response.url()));
-
-      const field = page.getByRole("textbox", { name: say("project.placeholder.todo") });
-      for (const words of ["Call the bank", "Pack the boxes"]) {
-        await field.fill(words);
-        await page.getByRole("button", { name: say("project.action.new_todo") }).tap();
-        await checkLine(page, words).waitFor();
-        expect(await field.inputValue()).toBe("");
-      }
-
-      const box = page.getByRole("checkbox", { name: "Call the bank" });
-      let saved = answered("PATCH");
-      await box.tap();
-      await saved;
-      expect(await box.getAttribute("aria-checked")).toBe("true");
-
-      // The second line is carried over the first by its handle, picked up by a held finger.
-      const handle = checkLine(page, "Pack the boxes").locator("[data-sortable-handle]");
-      await handle.scrollIntoViewIfNeeded();
-      const from = (await settled(handle))!;
-      const over = (await settled(checkLine(page, "Call the bank")))!;
-      const finger = await page.context().newCDPSession(page);
-      const x = from.x + from.width / 2;
-      const touch = (type: "touchStart" | "touchMove" | "touchEnd", y?: number) => finger.send("Input.dispatchTouchEvent", { type, touchPoints: y === undefined ? [] : [{ x, y }] });
-      await touch("touchStart", from.y + from.height / 2);
-      await page.locator("[data-sortable-carried]").waitFor();
-      await touch("touchMove", over.y + over.height);
-      await touch("touchMove", over.y + 4);
-      saved = answered("PATCH");
-      await touch("touchEnd");
-      await saved;
-
-      await page.reload();
-      await checkLine(page, "Call the bank").waitFor();
-      expect(await checkLines(page).allInnerTexts()).toEqual(["Pack the boxes", "Call the bank"]);
-      expect(await box.getAttribute("aria-checked")).toBe("true");
-
-      saved = answered("DELETE");
-      await checkLine(page, "Pack the boxes").getByRole("button", { name: say("project.action.delete") }).tap();
-      await saved;
-      await checkLine(page, "Pack the boxes").waitFor({ state: "detached" });
-      await page.reload();
-      await checkLine(page, "Call the bank").waitFor();
-      expect(await checkLines(page).count()).toBe(1);
-      expect(host.raisedTodo.length).toBe(raised);
-      await page.close();
-    },
-    TEST_MS
-  );
-
   // The supervisors of the project's room (docs/design.md, 「The console surface」): one picked from the list of
   // the reader's own comes in under its owner's name, and its row's own key takes it out.
   test(
@@ -741,7 +630,7 @@ describe.skipIf(!ready)("the project screens", () => {
     async () => {
       const page = await phone();
       await page.goto(`${host.address}/project/${FIRST.id}`);
-      await openView(page, "people");
+      await openSettings(page, say("project.heading.supervisors"));
 
       const heading = page.getByRole("heading", { name: say("project.heading.supervisors"), exact: true });
       const section = page.locator("section", { has: heading });
@@ -773,7 +662,7 @@ describe.skipIf(!ready)("the project screens", () => {
     async () => {
       const page = await desk();
       await page.goto(`${host.address}/project/${FIRST.id}`);
-      await openView(page, "people");
+      await openSettings(page, say("project.heading.supervisors"));
       const section = page.locator("section", { has: page.getByRole("heading", { name: say("project.heading.supervisors"), exact: true }) });
       const before = host.supervisorCalls.length;
 
@@ -816,8 +705,13 @@ describe.skipIf(!ready)("the project screens", () => {
       const chosen = pipelines.getByLabel(say("project.label.default_pipeline"), { exact: true });
       const settings = async (query = ""): Promise<void> => {
         await page.goto(`${host.address}/project/${FIRST.id}${query}`);
-        await openView(page, "settings");
-        await page.locator(`[data-owner-panel="project:${FIRST.id}"]`).waitFor();
+        await openSettings(page, say("project.heading.pipelines"));
+      };
+      const otherPanel = async (): Promise<Locator> => {
+        await page.getByRole("dialog").first().getByRole("button", { name: say("project.title"), exact: true }).click();
+        const panel = page.locator(`[data-owner-panel="project:${FIRST.id}"]`);
+        await panel.waitFor();
+        return panel;
       };
       try {
         await settings();
@@ -842,8 +736,9 @@ describe.skipIf(!ready)("the project screens", () => {
           { method: "DELETE", path: "/pipelines/own-flow", body: null }
         ]);
 
-        await openView(page, "goals");
-        await page.getByRole("button", { name: say("project.action.new_job") }).click();
+        await closeSettings(page);
+        await openView(page, "todos");
+        await page.getByRole("button", { name: say("project.action.new_job"), exact: true }).first().click();
         const dialog = page.getByRole("dialog", { name: say("project.title_job") });
         await dialog.getByRole("textbox", { name: say("project.label.title") }).fill("Ship it");
         await dialog.getByRole("textbox", { name: say("project.label.goal_job") }).fill("All of it.");
@@ -860,17 +755,24 @@ describe.skipIf(!ready)("the project screens", () => {
         FIRST.access = "read";
         await settings();
         expect(await edit.count()).toBe(0);
-        // Another service's panel is told that this reader changes nothing.
-        expect(await page.locator("[data-owner-panel]").getAttribute("data-editable")).toBe("false");
         expect(await chosen.isDisabled()).toBe(true);
+        // Another service's panel is told that this reader changes nothing.
+        expect(await (await otherPanel()).getAttribute("data-editable")).toBe("false");
+        // And the goals offer this reader no act.
+        await closeSettings(page);
+        await openView(page, "todos");
+        await page.locator('[data-group="g1"]').waitFor();
+        expect(await page.locator("[data-console-todo-panel] button").count()).toBe(0);
 
         host.stopPipelines(true);
         await settings();
         await pipelines.getByText(say("project.message.owned_failed"), { exact: true }).waitFor();
 
         FIRST.offers = { pipelines: false };
-        await settings();
-        expect(await pipelines.count()).toBe(0);
+        await page.goto(`${host.address}/project/${FIRST.id}?tab=settings`);
+        const window = page.getByRole("dialog", { name: say("project.title_settings") });
+        await window.getByRole("button", { name: say("project.title"), exact: true }).waitFor();
+        expect(await window.getByRole("button", { name: say("project.heading.pipelines"), exact: true }).count()).toBe(0);
       } finally {
         FIRST.access = "owner";
         FIRST.offers = { pipelines: true };

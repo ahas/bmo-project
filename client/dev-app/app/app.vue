@@ -54,12 +54,59 @@ provide("bmo-console-agent-faces", {
   face: (name: string, label: string) => (FACES[name] === undefined ? null : { src: FACES[name], alt: label })
 });
 
-// A stand-in of the console's job queue rows (bmo-ui's `docs/console-bundles.md`, the job queue rows): the numbers
-// the screen hands it, written where they stand, so a browser test reads which items the screen lists.
-provide("bmo-console-todo-rows", {
+// A stand-in of the console's job queue panel (bmo-ui's `docs/console-bundles.md`, the job queue panel): the headings
+// and acts the screen hands it, each pressable, and one line, job 102 under the first goal, so its menu is driven.
+const LINE = { id: 102, group: "g1" };
+type Act = { label: string; onSelect: () => void };
+type Heading = { value: string; title: string; line?: string; menu?: Act[] };
+
+const acts = (list: Act[] | undefined) => (list ?? []).map((act) => h("button", { type: "button", class: "px-2 py-1 text-sm", onClick: act.onSelect }, act.label));
+
+provide("bmo-console-todo-panel", {
   component: defineComponent({
-    props: { items: { type: Array, required: true }, query: { type: String, default: "" } },
-    setup: (props) => () => h("p", { class: "border-b border-default px-4 py-2 text-sm", "data-console-todo-rows": props.items.join(",") }, props.items.join(" · "))
+    props: { queue: { type: String, required: true }, groups: { type: Array, required: true }, ungrouped: { type: String, required: true }, actions: Array, rowMenu: Function, reveal: String, onRevealed: Function },
+    setup: (props) => {
+      const revealed = ref<string | null>(null);
+      watchEffect(() => {
+        if (!props.reveal || !(props.groups as Heading[]).some((one) => one.value === props.reveal)) return;
+        revealed.value = props.reveal;
+        props.onRevealed?.();
+      });
+      return () =>
+        h("div", { class: "flex flex-col gap-2 overflow-y-auto p-4", "data-console-todo-panel": props.queue }, [
+          h("div", acts(props.actions as Act[] | undefined)),
+          ...(props.groups as Heading[]).map((one) =>
+            h("div", { "data-group": one.value, "data-revealed": String(revealed.value === one.value) }, [
+              h("p", `${one.title} ${one.line ?? ""}`),
+              ...acts(one.menu),
+              one.value === LINE.group ? h("div", { "data-line": LINE.id }, [`#${LINE.id}`, ...acts(props.rowMenu?.(LINE) as Act[] | undefined)]) : null
+            ])
+          )
+        ]);
+    }
+  })
+});
+
+// A stand-in of the console's notices panel (bmo-ui's `docs/console-bundles.md`, the notices panel): what the source
+// lists, with a key to mark a check done only where the source hands one.
+type Source = { name: string; questions: { id: number; text: string }[]; checks: { id: number; check: string }[]; done?: (ids: number[]) => Promise<number> };
+
+provide("bmo-console-notices", {
+  unread: (source: () => Source) => computed(() => source().questions.length + source().checks.length),
+  component: defineComponent({
+    props: { source: { type: Object, required: true } },
+    setup: (props) => () => {
+      const source = props.source as Source;
+      return h("div", { class: "flex flex-col gap-2 p-4", "data-console-notices": source.name }, [
+        ...source.questions.map((one) => h("p", one.text)),
+        ...source.checks.map((one) =>
+          h("div", { "data-notice-check": one.id }, [
+            h("p", one.check),
+            source.done ? h("button", { type: "button", "data-check-done": one.id, onClick: () => source.done?.([one.id]) }, "done") : null
+          ])
+        )
+      ]);
+    }
   })
 });
 

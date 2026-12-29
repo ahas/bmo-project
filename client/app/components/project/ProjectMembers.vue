@@ -3,7 +3,7 @@
        how, and the units joined whole. -->
   <div class="flex flex-col gap-6">
     <section class="flex flex-col gap-2" aria-labelledby="project-members">
-      <h2 id="project-members" class="text-sm font-medium text-highlighted">{{ $t("project.heading.members") }}</h2>
+      <h2 id="project-members" class="sr-only">{{ $t("project.heading.members") }}</h2>
       <form v-if="managing" class="flex flex-wrap gap-2" @submit.prevent="invite">
         <div class="min-w-0 flex-1 basis-48">
           <ChoicePick v-model="person" kind="people" :empty="$t('project.message.no_people')" :without="members.map((member) => member.account)" :placeholder="$t('project.placeholder.person')" :aria-label="$t('project.placeholder.person')" />

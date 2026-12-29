@@ -69,6 +69,8 @@ export function standIn(): {
   created: unknown[];
   states: unknown[];
   raisedTodo: unknown[];
+  moved: unknown[];
+  removedGoals: string[];
   supervisorCalls: unknown[];
   checksDone: string[];
   /** Each picture put, as the content type and the bytes the service was handed. */
@@ -91,6 +93,9 @@ export function standIn(): {
   const created: unknown[] = [];
   const states: unknown[] = [];
   const raisedTodo: unknown[] = [];
+  /** Each move of items to another goal, and each goal deleted. */
+  const moved: unknown[] = [];
+  const removedGoals: string[] = [];
   const items: Item[] = [
     { id: "i1", source: "note", kind: "note", ref: "n1", why: "The spec", section: "s1", position: 1, addedBy: "1", addedAt: AT, resolved: { state: "ok", title: "Spec note", path: "/note/n1", sharePath: "/note/n1/share" } },
     { id: "i2", source: "drive", kind: "file", ref: "f1", why: "", section: null, position: 2, addedBy: "2", addedAt: AT, resolved: { state: "refused" } },
@@ -136,7 +141,7 @@ export function standIn(): {
       progress: { done: own.filter((one) => one.state === "done").length, total: own.filter((one) => STANDING(one.state)).length }
     };
   };
-  // The owner's own agents: one declared for the project and at rest, so the people view's agent row is driven and
+  // The owner's own agents: one declared for the project and at rest, so the agent row is driven and
   // its own rest switch is read there and pressed, and one copy of a global seat.
   const workers: Worker[] = [
     { agent: "a1", role: "coder", account: "1", label: "Shop hand", rest: true, overrides: [], mine: true },
@@ -171,7 +176,7 @@ export function standIn(): {
     Object.entries(roomSettings.get(name)?.origins ?? {})
       .filter(([, origin]) => origin === "own")
       .map(([field]) => field);
-  /** Every supervisor the people view brought in or took out, as `{ brought }` or `{ takenOut }`. */
+  /** Every supervisor the screen brought in or took out, as `{ brought }` or `{ takenOut }`. */
   const supervisorCalls: unknown[] = [];
 
   const server = Bun.serve({
@@ -301,6 +306,15 @@ export function standIn(): {
         }
         return Response.json(answered(standing));
       }
+      if (oneGoal !== null && request.method === "DELETE") {
+        goals.splice(goals.findIndex((one) => one.id === oneGoal[1]), 1);
+        removedGoals.push(oneGoal[1]!);
+        return new Response(null, { status: 204 });
+      }
+      if (tail === "/todos" && request.method === "PATCH") {
+        moved.push(body);
+        return Response.json({ refused: [] });
+      }
       if (tail === "/todos" && request.method === "POST") {
         const made: Todo = {
           id: `t${todos.length + 1}`,
@@ -346,11 +360,6 @@ export function standIn(): {
       if (tail === "/items" && request.method === "POST") {
         linked.push(body);
         return Response.json({ id: "i9", ...body }, { status: 201 });
-      }
-      if (tail === "/todos") {
-        const under = url.searchParams.get("goal");
-        const kept = under === "none" ? todos.filter((one) => one.labels?.goal === undefined) : todos;
-        return Response.json(page(kept));
       }
       if (tail === "/members") return Response.json(page([{ account: "1", permission: "owner", own: "owner", via: [] }]));
       if (tail === "/workers" && request.method === "POST") {
@@ -479,6 +488,8 @@ export function standIn(): {
     created,
     states,
     raisedTodo,
+    moved,
+    removedGoals,
     supervisorCalls,
     checksDone,
     pictures,

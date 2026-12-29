@@ -12,7 +12,7 @@
     </section>
 
     <section class="flex flex-col gap-2" aria-labelledby="project-keeping">
-      <h2 id="project-keeping" class="text-sm font-medium text-highlighted">{{ $t("project.heading.keeping") }}</h2>
+      <h2 id="project-keeping" :class="handing ? 'text-sm font-medium text-highlighted' : 'sr-only'">{{ $t("project.heading.keeping") }}</h2>
       <div class="flex flex-wrap gap-2">
         <UButton v-if="managing" color="neutral" variant="outline" icon="i-material-symbols-inventory-2-outline" :label="$t('project.action.archive')" :loading="busy === 'archive'" @click="put(archive)" />
         <UButton v-if="restorable" color="neutral" variant="outline" icon="i-material-symbols-unarchive-outline" :label="$t('project.action.restore')" :loading="busy === 'restore'" @click="put(restore)" />

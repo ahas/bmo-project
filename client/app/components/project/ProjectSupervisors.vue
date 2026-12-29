@@ -5,8 +5,8 @@
     <!-- The supervisors standing in the project's room: one who may edit brings in one of their own, and its owner or
          one who manages the project takes it out on its row, as the service answers. -->
     <section class="flex flex-col gap-2" aria-labelledby="project-supervisors">
-      <div class="flex items-center gap-2">
-        <h2 id="project-supervisors" class="min-w-0 flex-1 text-sm font-medium text-highlighted">{{ $t("project.heading.supervisors") }}</h2>
+      <div class="flex justify-end">
+        <h2 id="project-supervisors" class="sr-only">{{ $t("project.heading.supervisors") }}</h2>
         <UButton v-if="managing && props.project.room !== null" color="neutral" variant="outline" icon="i-material-symbols-add" :label="$t('project.action.new_own_supervisor')" @click="openOwn(null)" />
       </div>
       <form v-if="editable" class="flex flex-wrap gap-2" @submit.prevent="bring">
