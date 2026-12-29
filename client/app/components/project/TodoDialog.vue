@@ -60,8 +60,6 @@ const props = withDefaults(defineProps<{ project: Project; goal?: Goal | null | 
 
 const open = defineModel<boolean>("open", { default: false });
 
-const emit = defineEmits<{ raised: [] }>();
-
 const { t } = useI18n();
 const { api, failed } = useProject();
 
@@ -171,7 +169,6 @@ async function save(): Promise<void> {
       ...(pipeline.value !== "" ? { pipeline: pipeline.value } : {})
     });
     open.value = false;
-    emit("raised");
   } catch (error) {
     failed(error);
   } finally {

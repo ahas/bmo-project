@@ -561,43 +561,6 @@ describe.skipIf(!ready)("the project screens", () => {
   );
 
   test(
-    "a goal's state, a goal added and deleted, and a job moved are written through the TODO panel's menus",
-    async () => {
-      const page = await desk();
-      await page.goto(`${host.address}/project/${FIRST.id}?tab=todos&goal=g1`);
-      // The goal the address asked for is shown, and leaves the address once it has been.
-      await page.locator('[data-group="g1"][data-revealed="true"]').waitFor();
-      await page.waitForURL((url) => !url.searchParams.has("goal"));
-      const goal = (id: string) => page.locator(`[data-group="${id}"]`);
-
-      await page.locator("[data-line]").getByRole("button", { name: say("project.action.move_goal") }).click();
-      await page.getByRole("dialog", { name: say("project.action.move_goal") }).getByRole("button", { name: "Legacy shut" }).click();
-      await page.getByRole("dialog").waitFor({ state: "detached" });
-      expect(host.moved).toEqual([{ items: ["102"], goal: "g2" }]);
-
-      const planned = say("project.action.set_state").replace("{state}", say("project.goal_state.planned"));
-      await goal("g1").getByRole("button", { name: planned }).click();
-      await goal("g1").getByRole("button", { name: planned }).waitFor({ state: "detached" });
-      expect(host.states.at(-1)).toEqual({ id: "g1", state: "planned" });
-
-      await page.getByRole("button", { name: say("project.action.new_goal"), exact: true }).click();
-      const dialog = page.getByRole("dialog", { name: say("project.action.new_goal") });
-      await dialog.getByRole("textbox", { name: say("project.label.title") }).fill("Beta");
-      await dialog.getByRole("button", { name: say("project.action.new_goal") }).click();
-      await dialog.waitFor({ state: "hidden" });
-      expect(host.created).toEqual([expect.objectContaining({ title: "Beta", state: "planned" })]);
-      const added = (host.created[0] as { id: string }).id;
-
-      await goal(added).getByRole("button", { name: say("project.action.remove_goal") }).click();
-      await page.getByRole("dialog").getByRole("button", { name: say("project.action.delete"), exact: true }).click();
-      await goal(added).waitFor({ state: "detached" });
-      expect(host.removedGoals).toEqual([added]);
-      await page.context().close();
-    },
-    TEST_MS
-  );
-
-  test(
     "a job raised under a goal carries the role and model chosen from what the service offers",
     async () => {
       const page = await phone();

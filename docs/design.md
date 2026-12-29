@@ -411,8 +411,9 @@ to the agents the account owns.
   does. A kind with a tab of its own is left to that tab, by this view and its picker alike. An item whose service is
   not attached stands here saying so, its keys in the kind's place.
 - **Its TODO tab** is the console's job queue panel (bmo-ui's `docs/console-bundles.md`, 「How a bundle mounts」, the
-  job queue panel), handed the project's queue, so its state tabs, search, filter, rows and item window are the
-  console's own. The goals are headings in its one list, `진행 중` first, `계획 중` next and `완료` last and folded,
+  job queue panel), handed the project's queue and the calls on its goals, so its state tabs, search, filter, rows,
+  goal headings, goal forms and item window are the console's own, the same as the global queue's. The goals are
+  headings in its one list, `진행 중` first, `계획 중` next and `완료` last and folded,
   each with a bar of its progress and a count on a line that stays at the top while its rows scroll, `done/all`
   on every state tab and under any search or condition, a goal with no items saying so without a bar; its
   state and due day under that line, and its reason and repositories while unfolded; items under no goal stand

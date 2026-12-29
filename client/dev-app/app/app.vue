@@ -6,6 +6,7 @@
 // buttons among them, as the console stands them.
 import { ko } from "@nuxt/ui/locale";
 import { computed, defineComponent, h, provide, reactive, ref, shallowRef, watchEffect } from "vue";
+import { useI18n } from "vue-i18n";
 
 import CutLineTip from "bmo-ui/app/components/CutLineTip.vue";
 import MarkupButtonTip from "bmo-ui/app/components/MarkupButtonTip.vue";
@@ -55,33 +56,29 @@ provide("bmo-console-agent-faces", {
 });
 
 // A stand-in of the console's job queue panel (bmo-ui's `docs/console-bundles.md`, the job queue panel): the headings
-// and acts the screen hands it, each pressable, and one line, job 102 under the first goal, so its menu is driven.
-const LINE = { id: 102, group: "g1" };
-type Act = { label: string; onSelect: () => void };
-type Heading = { value: string; title: string; line?: string; menu?: Act[] };
-
-const acts = (list: Act[] | undefined) => (list ?? []).map((act) => h("button", { type: "button", class: "px-2 py-1 text-sm", onClick: act.onSelect }, act.label));
+// read off the screen's goal functions, with its act that raises a job, pressable where the reader may change goals.
+type Goals = { editable: boolean; list: () => Promise<{ id: string; title: string }[]>; raise?: (goal: { id: string; title: string } | null) => void };
 
 provide("bmo-console-todo-panel", {
   component: defineComponent({
-    props: { queue: { type: String, required: true }, groups: { type: Array, required: true }, ungrouped: { type: String, required: true }, actions: Array, rowMenu: Function, reveal: String, onRevealed: Function },
+    props: { queue: { type: String, required: true }, goals: { type: Object, required: true }, reveal: String, onRevealed: Function },
     setup: (props) => {
+      const { t } = useI18n();
+      const held = ref<{ id: string; title: string }[]>([]);
       const revealed = ref<string | null>(null);
+      const api = () => props.goals as Goals;
+      void api().list().then((read) => (held.value = read));
       watchEffect(() => {
-        if (!props.reveal || !(props.groups as Heading[]).some((one) => one.value === props.reveal)) return;
+        if (!props.reveal || !held.value.some((one) => one.id === props.reveal)) return;
         revealed.value = props.reveal;
         props.onRevealed?.();
       });
+      const raise = (goal: { id: string; title: string } | null) =>
+        api().editable ? h("button", { type: "button", class: "px-2 py-1 text-sm", onClick: () => api().raise?.(goal) }, t("project.action.new_job")) : null;
       return () =>
         h("div", { class: "flex flex-col gap-2 overflow-y-auto p-4", "data-console-todo-panel": props.queue }, [
-          h("div", acts(props.actions as Act[] | undefined)),
-          ...(props.groups as Heading[]).map((one) =>
-            h("div", { "data-group": one.value, "data-revealed": String(revealed.value === one.value) }, [
-              h("p", `${one.title} ${one.line ?? ""}`),
-              ...acts(one.menu),
-              one.value === LINE.group ? h("div", { "data-line": LINE.id }, [`#${LINE.id}`, ...acts(props.rowMenu?.(LINE) as Act[] | undefined)]) : null
-            ])
-          )
+          h("div", [raise(null)]),
+          ...held.value.map((one) => h("div", { "data-group": one.id, "data-revealed": String(revealed.value === one.id) }, [h("p", one.title), raise(one)]))
         ]);
     }
   })

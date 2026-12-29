@@ -15,7 +15,6 @@
       :key="props.project.id"
       :project="props.project"
       :panel="props.todoPanel"
-      :stamp="props.stamp"
       :asked="props.asked"
       :on-asked="props.onAsked"
     />

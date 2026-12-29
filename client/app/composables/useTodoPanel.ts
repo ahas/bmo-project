@@ -1,6 +1,7 @@
 import { inject } from "vue";
 
 import type { Component } from "vue";
+import type { Goal, GoalState } from "../../shared/types";
 
 // The console's job queue panel, which a screen lends a tab under the key bmo-ui's bundle contract names
 // (`docs/console-bundles.md`, the job queue panel). Where no console offers it, the screen stands without the tab.
@@ -12,21 +13,26 @@ export interface LentAction {
   onSelect: () => void;
 }
 
-/** One heading of the screen's: the items whose `goal` label is `value` stand under it. */
-export interface LentGroup {
-  value: string;
+export interface GoalFields {
   title: string;
-  line?: string;
-  detail?: string;
-  folded?: boolean;
-  progress?: { done: number; all: number };
-  menu?: LentAction[];
+  why: string;
+  dueAt: number | null;
+  repositories: string[];
 }
 
-/** An item as the panel tells the screen of it. */
-export interface LentRow {
-  id: number;
-  group: string | null;
+/** The functions over the screen's goals the panel heads its items by. A refused call rejects with `code` and
+ *  `message`, the words shown. */
+export interface TodoGoalApi {
+  editable: boolean;
+  list: () => Promise<Goal[]>;
+  create: (fields: GoalFields) => Promise<Goal>;
+  change: (id: string, fields: Partial<GoalFields> & { state?: GoalState }) => Promise<Goal>;
+  remove: (id: string) => Promise<void>;
+  /** Null takes the item off every goal. */
+  move: (item: number, goal: string | null) => Promise<void>;
+  repositories: () => Promise<string[]>;
+  /** Raises a new item, under a goal where one is named. */
+  raise?: (goal: Goal | null) => void;
 }
 
 export interface TodoPanelOffer {

@@ -66,11 +66,7 @@ export function standIn(): {
   linked: unknown[];
   rested: unknown[];
   followed: unknown[];
-  created: unknown[];
-  states: unknown[];
   raisedTodo: unknown[];
-  moved: unknown[];
-  removedGoals: string[];
   supervisorCalls: unknown[];
   checksDone: string[];
   /** Each picture put, as the content type and the bytes the service was handed. */
@@ -89,13 +85,7 @@ export function standIn(): {
   const rested: unknown[] = [];
   /** Every return to the global values the screens wrote, each call's body. */
   const followed: unknown[] = [];
-  /** What the goals screen pressed: each goal set and changed state, and each job raised. */
-  const created: unknown[] = [];
-  const states: unknown[] = [];
   const raisedTodo: unknown[] = [];
-  /** Each move of items to another goal, and each goal deleted. */
-  const moved: unknown[] = [];
-  const removedGoals: string[] = [];
   const items: Item[] = [
     { id: "i1", source: "note", kind: "note", ref: "n1", why: "The spec", section: "s1", position: 1, addedBy: "1", addedAt: AT, resolved: { state: "ok", title: "Spec note", path: "/note/n1", sharePath: "/note/n1/share" } },
     { id: "i2", source: "drive", kind: "file", ref: "f1", why: "", section: null, position: 2, addedBy: "2", addedAt: AT, resolved: { state: "refused" } },
@@ -278,43 +268,8 @@ export function standIn(): {
         return Response.json(listedPipelines());
       }
       if (tail === "/context") return Response.json({ text: CONTEXT, version: 1, writtenBy: "1", writtenAt: AT });
-      if (tail === "/goals" && request.method === "POST") {
-        const made = {
-          id: `g${goals.length + 1}`,
-          title: String(body?.title ?? ""),
-          why: String(body?.why ?? ""),
-          dueAt: typeof body?.dueAt === "number" ? body.dueAt : null,
-          state: "planned" as const,
-          position: goals.length + 1,
-          setBy: "1",
-          setAt: AT,
-          repositories: (body?.repositories as string[] | undefined) ?? []
-        };
-        goals.push(made);
-        created.push(made);
-        return Response.json(answered(made), { status: 201 });
-      }
       if (tail === "/goals") {
         return Response.json(page(goals.map(answered)));
-      }
-      const oneGoal = /^\/goals\/([^/]+)$/.exec(tail);
-      if (oneGoal !== null && request.method === "PATCH") {
-        const standing = goals.find((one) => one.id === oneGoal[1]);
-        if (standing === undefined) return Response.json({ code: "not-found", error: "Not found." }, { status: 404 });
-        if (typeof body?.state === "string") {
-          standing.state = body.state as Goal["state"];
-          states.push({ id: standing.id, state: body.state });
-        }
-        return Response.json(answered(standing));
-      }
-      if (oneGoal !== null && request.method === "DELETE") {
-        goals.splice(goals.findIndex((one) => one.id === oneGoal[1]), 1);
-        removedGoals.push(oneGoal[1]!);
-        return new Response(null, { status: 204 });
-      }
-      if (tail === "/todos" && request.method === "PATCH") {
-        moved.push(body);
-        return Response.json({ refused: [] });
       }
       if (tail === "/todos" && request.method === "POST") {
         const made: Todo = {
@@ -486,11 +441,7 @@ export function standIn(): {
     linked,
     rested,
     followed,
-    created,
-    states,
     raisedTodo,
-    moved,
-    removedGoals,
     supervisorCalls,
     checksDone,
     pictures,
