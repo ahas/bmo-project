@@ -1,5 +1,5 @@
 //! What was last said in each project's room, read from the receiver on each ask and kept nowhere, and the follower
-//! of its events that publishes `project.talked` (`docs/api.md`, 「Talks」).
+//! of its events that publishes `project.talked` (`docs/api.md`, 「Projects」, 「Events」).
 
 use std::collections::HashMap;
 use std::sync::Arc;

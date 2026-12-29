@@ -146,8 +146,10 @@ async fn what_is_said_in_a_projects_room_reaches_its_readers_alone() {
   let feed = world.stream().await;
   let mine = world.project("4", json!({ "name": "Mine" })).await;
   let theirs = world.project("9", json!({ "name": "Theirs" })).await;
+  let last = world.project("4", json!({ "name": "Last" })).await;
   let my_room = room_of(&world, "4", &mine).await;
   let their_room = room_of(&world, "9", &theirs).await;
+  let last_room = room_of(&world, "4", &last).await;
   let reader = world.as_person("GET", "/events", "4").send().await.expect("a stream");
   let outsider = world.as_person("GET", "/events", "9").send().await.expect("a stream");
 
@@ -156,10 +158,12 @@ async fn what_is_said_in_a_projects_room_reaches_its_readers_alone() {
   for kind in ["message", "message-changed", "room-cleared"] {
     said(&feed, kind, my_room);
   }
+  said(&feed, "message", last_room);
   said(&feed, "message", their_room);
 
   assert_eq!(heard_until(outsider, &theirs).await, std::slice::from_ref(&theirs));
-  assert_eq!(heard_until(reader, &mine).await.first(), Some(&mine));
+  let heard = heard_until(reader, &last).await;
+  assert_eq!(heard, vec![mine.clone(), mine.clone(), mine, last.clone()]);
 }
 
 #[tokio::test]
