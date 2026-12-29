@@ -510,6 +510,10 @@ pub async fn raise(app: &App, opened: &Opened, todo: NewTodo) -> Answer<Value> {
       .await
       .map_err(|why| ApiError::of("unreachable", why))?,
   };
+  // The job service gives a job its orderer, and so its account, from this label.
+  if let Some(requester) = &requester {
+    labels.insert("ordered-by".into(), json!(requester));
+  }
   let background = background_of(app, &opened.project, goal, todo.background.as_deref()).await?;
   let mut body = json!({
     "title": title,

@@ -37,6 +37,7 @@ async fn a_member_raises_an_item_their_worker_takes_and_it_opens_at_once() {
   assert_eq!(raised["queueName"], format!("project-{id}"));
   assert_eq!(raised["scope"], format!("project:{id}"));
   assert_eq!(raised["requesterName"], "u4");
+  assert_eq!(raised["labels"]["ordered-by"], "u4");
   assert_eq!(raised["assigneeName"], "app");
   assert_eq!(raised["labels"]["agent"], "coder-4-new");
   assert_eq!(raised["labels"]["account"], "4");
@@ -57,7 +58,8 @@ async fn an_item_an_agent_raises_stays_a_draft() {
 
   assert_eq!(status, StatusCode::CREATED);
   assert_eq!(item["state"], "draft");
-  assert_eq!(world.job.calls_to("POST", "/items")[0].body["labels"]["model"], "model-b");
+  let labels = &world.job.calls_to("POST", "/items")[0].body["labels"];
+  assert_eq!((&labels["model"], &labels["ordered-by"]), (&json!("model-b"), &json!("u4")));
   assert!(world.job.calls().iter().all(|call| call.body.get("approval").is_none()));
 }
 

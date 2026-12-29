@@ -168,4 +168,5 @@ async fn its_own_calls_reach_its_project_alone_and_order_what_it_files() {
   assert_eq!(ids, vec![&json!(id)]);
   assert_eq!(another, StatusCode::FORBIDDEN);
   assert_eq!((filed, &item["requesterName"]), (StatusCode::CREATED, &json!(OWN)));
+  assert_eq!(world.job.calls_to("POST", "/items")[0].body["labels"]["ordered-by"], OWN);
 }

@@ -562,7 +562,8 @@ bmo-job with the project's queue and scope and:
 - `requesterName` — a supervisor of one room where it files the item itself, else the supervisor of the member who raised it, found among agency's supervisors by its owner
   account, so that supervisor is the item's orderer: agency tells it when the item can be taken and when its
   job ends, and it launches the job, as for any item it ordered. An item raised by an agent's tool takes the
-  agent's own supervisor;
+  agent's own supervisor. The same name is the `ordered-by` label, which the item's job takes its orderer, and so its
+  account, from;
 - the `role` label, and beside it the `agent` label, the member's worker of `role` in the project, where they
   declared one, a copy never; else the `model` label where the call names a `model`. An item carrying neither an
   agent nor a model takes a free project seat of its stage's role at its launch;
