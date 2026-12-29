@@ -58,7 +58,8 @@
                 :aria-pressed="showHidden"
                 @click="showHidden = !showHidden"
               />
-              <!-- One button in both states, so the keyboard's focus stays on it. -->
+              <!-- One button in both states, so the keyboard's focus stays on it: with nothing pinned it is marked
+                   disabled rather than switched off, which would drop the focus as arranging ends. -->
               <IconButton
                 v-if="arrangeable"
                 size="sm"
@@ -66,7 +67,7 @@
                 :icon="arranging ? 'i-material-symbols-check' : 'i-material-symbols-tune'"
                 :color="arranging ? 'primary' : 'neutral'"
                 :variant="arranging ? 'soft' : 'ghost'"
-                :disabled="!arranging && !anyPinned"
+                :aria-disabled="!arranging && !anyPinned"
                 data-arrange
                 @click="toggleArranging"
               />
@@ -337,6 +338,7 @@ const arrangeable = computed(() => arranging.value || live.value.some((one) => !
 const anyPinned = computed(() => live.value.some((one) => markOf.value.get(one.id)?.pinned === true && markOf.value.get(one.id)?.hidden !== true));
 
 function toggleArranging(): void {
+  if (!arranging.value && !anyPinned.value) return;
   arranging.value = !arranging.value;
   if (arranging.value) query.value = "";
 }
