@@ -366,8 +366,10 @@ to the agents the account owns.
   order the reader gave them whatever the sort; with none pinned that group takes no room, and no line says a side
   holds none. While the customize button is on, each pinned row carries a drag handle, which reorders it among the
   pinned alone, and a control that unpins it; the other rows carry neither. Those they hid stand only in a group shown
-  on demand, out of the sidebar count too. Above the list stand a search over names and descriptions, a sort (last
-  updated, newest or name, kept in the browser), the show of hidden projects and, last, the customize button, disabled
+  on demand, out of the sidebar count too. Under each name stands the last message of the project's room, the
+  description where none is read, and "last updated" orders by that message's moment (`docs/api.md`, 「Projects」).
+  Above the list stand a search over names, lines and descriptions, a sort (last updated, newest or name, kept in
+  the browser), the show of hidden projects and, last, the customize button, disabled
   while nothing is pinned. Turning it on empties the search and stands the words saying the order is being changed in
   its place, the button showing a check; until it is pressed again a press on a row opens nothing. A right press or a
   held finger on a row offers pinning, renaming, its settings, hiding, archiving or restoring, and deleting, each

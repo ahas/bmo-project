@@ -1,9 +1,11 @@
 import { describe, expect, test } from "bun:test";
 
-import { carriedChange, changedMarks, listRows, listSections, menuActs, openingPick, rowAddress } from "../app/domain/list";
+import { carriedChange, changedMarks, listRows, listSections, menuActs, openingPick, rowAddress, rowFields, talkLine } from "../app/domain/list";
+
+import { matchFields } from "bmo-ui/shared/search";
 
 import type { ListInput } from "../app/domain/list";
-import type { Project, ProjectMark } from "../shared/types";
+import type { Project, ProjectMark, ProjectTalk } from "../shared/types";
 
 // Where each project stands in its reader's list under their marks, sort and search, and what a row's menu offers.
 
@@ -30,10 +32,25 @@ function project(id: string, over: Partial<Project> = {}): Project {
 
 const pin = (id: string, position: number): ProjectMark => ({ project: id, pinned: true, hidden: false, position });
 
-const laid = (input: Partial<ListInput>): [string, string[]][] =>
-  listSections({ own: [], member: [], unit: [], archived: [], marks: [], sort: "changed", query: "", showHidden: false, locale: "en", ...input }).map(
-    (section) => [section.key, section.projects.map((one) => one.id)]
-  );
+const talks = (...moments: [string, number][]): Map<string, ProjectTalk> => new Map(moments.map(([id, at]) => [id, { project: id, at, message: null }]));
+
+const listed = (input: Partial<ListInput>) =>
+  listSections({
+    own: [],
+    member: [],
+    unit: [],
+    archived: [],
+    marks: [],
+    talks: new Map(),
+    lineOf: (one) => one.description,
+    sort: "changed",
+    query: "",
+    showHidden: false,
+    locale: "en",
+    ...input
+  });
+
+const laid = (input: Partial<ListInput>): [string, string[]][] => listed(input).map((section) => [section.key, section.projects.map((one) => one.id)]);
 
 describe("the project list", () => {
   test("a hidden project stands among the hidden alone, and only while they are shown", () => {
@@ -59,15 +76,21 @@ describe("the project list", () => {
   });
 
   test("each sort orders a section its own way", () => {
-    const own = [
-      project("b", { changedAt: 3, createdAt: 1 }),
-      project("c", { changedAt: 2, createdAt: 3 }),
-      project("a", { changedAt: 1, createdAt: 2 })
-    ];
+    const own = [project("b", { createdAt: 1 }), project("c", { createdAt: 3 }), project("a", { createdAt: 2 })];
 
-    expect(laid({ own, sort: "changed" })).toEqual([["own", ["b", "c", "a"]]]);
+    expect(laid({ own, sort: "changed", talks: talks(["b", 9], ["a", 5]) })).toEqual([["own", ["b", "a", "c"]]]);
     expect(laid({ own, sort: "created" })).toEqual([["own", ["c", "a", "b"]]]);
     expect(laid({ own, sort: "name" })).toEqual([["own", ["a", "b", "c"]]]);
+  });
+
+  test("a talk orders each group by its moment, and a change to the project moves nothing", () => {
+    const own = [project("quiet", { createdAt: 3 }), project("talked", { createdAt: 1 }), project("edited", { createdAt: 2, changedAt: 99 })];
+    const member = [project("older", { createdAt: 1 }), project("newer", { createdAt: 2 })];
+
+    expect(laid({ own, member, talks: talks(["talked", 5], ["older", 7]) })).toEqual([
+      ["own", ["talked", "quiet", "edited"]],
+      ["member", ["older", "newer"]]
+    ]);
   });
 
   test("the pinned keep the reader's own order under every sort and search", () => {
@@ -92,21 +115,40 @@ describe("the project list", () => {
     ]);
     expect(laid({ ...input, query: " " })).toHaveLength(3);
   });
+
+  test("a search finds a project by its line and by the description the line stands in place of", () => {
+    const input = { own: [project("a", { description: "Books" })], lineOf: () => "See you" };
+
+    expect(laid({ ...input, query: "books" })).toEqual([["own", ["a"]]]);
+    expect(laid({ ...input, query: "see you" })).toEqual([["own", ["a"]]]);
+  });
+});
+
+describe("the line under a project's name", () => {
+  const described = project("p", { description: "Books" });
+  const line = (message: ProjectTalk["message"] | undefined) =>
+    talkLine(described, message === undefined ? undefined : { project: "p", at: 1, message }, (kind) => `[${kind}]`);
+
+  test("a search hit in a description the line stands in place of is told apart from one on the row", () => {
+    const hit = (line: string) => matchFields(rowFields(described, line, "Description"), "book", "en");
+
+    expect(hit("See you")).toEqual({ shown: false, hidden: { label: "Description", snippet: "Books" } });
+    expect(hit("Books")).toEqual({ shown: true, hidden: null });
+  });
+
+  test("is the last message's words, else what it carried, else the description", () => {
+    expect(line({ words: "Done", carried: { kind: "file", name: "plan.pdf" } })).toBe("Done");
+    expect(line({ words: "", carried: { kind: "file", name: "plan.pdf" } })).toBe("plan.pdf");
+    expect(line({ words: "", carried: { kind: "picture", name: null } })).toBe("[picture]");
+    expect(line({ words: "", carried: null })).toBe("Books");
+    expect(line(null)).toBe("Books");
+    expect(line(undefined)).toBe("Books");
+  });
 });
 
 describe("carrying a project", () => {
   const sectionsOf = (own: string[], marks: ProjectMark[], member: string[] = []) =>
-    listSections({
-      own: own.map((id) => project(id)),
-      member: member.map((id) => project(id)),
-      unit: [],
-      archived: [],
-      marks,
-      sort: "name",
-      query: "",
-      showHidden: false,
-      locale: "en"
-    });
+    listed({ own: own.map((id) => project(id)), member: member.map((id) => project(id)), marks, sort: "name" });
   const keys = (own: string[], marks: ProjectMark[], member: string[] = []) => listRows(sectionsOf(own, marks, member)).map((row) => row.key);
   const carried = (marks: ProjectMark[], from: number, to: number) => {
     const pinned = sectionsOf(["a", "b", "c", "d"], marks).find((section) => section.key === "pinned")!.projects;
@@ -163,18 +205,12 @@ describe("the project the bare address opens", () => {
   });
 
   test("with none named, the first shown once the list is read, the hidden passed over", async () => {
-    let sections = listSections({ own: [], member: [], unit: [], archived: [], marks: [], sort: "changed", query: "", showHidden: false, locale: "en" });
+    let sections = listed({});
     const read = Promise.resolve().then(() => {
-      sections = listSections({
-        own: [project("older"), project("newer", { changedAt: 2 }), project("away", { changedAt: 3 })],
-        member: [],
-        unit: [],
-        archived: [],
+      sections = listed({
+        own: [project("older"), project("newer", { createdAt: 2 }), project("away", { createdAt: 3 })],
         marks: [{ project: "away", pinned: false, hidden: true, position: null }],
-        sort: "changed",
-        query: "",
-        showHidden: true,
-        locale: "en"
+        showHidden: true
       });
     });
     expect(await openingPick(null, read, () => sections)).toBe("newer");

@@ -247,6 +247,7 @@ export function standIn(): {
         if (lastTalkedRefused) return Response.json({ code: "forbidden", error: "Refused." }, { status: 403 });
         return Response.json({ project: FIRST, talkedAt: AT });
       }
+      if (path === "/projects/talks") return Response.json(page([]));
       if (path === "/projects/marks") return Response.json(page([...marks.values()]));
       if (path === "/projects" && request.method === "POST") {
         // A room of its own, so a switch to it moves the room's frame.

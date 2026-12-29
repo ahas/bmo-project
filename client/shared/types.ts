@@ -30,6 +30,17 @@ export interface Project {
   archivedAt: number | null;
 }
 
+/** The newest conversation message of a project's room, `message` null where the reader is not in the room. */
+export interface ProjectTalk {
+  project: string;
+  at: number;
+  message: {
+    /** One plain line, empty where the message carried something and said nothing. */
+    words: string;
+    carried: { kind: "picture" | "sticker" | "video" | "voice" | "audio" | "file"; name: string | null } | null;
+  } | null;
+}
+
 /** What the reader marked on a project for themselves. */
 export interface ProjectMark {
   project: string;

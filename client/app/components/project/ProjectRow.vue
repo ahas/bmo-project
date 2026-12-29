@@ -1,5 +1,5 @@
 <template>
-  <!-- One project in the list: its face, its name, a line of what it is for, and, on a project the reader does not own,
+  <!-- One project in the list: its face, its name, the line it is handed (and where a search hit the description alone), and, on a project the reader does not own,
        their role on it, and the reader's unread messages in its room; the one whose room stands beside the list is
        marked as the current one. A right press or a held finger opens its menu; the act picked is the screen's to make.
        A drag handle the list hands it stands before it, outside the menu's press and taking no room while absent. -->
@@ -17,10 +17,11 @@
           class="flex min-h-14 items-center gap-3 px-4 py-2 focus-inset"
         >
           <UAvatar v-bind="projectFace(props.project)" size="md" class="shrink-0" />
-          <span class="flex min-w-0 flex-1 flex-col">
+          <div class="flex min-w-0 flex-1 flex-col">
             <SearchText :text="props.project.name" :query="props.query" class="truncate text-sm text-highlighted" />
-            <SearchText v-if="props.project.description" :text="props.project.description" :query="props.query" class="truncate text-sm text-muted" />
-          </span>
+            <SearchText v-if="props.line" :text="props.line" :query="props.query" class="truncate text-sm text-muted" />
+            <SearchHit :match="match" :query="props.query" />
+          </div>
           <UBadge v-if="props.project.access !== 'owner'" color="neutral" variant="subtle" size="sm" class="shrink-0">{{ $t(`project.permission.${props.project.access}`) }}</UBadge>
           <UBadge v-if="props.unread" v-bind="COUNT_BADGE" color="primary" class="shrink-0" data-unread>{{ props.unread > 99 ? "99+" : props.unread }}</UBadge>
         </RouterLink>
@@ -33,22 +34,26 @@
 import { computed, useTemplateRef } from "vue";
 import { useI18n } from "vue-i18n";
 import { RouterLink } from "vue-router";
+import SearchHit from "bmo-ui/app/components/SearchHit.vue";
 import SearchText from "bmo-ui/app/components/SearchText.vue";
 import { useHoldMenu } from "bmo-ui/app/domain/holdmenu";
 import { COUNT_BADGE, countText } from "bmo-ui/app/domain/numbers";
+import { matchFields } from "bmo-ui/shared/search";
 
-import { menuActs } from "../../domain/list";
+import { menuActs, rowFields } from "../../domain/list";
 import { projectFace } from "../../domain/pickers";
 
 import type { ContextMenuItem } from "@nuxt/ui";
 import type { MenuAct } from "../../domain/list";
 import type { Project, ProjectMark } from "../../../shared/types";
 
-const props = defineProps<{ project: Project; to: string; mark?: ProjectMark; query?: string; chosen?: boolean; unread?: number }>();
+const props = defineProps<{ project: Project; line: string; to: string; mark?: ProjectMark; query?: string; chosen?: boolean; unread?: number }>();
 
 const emit = defineEmits<{ act: [act: MenuAct] }>();
 
-const { t } = useI18n();
+const { t, locale } = useI18n();
+
+const match = computed(() => matchFields(rowFields(props.project, props.line, t("project.label.description")), props.query, locale.value));
 
 const ICONS: Record<MenuAct, string> = {
   pin: "i-material-symbols-keep-outline",

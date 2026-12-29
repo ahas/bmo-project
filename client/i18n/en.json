@@ -24,6 +24,14 @@
       "pinned": "Pinned",
       "hidden": "Hidden projects"
     },
+    "talk": {
+      "picture": "Photo",
+      "sticker": "Sticker",
+      "video": "Video",
+      "voice": "Voice message",
+      "audio": "Voice message",
+      "file": "File"
+    },
     "permission": {
       "read": "Read",
       "edit": "Edit",

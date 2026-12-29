@@ -1,10 +1,11 @@
 // How the project list is laid out for its reader and what a row's menu offers, apart from any screen.
 
 import { filterRecords } from "bmo-ui/shared/search";
+import type { SearchField } from "bmo-ui/shared/search";
 
 import { reaches } from "./access";
 
-import type { Project, ProjectMark } from "../../shared/types";
+import type { Project, ProjectMark, ProjectTalk } from "../../shared/types";
 
 export const LIST_SORTS = ["changed", "created", "name"] as const;
 
@@ -31,6 +32,9 @@ export interface ListInput {
   unit: readonly Project[];
   archived: readonly Project[];
   marks: readonly ProjectMark[];
+  talks: ReadonlyMap<string, ProjectTalk>;
+  /** The line a project's row draws under its name. */
+  lineOf: (project: Project) => string;
   sort: ListSort;
   query: string;
   showHidden: boolean;
@@ -39,7 +43,7 @@ export interface ListInput {
 
 /** The sections the list draws, in their order, each project in exactly one and no section empty. */
 export function listSections(input: ListInput): ListSection[] {
-  const { sort, query, locale } = input;
+  const { sort, query, locale, talks, lineOf } = input;
   const places = placesOf(input.marks);
   const hidden = new Set(input.marks.filter((mark) => mark.hidden).map((mark) => mark.project));
   const shown = (projects: readonly Project[]): Project[] => projects.filter((one) => !hidden.has(one.id));
@@ -53,15 +57,12 @@ export function listSections(input: ListInput): ListSection[] {
     { key: "hidden", projects: input.showHidden ? [...live, ...input.archived].filter((one) => hidden.has(one.id)) : [] },
     { key: "archived", projects: shown(input.archived) }
   ];
-  const fields = (one: Project) => [
-    { label: "name", text: one.name, shown: true },
-    { label: "description", text: one.description, shown: true }
-  ];
+  const fields = (one: Project) => rowFields(one, lineOf(one));
 
   const byPlace = (a: Project, b: Project): number => places.get(a.id)! - places.get(b.id)!;
 
   return sections
-    .map(({ key, projects }) => ({ key, projects: filterRecords(projects, fields, query, locale).sort(key === "pinned" ? byPlace : order(sort, locale)) }))
+    .map(({ key, projects }) => ({ key, projects: filterRecords(projects, fields, query, locale).sort(key === "pinned" ? byPlace : order(sort, locale, talks)) }))
     .filter((section) => section.projects.length > 0);
 }
 
@@ -137,10 +138,32 @@ export async function openingPick(named: Project | null, listRead: Promise<void>
   return sections().find((section) => section.key !== "hidden")?.projects[0]?.id ?? null;
 }
 
-function order(sort: ListSort, locale: string): (a: Project, b: Project) => number {
+// "changed" is the last talked in first, a project nothing was said in standing by when it was made.
+function order(sort: ListSort, locale: string, talks: ReadonlyMap<string, ProjectTalk>): (a: Project, b: Project) => number {
   if (sort === "name") return (a, b) => a.name.localeCompare(b.name, locale);
-  const moment = sort === "created" ? "createdAt" : "changedAt";
-  return (a, b) => b[moment] - a[moment];
+  const moment = (one: Project): number => (sort === "changed" ? (talks.get(one.id)?.at ?? one.createdAt) : one.createdAt);
+  return (a, b) => moment(b) - moment(a);
+}
+
+type CarriedKind = NonNullable<NonNullable<ProjectTalk["message"]>["carried"]>["kind"];
+
+/** The line under a project's name: its room's last message where the reader reads it, else what it is for. */
+export function talkLine(project: Pick<Project, "description">, talk: ProjectTalk | undefined, kindWord: (kind: CarriedKind) => string): string {
+  const message = talk?.message;
+
+  if (message?.words) return message.words;
+  if (message?.carried) return message.carried.name ?? kindWord(message.carried.kind);
+
+  return project.description;
+}
+
+/** What a search reads of a row: its name and line, and the description, which is hidden where the line is not it. */
+export function rowFields(project: Pick<Project, "name" | "description">, line: string, descriptionLabel = "description"): SearchField[] {
+  return [
+    { label: "name", text: project.name, shown: true },
+    { label: "line", text: line, shown: true },
+    { label: descriptionLabel, text: project.description, shown: line === project.description }
+  ];
 }
 
 const SORT_KEY = "bmo-project-sort";

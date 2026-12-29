@@ -24,6 +24,14 @@
       "pinned": "고정됨",
       "hidden": "숨긴 프로젝트"
     },
+    "talk": {
+      "picture": "사진",
+      "sticker": "스티커",
+      "video": "동영상",
+      "voice": "음성 메시지",
+      "audio": "음성 메시지",
+      "file": "파일"
+    },
     "permission": {
       "read": "읽기",
       "edit": "편집",

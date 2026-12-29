@@ -109,6 +109,7 @@
                   :query="query"
                   :chosen="id"
                   :unread-of="unreadOf"
+                  :line-of="lineOf"
                   :address-of="addressOf"
                   @act="act"
                   @moved="putMark"
@@ -116,22 +117,22 @@
 
                 <section v-if="hiddenGroup" :aria-label="$t('project.group.hidden')">
                   <h2 v-if="heading !== 'hidden'" class="px-4 pt-4 pb-1 text-sm font-medium text-muted">{{ $t("project.group.hidden") }}</h2>
-                  <ul class="flex flex-col">
+                  <MovingList filling="unfolds" class="flex flex-col">
                     <li v-for="one in hiddenGroup.projects" :key="one.id">
-                      <ProjectRow :project="one" :mark="markOf.get(one.id)" :query="query" :chosen="one.id === id" :unread="unreadOf(one)" :to="addressOf(one)" @act="(picked) => act(one, picked)" />
+                      <ProjectRow :project="one" :line="lineOf(one)" :mark="markOf.get(one.id)" :query="query" :chosen="one.id === id" :unread="unreadOf(one)" :to="addressOf(one)" @act="(picked) => act(one, picked)" />
                     </li>
-                  </ul>
+                  </MovingList>
                 </section>
 
                 <!-- A search opens the fold, so what it found is seen. -->
                 <UCollapsible v-if="putAway.length > 0" :open="archivedOpen || searching" class="mt-2" @update:open="(open: boolean) => (archivedOpen = open)">
                   <UButton color="neutral" variant="ghost" class="w-full justify-start px-4" trailing-icon="i-material-symbols-expand-more" :label="$t('project.group.archived', { n: putAway.length })" />
                   <template #content>
-                    <ul class="flex flex-col">
+                    <MovingList filling="unfolds" class="flex flex-col">
                       <li v-for="one in putAway" :key="one.id">
-                        <ProjectRow :project="one" :mark="markOf.get(one.id)" :query="query" :chosen="one.id === id" :unread="unreadOf(one)" :to="addressOf(one)" @act="(picked) => act(one, picked)" />
+                        <ProjectRow :project="one" :line="lineOf(one)" :mark="markOf.get(one.id)" :query="query" :chosen="one.id === id" :unread="unreadOf(one)" :to="addressOf(one)" @act="(picked) => act(one, picked)" />
                       </li>
-                    </ul>
+                    </MovingList>
                   </template>
                 </UCollapsible>
               </template>
@@ -228,6 +229,7 @@ import ContentSkeleton from "bmo-ui/app/components/ContentSkeleton.vue";
 import CreateButton from "bmo-ui/app/components/CreateButton.vue";
 import EmptyState from "bmo-ui/app/components/EmptyState.vue";
 import IconButton from "bmo-ui/app/components/IconButton.vue";
+import MovingList from "bmo-ui/app/components/MovingList.vue";
 import SearchButton from "bmo-ui/app/components/SearchButton.vue";
 import SkeletonBar from "bmo-ui/app/components/SkeletonBar.vue";
 import SkeletonLine from "bmo-ui/app/components/SkeletonLine.vue";
@@ -248,16 +250,18 @@ import ProjectSettingsWindow from "../../components/project/ProjectSettingsWindo
 import ProjectTab from "../../components/project/ProjectTab.vue";
 import RenameDialog from "../../components/project/RenameDialog.vue";
 import { useKeeping } from "../../composables/useKeeping";
+import { useCarryHold } from "../../composables/useCarryHold";
 import { useMarks } from "../../composables/useMarks";
 import { useNoticesPanel } from "../../composables/useNoticesPanel";
 import { SERVICE, useProject } from "../../composables/useProject";
 import { useRoomUnread } from "../../composables/useRoomUnread";
 import { useSidePanel } from "../../composables/useSidePanel";
+import { useTalks } from "../../composables/useTalks";
 import { useTodoPanel } from "../../composables/useTodoPanel";
 import { reaches } from "../../domain/access";
 import { PROSE } from "../../domain/prose";
 import { named } from "../../domain/kinds";
-import { LIST_SORTS, keepSort, listRows, listSections, openingPick, readSort, rowAddress } from "../../domain/list";
+import { LIST_SORTS, keepSort, listRows, listSections, openingPick, readSort, rowAddress, talkLine } from "../../domain/list";
 import { noticeSource } from "../../domain/notices";
 import { VIEWS, VIEW_ICONS, askedArrival, askedView, kindTabs } from "../../domain/views";
 
@@ -277,6 +281,8 @@ const EVENT_KINDS = ["changed", "members", "item", "goals", "context", "workers"
 // How often the notices are read again while a project stands chosen: a question or a check arrives from bmo-job,
 // which tells this unit nothing of it.
 const NOTICES_EVERY_MS = 60_000;
+// How long the first draw of the list waits for the talks, so its rows do not jump as they arrive.
+const TALKS_WAIT_MS = 300;
 
 const { t, locale } = useI18n();
 const { api, failed } = useProject();
@@ -329,11 +335,19 @@ const showHidden = ref(false);
 const archivedOpen = ref(false);
 const searchPlace = useTemplateRef<HTMLElement>("searchPlace");
 const searchFolded = useSearchFolds(() => searchPlace.value);
+const arranging = ref(false);
+const { talks, readAll: readTalks, heard: heardTalk, stop: stopTalks } = useTalks(api.talks);
+// No row moves or changes its line while the order is being changed.
+const { value: stoodTalks, hold: holdTalks } = useCarryHold(() => talks.value);
+watch(arranging, holdTalks);
+const lineOf = (one: Project): string => talkLine(one, stoodTalks.value.get(one.id), (kind) => t(`project.talk.${kind}`));
 const sections = computed(() =>
   listSections({
     ...grouped.value,
     archived: archived.value,
     marks: marks.value,
+    talks: stoodTalks.value,
+    lineOf,
     sort: sort.value,
     query: query.value,
     showHidden: showHidden.value,
@@ -349,7 +363,6 @@ const rows = computed(() => listRows(groups.value));
 // The first section's title, which stands on the list's top line.
 const heading = computed(() => groups.value[0]?.key);
 
-const arranging = ref(false);
 // Read off every listed project, not the ones a search leaves, since arranging empties the search.
 const arrangeable = computed(() => arranging.value || live.value.some((one) => !markOf.value.get(one.id)?.hidden));
 const anyPinned = computed(() => live.value.some((one) => markOf.value.get(one.id)?.pinned === true && markOf.value.get(one.id)?.hidden !== true));
@@ -507,6 +520,7 @@ function loadList(): Promise<void> {
 }
 
 async function readList(turn: number): Promise<void> {
+  const talked = readTalks();
   try {
     const [own, member, unit, gone, marked] = await Promise.all([
       api.projects({ group: "own", limit: "200" }),
@@ -523,6 +537,7 @@ async function readList(turn: number): Promise<void> {
     if (turn !== reads) return lastRead;
     failed(error);
   }
+  if (!listRead.value) await Promise.race([talked, new Promise((resolve) => setTimeout(resolve, TALKS_WAIT_MS))]);
   listRead.value = true;
 }
 
@@ -712,6 +727,7 @@ function listen(): void {
     try {
       const event = JSON.parse(message.data) as { projectId?: string };
       if (message.type === `${EVENT_PREFIX}changed`) void loadList();
+      if (message.type === `${EVENT_PREFIX}members` && event.projectId !== undefined) heardTalk(event.projectId);
       if (event.projectId === id.value) {
         void load();
         void loadNotices();
@@ -721,6 +737,21 @@ function listen(): void {
     }
   };
   for (const kind of EVENT_KINDS) source.addEventListener(`${EVENT_PREFIX}${kind}`, heard);
+  // A talk changes the list alone, so it reads neither the project nor its notices.
+  source.addEventListener(`${EVENT_PREFIX}talked`, (message: MessageEvent<string>) => {
+    try {
+      const { projectId } = JSON.parse(message.data) as { projectId?: string };
+      if (projectId !== undefined) heardTalk(projectId);
+    } catch {
+      // An event that does not read is passed over.
+    }
+  });
+  // What was said while the stream was down was not heard.
+  let opened = false;
+  source.addEventListener("open", () => {
+    if (opened) void readTalks();
+    opened = true;
+  });
 }
 
 // What an address comes to name is taken once and off it, so the same link pressed again goes there again: a message
@@ -796,6 +827,7 @@ onMounted(() => {
 onBeforeUnmount(() => {
   release?.();
   source?.close();
+  stopTalks();
   if (timer.value !== null) clearInterval(timer.value);
 });
 </script>

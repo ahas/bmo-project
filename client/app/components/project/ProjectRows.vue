@@ -7,6 +7,7 @@
     <template #row="{ item: project, index }">
       <ProjectRow
         :project="project"
+        :line="props.lineOf(project)"
         :mark="markOf.get(project.id)"
         :query="props.query"
         :chosen="project.id === props.chosen"
@@ -35,6 +36,7 @@
       <ProjectRow
         v-else
         :project="row.project"
+        :line="props.lineOf(row.project)"
         :mark="markOf.get(row.project.id)"
         :query="props.query"
         :chosen="row.project.id === props.chosen"
@@ -72,6 +74,7 @@ const props = defineProps<{
   /** The id of the project whose room stands beside the list. */
   chosen: string;
   unreadOf: (project: Project) => number;
+  lineOf: (project: Project) => string;
   addressOf: (project: Project) => string;
 }>();
 
