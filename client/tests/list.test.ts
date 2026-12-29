@@ -107,49 +107,25 @@ describe("carrying a project", () => {
       showHidden: false,
       locale: "en"
     });
-  const keys = (rows: ReturnType<typeof listRows>) => rows.map((row) => row.key);
-  const carried = (own: string[], marks: ProjectMark[], key: string, to: number) => {
-    const rows = listRows(sectionsOf(own, marks), true);
+  const keys = (own: string[], marks: ProjectMark[], member: string[] = []) => listRows(sectionsOf(own, marks, member)).map((row) => row.key);
+  const carried = (marks: ProjectMark[], from: number, to: number) => {
+    const pinned = sectionsOf(["a", "b", "c", "d"], marks).find((section) => section.key === "pinned")!.projects;
 
-    return carriedChange(rows, marks, keys(rows).indexOf(key), to);
+    return carriedChange(pinned, marks, from, to);
   };
   const three = [pin("a", 1), pin("b", 2), pin("c", 4)];
 
-  test("the rows keep the titles that part them and a line for a side that holds none", () => {
-    expect(keys(listRows(sectionsOf(["a", "b"], [pin("a", 1)], ["m"]), true))).toEqual(["a", "title-own", "b", "title-member", "m"]);
-    expect(keys(listRows(sectionsOf(["b"], []), true))).toEqual(["pinned-none", "title-own", "b"]);
-    expect(keys(listRows(sectionsOf(["a"], [pin("a", 1)]), true))).toEqual(["a", "rest-none"]);
-    expect(keys(listRows(sectionsOf(["b"], [], ["m"]), false))).toEqual(["b", "title-member", "m"]);
+  test("the rows below the pinned title every section but the first and say nothing of an empty side", () => {
+    expect(keys(["a", "b"], [pin("a", 1)], ["m"])).toEqual(["title-own", "b", "title-member", "m"]);
+    expect(keys(["b"], [], ["m"])).toEqual(["b", "title-member", "m"]);
+    expect(keys(["a"], [pin("a", 1)])).toEqual([]);
   });
 
-  test("among the pinned it lands between its neighbours", () => {
-    const own = ["a", "b", "c", "d"];
-
-    expect(carried(own, three, "c", 1)).toEqual(pin("c", 1.5));
-    expect(carried(own, three, "c", 0)).toEqual(pin("c", 0));
-    expect(carried(own, three, "a", 2)).toEqual(pin("a", 5));
-    expect(carried(own, three, "a", 0)).toBeNull();
-  });
-
-  test("into the pinned it is pinned where it lands and out of them it is let go", () => {
-    const own = ["a", "b", "c", "d", "e"];
-
-    expect(carried(own, three, "d", 2)).toEqual(pin("d", 3));
-    expect(carried(own, three, "e", 3)).toEqual(pin("e", 5));
-    expect(carried(own, three, "a", 3)).toEqual({ project: "a", pinned: false, hidden: false });
-  });
-
-  test("with none pinned it takes no position of its own, and with all pinned one can still be let go", () => {
-    const unplaced = { project: "e", pinned: true, hidden: false };
-
-    expect(carried(["d", "e"], [], "e", 0)).toEqual(unplaced);
-    expect(carried(["d", "e"], [], "e", 1)).toEqual(unplaced);
-    expect(carried(["a", "b"], [pin("a", 1), pin("b", 2)], "a", 2)).toEqual({ project: "a", pinned: false, hidden: false });
-  });
-
-  test("between the unpinned, or by a line that is no project, nothing changes", () => {
-    expect(carried(["a", "d", "e"], [pin("a", 1)], "e", 2)).toBeNull();
-    expect(carried(["d", "e"], [], "title-own", 0)).toBeNull();
+  test("a pinned project lands between its new neighbours among the pinned", () => {
+    expect(carried(three, 2, 1)).toEqual(pin("c", 1.5));
+    expect(carried(three, 2, 0)).toEqual(pin("c", 0));
+    expect(carried(three, 0, 2)).toEqual(pin("a", 5));
+    expect(carried(three, 0, 0)).toBeNull();
   });
 
   test("a change is held as the service keeps it", () => {

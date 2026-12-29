@@ -384,14 +384,14 @@ to the agents the account owns.
 - **The sidebar entry** lists the projects the reader reads: their own, those they are a member of, and those
   of their units, each group apart; archived ones under a fold.
 - **The list is each reader's to order and narrow.** Those they pinned stand first, in a group of their own, in the
-  order the reader gave them whatever the sort. The rows carry drag handles only while the arrange button is on, and
-  otherwise keep no room for them. A handle reorders the pinned, pins one carried into their group and unpins one
-  carried out of it; an empty side holds a line to carry onto. Those they hid stand only in a group shown on demand,
-  out of the sidebar count too. Above the list stand a search over names and descriptions, a sort (last updated, newest
-  or name, kept in the browser), the show of hidden projects and, last, the arrange button. Turning it on empties the
-  search and stands the words saying the order is being changed in its place, the button reading done; until it is
-  pressed again a press on a row opens nothing. A right press or a held finger on a row offers pinning, renaming,
-  hiding, archiving or restoring, and deleting, each where the reader may.
+  order the reader gave them whatever the sort; with none pinned that group takes no room, and no line says a side
+  holds none. While the customize button is on, each pinned row carries a drag handle, which reorders it among the
+  pinned alone, and a control that unpins it; the other rows carry neither. Those they hid stand only in a group shown
+  on demand, out of the sidebar count too. Above the list stand a search over names and descriptions, a sort (last
+  updated, newest or name, kept in the browser), the show of hidden projects and, last, the customize button, disabled
+  while nothing is pinned. Turning it on empties the search and stands the words saying the order is being changed in
+  its place, the button showing a check; until it is pressed again a press on a row opens nothing. A right press or a held finger on a row offers
+  pinning, renaming, hiding, archiving or restoring, and deleting, each where the reader may.
 - **The projects screen** stands the list on the left and the chosen project's room on the right, the two divided
   by a splitter whose widths the reader draws, the room as the console's own page of the room asked embedded
   (bmo-web's `docs/web.md`, 「A room embedded」). The room's frame moves to another project's room in place (the same

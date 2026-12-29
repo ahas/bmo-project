@@ -17,11 +17,10 @@ export interface ListSection {
   projects: Project[];
 }
 
-/** One row of the list a reader carries projects in: a project, a section's title, or the line saying a side holds none. */
+/** One row of the list below the pinned: a project, or a section's title. */
 export type ListRow =
   | { kind: "project"; key: string; project: Project }
-  | { kind: "title"; key: `title-${SectionKey}`; section: SectionKey }
-  | { kind: "none"; key: "pinned-none" | "rest-none" };
+  | { kind: "title"; key: `title-${SectionKey}`; section: SectionKey };
 
 /** One project's marks as a reader changes them; a position left out follows the service's rule. */
 export type MarkChange = Pick<ProjectMark, "project" | "pinned" | "hidden"> & Partial<Pick<ProjectMark, "position">>;
@@ -67,55 +66,43 @@ export function listSections(input: ListInput): ListSection[] {
 }
 
 /**
- * The pinned and unpinned sections as one run of rows; the hidden and archived stand outside it. The first section's
- * title is left to the screen's top line, which names the pinned group wherever the rows are carriable.
+ * The unpinned sections as one run of rows; the pinned, hidden and archived stand outside it. The first section of
+ * all takes no title here, the screen's top line naming it.
  */
-export function listRows(sections: readonly ListSection[], carriable: boolean): ListRow[] {
-  const carried = sections.filter((section) => section.key !== "hidden" && section.key !== "archived");
-  const rows = carried.flatMap((section, at): ListRow[] => {
+export function listRows(sections: readonly ListSection[]): ListRow[] {
+  return sections.flatMap((section, at): ListRow[] => {
+    if (section.key === "pinned" || section.key === "hidden" || section.key === "archived") return [];
     const projects = section.projects.map((project): ListRow => ({ kind: "project", key: project.id, project }));
-    const titled = section.key !== "pinned" && (carriable || at > 0);
 
-    return titled ? [{ kind: "title", key: `title-${section.key}`, section: section.key }, ...projects] : projects;
+    return at > 0 ? [{ kind: "title", key: `title-${section.key}`, section: section.key }, ...projects] : projects;
   });
-
-  if (!carriable) return rows;
-  if (!carried.some((section) => section.key === "pinned")) rows.unshift({ kind: "none", key: "pinned-none" });
-  if (!carried.some((section) => section.key !== "pinned")) rows.push({ kind: "none", key: "rest-none" });
-
-  return rows;
 }
 
 /**
- * What carrying the row at `from` to `to` changes, or null where it changes nothing. A project set down above the
- * first title or the `rest-none` line is pinned between its neighbours; a pinned one set down below it is let go.
+ * What carrying the pinned project at `from` to `to` among the pinned changes: its place between its new neighbours,
+ * or null where it stays where it was.
  */
-export function carriedChange(rows: readonly ListRow[], marks: readonly ProjectMark[], from: number, to: number): MarkChange | null {
-  const row = rows[from];
+export function carriedChange(pinned: readonly Project[], marks: readonly ProjectMark[], from: number, to: number): MarkChange | null {
+  const carried = pinned[from];
 
-  if (from === to || row?.kind !== "project") return null;
+  if (from === to || carried === undefined) return null;
 
-  const moved = rows.toSpliced(from, 1).toSpliced(to, 0, row);
-  const boundary = moved.findIndex((one) => one.kind === "title" || one.key === "rest-none");
+  const moved = pinned.toSpliced(from, 1).toSpliced(to, 0, carried);
   const places = placesOf(marks);
-  const project = row.project.id;
-
-  if (to > boundary) return places.has(project) ? { project, pinned: false, hidden: false } : null;
-
   const placeAt = (at: number): number | undefined => {
     const neighbour = moved[at];
 
-    return neighbour?.kind === "project" && at < boundary ? places.get(neighbour.project.id) : undefined;
+    return neighbour === undefined ? undefined : places.get(neighbour.id);
   };
   const above = placeAt(to - 1);
   const below = placeAt(to + 1);
-  const change = { project, pinned: true, hidden: false };
+  const change = { project: carried.id, pinned: true, hidden: false };
 
   if (above !== undefined && below !== undefined) return { ...change, position: (above + below) / 2 };
   if (above !== undefined) return { ...change, position: above + 1 };
   if (below !== undefined) return { ...change, position: below - 1 };
 
-  return change;
+  return null;
 }
 
 /** The marks with one project's changed as the service keeps it; one that marks nothing is not held. */

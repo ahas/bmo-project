@@ -3,7 +3,7 @@
        project's room on the right, the two divided by a splitter whose widths the reader draws to, its views tabs of
        the right panel — the console's side panel where it lends one, at every width, else the screen's own. The refresh
        and the add stand on the first group title's row of the list, and above the list the search, the sort, the show
-       of hidden projects and the arrange button, which brings the drag handles out. At a desk's width the page opens on
+       of hidden projects and the customize button, which brings out the pinned rows' drag handles and unpin controls. At a desk's width the page opens on
        the project last talked in; on a phone the list and the room each fill the screen, the way back to the list in the room's
        own bar under a console and in the room's head without one. Where the screen's own panel has no width to stand
        beside the room, it is a place of the address (`?tab=`) standing where the room stood, so the back gesture
@@ -59,18 +59,17 @@
                 @click="showHidden = !showHidden"
               />
               <!-- One button in both states, so the keyboard's focus stays on it. -->
-              <HintTip v-if="arrangeable" class="inline-flex shrink-0" :text="$t('project.action.arrange')" :disabled="arranging" press>
-                <UButton
-                  size="sm"
-                  :icon="arranging ? undefined : 'i-material-symbols-tune'"
-                  :label="arranging ? $t('project.action.arranged') : undefined"
-                  :color="arranging ? 'primary' : 'neutral'"
-                  :variant="arranging ? 'soft' : 'ghost'"
-                  :aria-label="arranging ? undefined : $t('project.action.arrange')"
-                  data-arrange
-                  @click="toggleArranging"
-                />
-              </HintTip>
+              <IconButton
+                v-if="arrangeable"
+                size="sm"
+                :label="$t(arranging ? 'project.action.arranged' : 'project.action.arrange')"
+                :icon="arranging ? 'i-material-symbols-check' : 'i-material-symbols-tune'"
+                :color="arranging ? 'primary' : 'neutral'"
+                :variant="arranging ? 'soft' : 'ghost'"
+                :disabled="!arranging && !anyPinned"
+                data-arrange
+                @click="toggleArranging"
+              />
             </div>
 
             <!-- The list itself, scrolling on its own edge. -->
@@ -95,16 +94,15 @@
 
               <div v-else-if="live.length === 0 && archived.length === 0" class="flex flex-col items-center gap-3 px-4 py-16 text-center">
                 <UIcon name="i-material-symbols-folder-managed-outline" class="size-10 text-dimmed" />
-                <p class="text-sm text-muted" :class="PROSE">{{ $t("project.message.none") }}</p>
+                <EmptyState :text="$t('project.message.none')" />
               </div>
 
               <template v-else>
                 <EmptyState v-if="sections.length === 0" :text="$t(searching ? 'project.message.no_match' : 'project.message.all_hidden')" class="px-4 py-16" />
 
                 <ProjectRows
-                  v-if="rows.length > 0"
+                  :pinned="pinned"
                   :rows="rows"
-                  :carriable="carriable"
                   :arranging="arranging"
                   :marks="marks"
                   :query="query"
@@ -119,9 +117,7 @@
                   <h2 v-if="heading !== 'hidden'" class="px-4 pt-4 pb-1 text-sm font-medium text-muted">{{ $t("project.group.hidden") }}</h2>
                   <ul class="flex flex-col">
                     <li v-for="one in hiddenGroup.projects" :key="one.id">
-                      <ProjectRow :project="one" :mark="markOf.get(one.id)" :query="query" :chosen="one.id === id" :unread="unreadOf(one)" :to="addressOf(one)" @act="(picked) => act(one, picked)">
-                        <template #handle><ArrangeHandle :shown="arranging && carriable" /></template>
-                      </ProjectRow>
+                      <ProjectRow :project="one" :mark="markOf.get(one.id)" :query="query" :chosen="one.id === id" :unread="unreadOf(one)" :to="addressOf(one)" @act="(picked) => act(one, picked)" />
                     </li>
                   </ul>
                 </section>
@@ -132,9 +128,7 @@
                   <template #content>
                     <ul class="flex flex-col">
                       <li v-for="one in putAway" :key="one.id">
-                        <ProjectRow :project="one" :mark="markOf.get(one.id)" :query="query" :chosen="one.id === id" :unread="unreadOf(one)" :to="addressOf(one)" @act="(picked) => act(one, picked)">
-                          <template #handle><ArrangeHandle :shown="arranging && carriable" /></template>
-                        </ProjectRow>
+                        <ProjectRow :project="one" :mark="markOf.get(one.id)" :query="query" :chosen="one.id === id" :unread="unreadOf(one)" :to="addressOf(one)" @act="(picked) => act(one, picked)" />
                       </li>
                     </ul>
                   </template>
@@ -223,7 +217,6 @@ import ChoiceSelect from "bmo-ui/app/components/ChoiceSelect.vue";
 import ContentSkeleton from "bmo-ui/app/components/ContentSkeleton.vue";
 import CreateButton from "bmo-ui/app/components/CreateButton.vue";
 import EmptyState from "bmo-ui/app/components/EmptyState.vue";
-import HintTip from "bmo-ui/app/components/HintTip.vue";
 import IconButton from "bmo-ui/app/components/IconButton.vue";
 import SearchButton from "bmo-ui/app/components/SearchButton.vue";
 import SkeletonBar from "bmo-ui/app/components/SkeletonBar.vue";
@@ -235,7 +228,6 @@ import { useSearchFolds } from "bmo-ui/app/domain/search-fold";
 import { SPLIT_HANDLE, SIDE_LIST_REGION } from "bmo-ui/app/domain/side-parts";
 import { searchPhrase } from "bmo-ui/shared/search";
 
-import ArrangeHandle from "../../components/project/ArrangeHandle.vue";
 import NewProjectDialog from "../../components/project/NewProjectDialog.vue";
 import ProjectFrame from "../../components/project/ProjectFrame.vue";
 import ProjectPanel from "../../components/project/ProjectPanel.vue";
@@ -334,15 +326,15 @@ const sections = computed(() =>
 const groups = computed(() => sections.value.filter((section) => section.key !== "archived"));
 const putAway = computed(() => sections.value.find((section) => section.key === "archived")?.projects ?? []);
 const hiddenGroup = computed(() => groups.value.find((section) => section.key === "hidden"));
-// Rows are carried while no search narrows them and a pinned or unpinned project stands among them.
-const carriable = computed(() => !searching.value && groups.value.some((section) => section.key !== "hidden"));
-const rows = computed(() => listRows(groups.value, carriable.value));
-// The first group's title, which where rows are carried is the pinned group's whether or not it holds any.
-const heading = computed(() => (carriable.value ? "pinned" : groups.value[0]?.key));
+const pinned = computed(() => groups.value.find((section) => section.key === "pinned")?.projects ?? []);
+const rows = computed(() => listRows(groups.value));
+// The first section's title, which stands on the list's top line.
+const heading = computed(() => groups.value[0]?.key);
 
 const arranging = ref(false);
 // Read off every listed project, not the ones a search leaves, since arranging empties the search.
 const arrangeable = computed(() => arranging.value || live.value.some((one) => !markOf.value.get(one.id)?.hidden));
+const anyPinned = computed(() => live.value.some((one) => markOf.value.get(one.id)?.pinned === true && markOf.value.get(one.id)?.hidden !== true));
 
 function toggleArranging(): void {
   arranging.value = !arranging.value;

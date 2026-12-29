@@ -1,17 +1,37 @@
 <template>
-  <!-- The pinned and unpinned projects as one sortable list (`docs/design.md`, 「The console surface」): each project
-       behind its drag handle while the list is being arranged, the titles that part the groups and the lines saying a
-       side holds none pushed aside and landed on but never picked up. The list stands still while a row is carried. -->
-  <SortableList :items="stood.rows" :item-key="keyOf" :item-label="labelOf" :movable="movable" list-class="flex flex-col" :on-move="move" @carry="hold">
-    <template #row="{ item: row, index }">
-      <h2 v-if="row.kind === 'title'" class="px-4 pt-4 pb-1 text-sm font-medium text-muted">{{ labelOf(row) }}</h2>
-      <div v-else-if="row.kind === 'none'" class="flex min-h-14 items-center border-b border-default">
-        <ArrangeHandle :shown="handled" />
-        <p class="flex min-w-0 flex-1 items-center gap-3 px-4 text-sm text-muted">
-          <span class="w-8 shrink-0" aria-hidden="true" />
-          <span class="truncate">{{ labelOf(row) }}</span>
-        </p>
-      </div>
+  <!-- The pinned projects and, below them, the rest (`docs/design.md`, 「The console surface」): two lists, so no row is
+       carried between them. While the list is being arranged each pinned project stands behind its drag handle and the
+       control that unpins it. The pinned list stays mounted while empty, taking no room, so its first row unfolds and
+       its last folds. Both lists stand still while a row is carried. -->
+  <SortableList :items="stood.pinned" :item-key="keyOfProject" :item-label="nameOf" filling="unfolds" list-class="flex flex-col" :on-move="move" @carry="hold">
+    <template #row="{ item: project, index }">
+      <ProjectRow
+        :project="project"
+        :mark="markOf.get(project.id)"
+        :query="props.query"
+        :chosen="project.id === props.chosen"
+        :unread="props.unreadOf(project)"
+        :to="props.addressOf(project)"
+        @act="(picked) => emit('act', project, picked)"
+      >
+        <template #handle>
+          <ArrangeHandle :shown="props.arranging" :index="index">
+            <IconButton
+              size="xs"
+              class="focus-inset"
+              icon="i-material-symbols-keep"
+              :label="t('project.action.unpin_named', { name: project.name })"
+              :data-unpin="project.id"
+              @click="unpin(project)"
+            />
+          </ArrangeHandle>
+        </template>
+      </ProjectRow>
+    </template>
+  </SortableList>
+  <MovingList filling="unfolds" class="flex flex-col">
+    <li v-for="row in stood.rows" :key="row.key">
+      <h2 v-if="row.kind === 'title'" class="px-4 pt-4 pb-1 text-sm font-medium text-muted">{{ t(`project.group.${row.section}`) }}</h2>
       <ProjectRow
         v-else
         :project="row.project"
@@ -21,19 +41,17 @@
         :unread="props.unreadOf(row.project)"
         :to="props.addressOf(row.project)"
         @act="(picked) => emit('act', row.project, picked)"
-      >
-        <template #handle>
-          <ArrangeHandle :shown="handled" :index="index" />
-        </template>
-      </ProjectRow>
-    </template>
-  </SortableList>
+      />
+    </li>
+  </MovingList>
   <p class="sr-only" role="status" aria-live="polite">{{ said }}</p>
 </template>
 
 <script setup lang="ts">
 import { computed, nextTick, ref } from "vue";
 import { useI18n } from "vue-i18n";
+import IconButton from "bmo-ui/app/components/IconButton.vue";
+import MovingList from "bmo-ui/app/components/MovingList.vue";
 import SortableList from "bmo-ui/app/components/SortableList.vue";
 
 import ArrangeHandle from "./ArrangeHandle.vue";
@@ -45,9 +63,9 @@ import type { ListRow, MarkChange, MenuAct } from "../../domain/list";
 import type { Project, ProjectMark } from "../../../shared/types";
 
 const props = defineProps<{
+  pinned: Project[];
   rows: ListRow[];
-  carriable: boolean;
-  /** Whether the reader is changing the order, which alone brings the handles out. */
+  /** Whether the reader is arranging the pinned, which alone brings the handles out. */
   arranging: boolean;
   marks: ProjectMark[];
   query: string;
@@ -63,35 +81,32 @@ const { t } = useI18n();
 
 const markOf = computed(() => new Map(props.marks.map((mark) => [mark.project, mark])));
 // What a carry reads its places off.
-const { value: stood, hold } = useCarryHold(() => ({ rows: props.rows, carriable: props.carriable, marks: props.marks }));
+const { value: stood, hold } = useCarryHold(() => ({ pinned: props.pinned, rows: props.rows, marks: props.marks }));
 
-const handled = computed(() => props.arranging && stood.value.carriable);
-
-const keyOf = (row: ListRow): string => row.key;
-const movable = (): boolean => stood.value.carriable;
-
-function labelOf(row: ListRow): string {
-  if (row.kind === "project") return row.project.name;
-  if (row.kind === "title") return t(`project.group.${row.section}`);
-
-  return t(row.key === "pinned-none" ? "project.message.pinned_none" : "project.message.unpinned_none");
-}
+const keyOfProject = (project: Project): string => project.id;
+const nameOf = (project: Project): string => project.name;
 
 const said = ref("");
 
 function move(from: number, to: number): Promise<void> | undefined {
-  const change = carriedChange(stood.value.rows, stood.value.marks, from, to);
+  const change = carriedChange(stood.value.pinned, stood.value.marks, from, to);
 
   if (change === null) return undefined;
-
-  const wasPinned = stood.value.marks.some((mark) => mark.project === change.project && mark.pinned);
-
-  if (change.pinned !== wasPinned) {
-    said.value = t(change.pinned ? "project.status.pinned" : "project.status.unpinned", { name: labelOf(stood.value.rows[from]!) });
-  }
 
   emit("moved", change);
 
   return nextTick();
+}
+
+/** Unpins a project and hands the focus to the next pinned row's control, else the previous one's. */
+async function unpin(project: Project): Promise<void> {
+  const at = stood.value.pinned.findIndex((one) => one.id === project.id);
+  const neighbour = stood.value.pinned[at + 1] ?? stood.value.pinned[at - 1];
+  const target = neighbour === undefined ? "[data-arrange]" : `[data-unpin="${CSS.escape(neighbour.id)}"]`;
+
+  said.value = t("project.status.unpinned", { name: project.name });
+  emit("moved", { project: project.id, pinned: false, hidden: false });
+  await nextTick();
+  document.querySelector<HTMLElement>(target)?.focus();
 }
 </script>
