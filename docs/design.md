@@ -412,8 +412,9 @@ to the agents the account owns.
   job queue panel), handed the project's queue, so its state tabs, search, filter, rows and item window are the
   console's own. The goals are headings in its one list, `진행 중` first, `계획 중` next and `완료` last and folded,
   each with a bar of its progress and a count on a line that stays at the top while its rows scroll, `done/all`
-  while the whole list stands and the rows shown otherwise; its state and due day under that line, and its reason
-  and repositories while unfolded; items under no goal stand under `미분류`. One who may edit adds a goal or a Job at the panel's head, raises a Job into a goal, edits it,
+  on every state tab and under any search or condition, a goal with no items saying so without a bar; its
+  state and due day under that line, and its reason and repositories while unfolded; items under no goal stand
+  under `미분류`. One who may edit adds a goal or a Job at the panel's head, raises a Job into a goal, edits it,
   changes its state or deletes it from its heading's menu, and moves an item to another goal from its row's menu.
   Setting a goal done while items stand says how many and asks. A console that offers no such panel, or no notices
   panel, leaves that tab out.
