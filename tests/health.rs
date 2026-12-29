@@ -240,8 +240,8 @@ fn a_room_made_before_its_scope_was_bound_is_left_for_the_beat_to_bind() {
   let store = Store::open(&path).expect("the store takes the binding step");
 
   let waiting = |id: &str| store.pending_steps(id).expect("the steps read");
-  assert_eq!(waiting("live"), ["scope-room", "room-picture"]);
-  assert_eq!(waiting("shelved"), ["scope-room", "room-picture"]);
+  assert_eq!(waiting("live"), ["room-picture", "scope-room"]);
+  assert_eq!(waiting("shelved"), ["room-picture", "scope-room"]);
   assert!(waiting("roomless").is_empty());
 }
 
