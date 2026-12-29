@@ -38,11 +38,11 @@ pub(crate) struct Talk {
 
 #[derive(Deserialize)]
 struct Talks {
-  items: Vec<Talk>,
+  items: Vec<Value>,
 }
 
-/// The newest message of each of `rooms` by the room's id, a room holding none left out. The receiver words it only
-/// for `account`, and only where that account is in the room.
+/// The newest message of each of `rooms` by the room's id, a room holding none or answered unreadably left out. The
+/// receiver words it only for `account`, and only where that account is in the room.
 pub(crate) async fn of_rooms(
   app: &App,
   rooms: &[&str],
@@ -56,7 +56,19 @@ pub(crate) async fn of_rooms(
     let answered = app.receiver.get(&format!("/last-messages?{query}")).await?;
     let read = serde_json::from_value::<Talks>(answered)
       .map_err(|_| Failed::Unreachable("the receiver's last messages do not read".to_owned()))?;
-    talks.extend(read.items.into_iter().map(|talk| (talk.room.to_string(), talk)));
+    let answered_rooms = read.items.len();
+    let known = talks.len();
+    talks.extend(
+      read
+        .items
+        .into_iter()
+        .filter_map(|item| serde_json::from_value::<Talk>(item).ok())
+        .map(|talk| (talk.room.to_string(), talk)),
+    );
+    let unread = answered_rooms - (talks.len() - known);
+    if unread > 0 {
+      eprintln!("bmo-project: the last messages of {unread} rooms do not read and are passed over");
+    }
   }
   Ok(talks)
 }

@@ -116,6 +116,25 @@ async fn a_receiver_that_fails_fails_the_talks_and_not_the_list() {
   assert_eq!(listed["items"].as_array().map(Vec::len), Some(1));
 }
 
+#[tokio::test]
+async fn one_unreadable_room_leaves_the_others_answered() {
+  let world = World::start("talks-unread").await;
+  let broken = world.project("4", json!({ "name": "Broken" })).await;
+  let whole = world.project("4", json!({ "name": "Whole" })).await;
+  let items = json!([
+    { "room": room_of(&world, "4", &broken).await, "at": "soon", "message": null },
+    { "room": room_of(&world, "4", &whole).await, "at": 2_000, "message": null },
+  ]);
+  world
+    .receiver
+    .answer("GET", "/last-messages", 200, json!({ "items": items, "more": false }));
+
+  let (status, talks) = answered(world.as_person("GET", "/projects/talks", "4")).await;
+
+  assert_eq!(status, StatusCode::OK, "{talks}");
+  assert_eq!(talks["items"], json!([{ "project": whole, "at": 2_000, "message": null }]));
+}
+
 // The projects the next `project.talked` events of an account's own stream name, read until `last` is named.
 async fn heard_until(stream: reqwest::Response, last: &str) -> Vec<String> {
   let mut bytes = stream.bytes_stream();
@@ -153,6 +172,7 @@ async fn what_is_said_in_a_projects_room_reaches_its_readers_alone() {
   let reader = world.as_person("GET", "/events", "4").send().await.expect("a stream");
   let outsider = world.as_person("GET", "/events", "9").send().await.expect("a stream");
 
+  feed.send("event: bot\ndata: not json\n\n".to_owned()).expect("the stream is read");
   said(&feed, "typing", their_room);
   said(&feed, "message", 5_000);
   for kind in ["message", "message-changed", "room-cleared"] {
