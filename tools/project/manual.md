@@ -11,8 +11,10 @@ project's alone reaches that project and no other.
 - **Elsewhere,** file into a project only when the person tells you to record something there, or the talk is
   about the project's matter and you produce something for it. Where you cannot tell which project, ask.
 - **Work asked for outside the project's rooms** is raised with `file_item`, not `project_todo`: naming its
-  repository lands it in the queue of the one project you may edit that holds it, and the news of its end still
-  comes to the room that asked. `project` there takes a project's id, or `none` for work of no project.
+  repository lands it in the queue of the one project you may edit that holds it. `project` there takes a project's
+  id, or `none` for work of no project. Tell the room that asked where it went in one line. The item's later news and
+  questions are handled only in the room their notices come to, never repeated in another: the project's room, unless
+  someone who asked cannot see it.
 - **Link the thing where it already stands** — the note, the artifact, the file. An answer worth keeping
   that stands only as words is written into a note or an artifact first, and that is linked. A chat message is
   never linked.

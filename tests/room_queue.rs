@@ -240,9 +240,20 @@ async fn a_filing_from_a_shared_room_with_an_outsider_speaking_is_refused() {
 
 /// A filing from room 5, which is no project's, naming `repositories` and choosing `project`.
 async fn elsewhere(world: &World, account: i64, repositories: Value, project: Value) -> Value {
+  answering(world, account, repositories, project, json!([])).await
+}
+
+/// As `elsewhere`, the filing answering `messages`.
+async fn answering(
+  world: &World,
+  account: i64,
+  repositories: Value,
+  project: Value,
+  messages: Value,
+) -> Value {
   let ask = json!({
     "room": 5, "account": account, "repository": null, "repositories": repositories,
-    "byRepository": true, "project": project, "boundRoom": null,
+    "byRepository": true, "project": project, "boundRoom": null, "messages": messages,
   });
   let request = world.ran.call("POST", "/hooks/room-queue", TOKEN);
   answer_to(request.json(&json!({ "point": "room-queue", "ask": ask }))).await
@@ -382,4 +393,29 @@ async fn a_projects_room_files_no_other_projects_work() {
   }
   let own = chosen(&id).await;
   assert_eq!(own, json!({ "queueName": format!("project-{id}"), "scope": format!("project:{id}") }));
+}
+
+#[tokio::test]
+async fn an_item_is_told_where_it_was_asked_when_someone_who_asked_does_not_see_the_project() {
+  let world = World::start("room-queue-told").await;
+  let id = holding(&world, "4", "Harbor", &["app"]).await;
+  world.member(&id, "4", "3", "read").await;
+  world.receiver.on(|call| {
+    let said = match call.path.split_once("message=")?.1 {
+      "31" => json!({ "accounts": [3], "unknown": false, "carried": true }),
+      "91" => json!({ "accounts": [9], "unknown": false, "carried": true }),
+      _ => json!({ "accounts": [], "unknown": true, "carried": true }),
+    };
+    Some((StatusCode::OK, said))
+  });
+
+  for (messages, told) in
+    [(json!([]), false), (json!([31]), false), (json!([31, 91]), true), (json!([55]), true)]
+  {
+    for project in [Value::Null, json!(id)] {
+      let placed = answering(&world, 4, json!(["app"]), project, messages.clone()).await;
+
+      assert_eq!(placed["toldWhereAsked"], told, "{messages} {placed}");
+    }
+  }
 }

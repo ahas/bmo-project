@@ -41,7 +41,9 @@ fn brief(project: &str) -> String {
   format!(
     "This room is linked to the project {project}: open that project with project_open before you answer. \
      People here may be outside the project, and its material is not told to them. Name the asking message in \
-     `message` on each call of the project tool. Report the result of work asked here in this room."
+     `message` on each call of the project tool. Where you raise work asked here as a TODO item, tell this room in \
+     one line that it went to the project's queue; its later news and questions are handled only in the room their \
+     notices come to, never repeated in another. Report here the result of work you did without raising an item."
   )
 }
 

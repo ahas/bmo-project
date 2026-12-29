@@ -386,6 +386,7 @@ async fn no_answer_about_an_item_names_the_room_it_was_asked_in() {
   let goal = goal_in_state(&world, &id, "Ship", "active").await;
   let (item, path) = raised(&world, &id, None).await;
   world.items.lock().unwrap()[0]["labels"]["asked-in"] = json!("71");
+  world.items.lock().unwrap()[0]["labels"]["told-in"] = json!("72");
   let todos = format!("/projects/{id}/todos");
 
   let (_, listed) = answered(world.as_person("GET", &todos, "4")).await;
@@ -398,10 +399,12 @@ async fn no_answer_about_an_item_names_the_room_it_was_asked_in() {
     answered(world.as_person("POST", &format!("{path}/close"), "4").json(&json!({ "reason": "No" }))).await;
 
   assert_eq!(world.items.lock().unwrap()[0]["labels"]["asked-in"], "71");
+  assert_eq!(world.items.lock().unwrap()[0]["labels"]["told-in"], "72");
   let answers = [&listed["items"][0], &changed, &moved["changed"][0], &stayed["changed"][0], &closed];
   for answer in answers {
     assert_eq!(answer["labels"]["role"], "coder", "{answer}");
     assert!(answer["labels"].get("asked-in").is_none(), "{answer}");
+    assert!(answer["labels"].get("told-in").is_none(), "{answer}");
   }
 }
 

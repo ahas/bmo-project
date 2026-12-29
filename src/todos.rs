@@ -324,10 +324,14 @@ const PERSON: &str = "person";
 /// The label naming the room an item placed from elsewhere was asked in.
 const ASKED_IN: &str = "asked-in";
 
-/// `item` as an answer of this unit hands it on: a member of the project may not know the room it was asked in.
+/// The label naming the room an item's news goes to in place of its project's.
+const TOLD_IN: &str = "told-in";
+
+/// `item` as an answer of this unit hands it on: a member of the project may not know the room it was asked or is told in.
 fn shown(mut item: Value) -> Value {
   if let Some(labels) = item.get_mut("labels").and_then(Value::as_object_mut) {
     labels.remove(ASKED_IN);
+    labels.remove(TOLD_IN);
   }
   item
 }

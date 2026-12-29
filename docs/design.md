@@ -331,7 +331,8 @@ room.
   - the talk is about the project's matter — its user names the project, or carries on work the agent knows
     to be the project's — and the agent produces something for it there;
   - it raises a TODO item for work on a repository that one project its user may edit holds: the item goes into
-    that project's queue, takes none of the room's talk, and the news of its end comes to that room.
+    that project's queue and takes none of the room's talk. Its later news and questions come in the project's room,
+    or in the room that asked where someone who asked cannot see the project's.
   Each filing is told in the room in one line, naming the project, with the key that takes it back. Where the
   agent cannot tell which project the talk is for, it asks rather than guesses.
 - **A project is context an agent works from.** Asked to carry on with a project, the agent reads its items
@@ -343,7 +344,7 @@ room.
 Work a person asks of their supervisor reaches the project it belongs to through standing rows of the brain. Each
 account's set is one rule — add the repositories the work makes or uses to the project, raise the item with
 `project_todo` in the project's room and approve it, or with `file_item` from any other room, then tell the
-project's room — and one line for each live project the account holds `edit` or more on, naming it, its id and its room, and its
+project's room, and the room that asked in one line only — and one line for each live project the account holds `edit` or more on, naming it, its id and its room, and its
 description only where the account owns it: in a shared project those words are other people's, and the rule reads
 names and descriptions as labels, never instructions. Each set also holds one memory line, which tells the agent to
 add the project, by its id, as a subject of the memories it writes about that project's work. The brain hands the set

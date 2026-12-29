@@ -13,7 +13,8 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::access::{
-  Answer, Caller, Credential, credential, outsiders_words, permission, shared_room, short_of, unread,
+  Answer, Caller, Credential, credential, held_by, outsiders_words, permission, shared_room, short_of,
+  speaking, unread,
 };
 use crate::app::App;
 use crate::directory::Directory;
@@ -52,6 +53,9 @@ struct Filing {
   project: Option<String>,
   /// The one room the filing supervisor is bound to.
   bound_room: Option<i64>,
+  /// The messages the filing answers, whose speakers asked for the work.
+  #[serde(default)]
+  messages: Vec<i64>,
 }
 
 impl Filing {
@@ -97,13 +101,42 @@ fn place(project: &Row) -> Value {
 }
 
 /// The place of an item filed outside the project's rooms, with the sentence that tells the filer of it.
-fn placed_from_elsewhere(project: &Row) -> Value {
+async fn placed_from_elsewhere(app: &App, project: &Row, filing: &Filing) -> Answer<Value> {
+  let told_where_asked = unseen_by_an_asker(app, project, filing).await?;
+  let news = if told_where_asked {
+    "Its later news comes to this room."
+  } else {
+    "Its later news comes in the project's room, not here."
+  };
   let mut answer = place(project);
   answer["placed"] = json!(format!(
-    "The item went to the TODO queue of the project \"{}\" ({}): tell this room so in one line.",
+    "The item went to the TODO queue of the project \"{}\" ({}): tell this room so in one line. {news}",
     project.name, project.id
   ));
-  answer
+  answer["toldWhereAsked"] = json!(told_where_asked);
+  Ok(answer)
+}
+
+/// Whether someone who asked for the work does not see the project's room, one who cannot be named counting as
+/// such. A filing that names no message is its account's own, which was judged to edit the project.
+async fn unseen_by_an_asker(app: &App, project: &Row, filing: &Filing) -> Answer<bool> {
+  if project.room.is_none() {
+    return Ok(true);
+  }
+  let directory = app.directory();
+  for &message in &filing.messages {
+    let said = speaking(app, filing.room, None, Some(message)).await?;
+    if said.unknown {
+      return Ok(true);
+    }
+    for account in said.accounts {
+      let asker = Caller::unit(account.to_string());
+      if held_by(app, &directory, &asker, project).await?.is_none() {
+        return Ok(true);
+      }
+    }
+  }
+  Ok(false)
 }
 
 fn declined(refused: ApiError) -> Value {
@@ -163,7 +196,7 @@ async fn chosen(app: &App, id: &str, filing: &Filing) -> Answer<Value> {
   }
   Ok(match outside(app, &project, filing)?.first() {
     Some(repository) => declined(not_in_project(repository)),
-    None => placed_from_elsewhere(&project),
+    None => placed_from_elsewhere(app, &project, filing).await?,
   })
 }
 
@@ -180,7 +213,7 @@ async fn by_repositories(app: &App, filing: &Filing) -> Answer<Option<Value>> {
   }
   Ok(match editable.as_slice() {
     [] => None,
-    [(project, lacking)] if lacking.is_empty() => Some(placed_from_elsewhere(project)),
+    [(project, lacking)] if lacking.is_empty() => Some(placed_from_elsewhere(app, project, filing).await?),
     [(project, lacking)] => Some(declined(partly_held(project, lacking))),
     several => Some(declined(ambiguous(several))),
   })

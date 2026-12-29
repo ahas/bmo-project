@@ -532,8 +532,8 @@ been told they stand unsorted (「Items standing unsorted」).
 | GET | `/projects/{projectId}/unsorted` | The items standing unsorted (「Items standing unsorted」), each `itemId`, `title`, `state` and `repository` — `{items, more}`, `more` false; `read` |
 | POST | `/projects/{projectId}/todos/{itemId}/close` | Closes it as dropped, with a `reason`, which is left on the item as a note — 200; `edit` |
 
-No answer about an item hands on its `asked-in` label, the room an item placed from elsewhere was asked in: a
-member of the project may not know that room.
+No answer about an item hands on its `asked-in` label, the room an item placed from elsewhere was asked in, or its
+`told-in` label, the room its news goes to in place of the project's: a member of the project may not know that room.
 
 An item another queue holds, or one of another project, is 404 `not-found` here. Raising writes the item into
 bmo-job with the project's queue and scope and:
@@ -609,10 +609,15 @@ takes it; with no agency or no service token set it registers nothing.
 
 | Method | Path | Does |
 |---|---|---|
-| POST | `/hooks/room-queue` | Answers one ask — `{point, ask}`, `ask` being `room`, `account` (or null), `repository` (or null), `repositories`, `byRepository`, `project` (an id, `none` or null) and `boundRoom` (or null) — 200 `{answer}`; agency's key (「Who calls」) or the service token, with no `Holder-Name` |
+| POST | `/hooks/room-queue` | Answers one ask — `{point, ask}`, `ask` being `room`, `account` (or null), `repository` (or null), `repositories`, `byRepository`, `project` (an id, `none` or null), `boundRoom` (or null) and `messages` (the numbers of the messages the filing answers, none where left out) — 200 `{answer}`; agency's key (「Who calls」) or the service token, with no `Holder-Name` |
 
-The answer is null, `{queueName, scope, placed?}`, or `{code, error, next}`, which agency refuses the filing with.
-`placed` is the sentence telling the filer where the item went, given from a room that is no project's.
+The answer is null, `{queueName, scope, placed?, toldWhereAsked?}`, or `{code, error, next}`, which agency refuses the
+filing with. `placed` and `toldWhereAsked` are given with a place from a room that is no project's. `placed` is the
+sentence telling the filer where the item went and where its later news comes.
+
+`toldWhereAsked` is true where the item's news goes to the room asked in: the project's room is not made yet, or the
+speaker of one of `messages` holds nothing on the project or cannot be named. A filing that names no message is its
+account's own, and it is false where the room is made.
 
 **In a project's room or one linked to it** (「Linked rooms」) the item is that project's: the place where the
 account holds `edit` on it and every repository named is one of the project's; else `forbidden` or
@@ -632,7 +637,8 @@ holds `edit` on count, a `boundRoom` supervisor reaching that room's project alo
 | One, lacking some | `not-in-project`, naming those it lacks |
 | Several | `project-ambiguous`, naming each with its id and what it lacks |
 
-Where a permission or the room's link cannot be read the call itself fails, and agency files nothing.
+Where a permission, the room's link or who said a message cannot be read the call itself fails, and agency files
+nothing.
 
 ## The turn's brief
 
