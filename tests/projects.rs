@@ -786,6 +786,9 @@ async fn a_room_made_late_is_handed_the_picture_put_before_it() {
   let id = world.project("4", json!({ "name": "Faced" })).await;
   answered(put_picture(&world, &id, "4", PNG.to_vec())).await;
   assert!(world.receiver.calls_to("PUT", "/avatars/room/77").is_empty());
+  // Without the step the put itself left, as for a project that held a picture and no room before its room was
+  // handed one: making the room alone must send it.
+  world.drop_step(&id, "room-picture");
 
   world.receiver.forget_last();
   world.beat().await;

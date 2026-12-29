@@ -832,6 +832,13 @@ impl World {
       .expect("the room is written");
   }
 
+  /// Takes a waiting step of `project` off, as if nothing had left it.
+  pub fn drop_step(&self, project: &str, step: &str) {
+    let store =
+      bmo_project::store::Store::open(&self._scratch.join("project.db")).expect("the store opens");
+    store.done(project, step, "").expect("the step is taken off");
+  }
+
   /// The steps of `project` still waiting, read from the service's store beside it: a step that holds is gone, one
   /// that failed stays.
   pub fn pending_steps(&self, project: &str) -> Vec<String> {
