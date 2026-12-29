@@ -40,6 +40,7 @@ pub mod store;
 pub mod supervisor_settings;
 pub mod supervisors;
 pub mod tags;
+pub mod talks;
 pub mod todos;
 pub mod tool_env;
 pub mod upstream;
@@ -90,6 +91,7 @@ pub async fn serve_on(
     let token = &hooked.settings.server.token;
     room_queue::register(&hooked.agency, &base, token, room_queue::FIRST_WAIT).await;
   });
+  let following = tokio::spawn(talks::follow(Arc::clone(&app), talks::FIRST_WAIT));
   let running_work = bmo_app_service::manifest!()?.running_work;
   // An empty console credential reaches nothing, so no face stands to be reached.
   let face = if app.settings.console.token.is_empty() {
@@ -114,5 +116,6 @@ pub async fn serve_on(
   beat.abort();
   declaring.abort();
   registration.abort();
+  following.abort();
   served
 }

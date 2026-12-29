@@ -1,15 +1,18 @@
 //! A stand-in for a unit the service calls: it records every call it is given and answers each from the rule a
 //! test sets for its method and path, a 404 where none is set.
 
+use std::convert::Infallible;
 use std::sync::{Arc, Mutex};
 
 use axum::Router;
-use axum::body::Bytes;
+use axum::body::{Body, Bytes};
 use axum::extract::{Request, State};
 use axum::http::{Method, StatusCode};
 use axum::response::{IntoResponse, Response};
+use futures_util::StreamExt;
 use serde_json::Value;
 use tokio::net::TcpListener;
+use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
 
 /// One call the stand-in was given.
 #[derive(Clone, Debug)]
@@ -28,12 +31,16 @@ pub struct Call {
 /// What a rule answers a call with: its status and its body.
 pub type Answer = (StatusCode, Value);
 
+/// One open event stream: what is sent here is read off it, and dropping it ends it.
+pub type Feed = UnboundedSender<String>;
+
 type Rule = Box<dyn Fn(&Call) -> Option<Answer> + Send + Sync>;
 
 #[derive(Default)]
 struct Held {
   calls: Vec<Call>,
   rules: Vec<Rule>,
+  streams: Vec<(String, UnboundedSender<Feed>)>,
 }
 
 /// A stand-in unit answering on a loopback port of its own until it is dropped.
@@ -83,6 +90,13 @@ impl Standin {
       (call.method == method && bare == path)
         .then(|| (StatusCode::from_u16(status).expect("a status"), body.clone()))
     })
+  }
+
+  /// Answers each `GET` of `path` with an event stream, handing each one's feed to the receiver returned.
+  pub fn streaming(&self, path: &str) -> UnboundedReceiver<Feed> {
+    let (opened, streams) = unbounded_channel();
+    self.held.lock().expect("the stand-in's lock").streams.push((path.to_owned(), opened));
+    streams
   }
 
   /// Takes back the rule set last.
@@ -136,6 +150,20 @@ async fn answer(State(held): State<Arc<Mutex<Held>>>, request: Request) -> Respo
     body: serde_json::from_slice(&bytes).unwrap_or(Value::Null),
   };
   let mut held = held.lock().expect("the stand-in's lock");
+  let bare = call.path.split('?').next().unwrap_or_default();
+  let opened = held
+    .streams
+    .iter()
+    .find(|(path, _)| call.method == Method::GET && path == bare)
+    .map(|(_, opened)| opened.clone());
+  if let Some(opened) = opened {
+    held.calls.push(call);
+    let (feed, mut sent) = unbounded_channel::<String>();
+    let _ = opened.send(feed);
+    let frames = futures_util::stream::poll_fn(move |context| sent.poll_recv(context));
+    let body = Body::from_stream(frames.map(Ok::<_, Infallible>));
+    return ([("content-type", "text/event-stream")], body).into_response();
+  }
   let answered = held.rules.iter().find_map(|rule| rule(&call));
   held.calls.push(call);
   match answered {

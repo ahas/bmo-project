@@ -8,12 +8,15 @@
 use std::collections::HashMap;
 use std::fs;
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 use axum::http::StatusCode;
+use bmo_project::app::App;
 use serde_json::{Value, json};
 use tokio::net::TcpListener;
+use tokio::sync::mpsc::UnboundedReceiver;
 
-use crate::standin::{Call, Standin};
+use crate::standin::{Call, Feed, Standin};
 use crate::support::{CONSOLE, Ran, Scratch, TOKEN, answered};
 
 /// The unit's own key in every world.
@@ -49,6 +52,8 @@ pub struct World {
   pub questions: Arc<Mutex<Vec<Value>>>,
   /// The moment of each room's newest message, by the room's id, as the receiver answers it.
   pub talked: Arc<Mutex<HashMap<String, i64>>>,
+  /// The feed of each event stream opened on the receiver, the service's own first.
+  pub streams: UnboundedReceiver<Feed>,
   _scratch: Scratch,
 }
 
@@ -424,6 +429,7 @@ impl World {
     let talked: Arc<Mutex<HashMap<String, i64>>> = Arc::default();
     let made = Arc::new(Mutex::new(0_i64));
     let receiver = Standin::start().await;
+    let streams;
     {
       let talked = Arc::clone(&talked);
       receiver.on(move |call| {
@@ -448,10 +454,22 @@ impl World {
           }
           ("GET", _) if path.strip_prefix("/rooms/").is_some_and(|id| id.parse::<i64>().is_ok()) => {
             let id = path.trim_start_matches("/rooms/");
-            let at = talked.lock().unwrap().get(id).copied();
-            return ok(
-              json!({ "id": id.parse::<i64>().unwrap(), "supervisors": *named, "lastMessageAt": at }),
-            );
+            return ok(json!({ "id": id.parse::<i64>().unwrap(), "supervisors": *named }));
+          }
+          ("GET", "/last-messages") => {
+            let talked = talked.lock().unwrap();
+            let worded = query(call, "account").is_some();
+            let items: Vec<Value> = query(call, "rooms")
+              .unwrap_or_default()
+              .split(',')
+              .filter_map(|room| {
+                let message =
+                  worded.then(|| json!({ "words": format!("said in {room}"), "carried": null }));
+                let at = *talked.get(room)?;
+                Some(json!({ "room": room.parse::<i64>().unwrap(), "at": at, "message": message }))
+              })
+              .collect();
+            return ok(json!({ "items": items, "more": false }));
           }
           ("POST", "/rooms/77/supervisors") => {
             let name = call.body["supervisor"].as_str()?.to_owned();
@@ -467,6 +485,7 @@ impl World {
         }
         ok(json!({ "supervisors": *named }))
       });
+      streams = receiver.streaming("/events");
     }
 
     let items: Arc<Mutex<Vec<Value>>> = Arc::default();
@@ -708,8 +727,25 @@ impl World {
       jobs,
       questions,
       talked,
+      streams,
       _scratch: scratch,
     }
+  }
+
+  /// The next event stream opened on the receiver.
+  pub async fn stream(&mut self) -> Feed {
+    tokio::time::timeout(Duration::from_secs(10), self.streams.recv())
+      .await
+      .expect("a stream is opened")
+      .expect("the receiver stands")
+  }
+
+  /// A second state over the service's own settings and store, whose events a test reads itself.
+  pub fn app(&self) -> Arc<App> {
+    let settings =
+      bmo_project::settings::Settings::read(&self._scratch.join("conf"), Some(HashMap::new())).unwrap();
+    let store = bmo_project::store::Store::open(&self._scratch.join("project.db")).unwrap();
+    App::new(settings, store).expect("the state is made")
   }
 
   /// The record of `project` as bmo-web was last told it, none before the first.

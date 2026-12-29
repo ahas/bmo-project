@@ -144,7 +144,8 @@ At the sidebar count's address the console also asks where a room it is opening 
 |---|---|---|
 | GET | `/projects?group=&archived=&room=&after=&limit=` | The projects the caller reads, newest changed first — `{items, more}`; `group` is `own`, `member` or `unit` to read one group alone; `archived=true` answers the archived ones instead of the live; `room` answers the one whose room it is, or whose room it is linked to (「Linked rooms」) |
 | POST | `/projects` | Makes a project: `name`, `description?`, `icon?`, and `unit?`, the organisation unit that owns it, a person's project where it is left out — 201 the project, its room and its members there `pending` until made (「What stands up with a project」) |
-| GET | `/projects/last-talked` | The live project the caller reads and has not hidden whose room spoke last, `{project, talkedAt}`, both null where none has spoken; the receiver's `lastMessageAt` is read for the newest projects of the caller's company, a room it does not answer passed over |
+| GET | `/projects/last-talked` | The live project the caller reads and has not hidden whose room spoke last, `{project, talkedAt}`, both null where none has spoken or the receiver does not answer |
+| GET | `/projects/talks?project=` | The newest conversation message of the room of every project the caller reads, live, archived and hidden alike, or of `project` alone — `{items: [{project, at, message}], more}`, `more` false; a project whose room holds none, or one the caller does not read, has no item. `message` is the receiver's `{words, carried}`, null where the caller's account is not in the room or the round is shared with others. 502 `unreachable` where the receiver does not answer. Nothing of a message is kept here |
 | GET | `/projects/rooms?room=` | `{unread: 0, rooms}`: the room of every live project the caller reads and has not hidden whose room is made, which the console counts the reader's unread messages in for the sidebar. With `room`, `{place}` alone: `/project/<id>` of the project whose own room it is, live or archived, hidden or not, where the caller reads it, else null; a linked room names none (「The console face」) |
 | GET | `/projects/marks` | The caller's own marks — `{items: [{project, pinned, hidden, position}], more}`, `more` false; `position` orders the caller's pinned projects, smaller higher, and is null where one is not pinned |
 | PUT | `/projects/{projectId}/marks` | Sets the caller's own marks: `pinned`, `hidden`, `position?` — 200 the mark as kept; a pin with `position` left out keeps its place, a new one stands last, and a project not pinned holds none; `read`, an archived project too. No one else's list changes and `changedAt` stands; a hidden project is still listed by `GET /projects` |
@@ -742,6 +743,7 @@ key naming no one is sent every event (「Who calls」).
 | `project.workers` | A worker declared, copied or taken off |
 | `project.repositories` | A repository included or left out |
 | `project.pipelines` | A pipeline of the project's made, changed or removed, or its default chosen |
+| `project.talked` | A message said, changed or cleared in the project's own room, and every project with a room once the receiver's stream opens again; no words are carried |
 
 ## Calls it makes
 
@@ -752,8 +754,10 @@ key naming no one is sent every event (「Who calls」).
 | receiver | `PUT /rooms/{roomId}/listed` (with `listed` false) | Keeping the project's room off the console's room list |
 | receiver | `PUT /rooms/{roomId}/holder` (with `holder` `project`), `DELETE /rooms/{roomId}?holder=project` | Holding the project's room, and removing it with the project |
 | receiver | `POST /rooms/{roomId}/accounts`, `DELETE /rooms/{roomId}/accounts/{account}`, `PUT /rooms/{roomId}/title`, `PUT /rooms/{roomId}/archive`, each with `by`, the archive's in its query | Keeping the room's members, title and archive with the project's |
-| receiver | `GET /rooms/{roomId}`, `POST /rooms/{roomId}/supervisors`, `DELETE /rooms/{roomId}/supervisors/{supervisorName}` | Reading the supervisors standing in the room and its `lastMessageAt`, bringing one in and taking one out |
+| receiver | `GET /rooms/{roomId}`, `POST /rooms/{roomId}/supervisors`, `DELETE /rooms/{roomId}/supervisors/{supervisorName}` | Reading the supervisors standing in the room, bringing one in and taking one out |
 | receiver | `PUT /rooms/{roomId}/own-program` (with `ownProgram` true), `PUT /rooms/{roomId}/brief` (with `brief`) | The room's program of its own, and the project's goal guide handed to it as its brief |
+| receiver | `GET /last-messages?rooms=&account=`, at most 200 rooms a call | The newest message of each project's room (「Projects」) |
+| receiver | `GET /events` | Following which room was talked in, for `project.talked`; opened again after 1 second, doubling to 60 |
 | receiver | `POST /instructions` | Telling a project's room of the items standing unsorted |
 | receiver | `GET /answerers?room=`, `PUT /rooms/{roomId}/program-room` (with `by`), `DELETE /rooms/{roomId}/program-room?programRoom=`, `GET /rooms/{roomId}/program-rooms`, `GET /rooms/{roomId}/program-room`, `GET /program-rooms?by=`, `GET /rooms/{roomId}/speaking`, `GET /acting-account` | Linking a room to a project's room, unlinking and listing, finding a project by a linked room, the rooms to choose from, whose words a tool's round holds, and who said a message a filing answers |
 | agency | `GET /role-agents`, `POST /role-agents` (with `Owner-Key`), `PATCH /role-agents/{agentName}`, `DELETE /role-agents/{agentName}`, `POST /role-agents/{agentName}/copies` (with `Owner-Key`) | Making a member's worker, declared or copied, checking a declared one, switching it off and on, removing it |

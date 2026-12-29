@@ -6,12 +6,16 @@ use std::collections::BTreeSet;
 use std::sync::Mutex;
 use std::time::Duration;
 
-use reqwest::{Client, Method, RequestBuilder, Response, StatusCode, redirect};
+use reqwest::header::CONTENT_TYPE;
+use reqwest::{Client, ClientBuilder, Method, RequestBuilder, Response, StatusCode, redirect};
 use serde::Serialize;
 use serde_json::Value;
 
 /// How long one call may take before it counts as unanswered.
 const CALL_TIMEOUT: Duration = Duration::from_secs(10);
+
+/// How long an open stream may say nothing before it counts as lost; the receiver pings every 15 seconds.
+const STREAM_SILENCE: Duration = Duration::from_secs(45);
 
 /// How a call to another unit ended where it did not succeed.
 #[derive(Clone, Debug, PartialEq)]
@@ -94,6 +98,8 @@ pub struct Upstream {
   token: String,
   key: Option<Key>,
   client: Client,
+  /// For a stream, which stays open past what one call may take.
+  streams: Client,
 }
 
 /// Where the project unit's own key rides on a call.
@@ -111,16 +117,20 @@ impl Upstream {
   /// else, so one client stands per unit and the URL the calls carry does not change.
   pub fn at(name: &'static str, address: &str, token: &str) -> Result<Self, String> {
     // No redirect is followed: a call carries this unit's credential.
-    let builder = Client::builder().no_proxy().timeout(CALL_TIMEOUT).redirect(redirect::Policy::none());
-    let client = bmo_app_transport::apply(builder, address)
-      .build()
-      .map_err(|why| format!("no HTTP client for {name}: {why}"))?;
+    let built = |builder: ClientBuilder| {
+      bmo_app_transport::apply(builder.no_proxy().redirect(redirect::Policy::none()), address)
+        .build()
+        .map_err(|why| format!("no HTTP client for {name}: {why}"))
+    };
+    let client = built(Client::builder().timeout(CALL_TIMEOUT))?;
+    let streams = built(Client::builder().connect_timeout(CALL_TIMEOUT).read_timeout(STREAM_SILENCE))?;
     Ok(Self {
       name,
       address: address.trim_end_matches('/').to_owned(),
       token: token.to_owned(),
       key: None,
       client,
+      streams,
     })
   }
 
@@ -155,16 +165,49 @@ impl Upstream {
     self.made(path, request).await
   }
 
+  /// The event stream at `path`, open. An answer that is no event stream is a failure.
+  pub async fn open_stream(&self, path: &str) -> Result<Response, Failed> {
+    let request = self.request_of(&self.streams, Method::GET, path)?;
+    self.credentialed(request, |response| self.streaming(path, response)).await
+  }
+
+  async fn streaming(&self, path: &str, response: Response) -> Result<Response, Failed> {
+    let status = response.status();
+    if !status.is_success() {
+      return Err(self.failure(status, response.json().await.unwrap_or(Value::Null)));
+    }
+    let kind = response.headers().get(CONTENT_TYPE).and_then(|kind| kind.to_str().ok());
+    if !kind.is_some_and(|kind| kind.starts_with("text/event-stream")) {
+      return Err(Failed::Unreachable(format!("{}'s answer to {path} is no event stream", self.name)));
+    }
+    Ok(response)
+  }
+
   fn request(&self, method: Method, path: &str) -> Result<RequestBuilder, Failed> {
+    self.request_of(&self.client, method, path)
+  }
+
+  fn request_of(&self, client: &Client, method: Method, path: &str) -> Result<RequestBuilder, Failed> {
     if !self.named() {
       return Err(Failed::Unreachable(format!("no address is set for {}", self.name)));
     }
-    Ok(self.client.request(method, format!("{}{path}", self.address)))
+    Ok(client.request(method, format!("{}{path}", self.address)))
+  }
+
+  async fn made(&self, path: &str, request: RequestBuilder) -> Result<Value, Failed> {
+    self.credentialed(request, |response| self.answered(path, response)).await
   }
 
   /// `request` sent under the unit's key where it holds one, and under the token alone where it holds none or the
-  /// unit refuses the key.
-  async fn made(&self, path: &str, request: RequestBuilder) -> Result<Value, Failed> {
+  /// unit refuses the key, its reply ended by `read`.
+  async fn credentialed<T, Read>(
+    &self,
+    request: RequestBuilder,
+    read: impl Fn(Response) -> Read,
+  ) -> Result<T, Failed>
+  where
+    Read: Future<Output = Result<T, Failed>>,
+  {
     let keyed = match &self.key {
       Some(Key::Bearer(key)) => request.try_clone().map(|request| request.bearer_auth(key)),
       Some(Key::Beside(key)) => request
@@ -174,13 +217,13 @@ impl Upstream {
     };
     if let Some(keyed) = keyed {
       let response = self.sent(keyed).await?;
-      match self.answered(path, response).await {
+      match read(response).await {
         Err(failed) if failed.refuses_credential() => self.say_refused(),
         ended => return ended,
       }
     }
     let response = self.sent(request.bearer_auth(&self.token)).await?;
-    self.answered(path, response).await
+    read(response).await
   }
 
   async fn sent(&self, request: RequestBuilder) -> Result<Response, Failed> {
@@ -215,10 +258,16 @@ impl Upstream {
     if status.is_success() {
       value
         .map_err(|why| Failed::Unreachable(format!("{}'s answer to {path} is not JSON: {why}", self.name)))
-    } else if status.is_server_error() {
-      Err(Failed::Unreachable(format!("{} failed with {status}", self.name)))
     } else {
-      Err(Failed::Refused(status, value.unwrap_or(Value::Null)))
+      Err(self.failure(status, value.unwrap_or(Value::Null)))
+    }
+  }
+
+  fn failure(&self, status: StatusCode, body: Value) -> Failed {
+    if status.is_server_error() {
+      Failed::Unreachable(format!("{} failed with {status}", self.name))
+    } else {
+      Failed::Refused(status, body)
     }
   }
 

@@ -16,7 +16,7 @@ use crate::wire::{Health, RoomHeld};
 use crate::{
   brief, callers, choices, context, events, goals, items, jobs, linked_rooms, marks, members, notices,
   own_supervisors, owned, pictures, projects, repositories, room_queue, sorting, sources,
-  supervisor_settings, supervisors, tags, todos, workers,
+  supervisor_settings, supervisors, tags, talks, todos, workers,
 };
 
 /// Every route, the unknown ones answered `no-route`: the health, the beat, the event stream and agency's hook,
@@ -53,6 +53,7 @@ fn screens() -> Router<Arc<App>> {
     .route("/projects", get(projects::list).post(projects::create))
     .route("/projects/last-talked", get(projects::last_talked))
     .route("/projects/rooms", get(projects::rooms))
+    .route("/projects/talks", get(talks::list))
     .route("/projects/marks", get(marks::list))
     .route("/projects/{id}/marks", put(marks::set))
     .route("/projects/{id}", get(projects::show).patch(projects::change).delete(projects::delete))

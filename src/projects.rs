@@ -19,6 +19,7 @@ use crate::error::ApiError;
 use crate::linked_rooms::project_room;
 use crate::model::{Permission, fresh_id, line, now_ms};
 use crate::store::Store;
+use crate::talks;
 
 /// The most rows one page holds.
 pub const PAGE_MAX: usize = 200;
@@ -434,7 +435,7 @@ pub async fn list(
 
 /// The company whose projects the caller reads: `Some(None)` for the administrator, who reads every company's, and
 /// `None` for a caller the directory holds no person for, who reads none.
-async fn company_read(directory: &Directory, caller: &Caller) -> Answer<Option<Option<String>>> {
+pub(crate) async fn company_read(directory: &Directory, caller: &Caller) -> Answer<Option<Option<String>>> {
   if caller.administrator {
     return Ok(Some(None));
   }
@@ -447,11 +448,9 @@ async fn company_read(directory: &Directory, caller: &Caller) -> Answer<Option<O
   )
 }
 
-/// The most rooms one read of the last-talked project asks the receiver about: the newest changed projects first.
-const TALKED_ROOMS_MAX: usize = PAGE_MAX;
-
 /// `GET /projects/last-talked`: the live project the caller reads and has not hidden whose room was talked in last,
-/// with the moment of its newest message as the receiver gives it; both null where no such room holds a message.
+/// with the moment of its newest message as the receiver gives it; both null where no such room holds a message or
+/// the receiver does not answer.
 pub async fn last_talked(
   State(app): State<Arc<App>>,
   headers: HeaderMap,
@@ -466,9 +465,6 @@ pub async fn last_talked(
   let hidden = app.store.hidden_projects(&caller.account)?;
   let mut readable = Vec::new();
   for row in app.store.projects_in(company.as_deref(), false, None, None)? {
-    if readable.len() == TALKED_ROOMS_MAX {
-      break;
-    }
     if hidden.contains(&row.id) {
       continue;
     }
@@ -479,12 +475,13 @@ pub async fn last_talked(
       readable.push((row, held, room));
     }
   }
-  let moments =
-    futures_util::future::join_all(readable.iter().map(|(_, _, room)| talked_at(&app, room))).await;
+  let rooms: Vec<&str> = readable.iter().map(|(_, _, room)| room.as_str()).collect();
+  let Ok(talks) = talks::of_rooms(&app, &rooms, None).await else {
+    return Ok(nothing());
+  };
   let newest = readable
     .into_iter()
-    .zip(moments)
-    .filter_map(|((row, held, _), at)| at.map(|at| (row, held, at)))
+    .filter_map(|(row, held, room)| talks.get(&room).map(|talk| (row, held, talk.at)))
     .max_by_key(|(_, _, at)| *at);
   match newest {
     Some((row, held, at)) => {
@@ -551,13 +548,6 @@ async fn room_place(
     }
   }
   Ok(None)
-}
-
-/// The moment of the room's newest message, none where it holds none or the receiver does not answer: a room the
-/// receiver cannot read is passed over rather than failing the read.
-async fn talked_at(app: &App, room: &str) -> Option<i64> {
-  let held = app.receiver.get(&format!("/rooms/{room}")).await.ok()?;
-  held["lastMessageAt"].as_i64()
 }
 
 #[derive(Debug, Deserialize)]

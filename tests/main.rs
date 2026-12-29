@@ -22,5 +22,6 @@ mod sorting;
 mod standin;
 mod support;
 mod tags;
+mod talks;
 mod todos;
 mod world;
