@@ -165,7 +165,7 @@ why = "The project unit makes, changes and rests the supervisors its projects al
 [[relation]]
 subject = "service:project"
 relation = "editor"
-object = "receiver/supervisor:*"
+object = "receiver/supervisor-removal:*"
 why = "The project unit removes the supervisors its projects alone hold, with their memory."
 
 [[relation]]

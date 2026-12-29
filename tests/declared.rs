@@ -101,3 +101,27 @@ async fn a_refused_declaration_and_a_unit_with_no_key_ask_no_further() {
   assert!(declare(&settings, Duration::ZERO).await.is_err_and(|why| why.contains("400")));
   assert_eq!(web.calls().len(), 1);
 }
+
+#[test]
+fn the_rights_asked_on_the_receiver_are_those_its_calls_need() {
+  let mut asked: Vec<(String, String)> = lines()
+    .expect("relations.toml reads")
+    .iter()
+    .filter(|line| line.object.starts_with("receiver/"))
+    .map(|line| (line.relation.clone(), line.object.clone()))
+    .collect();
+  asked.sort();
+
+  let needed = [
+    ("act_for", "receiver/user:*"),
+    ("editor", "receiver/instruction:*"),
+    ("editor", "receiver/program-room:*"),
+    ("editor", "receiver/room:*"),
+    ("editor", "receiver/supervisor-removal:*"),
+    ("viewer", "receiver/event:*"),
+    ("viewer", "receiver/person:*"),
+  ]
+  .map(|(relation, object)| (relation.to_owned(), object.to_owned()));
+
+  assert_eq!(asked, needed);
+}
