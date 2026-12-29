@@ -51,7 +51,6 @@ import { countText } from "bmo-ui/app/domain/numbers";
 
 import { useProject } from "../../composables/useProject";
 import { reaches } from "../../domain/access";
-import { PROSE } from "../../domain/prose";
 import MarkdownText from "./MarkdownText.vue";
 
 import type { Context, Goal, Project } from "../../../shared/types";

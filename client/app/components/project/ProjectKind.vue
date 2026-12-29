@@ -29,6 +29,7 @@
 
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
+import EmptyState from "bmo-ui/app/components/EmptyState.vue";
 import ContentSkeleton from "bmo-ui/app/components/ContentSkeleton.vue";
 import SkeletonLine from "bmo-ui/app/components/SkeletonLine.vue";
 
