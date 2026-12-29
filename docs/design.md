@@ -390,8 +390,9 @@ to the agents the account owns.
   on demand, out of the sidebar count too. Above the list stand a search over names and descriptions, a sort (last
   updated, newest or name, kept in the browser), the show of hidden projects and, last, the customize button, disabled
   while nothing is pinned. Turning it on empties the search and stands the words saying the order is being changed in
-  its place, the button showing a check; until it is pressed again a press on a row opens nothing. A right press or a held finger on a row offers
-  pinning, renaming, hiding, archiving or restoring, and deleting, each where the reader may.
+  its place, the button showing a check; until it is pressed again a press on a row opens nothing. A right press or a
+  held finger on a row offers pinning, renaming, hiding, archiving or restoring, and deleting, each where the reader
+  may.
 - **The projects screen** stands the list on the left and the chosen project's room on the right, the two divided
   by a splitter whose widths the reader draws, the room as the console's own page of the room asked embedded
   (bmo-web's `docs/web.md`, 「A room embedded」). The room's frame moves to another project's room in place (the same

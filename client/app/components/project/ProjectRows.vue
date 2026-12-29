@@ -22,7 +22,7 @@
               icon="i-material-symbols-keep"
               :label="t('project.action.unpin_named', { name: project.name })"
               :data-unpin="project.id"
-              @click="unpin(project)"
+              @click="unpin(project, $event)"
             />
           </ArrangeHandle>
         </template>
@@ -99,7 +99,9 @@ function move(from: number, to: number): Promise<void> | undefined {
 }
 
 /** Unpins a project and hands the focus to the next pinned row's control, else the previous one's. */
-async function unpin(project: Project): Promise<void> {
+async function unpin(project: Project, event: Event): Promise<void> {
+  // The console's sidebar shares the document, so the control is looked for in this list's own landmark.
+  const list = (event.target as Element).closest("nav");
   const at = stood.value.pinned.findIndex((one) => one.id === project.id);
   const neighbour = stood.value.pinned[at + 1] ?? stood.value.pinned[at - 1];
   const target = neighbour === undefined ? "[data-arrange]" : `[data-unpin="${CSS.escape(neighbour.id)}"]`;
@@ -107,6 +109,6 @@ async function unpin(project: Project): Promise<void> {
   said.value = t("project.status.unpinned", { name: project.name });
   emit("moved", { project: project.id, pinned: false, hidden: false });
   await nextTick();
-  document.querySelector<HTMLElement>(target)?.focus();
+  list?.querySelector<HTMLElement>(target)?.focus();
 }
 </script>
