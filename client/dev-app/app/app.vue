@@ -142,16 +142,18 @@ if (!new URLSearchParams(window.location.search).has("no-panels")) {
 // it under the page, where a console's drawer would stand over it.
 const consolePanel = new URLSearchParams(window.location.search).has("console-panel");
 const lender = shallowRef<(() => LentSideTab[]) | null>(null);
+const lenderActs = shallowRef<(() => { label: string; onSelect: () => void }[]) | null>(null);
 const chosen = ref<string | null>(null);
 const lent = computed(() => lender.value?.() ?? []);
 const shown = computed(() => lent.value.find((one) => one.value === chosen.value) ?? lent.value[0] ?? null);
 
 if (consolePanel) {
   provide<SidePanelOffer>("bmo-console-side-panel", {
-    lend: (tabs) => {
+    lend: (tabs, actions) => {
       lender.value = tabs;
+      lenderActs.value = actions ?? null;
       return () => {
-        if (lender.value === tabs) lender.value = null;
+        if (lender.value === tabs) lender.value = lenderActs.value = null;
       };
     },
     choose: (value) => (chosen.value = value)
@@ -182,6 +184,9 @@ if (consolePanel) {
               @click="chosen = one.value"
             >
               {{ one.label }}<template v-if="one.count"> {{ one.count }}</template>
+            </button>
+            <button v-for="act in lenderActs?.() ?? []" :key="act.label" type="button" class="ms-auto shrink-0 px-2 py-2 text-sm" @click="act.onSelect">
+              {{ act.label }}
             </button>
           </div>
           <KeepAlive>

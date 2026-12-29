@@ -19,6 +19,7 @@
           <UBadge v-if="item.count" v-bind="COUNT_BADGE" color="primary"><RollingNumber :value="item.count" /></UBadge>
         </template>
       </UTabs>
+      <IconButton v-for="act in props.actions" :key="act.label" :label="act.label" :icon="act.icon" @click="act.onSelect()" />
       <IconButton v-if="props.closable" :label="$t('project.action.close_panel')" icon="i-material-symbols-close" @click="emit('close')" />
     </div>
 
@@ -36,9 +37,11 @@ import { COUNT_BADGE } from "bmo-ui/app/domain/numbers";
 import { TAB_ROW_UI } from "bmo-ui/app/domain/tabs";
 
 import type { LentSideTab } from "../../composables/useSidePanel";
+import type { LentAction } from "../../composables/useTodoPanel";
 
 const props = defineProps<{
   tabs: LentSideTab[];
+  actions: LentAction[];
   closable?: boolean;
 }>();
 

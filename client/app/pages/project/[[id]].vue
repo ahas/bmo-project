@@ -194,10 +194,10 @@
               :aria-label="$t('project.aria.panel')"
               data-project-panel
             >
-              <ProjectPanel v-model="shownTab" :tabs="tabs" />
+              <ProjectPanel v-model="shownTab" :tabs="tabs" :actions="panelActions" />
             </aside>
             <div v-else-if="panelShown" role="region" class="flex min-h-0 min-w-0 flex-1 flex-col" :aria-label="$t('project.aria.panel')" data-project-panel>
-              <ProjectPanel v-model="shownTab" :tabs="tabs" closable @close="closePanel" />
+              <ProjectPanel v-model="shownTab" :tabs="tabs" :actions="panelActions" closable @close="closePanel" />
             </div>
           </div>
         </template>
@@ -262,6 +262,7 @@ import { noticeSource } from "../../domain/notices";
 import { VIEWS, VIEW_ICONS, askedArrival, askedView, kindTabs } from "../../domain/views";
 
 import type { SplitterItem } from "@nuxt/ui";
+import type { LentAction } from "../../composables/useTodoPanel";
 import type { LentSideTab } from "../../composables/useSidePanel";
 import type { ListSort, MenuAct } from "../../domain/list";
 import type { Notices, Project, Source } from "../../../shared/types";
@@ -462,6 +463,13 @@ const tabs = computed<LentSideTab[]>(() => {
   const after = views.indexOf("items") + 1;
   return [...own.slice(0, after), ...kinds, ...own.slice(after)];
 });
+
+// The settings window's door at the end of the panel's tab row, standing once the project is read.
+const panelActions = computed<LentAction[]>(() =>
+  project.value === null
+    ? []
+    : [{ label: t("project.action.settings"), icon: "i-material-symbols-settings-outline", onSelect: () => openSettings(id.value, null) }]
+);
 
 /** Shows a view: the console's panel opened on it, or the screen's own beside the room; below that width the screen's
  *  own panel opened in the room's place as a step of the history, and moved to another tab in that same step. */
@@ -775,7 +783,7 @@ watch(asideShown, (wide) => {
 });
 
 onMounted(() => {
-  release = offer?.lend(() => tabs.value) ?? null;
+  release = offer?.lend(() => tabs.value, () => panelActions.value) ?? null;
   takeAddress();
   firstList = loadList();
   void pickLastTalked();

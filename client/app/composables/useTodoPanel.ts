@@ -19,6 +19,7 @@ export interface LentGroup {
   line?: string;
   detail?: string;
   folded?: boolean;
+  progress?: { done: number; all: number };
   menu?: LentAction[];
 }
 

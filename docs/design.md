@@ -408,12 +408,14 @@ to the agents the account owns.
 - **Its TODO tab** is the console's job queue panel (bmo-ui's `docs/console-bundles.md`, 「How a bundle mounts」, the
   job queue panel), handed the project's queue, so its state tabs, search, filter, rows and item window are the
   console's own. The goals are headings in its one list, `진행 중` first, `계획 중` next and `완료` last and folded,
-  each with its state, due day and progress, its reason and repositories shown while unfolded; items under no goal
-  stand under `미분류`. One who may edit adds a goal or a Job at the panel's head, raises a Job into a goal, edits it,
+  each with a bar of its progress and a count on a line that stays at the top while its rows scroll, `done/all`
+  while the whole list stands and the rows shown otherwise; its state and due day under that line, and its reason
+  and repositories while unfolded; items under no goal stand under `미분류`. One who may edit adds a goal or a Job at the panel's head, raises a Job into a goal, edits it,
   changes its state or deletes it from its heading's menu, and moves an item to another goal from its row's menu.
   Setting a goal done while items stand says how many and asks. A console that offers no such panel, or no notices
   panel, leaves that tab out.
-- **Its settings are a window over the screen,** opened from the overview, from a project row's menu, and by the
+- **Its settings are a window over the screen,** opened from the button at the right end of the panel's tab row,
+  from the overview, from a project row's menu, and by the
   former `?tab=people` and `?tab=settings` addresses: the sections listed at the left and the open one beside them,
   and on a narrow screen the list filling the screen with a section standing over it as a sheet. What is typed or
   picked for the name, description and picture stands while another section is read, and closing the window over it

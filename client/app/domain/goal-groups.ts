@@ -30,10 +30,6 @@ function dueWord(due: number | null, t: Translate, now: number): string {
   return left > 0 ? t("project.due.left", { n: countText(left) }) : t("project.due.past");
 }
 
-function progressWord({ done, total }: Goal["progress"]): string {
-  return total === 0 ? "" : `${countText(done)}/${countText(total)} ${countText(Math.round((done / total) * 100))}%`;
-}
-
 function menuOf(goal: Goal, t: Translate, acts: GoalActs): LentAction[] {
   return [
     ...(goal.state === "done" ? [] : [{ label: t("project.action.new_job"), icon: "i-material-symbols-add", onSelect: () => acts.raise(goal) }]),
@@ -54,7 +50,8 @@ export function goalGroups(goals: readonly Goal[], options: { t: Translate; now:
     return {
       value: goal.id,
       title: goal.title,
-      line: [t(`project.goal_state.${goal.state}`), dueWord(goal.dueAt, t, now), progressWord(goal.progress)].filter(Boolean).join(" · "),
+      line: [t(`project.goal_state.${goal.state}`), dueWord(goal.dueAt, t, now)].filter(Boolean).join(" · "),
+      progress: { done: goal.progress.done, all: goal.progress.total },
       detail: [goal.why, `${t("project.label.goal_repositories")}: ${repositories}`].filter(Boolean).join("\n"),
       folded: goal.state === "done",
       ...(acts === null ? {} : { menu: menuOf(goal, t, acts) })

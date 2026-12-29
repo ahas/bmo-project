@@ -1,6 +1,7 @@
 import { inject } from "vue";
 
 import type { Component } from "vue";
+import type { LentAction } from "./useTodoPanel";
 
 // The console's side panel, which a screen lends tabs of its own under the key bmo-ui's bundle contract names
 // (`docs/console-bundles.md`, the side panel). Where no console offers it, the screen draws its own panel.
@@ -18,7 +19,7 @@ export interface LentSideTab {
 
 /** What the console offers of its side panel. */
 export interface SidePanelOffer {
-  lend: (tabs: () => LentSideTab[]) => () => void;
+  lend: (tabs: () => LentSideTab[], actions?: () => LentAction[]) => () => void;
   choose: (value: string) => void;
 }
 

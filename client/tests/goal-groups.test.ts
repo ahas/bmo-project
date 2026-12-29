@@ -30,6 +30,10 @@ describe("the goal headings", () => {
     expect(groups.map((group) => [group.value, group.folded])).toEqual([["a", false], ["p", false], ["d", true]]);
   });
 
+  test("hand over each goal's progress for the console to draw", () => {
+    expect(goalGroups([goal("a", "active", 1, 4)], { t, now: 0, acts: null })[0]?.progress).toEqual({ done: 1, all: 4 });
+  });
+
   test("carry no menu where the reader may not edit", () => {
     expect(goalGroups([goal("a", "active")], { t, now: 0, acts: null })[0]?.menu).toBeUndefined();
   });
