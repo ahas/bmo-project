@@ -48,6 +48,8 @@ pub struct World {
   pub agents: Arc<Mutex<Vec<Value>>>,
   /// The jobs agency holds.
   pub jobs: Arc<Mutex<Vec<Value>>>,
+  /// The goals bmo-job holds.
+  pub goals: Arc<Mutex<Vec<Value>>>,
   /// The questions bmo-job holds.
   pub questions: Arc<Mutex<Vec<Value>>>,
   /// The moment of each room's newest message, by the room's id, as the receiver answers it.
@@ -181,6 +183,95 @@ fn owner_call(call: &Call, base: &str, methods: &[&str]) -> Option<(StatusCode, 
 
 fn ok(body: Value) -> Option<(StatusCode, Value)> {
   Some((StatusCode::OK, body))
+}
+
+/// bmo-job's goal routes as far as this unit reads them: goals kept as written and items relabelled, nothing judged.
+fn goal_routes(job: &Standin, goals: Arc<Mutex<Vec<Value>>>, items: Arc<Mutex<Vec<Value>>>) {
+  job.on(move |call| {
+    let path = call.path.split('?').next().unwrap_or_default().to_owned();
+    let parts: Vec<&str> = path.split('/').collect();
+    let mut goals = goals.lock().unwrap();
+    let listed = |goal: &Value| {
+      let mut goal = goal.clone();
+      if query(call, "items").is_some() {
+        let under: Vec<Value> = items
+          .lock()
+          .unwrap()
+          .iter()
+          .filter(|item| item["labels"]["goal"] == goal["id"])
+          .cloned()
+          .collect();
+        goal["items"] = json!(under);
+      }
+      goal
+    };
+    match (call.method.as_str(), parts.as_slice()) {
+      ("GET", ["", "goals"]) => {
+        let scope = query(call, "scope").unwrap_or_default();
+        let found: Vec<Value> = goals.iter().filter(|goal| goal["scope"] == scope).map(listed).collect();
+        ok(json!({ "items": found, "more": false }))
+      }
+      ("POST", ["", "goals"]) => {
+        let mut goal = call.body.clone();
+        let count = goals.len() + 1;
+        goal["id"] = json!(format!("g{count}"));
+        goal["state"] = json!("planned");
+        goal["position"] = json!(count as f64);
+        goal["setAt"] = json!(count);
+        goal["changedAt"] = json!(count);
+        goal["progress"] = json!({ "done": 0, "total": 0 });
+        goals.push(goal.clone());
+        Some((StatusCode::CREATED, goal))
+      }
+      ("PUT", ["", "goals", id]) => {
+        let mut goal = call.body.clone();
+        goal["id"] = json!(id);
+        goal["progress"] = json!({ "done": 0, "total": 0 });
+        goals.retain(|held| held["id"] != *id);
+        goals.push(goal.clone());
+        ok(goal)
+      }
+      (method, ["", "goals", id]) => {
+        let Some(at) = goals.iter().position(|goal| goal["id"] == *id) else {
+          return Some((StatusCode::NOT_FOUND, json!({"code": "not-found"})));
+        };
+        match method {
+          "GET" => ok(listed(&goals[at])),
+          "PATCH" => {
+            for (key, value) in call.body.as_object().unwrap() {
+              goals[at][key] = value.clone();
+            }
+            ok(goals[at].clone())
+          }
+          "DELETE" => {
+            goals.remove(at);
+            Some((StatusCode::NO_CONTENT, Value::Null))
+          }
+          _ => None,
+        }
+      }
+      ("POST", ["", "goal-moves"]) => {
+        let ids = call.body["ids"].as_array().cloned().unwrap_or_default();
+        let named = |id: &Value| id.as_str().map(str::to_owned).unwrap_or_else(|| id.to_string());
+        let mut changed = Vec::new();
+        for item in items.lock().unwrap().iter_mut() {
+          if !ids.iter().any(|id| named(id) == named(&item["id"])) {
+            continue;
+          }
+          match call.body["goal"].as_str() {
+            Some(goal) => item["labels"]["goal"] = json!(goal),
+            None => {
+              item["labels"].as_object_mut().unwrap().remove("goal");
+            }
+          }
+          changed.push(item.clone());
+        }
+        ok(json!({ "changed": changed, "refused": [] }))
+      }
+      ("GET", ["", "unsorted-items"]) => ok(json!({ "items": [], "more": false })),
+      _ => None,
+    }
+  });
 }
 
 impl World {
@@ -490,6 +581,7 @@ impl World {
 
     let items: Arc<Mutex<Vec<Value>>> = Arc::default();
     let questions: Arc<Mutex<Vec<Value>>> = Arc::default();
+    let goals: Arc<Mutex<Vec<Value>>> = Arc::default();
     let job = Standin::start().await;
     {
       let items = Arc::clone(&items);
@@ -621,6 +713,7 @@ impl World {
         }
       });
     }
+    goal_routes(&job, Arc::clone(&goals), Arc::clone(&items));
 
     let brain = Standin::start().await;
     brain.on(|call| {
@@ -725,6 +818,7 @@ impl World {
       items,
       agents,
       jobs,
+      goals,
       questions,
       talked,
       streams,

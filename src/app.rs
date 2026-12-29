@@ -31,6 +31,8 @@ pub struct App {
   pub stating: Mutex<()>,
   /// Held while an entry left to be raised is looked for in the queue and raised.
   pub raising: Mutex<()>,
+  /// Held while a project's goals are carried to bmo-job, and while a deleted project's are removed there.
+  pub carrying: Mutex<()>,
 }
 
 impl App {
@@ -64,6 +66,7 @@ impl App {
       key: key.unwrap_or_default(),
       stating: Mutex::new(()),
       raising: Mutex::new(()),
+      carrying: Mutex::new(()),
     }))
   }
 

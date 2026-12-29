@@ -109,14 +109,15 @@ pub async fn leave_out(
 ) -> Answer<StatusCode> {
   let opened = open(&app, &headers, query.account.as_deref(), &id).await?;
   opened.writes(Permission::Manage)?;
-  let gone = app.store.with(|db| {
-    db.execute("DELETE FROM repositories WHERE project = ?1 AND repository = ?2", [&id, &repository])
-  })?;
-  if gone == 0 {
+  if !app.store.repositories_of(&id)?.contains(&repository) {
     return Err(ApiError::of("not-found", format!("The project includes no repository {repository}.")));
   }
-  // A repository that leaves the project leaves every goal's choice with it (docs/design.md, 「Goals」).
-  app.store.repository_leaves_goals(&id, &repository)?;
+  // A repository that leaves the project leaves every goal's choice with it (docs/design.md, 「Goals」), first, so a
+  // leave bmo-job did not take is asked again.
+  crate::goals::leave_repository(&app, &id, &repository).await?;
+  app.store.with(|db| {
+    db.execute("DELETE FROM repositories WHERE project = ?1 AND repository = ?2", [&id, &repository])
+  })?;
   app.store.touch(&id)?;
   app.events.publish("project.repositories", &id, Some(&repository));
   Ok(StatusCode::NO_CONTENT)

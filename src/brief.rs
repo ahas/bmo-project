@@ -52,11 +52,19 @@ const GUIDE_WHY_CHARS: usize = 160;
 /// How many of the goals done last the guide names, so one whose work starts again can be reopened.
 const GUIDE_DONE_GOALS: usize = 5;
 
+/// The goals not done, `active` before `planned`, each in the members' order.
+fn active_first(mut goals: Vec<Goal>) -> Vec<Goal> {
+  goals.retain(|goal| goal.state != "done");
+  goals.sort_by_key(|goal| goal.state != "active");
+  goals
+}
+
 /// The goals an item may be put under, active before planned, those done last, and how one is put under them.
-pub fn goal_guide(app: &App, project: &Row) -> Answer<String> {
+pub async fn goal_guide(app: &App, project: &Row) -> Answer<String> {
   let mut guide = format!("Goals of the project {} ({}):\n", project.name, project.id);
-  let project = project.id.as_str();
-  let open = app.store.goals_not_done(project)?;
+  let held = crate::goals::held(app, &project.id, false).await?;
+  let (mut done, open): (Vec<Goal>, Vec<Goal>) = held.into_iter().partition(|goal| goal.state == "done");
+  let open = active_first(open);
   if open.is_empty() {
     guide.push_str("- none is open yet\n");
   }
@@ -65,7 +73,8 @@ pub fn goal_guide(app: &App, project: &Row) -> Answer<String> {
     let why = if why.is_empty() { why } else { format!(" — {why}") };
     let _ = writeln!(guide, "- {} [{}] {}{why}", goal.title, goal.id, goal.state);
   }
-  let done = app.store.goals_done_last(project, GUIDE_DONE_GOALS)?;
+  done.sort_by(|one, other| other.changed_at.cmp(&one.changed_at).then_with(|| one.id.cmp(&other.id)));
+  done.truncate(GUIDE_DONE_GOALS);
   if !done.is_empty() {
     guide.push_str("Done lately, taking no unfinished item:\n");
     for goal in &done {
@@ -88,11 +97,15 @@ pub async fn of(app: &App, project: &Row, goal: Option<&str>) -> Answer<Brief> {
   let id = project.id.as_str();
   let context = app.store.context(id)?;
   let goal = goal.filter(|goal| *goal != crate::todos::NO_GOAL);
+  let all = crate::goals::held(app, id, false).await?;
   let held = match goal {
-    Some(goal) => Some(app.store.goal_row_of(id, goal)?.ok_or_else(|| crate::goals::unknown(goal))?),
+    Some(goal) => {
+      let found = all.iter().find(|standing| standing.id == goal).cloned();
+      Some(found.ok_or_else(|| crate::goals::unknown(goal))?)
+    }
     None => None,
   };
-  let mut goals = app.store.goals_not_done(id)?;
+  let mut goals = active_first(all);
   if let Some(held) = &held {
     goals.retain(|standing| standing.id != held.id);
   }

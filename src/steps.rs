@@ -124,6 +124,7 @@ async fn take(app: &App, step: &Step) -> Result<(), String> {
     crate::own_supervisors::SETTLE => crate::own_supervisors::settle(app, project).await,
     "queue-pause" => crate::todos::queue(app, project, "paused").await,
     "queue-open" => crate::todos::queue(app, project, "open").await,
+    crate::goals_carry::STEP => crate::goals_carry::carry(app, project).await,
     "queue-clear" => crate::todos::clear(app, project).await,
     "workers-off" => crate::workers::switch(app, project, false).await,
     "workers-on" => crate::workers::switch(app, project, true).await,

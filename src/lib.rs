@@ -15,6 +15,7 @@ pub mod directory;
 pub mod error;
 pub mod events;
 pub mod goals;
+pub mod goals_carry;
 pub mod items;
 pub mod jobs;
 pub mod linked_rooms;

@@ -314,17 +314,14 @@ async fn goal_in_state(world: &World, id: &str, title: &str, state: &str) -> Str
 }
 
 #[tokio::test]
-async fn an_agent_is_refused_a_raise_with_no_goal_or_a_done_one_and_nothing_is_written() {
+async fn an_agent_raising_with_no_goal_is_told_the_goals_and_nothing_is_written() {
   let (world, id) = setup("placing-raise").await;
   let open = goal_in_state(&world, &id, "Ship", "planned").await;
   let done = goal_in_state(&world, &id, "Shipped", "done").await;
   let path = format!("/projects/{id}/todos");
   let todo = json!({ "title": "T", "goalText": "B", "role": "coder", "model": "m" });
-  let mut under_done = todo.clone();
-  under_done["goal"] = json!(done);
 
   let (unplaced, why) = answered(world.as_agent("POST", &path, "u4").json(&todo)).await;
-  let (ended, said) = answered(world.as_agent("POST", &path, "u4").json(&under_done)).await;
 
   assert_eq!(
     (unplaced, why["code"].as_str()),
@@ -333,51 +330,55 @@ async fn an_agent_is_refused_a_raise_with_no_goal_or_a_done_one_and_nothing_is_w
   let next = why["next"].as_str().unwrap();
   let lately = next.find("Done lately").unwrap();
   assert!(next[..lately].contains(&open) && next[lately..].contains(&done), "{next}");
-  assert_eq!((ended, said["code"].as_str()), (StatusCode::UNPROCESSABLE_ENTITY, Some("goal-done")));
   assert!(world.job.calls_to("POST", "/items").is_empty());
 }
 
 #[tokio::test]
-async fn a_place_a_person_chose_is_kept_from_agents_unless_one_asked() {
+async fn a_move_says_who_decided_it_and_bmo_job_s_refusal_is_handed_on() {
   let (world, id) = setup("placed").await;
   let mine = goal_in_state(&world, &id, "Mine", "active").await;
-  let other = goal_in_state(&world, &id, "Other", "active").await;
-  let (_, path) = raised(&world, &id, Some(&json!(mine))).await;
-  let agent = |body: Value| answered(world.as_agent("PATCH", &path, "u4").json(&body));
+  let (item, path) = raised(&world, &id, None).await;
+  let sent = |world: &World| {
+    let body = world.job.calls_to("POST", "/goal-moves").pop().unwrap().body;
+    (body["goal"].clone(), body["byPerson"].clone())
+  };
 
-  let (moved, why) = agent(json!({ "goal": other })).await;
-  let (renamed, _) = agent(json!({ "title": "Renamed" })).await;
-  let item = path.rsplit('/').next().unwrap();
-  let written = changes(&world, item);
-  let (stayed, same) = agent(json!({ "goal": mine })).await;
-  assert_eq!((stayed, same["labels"]["goal"].as_str()), (StatusCode::OK, Some(&*mine)), "{same}");
-  assert_eq!(changes(&world, item), written, "a move to where it stands writes nothing");
-  let (asked, now) = agent(json!({ "goal": other, "asked": true })).await;
+  answered(world.as_person("PATCH", &path, "4").json(&json!({ "goal": null }))).await;
+  assert_eq!(sent(&world), (Value::Null, json!(true)));
+  answered(world.as_agent("PATCH", &path, "u4").json(&json!({ "goal": null }))).await;
+  assert_eq!(sent(&world), (json!("none"), json!(false)));
+  answered(world.as_agent("PATCH", &path, "u4").json(&json!({ "goal": mine, "asked": true }))).await;
+  assert_eq!(sent(&world), (json!(mine), json!(true)));
 
-  assert_eq!((moved, why["code"].as_str()), (StatusCode::CONFLICT, Some("placed-by-person")), "{why}");
-  assert_eq!(renamed, StatusCode::OK);
-  assert_eq!(asked, StatusCode::OK, "{now}");
-  assert_eq!(
-    (now["labels"]["goal"].as_str(), now["labels"]["goal-by"].as_str()),
-    (Some(&*other), Some("person"))
+  world.job.answer(
+    "POST",
+    "/goal-moves",
+    200,
+    json!({ "changed": [], "refused": [
+      { "itemId": item.parse::<i64>().unwrap(), "code": "placed-by-person", "error": "A person decided it." }
+    ] }),
   );
+  let written = changes(&world, &item);
+  let (refused, why) =
+    answered(world.as_agent("PATCH", &path, "u4").json(&json!({ "title": "Renamed", "goal": mine }))).await;
+  assert_eq!(
+    (refused, why["code"].as_str()),
+    (StatusCode::CONFLICT, Some("placed-by-person")),
+    "{why}"
+  );
+  assert_eq!(why["error"], "A person decided it.");
+  assert!(why["next"].as_str().unwrap().contains("`asked`"), "{why}");
+  assert_eq!(changes(&world, &item), written, "a refused move refuses the whole change");
 
-  let (_, off) = answered(world.as_person("PATCH", &path, "4").json(&json!({ "goal": null }))).await;
-  let (back, why) = agent(json!({ "goal": mine })).await;
-
-  assert!(off["labels"].get("goal").is_none(), "{off}");
-  assert_eq!((back, why["code"].as_str()), (StatusCode::CONFLICT, Some("placed-by-person")), "{why}");
-
-  answered(world.as_person("PATCH", &path, "4").json(&json!({ "goal": mine }))).await;
-  answered(world.as_person("DELETE", &format!("/projects/{id}/goals/{mine}"), "4")).await;
-  let (freed, now) = agent(json!({ "goal": null })).await;
-
-  assert_eq!(freed, StatusCode::OK, "{now}");
-  assert_eq!(now["labels"]["goal"], "none");
-  assert!(now["labels"].get("goal-by").is_none(), "{now}");
-  let (read, brief) =
-    answered(world.as_person("GET", &format!("/projects/{id}/brief?goal=none"), "4")).await;
-  assert_eq!((read, &brief["goal"]), (StatusCode::OK, &Value::Null), "{brief}");
+  world.job.forget_last();
+  world
+    .job
+    .answer("POST", "/items", 422, json!({ "code": "goal-done", "error": "The goal is done." }));
+  let todo = json!({ "title": "T", "goalText": "B", "role": "coder", "model": "m", "goal": mine });
+  let (refused, why) =
+    answered(world.as_agent("POST", &format!("/projects/{id}/todos"), "u4").json(&todo)).await;
+  assert_eq!((refused, why["code"].as_str()), (StatusCode::UNPROCESSABLE_ENTITY, Some("goal-done")));
+  assert!(why["next"].as_str().unwrap().contains("project_goal"), "{why}");
 }
 
 #[tokio::test]
@@ -409,44 +410,27 @@ async fn no_answer_about_an_item_names_the_room_it_was_asked_in() {
 }
 
 #[tokio::test]
-async fn several_items_move_at_once_and_the_refused_ones_stay() {
+async fn only_the_project_s_own_items_are_sent_to_move() {
   let (world, id) = setup("bulk").await;
   let goal = goal_in_state(&world, &id, "Ship", "active").await;
-  let done = goal_in_state(&world, &id, "Shipped", "done").await;
   let (free, _) = raised(&world, &id, None).await;
-  let (kept, _) =
-    raised(&world, &id, Some(&json!(goal_in_state(&world, &id, "Mine", "active").await))).await;
-  let (busy, _) = raised(&world, &id, None).await;
-  world.items.lock().unwrap()[2]["state"] = json!("leased");
   let path = format!("/projects/{id}/todos");
 
   let (status, answer) = answered(
     world
       .as_agent("PATCH", &path, "u4")
-      .json(&json!({ "items": [free, kept, busy, "9999"], "goal": goal })),
+      .json(&json!({ "items": [free, "9999"], "goal": goal })),
   )
   .await;
 
   assert_eq!(status, StatusCode::OK, "{answer}");
-  assert_eq!(answer["changed"].as_array().unwrap().len(), 1, "{answer}");
   assert_eq!(answer["changed"][0]["labels"]["goal"], goal);
-  assert_eq!(answer["changed"][0]["labels"]["role"], "coder");
-  let refused: Vec<(&str, &str)> = answer["refused"]
-    .as_array()
-    .unwrap()
-    .iter()
-    .map(|one| (one["itemId"].as_str().unwrap(), one["code"].as_str().unwrap()))
-    .collect();
-  assert_eq!(refused, [(&*kept, "placed-by-person"), ("9999", "not-found"), (&*busy, "item-frozen")]);
-
-  world.items.lock().unwrap()[0]["state"] = json!("done");
-  let (_, past) =
-    answered(world.as_agent("PATCH", &path, "u4").json(&json!({ "items": [free], "goal": done }))).await;
-
   assert_eq!(
-    past["changed"][0]["labels"]["goal"], done,
-    "an ended item goes under a done goal: {past}"
+    (answer["refused"][0]["itemId"].as_str(), answer["refused"][0]["code"].as_str()),
+    (Some("9999"), Some("not-found"))
   );
+  let sent = &world.job.calls_to("POST", "/goal-moves")[0].body;
+  assert_eq!(sent["ids"], json!([free.parse::<i64>().unwrap()]));
 }
 
 #[tokio::test]
@@ -473,6 +457,14 @@ async fn a_to_do_is_tagged_by_its_label_and_its_goal_shows_the_tags_still_held()
   assert_eq!(refused, StatusCode::UNPROCESSABLE_ENTITY);
   assert_eq!(why["code"], "unknown-tag");
   assert_eq!(shown["items"][0]["todos"][0]["tags"], json!([bug, idea]));
+
+  let next = goal_in_state(&world, &id, "Next", "active").await;
+  let (_, both) =
+    answered(world.as_person("PATCH", &path, "4").json(&json!({ "goal": next, "tags": [bug, idea] })))
+      .await;
+  assert_eq!(both["labels"]["goal"], next, "{both}");
+  assert_eq!(world.items.lock().unwrap()[0]["labels"]["goal"], next, "the change keeps the move");
+  answered(world.as_person("PATCH", &path, "4").json(&json!({ "goal": goal["id"] }))).await;
 
   answered(world.as_person("DELETE", &format!("/projects/{id}/tags/{bug}"), "4")).await;
   let (_, after) = answered(world.as_person("GET", &goals, "4")).await;
@@ -618,7 +610,7 @@ async fn a_worker_agency_answers_with_no_model_field_is_not_taken_off_by_a_blank
 }
 
 #[tokio::test]
-async fn the_goals_are_not_read_without_the_queue_they_stand_in() {
+async fn the_goals_are_not_answered_empty_where_bmo_job_does_not_answer() {
   let (world, id) = setup("queue-down").await;
   answered(
     world
@@ -626,7 +618,7 @@ async fn the_goals_are_not_read_without_the_queue_they_stand_in() {
       .json(&json!({ "title": "Ship" })),
   )
   .await;
-  world.job.answer("GET", "/items", 503, json!({}));
+  world.job.answer("GET", "/goals", 503, json!({}));
 
   let (status, body) = answered(world.as_person("GET", &format!("/projects/{id}/goals"), "4")).await;
 

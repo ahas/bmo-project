@@ -285,7 +285,7 @@ pub async fn send_brief(app: &App, id: &str) -> Result<(), String> {
   let Some(room) = row.room.as_deref() else {
     return Ok(());
   };
-  let text = crate::brief::goal_guide(app, &row)?;
+  let text = crate::brief::goal_guide(app, &row).await?;
   app
     .receiver
     .send(Method::PUT, &format!("/rooms/{room}/brief"), &json!({ "brief": text }))

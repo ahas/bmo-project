@@ -227,3 +227,15 @@ subject = "service:project"
 relation = "editor"
 object = "job/queue:*"
 why = "The project unit holds and releases the queue of each of its projects."
+
+[[relation]]
+subject = "service:project"
+relation = "editor"
+object = "job/goal:*"
+why = "The project unit keeps the goals of its projects there: it reads, sets, changes, moves items under and deletes them."
+
+[[relation]]
+subject = "service:project"
+relation = "act_for"
+object = "job/user:*"
+why = "The project unit calls for the person whose own goals are asked for."

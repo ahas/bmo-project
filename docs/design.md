@@ -81,7 +81,8 @@ goals. What the project is for stands in its description and its context, not in
   agent through its tool; a new goal stands `planned`. The state is a word about the outcome, never read off the
   items: a goal set `done` with items still standing says how many are left before it is set, and all its items
   closing sets no state of itself.
-- **Its items are bmo-job's** (「What a project carries」). An item of the project's queue names the goal it
+- **Goals and their items are bmo-job's** (「What a project carries」): the project's goals are the list of its
+  scope there, and this unit judges the project's permissions over them. An item of the project's queue names the goal it
   belongs to with its `goal` label, and the goal lists them with their states read from bmo-job, never kept here,
   so it shows what is waiting, under way, held and done as bmo-job holds it. An item naming no goal, or one the
   project no longer holds, stands under the project itself as `미분류` until it is moved into a goal; moving an

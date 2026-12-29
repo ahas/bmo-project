@@ -57,7 +57,8 @@ struct LaunchedPage {
 async fn of(app: &App, project: &str) -> Answer<Vec<Job>> {
   let queued = crate::todos::queue_items(app, project).await?;
   let items: BTreeMap<&str, &QueueItem> = queued.iter().map(|item| (item.item.as_str(), item)).collect();
-  let goals: HashSet<String> = app.store.goals(project, None)?.into_iter().map(|goal| goal.id).collect();
+  let held = crate::goals::held(app, project, false).await?;
+  let goals: HashSet<String> = held.into_iter().map(|goal| goal.id).collect();
   let mut tags = app.store.job_tags(project)?;
   let mut found = BTreeMap::new();
   for read in READS {

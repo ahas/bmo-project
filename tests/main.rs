@@ -4,6 +4,7 @@
 mod choices;
 mod console;
 mod declared;
+mod goals_carry;
 mod health;
 mod jobs;
 mod keys;

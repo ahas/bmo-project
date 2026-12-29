@@ -20,7 +20,6 @@ use crate::error::ApiError;
 use crate::model::{Permission, given};
 use crate::projects::{AccountQuery, Opened, Row, open, queue_of, scope_of};
 use crate::repositories::not_in_project;
-use crate::tags::Tag;
 use crate::upstream::query_text;
 use bmo_app_service::Patch;
 
@@ -49,30 +48,15 @@ pub struct QueueItem {
   pub state: String,
   /// The goal its `goal` label names, whether or not the project still holds one of that id.
   pub goal: Option<String>,
-  /// The project's tags its `tags` label names.
-  pub tags: Vec<String>,
 }
 
-/// How much of one queue one read takes: every item a project's goals are counted over.
+/// How much of one queue one read takes.
 const WHOLE_QUEUE: &str = "500";
 
-/// The ids the item's `tags` label joins, those of no tag among `held` left out.
-fn tags_on(item: &Value, held: &[Tag]) -> Vec<String> {
-  item["labels"]["tags"]
-    .as_str()
-    .unwrap_or_default()
-    .split(',')
-    .filter(|id| held.iter().any(|tag| tag.id == *id))
-    .map(str::to_owned)
-    .collect()
-}
-
-/// The project's whole queue, each item with the goal its label names. Goals and their progress are read off this
-/// one answer, never one call per goal.
+/// The project's whole queue, each item with the goal its label names.
 pub async fn queue_items(app: &App, project: &str) -> Answer<Vec<QueueItem>> {
   let path = format!("/items{}", query_text(&[("queueName", &queue_of(project)), ("limit", WHOLE_QUEUE)]));
   let page = app.job.get(&path).await.map_err(upstream)?;
-  let held = app.store.tags(project)?;
   Ok(
     page["items"]
       .as_array()
@@ -88,7 +72,6 @@ pub async fn queue_items(app: &App, project: &str) -> Answer<Vec<QueueItem>> {
             .as_str()
             .filter(|goal| !goal.is_empty() && *goal != NO_GOAL)
             .map(str::to_owned),
-          tags: tags_on(item, &held),
         })
       })
       .collect(),
@@ -165,6 +148,7 @@ pub async fn clear(app: &App, project: &str) -> Result<(), String> {
   queue(app, project, "paused").await?;
   let items = every_item(app, project).await?;
   stop_jobs(app, &items).await?;
+  crate::goals::remove_all(app, project).await?;
   let unfinished = items
     .iter()
     .filter(|item| !item["state"].as_str().is_some_and(|state| ENDED.contains(&state)));
@@ -221,36 +205,54 @@ pub async fn raise_left(app: &App, project: &str, subject: &str) -> Result<(), S
   if app.store.project(project)?.is_none() {
     return Ok(());
   }
+  let under = match &left.goal {
+    Some(goal) if app.store.project(project)?.is_some() => {
+      crate::goals::held(app, project, false).await?.into_iter().find(|held| &held.id == goal)
+    }
+    _ => None,
+  };
+  // bmo-job puts no item still to end under a done goal: an ended entry goes under it once dropped.
+  let (done, open) = match under {
+    Some(goal) if goal.state == "done" => (Some(goal.id), None),
+    under => (None, under.map(|goal| goal.id)),
+  };
   let _one_at_a_time = app.raising.lock().await;
   let raised = labelled(app, project, &format!("{MOVED_FROM}={}", left.from)).await?.pop();
   let (item, state) = match raised {
     Some(raised) => (raised["itemId"].clone(), raised["state"].clone()),
     None => {
-      let made = post_left(app, project, &left).await?;
+      let made = post_left(app, project, &left, open.as_deref()).await?;
       (made["id"].clone(), made["state"].clone())
     }
   };
-  if !left.ended || state.as_str().is_some_and(|state| ENDED.contains(&state)) {
+  if !left.ended {
     return Ok(());
   }
   let item = crate::directory::id_text(&item).ok_or("bmo-job answered no item id")?;
-  app
-    .job
-    .send(Method::PATCH, &format!("/items/{item}"), &json!({ "state": "dropped" }))
-    .await?;
+  if !state.as_str().is_some_and(|state| ENDED.contains(&state)) {
+    app
+      .job
+      .send(Method::PATCH, &format!("/items/{item}"), &json!({ "state": "dropped" }))
+      .await?;
+  }
+  if let Some(goal) = done {
+    let number: i64 = item.parse().map_err(|why| format!("the item id {item} is no number: {why}"))?;
+    let (_, refused) = relocated(app, &[number], Some(&goal), false).await?;
+    if let Some(refused) = refused.first() {
+      return Err(format!("the item {item} was not put under its goal: {refused}"));
+    }
+  }
   Ok(())
 }
 
-async fn post_left(app: &App, project: &str, left: &Left) -> Result<Value, String> {
+async fn post_left(app: &App, project: &str, left: &Left, goal: Option<&str>) -> Result<Value, String> {
   let row = app.store.project(project)?.ok_or("the project is gone")?;
   // An agent's name is no account: what an agent wrote stands for the project's maker.
   let account = if left.by.bytes().all(|byte| byte.is_ascii_digit()) { &left.by } else { &row.made_by };
   let mut labels = Map::new();
   labels.insert("account".into(), json!(account));
   labels.insert(MOVED_FROM.into(), json!(left.from));
-  if let Some(goal) = &left.goal
-    && app.store.goal_in(project, goal)?
-  {
+  if let Some(goal) = goal {
     labels.insert("goal".into(), json!(goal));
   }
   let held = app.store.tags(project)?;
@@ -289,17 +291,37 @@ pub(crate) async fn item_of(app: &App, project: &str, item: &str) -> Answer<Valu
   }
 }
 
-/// A refusal of bmo-job's, carried as it answered it where it is the caller's to mend.
-fn carried(failed: crate::upstream::Failed) -> ApiError {
-  match &failed {
-    crate::upstream::Failed::Refused(status, body) if status.is_client_error() => {
-      let code = match status.as_u16() {
-        409 => "version-conflict",
-        404 => "not-found",
-        _ => "bad-request",
-      };
-      ApiError::of(code, body["error"].as_str().unwrap_or("bmo-job refused the change.").to_owned())
+/// A refusal of bmo-job's goal rules under its own code and sentence, its next step naming this unit's tools.
+fn goal_refusal(body: &Value) -> Option<ApiError> {
+  let codes = ["unknown-goal", "not-in-goal", "goal-done", "placed-by-person"];
+  let code = codes.into_iter().find(|code| body["code"] == *code)?;
+  let why = ApiError::of(code, body["error"].as_str().unwrap_or("bmo-job refused the change."));
+  Some(match code {
+    "goal-done" => {
+      why.next("Where its work starts again, set it `active` with project_goal, then send this again.")
     }
+    "placed-by-person" => why
+      .who_may("a person, or an agent a person asked")
+      .next("Leave it there. Where a person asked you to move it, send the change with `asked` true."),
+    _ => match body["next"].as_str() {
+      Some(next) => why.next(next),
+      None => why,
+    },
+  })
+}
+
+/// A refusal of bmo-job's, carried as it answered it where it is the caller's to mend.
+pub(crate) fn carried(failed: crate::upstream::Failed) -> ApiError {
+  match &failed {
+    crate::upstream::Failed::Refused(status, body) if status.is_client_error() => goal_refusal(body)
+      .unwrap_or_else(|| {
+        let code = match status.as_u16() {
+          409 => "version-conflict",
+          404 => "not-found",
+          _ => "bad-request",
+        };
+        ApiError::of(code, body["error"].as_str().unwrap_or("bmo-job refused the change.").to_owned())
+      }),
     _ => upstream(failed),
   }
 }
@@ -372,7 +394,8 @@ pub async fn list(
   // bmo-job filters the items of a goal that stands; the items naming none are picked out of its page here, which
   // leaves the page as short as the queue's own order makes it.
   let items = if goalless {
-    let held: Vec<String> = app.store.goals(&id, None)?.into_iter().map(|goal| goal.id).collect();
+    let held: Vec<String> =
+      crate::goals::held(&app, &id, false).await?.into_iter().map(|goal| goal.id).collect();
     Value::Array(
       page["items"]
         .as_array()
@@ -443,13 +466,10 @@ pub async fn raise(app: &App, opened: &Opened, todo: NewTodo) -> Answer<Value> {
   }
   let by_person = opened.caller.via == Via::Console;
   let goal = todo.goal.as_deref().filter(|goal| *goal != NO_GOAL);
-  if let Some(goal) = goal {
-    let filed: Vec<&str> = todo.repository.iter().chain(&todo.repositories).map(String::as_str).collect();
-    may_stand_under(app, id, goal, &filed, false)?;
-  } else if todo.goal.is_none() && !by_person {
+  if todo.goal.is_none() && !by_person {
     return Err(
       ApiError::of("goal-needed", "An agent raises a TODO item under a goal, or with a `goal` of `none`.")
-        .next(crate::brief::goal_guide(app, &opened.project)?),
+        .next(crate::brief::goal_guide(app, &opened.project).await?),
     );
   }
   if let Some(pipeline) = &todo.pipeline {
@@ -523,104 +543,35 @@ pub async fn raise(app: &App, opened: &Opened, todo: NewTodo) -> Answer<Value> {
   Ok(shown(item))
 }
 
-/// Whether an item filed to the repositories `filed` may be put under `goal`: the goal is the project's, concerns
-/// those repositories, and is not done unless the item has `ended`.
-pub(crate) fn may_stand_under(
+/// The `goal` label a move to `goal` leaves: a person takes it off, an agent says it found none.
+fn moved_label(by_person: bool, goal: Option<&str>) -> Option<&str> {
+  goal.filter(|goal| *goal != NO_GOAL).or((!by_person).then_some(NO_GOAL))
+}
+
+/// Moves `items` to the goal label `label` by bmo-job's rules: those moved, and those it refused. `by_person` says
+/// a person decided the move.
+async fn relocated(
   app: &App,
-  project: &str,
-  goal: &str,
-  filed: &[&str],
-  ended: bool,
-) -> Answer<()> {
-  let held = app.store.goal_row_of(project, goal)?.ok_or_else(|| crate::goals::unknown(goal))?;
-  if !held.repositories.is_empty()
-    && let Some(outside) = filed.iter().find(|one| !held.repositories.iter().any(|chose| chose == *one))
-  {
-    return Err(
-      ApiError::of("not-in-goal", format!("The goal does not concern the repository {outside}."))
-        .next("Choose a goal that concerns the item's repositories, or add the repository to the goal."),
-    );
-  }
-  if held.state == "done" && !ended {
-    return Err(
-      ApiError::of("goal-done", format!("The goal {goal} is done and takes no unfinished item."))
-        .next("Where its work starts again, set it `active` with project_goal, then send this again."),
-    );
-  }
-  Ok(())
-}
-
-/// Whether a person decided where `standing` is and that still holds: a goal deleted since holds nothing.
-pub(crate) fn placed_by_person(app: &App, project: &str, standing: &Value) -> Answer<bool> {
-  if standing["labels"][PLACED_BY].as_str() != Some(PERSON) {
-    return Ok(false);
-  }
-  match standing["labels"]["goal"].as_str() {
-    Some(goal) if goal != NO_GOAL => app.store.goal_in(project, goal),
-    _ => Ok(true),
-  }
-}
-
-/// The repositories `standing` is filed to.
-pub(crate) fn filed_to(standing: &Value) -> Vec<&str> {
-  standing["assigneeName"]
-    .as_str()
-    .into_iter()
-    .chain(standing["labels"]["repositories"].as_str().unwrap_or_default().split(','))
-    .filter(|repository| !repository.is_empty())
-    .collect()
-}
-
-/// Who moves an item, and whether a person asked an agent for the move.
-#[derive(Clone, Copy)]
-struct Mover {
+  items: &[i64],
+  label: Option<&str>,
   by_person: bool,
-  asked: bool,
+) -> Answer<(Vec<Value>, Vec<Value>)> {
+  let body = json!({ "ids": items, "goal": label, "byPerson": by_person });
+  let mut answer = app.job.send(Method::POST, "/goal-moves", &body).await.map_err(carried)?;
+  let mut listed = |field: &str| answer[field].take().as_array().cloned().unwrap_or_default();
+  Ok((listed("changed"), listed("refused")))
 }
 
-impl Mover {
-  fn of(opened: &Opened, asked: bool) -> Self {
-    Self {
-      by_person: opened.caller.via == Via::Console,
-      asked,
-    }
-  }
-
-  /// The `goal` label a move to `goal` leaves: a person takes it off, an agent says it found none.
-  fn goal_label(self, goal: Option<&str>) -> Option<&str> {
-    match goal.filter(|goal| *goal != NO_GOAL) {
-      Some(goal) => Some(goal),
-      None => (!self.by_person).then_some(NO_GOAL),
-    }
-  }
-
-  /// The labels a move to `goal` writes, the same for every item; a null takes its key off.
-  fn labels(self, goal: Option<&str>) -> Map<String, Value> {
-    let mut labels = Map::new();
-    labels.insert("goal".into(), json!(self.goal_label(goal)));
-    labels.insert(PLACED_BY.into(), json!((self.by_person || self.asked).then_some(PERSON)));
-    labels
-  }
-
-  /// Judges the move of `standing` to `goal`: whether it changes where the item stands, else why it is refused.
-  fn judge(self, app: &App, project: &str, standing: &Value, goal: Option<&str>) -> Answer<bool> {
-    let label = self.goal_label(goal);
-    if standing["labels"]["goal"].as_str() == label {
-      return Ok(false);
-    }
-    if !self.by_person && !self.asked && placed_by_person(app, project, standing)? {
-      return Err(
-        ApiError::of("placed-by-person", "A person decided where this item stands.")
-          .who_may("a person, or an agent a person asked")
-          .next("Leave it there. Where a person asked you to move it, send the change with `asked` true."),
-      );
-    }
-    if let Some(goal) = label.filter(|goal| *goal != NO_GOAL) {
-      let ended = standing["state"].as_str().is_some_and(|state| ENDED.contains(&state));
-      may_stand_under(app, project, goal, &filed_to(standing), ended)?;
-    }
-    Ok(true)
-  }
+/// Why bmo-job refused one item's move, as this unit answers it.
+fn move_refusal(refused: &Value) -> ApiError {
+  goal_refusal(refused).unwrap_or_else(|| {
+    let code = match refused["code"].as_str() {
+      Some("item-frozen") => "version-conflict",
+      Some("not-found") => "not-found",
+      _ => "bad-request",
+    };
+    ApiError::of(code, refused["error"].as_str().unwrap_or("bmo-job refused the move."))
+  })
 }
 
 /// `POST /projects/{projectId}/todos`.
@@ -688,13 +639,6 @@ pub async fn change(
     body.insert("position".into(), position.clone());
   }
   let mut labels = Map::new();
-  if let Some(goal) = given(&patch.goal) {
-    let mover = Mover::of(&opened, patch.asked);
-    let goal = goal.map(String::as_str);
-    if mover.judge(&app, &id, &standing, goal)? {
-      labels.extend(mover.labels(goal));
-    }
-  }
   if let Some(pipeline) = given(&patch.pipeline) {
     if let Some(pipeline) = pipeline {
       crate::owned::runnable(&app, &id, pipeline).await?;
@@ -705,6 +649,40 @@ pub async fn change(
     let tags = app.store.chosen_tags(&id, tags)?;
     let joined = (!tags.is_empty()).then(|| tags.join(","));
     labels.insert("tags".into(), json!(joined));
+  }
+  let mut words = Map::new();
+  if let Some(goal_text) = goal_text {
+    words.insert("goal".into(), json!(goal_text));
+  }
+  if let Some(written) = &patch.background {
+    let goal = match given(&patch.goal) {
+      Some(goal) => goal.map(String::as_str).filter(|goal| *goal != NO_GOAL),
+      // A label may name a goal since deleted, which a brief refuses.
+      None => match standing["labels"]["goal"].as_str() {
+        Some(goal) if crate::goals::held(&app, &id, false).await?.iter().any(|held| held.id == goal) => {
+          Some(goal)
+        }
+        _ => None,
+      },
+    };
+    let background = background_of(&app, &opened.project, goal, Some(written)).await?;
+    words.insert("background".into(), json!(background));
+  }
+  // The move goes ahead of the change, which replaces the labels whole and so starts from the moved item's.
+  let mut standing = standing;
+  if let Some(goal) = given(&patch.goal) {
+    crate::goals_carry::ensure(&app, &id).await?;
+    let number: i64 =
+      item.parse().map_err(|_| ApiError::of("not-found", format!("No TODO item {item}.")))?;
+    let by_console = opened.caller.via == Via::Console;
+    let label = moved_label(by_console, goal.map(String::as_str));
+    let (moved, refused) = relocated(&app, &[number], label, by_console || patch.asked).await?;
+    if let Some(refused) = refused.first() {
+      return Err(move_refusal(refused));
+    }
+    if let Some(moved) = moved.into_iter().next() {
+      standing = moved;
+    }
   }
   if !labels.is_empty() {
     let mut merged = standing["labels"].as_object().cloned().unwrap_or_default();
@@ -729,22 +707,6 @@ pub async fn change(
       body.insert("state".into(), json!("open"));
     }
     _ => {}
-  }
-  let mut words = Map::new();
-  if let Some(goal_text) = goal_text {
-    words.insert("goal".into(), json!(goal_text));
-  }
-  if let Some(written) = &patch.background {
-    let goal = match given(&patch.goal) {
-      Some(goal) => goal.map(String::as_str).filter(|goal| *goal != NO_GOAL),
-      // A label may name a goal since deleted, which a brief refuses.
-      None => match standing["labels"]["goal"].as_str() {
-        Some(goal) if app.store.goal_in(&id, goal)? => Some(goal),
-        _ => None,
-      },
-    };
-    let background = background_of(&app, &opened.project, goal, Some(written)).await?;
-    words.insert("background".into(), json!(background));
   }
   let mut changed = standing;
   if !body.is_empty() {
@@ -791,8 +753,7 @@ fn refusal(item: &str, why: ApiError) -> Value {
   refused
 }
 
-/// `PATCH /projects/{projectId}/todos`: each item judged as its own change would be, those that pass moved by one
-/// relabelling.
+/// `PATCH /projects/{projectId}/todos`: the project's own items among them moved by bmo-job, each judged by itself.
 pub async fn move_items(
   State(app): State<Arc<App>>,
   headers: HeaderMap,
@@ -827,34 +788,35 @@ pub async fn move_items(
     let page = app.job.get(&path).await.map_err(upstream)?;
     page["items"].as_array().cloned().unwrap_or_default()
   };
-  let mover = Mover::of(&opened, moves.asked);
-  let (mut changed, mut refused, mut moving) = (Vec::new(), Vec::new(), Vec::new());
+  let (mut refused, mut moving) = (Vec::new(), Vec::new());
   for item in items {
     let found = standing
       .iter()
       .find(|one| crate::directory::id_text(&one["id"]).as_deref() == Some(item));
-    let (Some(found), Ok(number)) = (found, item.parse::<i64>()) else {
+    let (Some(_), Ok(number)) = (found, item.parse::<i64>()) else {
       let why = ApiError::of("not-found", format!("No TODO item {item} stands in the project."));
       refused.push(refusal(item, why));
       continue;
     };
-    match mover.judge(&app, &id, found, goal) {
-      Ok(true) => moving.push(number),
-      Ok(false) => changed.push(found.clone()),
-      Err(why) if why.status < 500 => refused.push(refusal(item, why)),
-      Err(failed) => return Err(failed),
-    }
+    moving.push(number);
   }
+  let mut changed = Vec::new();
   if !moving.is_empty() {
-    let body = json!({ "ids": moving, "labels": mover.labels(goal) });
-    let answer = app.job.send(Method::PATCH, "/items", &body).await.map_err(carried)?;
-    changed.extend(answer["changed"].as_array().into_iter().flatten().cloned());
-    for one in answer["refused"].as_array().into_iter().flatten() {
-      let mut one = one.clone();
-      if let Some(item) = crate::directory::id_text(&one["itemId"]) {
-        one["itemId"] = json!(item);
-      }
-      refused.push(one);
+    crate::goals_carry::ensure(&app, &id).await?;
+    let by_console = opened.caller.via == Via::Console;
+    let label = moved_label(by_console, goal);
+    let (moved, left) = relocated(&app, &moving, label, by_console || moves.asked).await?;
+    changed = moved;
+    for one in left {
+      let item = crate::directory::id_text(&one["itemId"]).unwrap_or_default();
+      refused.push(match goal_refusal(&one) {
+        Some(why) => refusal(&item, why),
+        None => {
+          let mut one = one;
+          one["itemId"] = json!(item);
+          one
+        }
+      });
     }
   }
   let changed: Vec<Value> = changed.into_iter().map(shown).collect();

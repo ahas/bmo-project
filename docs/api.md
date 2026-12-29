@@ -326,18 +326,21 @@ agent's name), `setAt`, `repositories` (the project repositories it concerns, em
 `state` as bmo-job holds them and `tags`, the ids of the tags on it) and `progress` (`done` and `total`, counted from those states). An item names the
 goal it belongs to with its `goal` label (「The TODO queue」).
 
-The items, their states and the counts are read from bmo-job at each answer and kept nowhere here, off one
-read of the queue: its first 500 items in its own order, which is the page every goal of the project is
-counted over. A queue longer than that page is counted for what the page holds. `total` is the
-items that stand, a dropped or merged item counted on neither side, and `done` those of them bmo-job holds `done`;
-a goal with no items answers `progress` at nought and its screen says it has no TODO items yet. `state` is a
-member's or an agent's word about the outcome and never follows from the counts: setting `done` while items stand
-answers the goal as it now is, and the screen counts what was left standing before it asks. An item whose label
-names a goal the project no longer holds reads under `미분류` (「The TODO queue」).
+The project's goals are bmo-job's, in the list of the scope `project:<projectId>` (bmo-job's `docs/api.md`,
+「Goals」). This unit judges the project's permissions over them and keeps none: each answer reads them from
+bmo-job, and a bmo-job that does not answer is 502 `unreachable`, never an empty list. `progress` counts every
+item of the list naming the goal. `state` is a member's or an agent's word about the outcome and never follows from
+the counts: setting `done` while items stand answers the goal as it now is, and the screen counts what was left
+standing before it asks. An item whose label names a goal the project no longer holds reads under `미분류` (「The
+TODO queue」).
 
-Setting or changing a goal with a `repository` the project does not hold is 422 `not-in-project`, and a goal whose
-choice no longer holds one takes it out with the repository (「Repositories」). Taking a goal out 404s where it is
-not the project's, changes nothing else, and leaves every item that named it standing under `미분류`.
+A project that held goals in this unit's store has each one written to bmo-job under its own id, with every value,
+and read back (「The beat」). Until all of them read the same, each request that reads or writes the project's goals
+tries that first and answers 502 `unreachable` where it does not hold. The old rows stay and are not read again.
+
+Setting or changing a goal with a `repository` the project does not hold is 422 `not-in-project`, and a repository
+that leaves the project leaves every goal's choice (「Repositories」). Taking a goal out 404s where it is not the
+project's, changes nothing else, and leaves every item that named it standing under `미분류`.
 
 ## Tags
 
@@ -568,8 +571,10 @@ the item is raised but the approval is refused or does not arrive, the raise ans
 bmo-job holds it, and the beat gives the approval again from the item's id it keeps for that step alone. The item's orderer is notified once it opens, as
 for any item.
 
-A `repository` or a `repositories` entry that is not one of the project's is 422 `not-in-project`, and one the
-item's goal does not concern is 422 `not-in-goal`; a `goal` not of the project is 422 `unknown-goal`. Moving an item changes its `goal` and `goal-by` labels and nothing else of it: its place in the
+A `repository` or a `repositories` entry that is not one of the project's is 422 `not-in-project`. What may stand
+under a goal is bmo-job's to judge (its `docs/api.md`, 「Goals」), and its refusals `unknown-goal`, `not-in-goal`,
+`goal-done` and `placed-by-person` are answered under the same codes with its sentence, `next` naming this unit's
+tools where one helps. Moving an item changes its `goal` and `goal-by` labels and nothing else of it: its place in the
 queue, its state and its history stand as they were.
 
 ### Where an item stands
@@ -579,21 +584,19 @@ A call on the console credential is a person's; every other is an agent's. The `
 says a person decided the place.
 
 - A person may raise with no `goal`. An agent names a goal or `none`, else 422 `goal-needed`.
-- A goal that is `done` takes no item that has not ended: 422 `goal-done`.
 - A goal a person chose as they raised the item, or a move a person made, sets `goal-by`. A person taking an item
   off every goal takes the `goal` label off; an agent doing it writes `none`.
-- An agent moving an item with `goal-by` is 409 `placed-by-person`, unless `asked` is true, which says a person
-  asked for the move and leaves `goal-by` set. A mark beside a goal since deleted holds nothing.
+- A move goes to bmo-job's `/goal-moves`, saying a person decided it where the call is a person's or `asked` is
+  true; an agent's other move of an item a person placed is 409 `placed-by-person`.
 - A move to where the item already stands writes nothing.
 
 ### Items standing unsorted
 
-An item is unsorted where it names no goal or a deleted one, and where it has not ended, its goal stands `done` and
-it was raised after that goal's last change. An item dropped, merged, labelled `goal=none` or placed by a
-person is not. Every `[beat] sorting_seconds` the service reads each live project's whole queue:
+Which items are unsorted, and which goal a follow-up takes from the item it was raised from, are bmo-job's to
+judge (its `docs/api.md`, 「Goals」). Every `[beat] sorting_seconds` the service reads each live project's unsorted
+items from it, once the project's goals are all there:
 
-- an unsorted item whose `raisedBy` item stands under a goal not done that concerns its repositories takes that goal;
-- where any of the rest is one the room has not been told of, one quiet instruction goes to the room
+- where any of them is one the room has not been told of, one quiet instruction goes to the room
   (`publisher` `project`, `kind` `project-unsorted`, `agentOnly`, `cause` `housekeeping`) with the number of
   unsorted items, the numbers and titles of up to 20 new ones, and how to list and move them.
 
@@ -769,6 +772,9 @@ key naming no one is sent every event (「Who calls」).
 | agency | `PUT /hooks/room-queue` | Registering this unit's answer for where an item filed from a room goes (「The room-queue hook」) |
 | bmo-job | `POST /items`, `GET /items`, `PATCH /items/{itemId}`, `POST /items/{itemId}/rewrites`, `POST /items/{itemId}/notes` | Raising, approving, reading and changing the project's TODO items, as the caller `project` its settings name an approver; reading the items carrying a check |
 | bmo-job | `PATCH /items` (`ids`, `labels`) | Taking a check off, the relabelling that merges: an item's own change replaces its labels whole |
+| bmo-job | `GET /goals?scope=`, `POST /goals`, `PATCH /goals/{goalId}`, `DELETE /goals/{goalId}` | The project's goals (「Goals」), removed with a deleted project |
+| bmo-job | `PUT /goals/{goalId}`, `GET /goals/{goalId}` | Carrying a goal this unit's store held, and reading it back |
+| bmo-job | `POST /goal-moves`, `GET /unsorted-items?scope=` | Moving the project's items between goals, and reading the unsorted ones |
 | bmo-job | `GET /questions?addressee=person&state=open,paused` | The questions waiting on a person, for the notices |
 | bmo-job | `PATCH /queues/{queueName}` | Pausing the queue at archiving and at a delete, opening it at a restore |
 | bmo-job | `PUT /scopes/{scope}/room` (`roomId`) | Binding the project's scope to its room, so what concerns its items is told there |
@@ -794,7 +800,7 @@ unit's holder only, and each routing-rule holder is an account's.
 Every `[beat] seconds` the service finishes what a request left pending: a room not yet made, a scope not yet bound
 to its room, an owner record bmo-web did not take, a deleted project's pipelines not yet removed, members not yet
 carried to the room, a member's seat not yet copied, a worker whose removal waited on its run, a queue to pause or release, an approval a
-screen-raised TODO item did not get, an entry a schema step left to be raised, a room still to be kept off the console's room list or held, a room still to be handed its project's picture, what a deleted
+ screen-raised TODO item did not get, an entry a schema step left to be raised, a project's goals not yet carried to bmo-job, a room still to be kept off the console's room list or held, a room still to be handed its project's picture, what a deleted
 project left to end, a room's settings not yet removed, a project's own
 supervisor still to be seated, rested, woken or removed, an account's routing rules the brain did not take. As the service starts it leaves every
 project's owner record to be stated, and every project's room, archived ones among them, to be kept off that list,

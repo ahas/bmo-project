@@ -448,6 +448,24 @@ async fn a_room_the_receiver_does_not_remove_is_removed_by_the_beat() {
 }
 
 #[tokio::test]
+async fn a_deleted_projects_goals_are_deleted_in_bmo_job() {
+  let world = World::start("goals-gone").await;
+  let id = world.project("4", json!({ "name": "Gone" })).await;
+  let kept = world.project("4", json!({ "name": "Kept" })).await;
+  for project in [&id, &kept] {
+    let goals = format!("/projects/{project}/goals");
+    answered(world.as_person("POST", &goals, "4").json(&json!({ "title": "Ship" }))).await;
+  }
+
+  let (deleted, _) = answered(world.as_person("DELETE", &format!("/projects/{id}"), "4")).await;
+
+  assert_eq!(deleted, StatusCode::NO_CONTENT);
+  let left = world.goals.lock().unwrap();
+  assert_eq!(left.len(), 1);
+  assert_eq!(left[0]["scope"], format!("project:{kept}"));
+}
+
+#[tokio::test]
 async fn a_deleted_projects_room_settings_are_removed_by_the_beat_where_agency_first_fails() {
   let world = World::start("unremoved-settings").await;
   let id = world.project("4", json!({ "name": "Gone" })).await;
