@@ -19,7 +19,7 @@
         <UIcon :name="item.resolved?.icon || props.tab.kind.icon" class="size-5 shrink-0 text-muted" />
         <span class="flex min-w-0 flex-1 flex-col">
           <ULink v-if="item.resolved?.state === 'ok' && item.resolved.path" raw :to="item.resolved.path" :data-opens-side="props.beside ? '' : undefined" class="truncate text-sm text-highlighted underline-offset-2 hover:text-primary hover:underline active:text-primary">{{ item.resolved.title }}</ULink>
-          <span v-else class="truncate text-sm text-muted">{{ $t(`project.item.${item.resolved?.state ?? "unreachable"}`) }}</span>
+          <span v-else class="text-sm text-muted">{{ $t(`project.item.${item.resolved?.state ?? "unreachable"}`) }}</span>
           <span v-if="item.why || item.resolved?.summary" class="truncate text-sm text-muted">{{ item.why || item.resolved?.summary }}</span>
         </span>
       </li>

@@ -25,7 +25,7 @@
           <UIcon :name="iconOf(item)" class="size-5 shrink-0 text-muted" />
           <span class="flex min-w-0 flex-1 flex-col">
             <ULink v-if="item.resolved?.state === 'ok' && item.resolved.path" raw :to="item.resolved.path" :data-opens-side="props.beside ? '' : undefined" class="truncate text-sm text-highlighted underline-offset-2 hover:text-primary hover:underline active:text-primary">{{ item.resolved.title }}</ULink>
-            <span v-else class="truncate text-sm text-muted">{{ labelOf(item) }}</span>
+            <span v-else class="text-sm text-muted">{{ labelOf(item) }}</span>
             <span class="truncate text-sm text-muted">{{ kindLabel(props.sources ?? [], locale, item.source, item.kind) }}<template v-if="item.why"> · {{ item.why }}</template></span>
           </span>
           <IconButton v-if="item.resolved?.sharePath" :label="$t('project.action.share')" icon="i-material-symbols-share-outline" :to="item.resolved.sharePath" :data-opens-side="props.beside ? item.resolved.title : undefined" />
