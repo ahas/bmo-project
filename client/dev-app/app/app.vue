@@ -4,7 +4,7 @@
 // tooltip setting the layer holds; MessageIsland is the one place news is said, as the console says it; the two page
 // layers show a cut line whole and name a button the library draws with its name as markup, the calendar's paging
 // buttons among them, as the console stands them.
-import { ko } from "@nuxt/ui/locale";
+import { en, ja, ko, zh_cn } from "@nuxt/ui/locale";
 import { computed, defineComponent, h, provide, reactive, ref, shallowRef, watchEffect } from "vue";
 import { useI18n } from "vue-i18n";
 
@@ -156,10 +156,13 @@ if (consolePanel) {
     choose: (value) => (chosen.value = value)
   });
 }
+
+const LIBRARY_LOCALES: Record<string, typeof ko> = { ko, en, ja, "zh-CN": zh_cn };
+const { locale } = useI18n();
 </script>
 
 <template>
-  <UApp :locale="ko" :tooltip="TOOLTIP_PROVIDER" :toaster="null">
+  <UApp :locale="LIBRARY_LOCALES[locale]" :tooltip="TOOLTIP_PROVIDER" :toaster="null">
     <div class="flex h-dvh min-h-0 flex-col">
       <div class="flex h-10 shrink-0 items-center gap-2 border-b border-default bg-elevated px-3 text-sm text-muted">
         <NuxtLink to="/project" class="font-medium text-highlighted">bmo-project dev host</NuxtLink>

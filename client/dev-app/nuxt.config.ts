@@ -13,7 +13,8 @@ export default defineNuxtConfig({
   appConfig: {
     bmoUi: {
       // The host states the locale and the zone the layer reads figures and moments in (bmo-ui's
-      // `docs/boundary.md`, "What the host owes"); this host shows the bundle's Korean pack.
+      // `docs/boundary.md`, "What the host owes"); its language plugin sets
+      // the locale by the cookie that names the language, Korean where none does.
       locale: "ko-KR",
       zone: "Asia/Seoul",
       // The dev relay: every bundle call goes to /proxy/<service>/... and stands for the console's own
