@@ -2,12 +2,13 @@ import { describe, expect, test } from "bun:test";
 import { Refusal, Unreachable } from "bmo-ui/app/domain/relay-failure";
 
 import { createProjectApi } from "../app/domain/api";
-import { EN, KO, keysOf } from "./words";
+import { EN, PACKS, keysOf, shipped, word } from "./words";
 
 import type { Call } from "bmo-ui/app/domain/relay-failure";
 
 // The screens' calls go to the paths the service writes, each segment encoded; a refusal is told from a call that
-// never landed; and the two word packs hold the same keys.
+// never landed; and every console
+// language has a word pack with English's keys and placeholders.
 
 describe("the project api", () => {
   test("a call goes to the service's own path with its segments encoded", async () => {
@@ -77,7 +78,15 @@ describe("the project api", () => {
     expect(missed).toBeInstanceOf(Unreachable);
   });
 
-  test("the two word packs hold the same keys", () => {
-    expect(keysOf(KO).sort()).toEqual(keysOf(EN).sort());
+  test("every console language has a pack with the keys and placeholders of English", () => {
+    const marks = (text: unknown) => String(text).match(/\{\w+\}/g)?.sort() ?? [];
+
+    expect(shipped().sort()).toEqual(Object.keys(PACKS).sort());
+
+    for (const [language, pack] of Object.entries(PACKS)) {
+      expect([language, keysOf(pack).sort()]).toEqual([language, keysOf(EN).sort()]);
+
+      for (const key of keysOf(EN)) expect([language, key, marks(word(pack, key))]).toEqual([language, key, marks(word(EN, key))]);
+    }
   });
 });
