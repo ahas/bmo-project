@@ -259,6 +259,7 @@ import { useSidePanel } from "../../composables/useSidePanel";
 import { useTalks } from "../../composables/useTalks";
 import { useTodoPanel } from "../../composables/useTodoPanel";
 import { reaches } from "../../domain/access";
+import { forgetProject, keepProject, keptProject } from "../../domain/kept-project";
 import { PROSE } from "../../domain/prose";
 import { named } from "../../domain/kinds";
 import { LIST_SORTS, keepSort, listRows, listSections, openingPick, readSort, rowAddress, talkLine } from "../../domain/list";
@@ -566,6 +567,7 @@ async function load(seeded = false): Promise<void> {
     const read = await api.project(asked);
     if (asked !== id.value) return;
     project.value = read;
+    keepProject(offer, read);
     missing.value = false;
     readFailed.value = false;
     if (!seeded) stamp.value += 1;
@@ -573,6 +575,7 @@ async function load(seeded = false): Promise<void> {
   } catch (error) {
     if (asked !== id.value) return;
     if (error instanceof Refusal && error.status === 404) {
+      forgetProject(offer, asked);
       project.value = null;
       missing.value = true;
     } else {
@@ -814,11 +817,14 @@ watch(asideShown, (wide) => {
 });
 
 onMounted(() => {
+  // Stood before the tabs are lent, so a return shows the project at once while it is read again.
+  const kept = keptProject(offer, id.value);
+  project.value = kept;
   release = offer?.lend(() => tabs.value, () => panelActions.value) ?? null;
   takeAddress();
   firstList = loadList();
   void pickLastTalked();
-  void load();
+  void load(kept !== null);
   void loadNotices();
   void loadSources();
   listen();
