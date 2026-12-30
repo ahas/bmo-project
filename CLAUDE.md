@@ -21,7 +21,8 @@ boundary contract.
   call this unit's API through the console's relay and nothing else, and reach a source only through this unit.
 - **`bmo-app.toml` is the one declaration.** `testbed.toml`, `install.toml`, the unit and the removal script are
   generated from it with bmo-app-sdk's `bmo-app-declare` and never edited by hand.
-- **English only** in code, documents, tests and commits; Korean, Japanese and Chinese in the bundle's `ko`, `ja` and `zh-CN` words alone.
+- **English only** in code, documents, tests and commits; Korean, Japanese and Chinese in the bundle's `ko`,
+  `ja` and `zh-CN` words alone.
 - **No personal data, no names of agents, owners or hosts** in code, documents or commits (`PERSONAL-DATA.md`).
 - **Versions:** the set's, read off the git tags when a build is made, as bmo-chat's `docs/conventions.md`
   「Versions」 states; the manifests' version fields are placeholders that never move.
