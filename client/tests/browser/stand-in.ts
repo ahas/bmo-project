@@ -60,6 +60,14 @@ function attached(name: string, label: string, kind: string, word: string, tab =
   return { name, label: { ko: label }, icon, kinds: [{ kind, name: { ko: word }, icon, tab }] };
 }
 
+// Holds each write back, so a check made before the screen's request has arrived fails every time.
+const WRITE_DELAY_MS = 300;
+
+async function received(request: Request): Promise<URL> {
+  if (request.method !== "GET") await Bun.sleep(WRITE_DELAY_MS);
+  return new URL(request.url);
+}
+
 /** Starts the stand-in on a free loopback port; `stop` takes it down. */
 export function standIn(): {
   address: string;
@@ -173,7 +181,7 @@ export function standIn(): {
     hostname: "127.0.0.1",
     port: 0,
     async fetch(request) {
-      const url = new URL(request.url);
+      const url = await received(request);
       const path = url.pathname;
       // A picture's body is the file's own bytes, so its route is answered before any body is read as JSON.
       const pictured = /^\/projects\/([^/]+)\/picture$/.exec(path);

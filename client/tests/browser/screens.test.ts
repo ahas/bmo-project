@@ -102,7 +102,7 @@ async function closeSettings(page: Page): Promise<void> {
     await page.keyboard.press("Escape");
     await page.waitForTimeout(250);
   }
-  expect(await page.getByRole("dialog").count()).toBe(0);
+  await page.getByRole("dialog").first().waitFor({ state: "detached" });
 }
 
 describe.skipIf(!ready)("the project screens", () => {
@@ -334,7 +334,7 @@ describe.skipIf(!ready)("the project screens", () => {
       }
       await page.goto(`${host.address}/project/${FIRST.id}`);
       const tab = await openView(page, "notices");
-      expect(await tab.innerText()).toContain("2");
+      await tab.filter({ hasText: "2" }).waitFor();
 
       await page.getByText("Which card goes first?").waitFor();
       const check = page.locator("[data-notice-check]").filter({ hasText: "Try the new sign-in form." });
@@ -496,7 +496,7 @@ describe.skipIf(!ready)("the project screens", () => {
       const room = page.locator(`iframe[title="${say("project.view.chat")}"]`);
       await room.waitFor();
       const panel = page.locator("[data-console-panel]");
-      await panel.getByRole("tab").first().waitFor();
+      await panel.getByRole("tab", { name: new RegExp(DOCUMENTS) }).waitFor();
       expect(await panel.getByRole("tab").count()).toBe(5);
       expect(await page.locator("[data-project-panel]").count()).toBe(0);
       expect(await room.getAttribute("src")).toBe("/bmo/rooms/77?embed=1&color=teal&back=1");
@@ -649,8 +649,9 @@ describe.skipIf(!ready)("the project screens", () => {
 
       await remove.click();
       await question.getByRole("button", { name: say("project.action.delete"), exact: true }).click();
+      await question.waitFor({ state: "hidden" });
       await made.waitFor({ state: "detached" });
-      expect(host.supervisorCalls.at(-1)).toEqual({ deleted: "room-1" });
+      expect(host.supervisorCalls.slice(before + 1)).toEqual([{ deleted: "room-1" }]);
 
       await page.context().close();
     },
@@ -684,6 +685,8 @@ describe.skipIf(!ready)("the project screens", () => {
         // The default is not deleted, so the shared one is chosen again first.
         await chosen.click();
         await page.getByRole("option", { name: say("project.label.shared_default"), exact: true }).click();
+        // While the list stands open the page under it answers to no role, so it is waited back first.
+        await remove.waitFor();
         await pipelines.getByText(say("project.label.default_mark"), { exact: true }).waitFor({ state: "detached" });
         // A shared one is copied in the editor and never deleted.
         expect(await remove.count()).toBe(1);
@@ -691,7 +694,9 @@ describe.skipIf(!ready)("the project screens", () => {
         expect(await page.locator('[data-console-editor="pipeline"]').innerText()).toBe("shared-flow");
         await page.keyboard.press("Escape");
         await remove.click();
-        await page.getByRole("dialog").getByRole("button", { name: say("project.action.delete"), exact: true }).click();
+        const question = page.getByRole("dialog", { name: say("project.question.remove_pipeline") });
+        await question.getByRole("button", { name: say("project.action.delete"), exact: true }).click();
+        await question.waitFor({ state: "hidden" });
         await remove.waitFor({ state: "detached" });
         expect(host.ownedWrites).toEqual([
           { method: "PATCH", path: "/pipelines", body: { default: "own-flow" } },
