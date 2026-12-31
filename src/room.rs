@@ -169,7 +169,7 @@ pub async fn archive(app: &App, id: &str) -> Result<(), String> {
     .receiver
     .send(
       Method::PUT,
-      &format!("/rooms/{room}/archive?by={}", row.made_by),
+      &format!("/rooms/{room}/archive?by={}", row.owner_account.as_ref().unwrap_or(&row.made_by)),
       &json!({ "archived": row.archived_at.is_some() }),
     )
     .await?;
@@ -202,6 +202,11 @@ pub async fn members(app: &App, id: &str) -> Result<(), String> {
     .into_iter()
     .map(|member| member.account)
     .collect();
+  // The receiver refuses a change made by a deleted account, which the maker may be.
+  let acting = match &row.owner_account {
+    Some(owner) => owner,
+    None => wanted.get(&row.made_by).or_else(|| wanted.first()).unwrap_or(&row.made_by),
+  };
   let standing: BTreeSet<String> = app.store.room_members(id)?.into_iter().collect();
   let coming: Vec<Value> = wanted.difference(&standing).map(|account| by(account)).collect();
   if !coming.is_empty() {
@@ -210,7 +215,7 @@ pub async fn members(app: &App, id: &str) -> Result<(), String> {
       .send(
         Method::POST,
         &format!("/rooms/{room}/accounts"),
-        &json!({ "accounts": coming, "by": by(&row.made_by) }),
+        &json!({ "accounts": coming, "by": by(acting) }),
       )
       .await?;
     for account in wanted.difference(&standing) {
@@ -223,7 +228,7 @@ pub async fn members(app: &App, id: &str) -> Result<(), String> {
       .call(
         Method::DELETE,
         &format!("/rooms/{room}/accounts/{account}"),
-        Some(&json!({ "by": by(&row.made_by) })),
+        Some(&json!({ "by": by(acting) })),
       )
       .await;
     match taken {

@@ -46,8 +46,14 @@ async fn a_deleted_account_s_shared_project_passes_to_a_head_who_can_delete_it()
   world.member(&kept, "2", "4", "edit").await;
 
   gone(&world);
+  // The receiver takes no change of a room's accounts made by a deleted account.
+  world.receiver.on(|call| {
+    (call.path.starts_with("/rooms/77/accounts") && call.body["by"] == 4)
+      .then_some((StatusCode::FORBIDDEN, json!({ "code": "private-room" })))
+  });
   world.beat().await;
 
+  assert!(!world.pending_steps(&shared).contains(&"members".to_owned()));
   assert_eq!(people(&world, &shared), json!([person(2, "owner"), person(3, "edit")]));
   assert_eq!(people(&world, &joined)[0], person(2, "owner"));
   assert_eq!(people(&world, &kept), json!([person(2, "owner")]));
