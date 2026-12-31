@@ -51,7 +51,9 @@ async fn take_out(app: &App, directory: &Directory, row: &Row, has_room: bool) -
       Ok(None) => {
         app
           .store
-          .with(|db| db.execute("DELETE FROM members WHERE project = ?1 AND account = ?2", [&row.id, &account]))
+          .with(|db| {
+            db.execute("DELETE FROM members WHERE project = ?1 AND account = ?2", [&row.id, &account])
+          })
           .map_err(|failed| failed.error)?;
         taken = true;
       }
@@ -100,7 +102,8 @@ async fn pass_owned(
     ));
     return Ok(());
   };
-  crate::projects::change_owner(app, id, owner, &heir, None::<Permission>).map_err(|failed| failed.error)?;
+  crate::projects::change_owner(app, id, owner, &heir, None::<Permission>)
+    .map_err(|failed| failed.error)?;
   app.say_once(format!("the project {id} of the deleted account {owner} passed to the account {heir}"));
   carry(app, id, has_room)
 }

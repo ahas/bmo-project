@@ -39,7 +39,9 @@ async fn a_deleted_account_s_shared_project_passes_to_a_head_who_can_delete_it()
   let shared = world.project("4", json!({ "name": "Shared" })).await;
   world.member(&shared, "4", "3", "edit").await;
   let joined = world.project("4", json!({ "name": "Joined" })).await;
-  world.call("PUT", &format!("/projects/{joined}/units/11"), "4", json!({ "permission": "read" })).await;
+  world
+    .call("PUT", &format!("/projects/{joined}/units/11"), "4", json!({ "permission": "read" }))
+    .await;
   let kept = world.project("2", json!({ "name": "Kept" })).await;
   world.member(&kept, "2", "4", "edit").await;
 
@@ -51,8 +53,7 @@ async fn a_deleted_account_s_shared_project_passes_to_a_head_who_can_delete_it()
   assert_eq!(people(&world, &kept), json!([person(2, "owner")]));
   let added = world.receiver.calls_to("POST", "/rooms/77/accounts");
   assert!(added.iter().any(|call| call.body["accounts"] == json!([2])), "{added:?}");
-  let (deleted, said) =
-    answered(world.as_person("DELETE", &format!("/projects/{shared}"), "2")).await;
+  let (deleted, said) = answered(world.as_person("DELETE", &format!("/projects/{shared}"), "2")).await;
   assert_eq!(deleted, StatusCode::NO_CONTENT, "{said}");
 }
 
