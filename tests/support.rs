@@ -30,11 +30,9 @@ pub struct Scratch {
 static SEQ: AtomicU64 = AtomicU64::new(0);
 
 impl Scratch {
-  /// A fresh scratch folder, in memory where the machine has it, so no test waits on the disk.
+  /// A fresh scratch folder.
   pub fn make(name: &str) -> Self {
-    let shared = PathBuf::from("/dev/shm");
-    let root = if shared.is_dir() { shared } else { std::env::temp_dir() };
-    let path = root.join(format!(
+    let path = std::env::temp_dir().join(format!(
       "bmo-project-{}-{}-{name}",
       std::process::id(),
       SEQ.fetch_add(1, Ordering::Relaxed)

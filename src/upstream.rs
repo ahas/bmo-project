@@ -134,8 +134,6 @@ impl Upstream {
     // No redirect is followed: a call carries this unit's credential.
     let built = |builder: ClientBuilder| {
       let builder = builder.no_proxy().redirect(redirect::Policy::none());
-      // Loading the machine's certificates is costly, and a plain address never uses them.
-      let builder = if address.starts_with("http://") { builder.tls_certs_only([]) } else { builder };
       bmo_app_transport::apply(builder, address)
         .build()
         .map_err(|why| format!("no HTTP client for {name}: {why}"))
