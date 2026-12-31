@@ -133,7 +133,10 @@ impl Upstream {
   pub fn at(name: &'static str, address: &str, token: &str) -> Result<Self, String> {
     // No redirect is followed: a call carries this unit's credential.
     let built = |builder: ClientBuilder| {
-      bmo_app_transport::apply(builder.no_proxy().redirect(redirect::Policy::none()), address)
+      let builder = builder.no_proxy().redirect(redirect::Policy::none());
+      // Loading the machine's certificates is costly, and a plain address never uses them.
+      let builder = if address.starts_with("http://") { builder.tls_certs_only([]) } else { builder };
+      bmo_app_transport::apply(builder, address)
         .build()
         .map_err(|why| format!("no HTTP client for {name}: {why}"))
     };

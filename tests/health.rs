@@ -278,8 +278,7 @@ async fn a_stop_ends_the_open_event_streams_and_the_service_with_them() {
   let served = tokio::spawn(bmo_project::serve_on(settings, listener, async move {
     let _ = stopped.await;
   }));
-  let client = reqwest::Client::builder().no_proxy().build().expect("an HTTP client");
-  let stream = client
+  let stream = crate::support::client()
     .get(format!("{address}/events?account=2"))
     .bearer_auth(TOKEN)
     .send()
@@ -288,7 +287,7 @@ async fn a_stop_ends_the_open_event_streams_and_the_service_with_them() {
   assert_eq!(stream.status(), StatusCode::OK);
 
   stop.send(()).expect("the stop is sent");
-  let ended = tokio::time::timeout(std::time::Duration::from_secs(10), served).await;
+  let ended = tokio::time::timeout(crate::support::BOUND, served).await;
 
   assert!(ended.is_ok(), "the service waited on an open stream past its stop");
   drop(stream);

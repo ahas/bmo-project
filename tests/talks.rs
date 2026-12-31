@@ -14,11 +14,8 @@ use tokio::sync::broadcast::error::TryRecvError;
 use tokio::time::timeout;
 
 use crate::standin::{Feed, Standin};
-use crate::support::{answered, done};
+use crate::support::{BOUND, answered, done};
 use crate::world::World;
-
-/// The bound on a wait for what is due at once.
-const BOUND: Duration = Duration::from_secs(10);
 
 async fn room_of(world: &World, account: &str, project: &str) -> i64 {
   let (_, shown) = answered(world.as_person("GET", &format!("/projects/{project}"), account)).await;

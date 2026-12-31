@@ -12,11 +12,8 @@ use tokio::time::{sleep, timeout};
 
 use crate::keys::{KEY_AGENCY, KEY_WEB, served};
 use crate::standin::Standin;
-use crate::support::{CONSOLE, TOKEN, answered, done};
+use crate::support::{BOUND, CONSOLE, TOKEN, answered, done};
 use crate::world::{KEY, World};
-
-/// The bound on a wait for what is due at once.
-const BOUND: Duration = Duration::from_secs(10);
 
 fn filing(world: &World, room: i64, account: Value, repositories: Value) -> reqwest::RequestBuilder {
   let ask = json!({ "room": room, "account": account, "repository": null, "repositories": repositories });

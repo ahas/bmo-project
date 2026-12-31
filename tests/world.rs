@@ -8,7 +8,6 @@
 use std::collections::HashMap;
 use std::fs;
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
 
 use axum::http::StatusCode;
 use bmo_project::app::App;
@@ -17,7 +16,7 @@ use tokio::net::TcpListener;
 use tokio::sync::mpsc::UnboundedReceiver;
 
 use crate::standin::{Call, Feed, Standin};
-use crate::support::{CONSOLE, Ran, Scratch, TOKEN, answered};
+use crate::support::{BOUND, CONSOLE, Ran, Scratch, TOKEN, answered};
 
 /// The unit's own key in every world.
 pub const KEY: &str = "key-project";
@@ -835,7 +834,7 @@ impl World {
 
   /// The next event stream opened on the receiver.
   pub async fn stream(&mut self) -> Feed {
-    tokio::time::timeout(Duration::from_secs(10), self.streams.recv())
+    tokio::time::timeout(BOUND, self.streams.recv())
       .await
       .expect("a stream is opened")
       .expect("the receiver stands")

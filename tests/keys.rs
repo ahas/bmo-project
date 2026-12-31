@@ -4,14 +4,13 @@
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::time::Duration;
 
 use axum::http::StatusCode;
 use bmo_project::declared::lines;
 use serde_json::{Value, json};
 use tokio::time::timeout;
 
-use crate::support::{CONSOLE, TOKEN, answered};
+use crate::support::{BOUND, CONSOLE, TOKEN, answered};
 use crate::world::World;
 
 pub const KEY_WEB: &str = "key-web";
@@ -160,11 +159,9 @@ async fn a_key_naming_no_person_is_never_the_platform_and_runs_no_beat() {
   assert_eq!(status(&world, "POST", "/beats", KEY_WEB, Some(OWNER)).await, 403);
 }
 
-const PATIENCE: Duration = Duration::from_secs(10);
-
 /// The service's answer to `request`, whose body is left unread: a stream's never ends.
 async fn headed(request: reqwest::RequestBuilder) -> reqwest::Response {
-  timeout(PATIENCE, request.send())
+  timeout(BOUND, request.send())
     .await
     .expect("answered in time")
     .expect("the service answered")
@@ -187,7 +184,7 @@ async fn first_event(stream: &mut reqwest::Response) -> Value {
     }
   };
 
-  timeout(PATIENCE, read).await.expect("an event in time")
+  timeout(BOUND, read).await.expect("an event in time")
 }
 
 async fn rename(world: &World, id: &str, account: &str) {

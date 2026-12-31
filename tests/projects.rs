@@ -1,7 +1,5 @@
 //! Projects, who is in them and what stands up with them (`docs/api.md`, 「Projects」, 「Members and units」).
 
-use std::time::Duration;
-
 use axum::body::Body;
 use axum::extract::{FromRequest, Multipart, Request};
 use axum::http::StatusCode;
@@ -10,7 +8,7 @@ use serde_json::{Value, json};
 use tokio::time::timeout;
 
 use crate::standin::Call;
-use crate::support::{Scratch, answered};
+use crate::support::{BOUND, Scratch, answered};
 use crate::world::{KEY, World, seat};
 
 #[tokio::test]
@@ -1142,7 +1140,7 @@ async fn started_over(name: &str, schema: usize, rows: &str, told: impl Fn(&Worl
   connection.execute_batch(rows).expect("the rows are written");
   drop(connection);
   let world = World::start_over(scratch).await;
-  timeout(Duration::from_secs(10), async {
+  timeout(BOUND, async {
     while !told(&world) {
       world.beat().await;
     }

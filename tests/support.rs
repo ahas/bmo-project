@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::Duration;
 
 use axum::http::StatusCode;
 use bmo_project::settings::Settings;
@@ -18,6 +19,8 @@ use tokio::sync::oneshot;
 pub const TOKEN: &str = "service-token";
 /// The console's credential.
 pub const CONSOLE: &str = "console-token";
+/// The bound on a wait for what is due at once, wide enough for a busy machine.
+pub const BOUND: Duration = Duration::from_secs(60);
 
 /// The scratch folder a test runs in, removed when the test ends.
 pub struct Scratch {
@@ -27,9 +30,11 @@ pub struct Scratch {
 static SEQ: AtomicU64 = AtomicU64::new(0);
 
 impl Scratch {
-  /// A fresh scratch folder under the system's temporary one.
+  /// A fresh scratch folder, in memory where the machine has it, so no test waits on the disk.
   pub fn make(name: &str) -> Self {
-    let path = std::env::temp_dir().join(format!(
+    let shared = PathBuf::from("/dev/shm");
+    let root = if shared.is_dir() { shared } else { std::env::temp_dir() };
+    let path = root.join(format!(
       "bmo-project-{}-{}-{name}",
       std::process::id(),
       SEQ.fetch_add(1, Ordering::Relaxed)
@@ -88,11 +93,19 @@ impl Ran {
 
   /// A call with `token` as its bearer, or with none where it is empty.
   pub fn call(&self, method: &str, path: &str, token: &str) -> reqwest::RequestBuilder {
-    let client = reqwest::Client::builder().no_proxy().build().expect("an HTTP client");
     let request =
-      client.request(method.parse().expect("the method reads"), format!("{}{path}", self.address));
+      client().request(method.parse().expect("the method reads"), format!("{}{path}", self.address));
     if token.is_empty() { request } else { request.bearer_auth(token) }
   }
+}
+
+/// An HTTP client of a test's own calls, all of them plain HTTP, so it reads no certificate.
+pub fn client() -> reqwest::Client {
+  reqwest::Client::builder()
+    .no_proxy()
+    .tls_certs_only([])
+    .build()
+    .expect("an HTTP client")
 }
 
 /// A service over a fresh scratch store, and the scratch it stands in.
