@@ -67,10 +67,17 @@ async fn a_deleted_account_s_shared_project_passes_to_a_head_who_can_delete_it()
 async fn a_project_that_was_the_deleted_account_s_alone_is_opened_to_nobody() {
   let world = World::start("departed-alone").await;
   let alone = world.project("4", json!({ "name": "Alone" })).await;
-  world.member(&alone, "4", "3", "none").await;
+  world.member(&alone, "4", "3", "edit").await;
 
   gone(&world);
+  world.web.answer("GET", "/users/3/unit", 404, json!({ "code": "no-such-user" }));
+  // Nothing can be asked of the room in a deleted account's name.
+  world.receiver.on(|call| {
+    (call.path.starts_with("/rooms/77/accounts") && call.body["by"] == 4)
+      .then_some((StatusCode::FORBIDDEN, json!({ "code": "private-room" })))
+  });
   world.beat().await;
+  assert!(!world.pending_steps(&alone).contains(&"members".to_owned()));
 
   let (status, _) = answered(world.as_person("GET", &format!("/projects/{alone}"), "2")).await;
   assert_eq!(status, StatusCode::NOT_FOUND);

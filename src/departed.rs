@@ -49,9 +49,15 @@ async fn take_out(app: &App, directory: &Directory, row: &Row, has_room: bool) -
     match directory.home(&account).await {
       Ok(Some(_)) => others.standing |= permission != "none",
       Ok(None) => {
+        // The receiver's own removal has taken the account out of the room, and in a project passed to nobody
+        // there is nobody to ask it again as.
         app
           .store
           .with(|db| {
+            db.execute(
+              "DELETE FROM room_members WHERE project = ?1 AND account = ?2",
+              [&row.id, &account],
+            )?;
             db.execute("DELETE FROM members WHERE project = ?1 AND account = ?2", [&row.id, &account])
           })
           .map_err(|failed| failed.error)?;
