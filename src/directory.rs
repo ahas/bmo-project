@@ -69,6 +69,10 @@ pub struct Unit {
   pub children: Vec<String>,
   /// Who heads it: those granted its head, and those whose post in it carries the head.
   pub heads: BTreeSet<String>,
+  /// Those granted its head, in the order bmo-web answers them.
+  pub granted: Vec<String>,
+  /// Those of its home members whose accounts have left.
+  pub left: BTreeSet<String>,
   /// Who stands in it: those whose home unit it is and who have not left, and those holding a post in it.
   pub people: BTreeSet<String>,
 }
@@ -82,7 +86,8 @@ impl Unit {
       |value: &Value| id_text(value).ok_or_else(|| unreadable(format!("an id that is none: {value}")));
     let texts = |values: &[Value]| values.iter().map(text).collect::<Result<Vec<_>, _>>();
     let left: BTreeSet<String> = texts(&answer.left)?.into_iter().collect();
-    let mut heads: BTreeSet<String> = texts(&answer.heads)?.into_iter().collect();
+    let granted = texts(&answer.heads)?;
+    let mut heads: BTreeSet<String> = granted.iter().cloned().collect();
     let mut people: BTreeSet<String> =
       texts(&answer.members)?.into_iter().filter(|user| !left.contains(user)).collect();
     for post in &answer.concurrent {
@@ -100,6 +105,8 @@ impl Unit {
       path: refs(&answer.path)?,
       children: refs(&answer.children)?,
       heads,
+      granted,
+      left,
       people,
     })
   }
@@ -119,6 +126,7 @@ pub struct Directory {
   web: Upstream,
   units: Mutex<HashMap<String, Option<Unit>>>,
   people: Mutex<HashMap<String, Option<Person>>>,
+  homes: Mutex<HashMap<String, Option<String>>>,
 }
 
 impl Directory {
@@ -127,6 +135,7 @@ impl Directory {
       web,
       units: Mutex::default(),
       people: Mutex::default(),
+      homes: Mutex::default(),
     }
   }
 
@@ -186,6 +195,41 @@ impl Directory {
       company,
       reached_by,
     }))
+  }
+
+  /// The home unit of `account`, none only where bmo-web says it names no user. Any other answer, a 404 under
+  /// another code among them, is no word on the account and fails the read.
+  pub async fn home(&self, account: &str) -> Result<Option<String>, Failed> {
+    if let Some(known) = self.homes.lock().await.get(account) {
+      return Ok(known.clone());
+    }
+    let read = match self.web.get(&format!("/users/{account}/unit")).await {
+      Ok(placed) => Some(id_text(&placed["unit"]["id"]).ok_or_else(|| {
+        Failed::Unreachable(format!("bmo-web answered a placing this unit cannot read for {account}"))
+      })?),
+      Err(failed) if failed.code() == Some("no-such-user") => None,
+      Err(failed) => return Err(failed),
+    };
+    self.homes.lock().await.insert(account.to_owned(), read.clone());
+    Ok(read)
+  }
+
+  /// The first head granted of `company` who is not `gone` and has not left; none where it has no such head. A head
+  /// standing in a unit below the company is named as left by that unit alone.
+  pub async fn heir(&self, company: &str, gone: &str) -> Result<Option<String>, Failed> {
+    let held = |unit: Option<Unit>, id: &str| {
+      unit.ok_or_else(|| Failed::Unreachable(format!("bmo-web holds no unit {id}")))
+    };
+    let top = held(self.unit(company).await?, company)?;
+    for head in top.granted.iter().filter(|head| *head != gone) {
+      let Some(home) = self.home(head).await? else {
+        continue;
+      };
+      if !held(self.unit(&home).await?, &home)?.left.contains(head) {
+        return Ok(Some(head.clone()));
+      }
+    }
+    Ok(None)
   }
 
   /// Whether `account` heads `unit` or a unit above it.

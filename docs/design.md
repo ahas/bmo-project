@@ -255,6 +255,11 @@ comes from people invited one by one and from units joined whole, and every memb
   member by the name the directory answers.
 - **A unit's project** is made in one organisation unit by a member of it. That unit is joined to it with
   `edit`, and the heads of that unit and of every unit above it hold `manage` and stand as its owner.
+- **A deleted account keeps nothing in a project.** An account is deleted where bmo-web answers its unit read 404
+  `no-such-user`; any other answer says nothing of it. Its membership goes, and a project it owned passes to the first
+  head of the project's company who has not left, where another person or a joined unit is still in the project. A
+  project that was that account's alone is handed to nobody and stays as it stands, as does one whose company has no
+  head.
 - **Units take part whole.** Beside its owner, a project holds any number of joined units, each with a
   permission, and every member of a joined unit holds that permission — those whose home unit it is, those
   holding a post in it, and the members of every unit below it. A head of a joined unit takes their own unit out.

@@ -11,6 +11,7 @@ pub mod choices;
 pub mod console;
 pub mod context;
 pub mod declared;
+pub mod departed;
 pub mod directory;
 pub mod error;
 pub mod events;

@@ -1,7 +1,8 @@
 //! The service as it runs: its settings, its store, the units it calls and the events it publishes, shared by
 //! every route and the beat.
 
-use std::sync::Arc;
+use std::collections::HashSet;
+use std::sync::{Arc, PoisonError};
 
 use bmo_app_attach::Account;
 use tokio::sync::Mutex;
@@ -33,6 +34,8 @@ pub struct App {
   pub raising: Mutex<()>,
   /// Held while a project's goals are carried to bmo-job, and while a deleted project's are removed there.
   pub carrying: Mutex<()>,
+  /// The lines already said of what stands until someone changes it.
+  said: std::sync::Mutex<HashSet<String>>,
 }
 
 impl App {
@@ -67,7 +70,17 @@ impl App {
       stating: Mutex::new(()),
       raising: Mutex::new(()),
       carrying: Mutex::new(()),
+      said: std::sync::Mutex::default(),
     }))
+  }
+
+  /// Logs `line` the first time it is said while this process runs.
+  pub fn say_once(&self, line: String) {
+    let mut said = self.said.lock().unwrap_or_else(PoisonError::into_inner);
+    if !said.contains(&line) {
+      eprintln!("bmo-project: {line}");
+      said.insert(line);
+    }
   }
 
   /// bmo-web as one request reads it.

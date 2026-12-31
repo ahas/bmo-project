@@ -774,6 +774,41 @@ pub struct Handover {
   pub to: String,
 }
 
+/// Makes `to` the owner of the project `from` owns, `from` keeping `former` in it or, with none, taken out of it.
+/// Changes nothing where `from` no longer owns it.
+pub(crate) fn change_owner(
+  app: &App,
+  id: &str,
+  from: &str,
+  to: &str,
+  former: Option<Permission>,
+) -> Answer<()> {
+  let now = now_ms();
+  app.store.with(|db| {
+    let tx = db.unchecked_transaction()?;
+    let owned = tx.execute(
+      "UPDATE projects SET owner_account = ?3, changed_at = ?4 WHERE id = ?1 AND owner_account = ?2",
+      params![id, from, to, now],
+    )?;
+    if owned == 0 {
+      return Ok(());
+    }
+    tx.execute(
+      "INSERT INTO members (project, account, permission, set_at) VALUES (?1, ?2, 'owner', ?3)
+       ON CONFLICT (project, account) DO UPDATE SET permission = 'owner', set_at = ?3",
+      params![id, to, now],
+    )?;
+    match former {
+      Some(kept) => tx.execute(
+        "UPDATE members SET permission = ?3, set_at = ?4 WHERE project = ?1 AND account = ?2",
+        params![id, from, kept.word(), now],
+      )?,
+      None => tx.execute("DELETE FROM members WHERE project = ?1 AND account = ?2", params![id, from])?,
+    };
+    tx.commit()
+  })
+}
+
 /// `POST /projects/{projectId}/handover`: hands a person's project to another member.
 pub async fn handover(
   State(app): State<Arc<App>>,
@@ -801,24 +836,7 @@ pub async fn handover(
         .next("Invite the person first, then hand the project to them."),
     );
   }
-  let now = now_ms();
-  app.store.with(|db| {
-    let tx = db.unchecked_transaction()?;
-    tx.execute(
-      "UPDATE projects SET owner_account = ?2, changed_at = ?3 WHERE id = ?1",
-      params![id, body.to, now],
-    )?;
-    tx.execute(
-      "INSERT INTO members (project, account, permission, set_at) VALUES (?1, ?2, 'owner', ?3)
-       ON CONFLICT (project, account) DO UPDATE SET permission = 'owner', set_at = ?3",
-      params![id, body.to, now],
-    )?;
-    tx.execute(
-      "UPDATE members SET permission = 'manage', set_at = ?3 WHERE project = ?1 AND account = ?2",
-      params![id, from, now],
-    )?;
-    tx.commit()
-  })?;
+  change_owner(&app, &id, &from, &body.to, Some(Permission::Manage))?;
   app.store.wait(&id, "owner-record", "")?;
   app.store.wait(&id, "routing-spread", "")?;
   crate::steps::run_project(&app, &id).await;

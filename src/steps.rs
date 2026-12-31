@@ -188,11 +188,12 @@ pub async fn run_project(app: &App, project: &str) {
   take_accounts(app).await;
 }
 
-/// One beat: every step due — every step waiting, where `every` is true — and where `members` is true, every live
-/// project's record stated and members carried, their seats copied and routing lines written anew; where `sorting`
+/// One beat: every step due — every step waiting, where `every` is true — and where `members` is true, what deleted
+/// accounts left in the projects settled, every live project's record stated and members carried, their seats copied and routing lines written anew; where `sorting`
 /// is true, every live project's queue sorted after the steps.
 pub async fn beat(app: &App, members: bool, sorting: bool, every: bool) {
   if members {
+    crate::departed::pass(app).await;
     match app.store.projects_in(None, false, None, None) {
       Ok(projects) => {
         for project in projects {

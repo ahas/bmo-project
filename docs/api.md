@@ -830,8 +830,10 @@ supervisor still to be seated, rested, woken or removed, an account's routing ru
 project's owner record to be stated, and every project's room, archived ones among them, to be kept off that list,
 held once more and handed its brief. Every `[beat] members_seconds` it reads each joined unit's members anew
 from bmo-web, since a person joins or leaves a unit there with no call here: the room's members follow, and a
-person no longer reached loses their workers as a member leaving does. On the same period it states every live
-project's owner record, writes its routing rules anew, removes the copies agency no longer holds, and copies each member's global seats that have no copy there. Every `[beat] sorting_seconds` each live project's queue is sorted (「Items standing
+person no longer reached loses their workers as a member leaving does. Before that it takes every account deleted
+since out of every project, archived ones among them, and passes on those it owned (`docs/design.md`,
+「Who owns a project」). On the same period it states every live project's owner record, writes its routing rules
+anew, removes the copies agency no longer holds, and copies each member's global seats that have no copy there. Every `[beat] sorting_seconds` each live project's queue is sorted (「Items standing
 unsorted」). Each step is idempotent, so a beat that meets a step already done changes nothing.
 
 | Method | Path | Does |
