@@ -17,8 +17,8 @@ const DIR: &str = env!("CARGO_MANIFEST_DIR");
 /// One request the stand-in was asked: method, path as it came on the wire, query, body and the holder it named.
 type Asked = (String, String, String, Value, String);
 
-/// The round's room and message a request named.
-type RoundHeaders = (Option<String>, Option<String>);
+/// The round's room, message and messages a request named.
+type RoundHeaders = (Option<String>, Option<String>, Option<String>);
 
 #[derive(Clone, Default)]
 struct Stand {
@@ -40,7 +40,11 @@ async fn record(
   let bearer = headers.get("authorization").and_then(|value| value.to_str().ok()).unwrap_or_default();
   stand.bearers.lock().unwrap().push(bearer.to_owned());
   let round = |name: &str| headers.get(name).and_then(|value| value.to_str().ok()).map(str::to_owned);
-  stand.rounds.lock().unwrap().push((round("round-room"), round("round-message")));
+  stand
+    .rounds
+    .lock()
+    .unwrap()
+    .push((round("round-room"), round("round-message"), round("round-messages")));
   if bearer == "Bearer unknown-key" {
     return (StatusCode::UNAUTHORIZED, Json(json!({ "code": "unauthorized", "error": "no" })))
       .into_response();
@@ -388,19 +392,32 @@ async fn a_call_names_the_rounds_room_and_message_as_the_place_records_them() {
     handed
   };
   let written = |run: &str| std::fs::write(place.join("run.json"), run).unwrap();
-  let named = (Some("-100".to_owned()), Some("12".to_owned()));
+  let named = (Some("-100".to_owned()), Some("12".to_owned()), None::<String>);
   let last = || stand.rounds.lock().unwrap().last().cloned().unwrap();
 
   written(r#"{ "person": false, "env": { "BMO_RUN_CHAT": "-100" } }"#);
   answer(&called(json!({ "project": "p1", "message": 12 })), &service).await;
   // The try under the unit's key and the one under the token alike.
-  assert_eq!(*stand.rounds.lock().unwrap(), [named.clone(), named]);
+  assert_eq!(*stand.rounds.lock().unwrap(), [named.clone(), named.clone()]);
   let (_, _, query, body, _) = stand.asked.lock().unwrap().last().cloned().unwrap();
   assert!(!query.contains("message") && body.get("message").is_none(), "{query} {body}");
 
+  // With no message named, the send's own and those pushed into it since go; another run's note is not this one's.
+  written(
+    r#"{ "person": false, "env": { "BMO_RUN_CHAT": "-100", "BMO_RUN_NAME": "r1", "BMO_RUN_MESSAGES": "12,14" } }"#,
+  );
+  let pushed = |run: &str| json!({ "run": run, "messages": [15, 12] }).to_string();
+  for (run, messages) in [("r1", "12,14,15"), ("r0", "12,14")] {
+    std::fs::write(place.join("pushed.json"), pushed(run)).unwrap();
+    answer(&called(json!({ "project": "p1" })), &service).await;
+    assert_eq!(last(), (Some("-100".to_owned()), None, Some(messages.to_owned())), "{run}");
+  }
+  answer(&called(json!({ "project": "p1", "message": 12 })), &service).await;
+  assert_eq!(last(), named, "a named message goes alone");
+
   written(r#"{ "person": true, "env": { "BMO_RUN_CHAT": "-100" } }"#);
   answer(&called(json!({ "project": "p1", "message": 12 })), &service).await;
-  assert_eq!(last(), (None, None), "a typed line");
+  assert_eq!(last(), (None, None, None), "a typed line");
 
   let before = asked(&stand);
   written("{ half");
@@ -410,7 +427,7 @@ async fn a_call_names_the_rounds_room_and_message_as_the_place_records_them() {
 
   std::fs::remove_dir_all(&place).unwrap();
   answer(&called(json!({ "project": "p1" })), &service).await;
-  assert_eq!(last(), (None, None), "a place with no send");
+  assert_eq!(last(), (None, None, None), "a place with no send");
 }
 
 #[tokio::test]

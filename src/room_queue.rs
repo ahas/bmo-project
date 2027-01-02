@@ -12,10 +12,7 @@ use reqwest::Method;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use crate::access::{
-  Answer, Caller, Credential, credential, held_by, outsiders_words, permission, shared_room, short_of,
-  speaking, unread,
-};
+use crate::access::{Answer, Caller, Credential, credential, held_by, short_of, speaking, unread};
 use crate::app::App;
 use crate::directory::Directory;
 use crate::error::ApiError;
@@ -93,13 +90,12 @@ pub async fn ask(
   let own = match filing.room {
     Some(room) => {
       let standing = project_room(&app, &room.to_string()).await?;
-      let project = app.store.projects_in(None, false, Some(&standing), None)?.into_iter().next();
-      project.map(|project| (room, project))
+      app.store.projects_in(None, false, Some(&standing), None)?.into_iter().next()
     }
     None => None,
   };
   let answer = match own {
-    Some((room, project)) => Some(from_its_room(&app, room, &project, &filing).await?),
+    Some(project) => Some(from_its_room(&app, &project, &filing).await?),
     None if filing.by_repository => from_elsewhere(&app, &filing).await?,
     None => None,
   };
@@ -112,9 +108,6 @@ fn place(project: &Row) -> Value {
 
 /// The place of an item asked outside the project's rooms, with the sentence that tells the filer of it.
 async fn placed_from_elsewhere(app: &App, project: &Row, filing: &Filing) -> Answer<Value> {
-  if let Some(refused) = refused_in_turn(app, project, filing).await? {
-    return Ok(refused);
-  }
   let told_where_asked = unseen_by_an_asker(app, project, filing).await?;
   // The turn's room hears of the item only where it is the one asked in; a filer from before names no turn's room.
   let asked_here = filing.room.is_some() && filing.turn_room.is_none_or(|turn| filing.room == Some(turn));
@@ -172,7 +165,7 @@ fn declined(refused: ApiError) -> Value {
 
 /// The answer in a project's own room or one linked to it, held to what raising a TODO item on the project's routes
 /// is held to.
-async fn from_its_room(app: &App, room: i64, project: &Row, filing: &Filing) -> Answer<Value> {
+async fn from_its_room(app: &App, project: &Row, filing: &Filing) -> Answer<Value> {
   if filing.project.as_ref().is_some_and(|chosen| *chosen != project.id) {
     return Ok(declined(
       ApiError::of("room-of-project", "A project's room files its own project's work alone.")
@@ -182,49 +175,10 @@ async fn from_its_room(app: &App, room: i64, project: &Row, filing: &Filing) -> 
   if held(app, &app.directory(), filing.account, None, project).await? < Some(Permission::Edit) {
     return Ok(declined(short_of(Permission::Edit)));
   }
-  if let Some(refused) = refused_beside_outsiders(app, filing.account, room, project).await? {
-    return Ok(refused);
-  }
-  if let Some(refused) = refused_in_turn(app, project, filing).await? {
-    return Ok(refused);
-  }
   Ok(match outside(app, project, filing)?.first() {
     Some(repository) => declined(not_in_project(repository)),
     None => place(project),
   })
-}
-
-/// The refusal of a filing into `project` where `room`'s program serves several rooms and someone speaking there may
-/// not edit it. A filing is asked by its rooms alone, so every speaker is judged.
-async fn refused_beside_outsiders(
-  app: &App,
-  account: Option<i64>,
-  room: i64,
-  project: &Row,
-) -> Answer<Option<Value>> {
-  let (Some(account), Some(shared)) = (account, shared_room(app, room, None, None).await?) else {
-    return Ok(None);
-  };
-  let mut caller = Caller::unit(account.to_string());
-  caller.shared = Some(shared);
-  if permission(app, &app.directory(), &caller, project).await? >= Some(Permission::Edit) {
-    return Ok(None);
-  }
-  Ok(Some(declined(
-    outsiders_words().next("File it with project_todo, naming the asking member's message in `message`."),
-  )))
-}
-
-/// As `refused_beside_outsiders`, for a turn that works in a room of `project` other than the one asked in, so that
-/// naming another room or none does not pass the speakers of the turn by.
-async fn refused_in_turn(app: &App, project: &Row, filing: &Filing) -> Answer<Option<Value>> {
-  let Some(turn) = filing.turn_room.filter(|turn| filing.room != Some(*turn)) else {
-    return Ok(None);
-  };
-  if project.room != Some(project_room(app, &turn.to_string()).await?) {
-    return Ok(None);
-  }
-  refused_beside_outsiders(app, filing.account, turn, project).await
 }
 
 /// The answer for a filing asked in no project's room: the project chosen, else the one that holds the repositories.
@@ -314,7 +268,7 @@ async fn held(
   };
   let mut caller = Caller::unit(account.to_string());
   caller.bound_room = bound_room.map(|room| room.to_string());
-  permission(app, directory, &caller, project).await
+  held_by(app, directory, &caller, project).await
 }
 
 /// The repositories the filing names that the project does not include.

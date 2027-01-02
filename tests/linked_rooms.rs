@@ -178,28 +178,64 @@ async fn read_in(world: &World, project: &str, room: i64, message: Option<i64>) 
 }
 
 #[tokio::test]
-async fn an_outsider_in_the_round_reads_and_files_nothing_in_either_room() {
-  let (world, id) = shared("linked-rooms-outsider", |_| round(&[4, 9])).await;
+async fn an_outsider_in_the_round_has_an_item_raised_and_reads_and_changes_nothing() {
+  // The outsider's words beside the owner's, and alone.
+  for (name, speakers) in [("linked-rooms-mixed", &[4, 9][..]), ("linked-rooms-alone-said", &[9])] {
+    let (world, id) = shared(name, move |_| round(speakers)).await;
+    let project = format!("/projects/{id}");
+
+    for room in [ROOM, 77] {
+      let todo = json!({ "title": "Do it", "goalText": "Done", "role": "coder", "goal": "none" });
+      let filing = asked_in(&world, "POST", &format!("{project}/todos"), room, None).json(&todo);
+      let (status, body) = answered(filing).await;
+      assert_eq!(status, StatusCode::CREATED, "{body}");
+
+      let refused = [
+        ("GET", "context", json!(null)),
+        ("PATCH", "todos/1", json!({ "title": "Changed" })),
+        ("PUT", "members/9", json!({ "permission": "edit" })),
+        ("PATCH", "", json!({ "name": "Renamed" })),
+        ("POST", "goals", json!({ "title": "A goal" })),
+      ];
+      for (method, path, sent) in refused {
+        let path = format!("{project}/{path}");
+        let request = asked_in(&world, method, path.trim_end_matches('/'), room, None).json(&sent);
+        let (status, body) = answered(request).await;
+        assert_eq!((status, &body["code"]), (StatusCode::FORBIDDEN, &json!("forbidden")), "{path} {body}");
+      }
+      let (_, body) = read_in(&world, &id, room, None).await;
+      assert!(body["next"].as_str().unwrap_or_default().contains("`message`"), "{body}");
+    }
+  }
+}
+
+#[tokio::test]
+async fn the_guard_holds_on_the_shared_rooms_project_and_a_tools_call_alone() {
+  let (world, id) = shared("linked-rooms-scope", |_| round(&[4, 9])).await;
   let other = world.project("4", json!({ "name": "Elsewhere" })).await;
 
-  for room in [ROOM, 77] {
-    let (status, body) = read_in(&world, &id, room, None).await;
-    assert_eq!((status, &body["code"]), (StatusCode::FORBIDDEN, &json!("forbidden")), "{body}");
-    assert!(body["next"].as_str().unwrap_or_default().contains("`message`"), "{body}");
-
-    let todo = json!({ "title": "Do it", "goalText": "Done", "role": "coder", "goal": "none" });
-    let filing = asked_in(&world, "POST", &format!("/projects/{id}/todos"), room, None).json(&todo);
-    let (status, body) = answered(filing).await;
-    assert_eq!(status, StatusCode::FORBIDDEN, "{body}");
-  }
-
-  // The guard holds on the shared room's project alone, and on a tool's call alone.
   let (status, body) = read_in(&world, &other, ROOM, None).await;
   assert_eq!(status, StatusCode::OK, "{body}");
   let person = world
     .as_person("GET", &format!("/projects/{id}/context"), "4")
     .header("Round-Room", ROOM);
   assert_eq!(answered(person).await.0, StatusCode::OK);
+}
+
+#[tokio::test]
+async fn an_account_without_edit_raises_nothing_from_a_shared_round() {
+  let (world, id) = shared("linked-rooms-reader", |_| round(&[4])).await;
+  world.member(&id, "4", "3", "read").await;
+  let todo = json!({ "title": "Do it", "goalText": "Done", "role": "coder", "goal": "none" });
+
+  let filing = world
+    .as_agent("POST", &format!("/projects/{id}/todos"), "u3")
+    .header("Round-Room", ROOM)
+    .json(&todo);
+  let (status, body) = answered(filing).await;
+
+  assert_eq!(status, StatusCode::FORBIDDEN, "{body}");
+  assert!(world.job.calls_to("POST", "/items").is_empty());
 }
 
 #[tokio::test]

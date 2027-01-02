@@ -27,10 +27,12 @@ pub enum Via {
 }
 
 /// The room a tool call's round answers, and the message of it the call is made for.
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Debug, Default)]
 pub struct Round {
   pub room: Option<i64>,
   pub message: Option<i64>,
+  /// The messages the round holds, named where the call names none; they record who asked and hold nothing.
+  pub messages: Vec<i64>,
 }
 
 /// Whose words a call is held to beside its caller's own, its round answering in a room whose program serves
@@ -246,18 +248,33 @@ fn numbered(headers: &HeaderMap, name: &str) -> Answer<Option<i64>> {
     .transpose()
 }
 
+/// The numbers a header of the tool's lists, comma separated.
+fn listed(headers: &HeaderMap, name: &str) -> Answer<Vec<i64>> {
+  header(headers, name)
+    .into_iter()
+    .flat_map(|text| text.split(','))
+    .map(|one| {
+      one
+        .trim()
+        .parse()
+        .map_err(|_| ApiError::of("bad-request", format!("{name} lists numbers.")))
+    })
+    .collect()
+}
+
 /// A tool call with the round it came from, read once for every project it is judged on; any other call as it
 /// stands.
 async fn of_round(app: &App, headers: &HeaderMap, mut caller: Caller) -> Answer<Caller> {
-  if caller.via != Via::Tool {
+  let Some(holder) = caller.holder.as_deref().filter(|_| caller.via == Via::Tool) else {
     return Ok(caller);
-  }
+  };
   caller.round = Round {
     room: numbered(headers, "round-room")?,
     message: numbered(headers, "round-message")?,
+    messages: listed(headers, "round-messages")?,
   };
   if let Some(room) = caller.round.room {
-    caller.shared = shared_room(app, room, caller.holder.as_deref(), caller.round.message).await?;
+    caller.shared = shared_room(app, room, holder, caller.round.message).await?;
   }
   Ok(caller)
 }
@@ -302,24 +319,23 @@ pub(crate) async fn speaking(
   receiver_read(app, &format!("/rooms/{room}/speaking?{query}")).await
 }
 
-/// Whom a call from `room` is held to, none where the room's program serves it alone. A `supervisor`'s call comes
-/// from a round, so one the receiver carries no record of is held to nobody it can name; a filing named by its
-/// room alone may come with no round at all.
-pub(crate) async fn shared_room(
+/// Whom a `supervisor`'s call from `room` is held to, none where the room's program serves it alone. The call comes
+/// from a round, so one the receiver carries no record of is held to nobody it can name.
+async fn shared_room(
   app: &App,
   room: i64,
-  supervisor: Option<&str>,
+  supervisor: &str,
   message: Option<i64>,
 ) -> Answer<Option<Shared>> {
   let linked: Linked = receiver_read(app, &format!("/rooms/{room}/program-room")).await?;
   if !linked.shared {
     return Ok(None);
   }
-  let spoken = speaking(app, room, supervisor, message).await?;
+  let spoken = speaking(app, room, Some(supervisor), message).await?;
   Ok(Some(Shared {
     home: linked.program_room.unwrap_or(room).to_string(),
     accounts: spoken.accounts.iter().map(i64::to_string).collect(),
-    unknown: spoken.unknown || (supervisor.is_some() && !spoken.carried),
+    unknown: spoken.unknown || !spoken.carried,
   }))
 }
 

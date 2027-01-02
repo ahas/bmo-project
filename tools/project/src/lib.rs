@@ -224,10 +224,16 @@ pub fn data_root(session: &Session) -> Result<PathBuf, String> {
   }
 }
 
-/// The room the send going now answers, as the session's place records it: none for a session with no place or no
-/// send, a person's typed line, or a run naming no room. A record that stands and does not read is refused, since
-/// dropping the room would drop what the service holds the call to.
-fn round_room(session: &Session) -> Result<Option<String>, String> {
+/// The send going now: the room it answers and the numbers of the messages it holds.
+struct Send {
+  room: String,
+  messages: Vec<i64>,
+}
+
+/// The send as the session's place records it: none for a session with no place or no send, a person's typed line,
+/// or a run naming no room. A record that stands and does not read is refused, since dropping the room would drop
+/// what the service holds the call to.
+fn round_send(session: &Session) -> Result<Option<Send>, String> {
   let Some(place) = &session.labels.place else { return Ok(None) };
   let unread = |why: String| format!("the round's record could not be read: {why}");
   let text = match std::fs::read_to_string(place.join("run.json")) {
@@ -241,13 +247,41 @@ fn round_room(session: &Session) -> Result<Option<String>, String> {
     return Ok(None);
   }
 
-  Ok(
-    run["env"]["BMO_RUN_CHAT"]
-      .as_str()
-      .map(str::trim)
-      .filter(|room| !room.is_empty())
-      .map(str::to_owned),
-  )
+  let named = |name: &str| run["env"][name].as_str().map(str::trim).filter(|value| !value.is_empty());
+  let Some(room) = named("BMO_RUN_CHAT") else { return Ok(None) };
+  let mut messages: Vec<i64> = named("BMO_RUN_MESSAGES")
+    .into_iter()
+    .flat_map(|held| held.split(','))
+    .filter_map(number)
+    .collect();
+
+  for message in named("BMO_RUN_NAME").map(|name| pushed(place, name)).unwrap_or_default() {
+    if !messages.contains(&message) {
+      messages.push(message);
+    }
+  }
+
+  Ok(Some(Send {
+    room: room.to_owned(),
+    messages,
+  }))
+}
+
+fn number(text: &str) -> Option<i64> {
+  text.trim().parse().ok()
+}
+
+/// The messages noted as pushed into the run `name` since it started; none where the place holds no note of it.
+fn pushed(place: &Path, name: &str) -> Vec<i64> {
+  let noted = std::fs::read_to_string(place.join("pushed.json"))
+    .ok()
+    .and_then(|text| serde_json::from_str::<Value>(&text).ok())
+    .filter(|noted| noted["run"] == name);
+  noted
+    .and_then(|noted| {
+      noted["messages"].as_array().map(|held| held.iter().filter_map(Value::as_i64).collect())
+    })
+    .unwrap_or_default()
 }
 
 /// The env file's values: each line's key before its first `=`, its value verbatim after it, trimmed; why not,
@@ -384,14 +418,21 @@ pub async fn answer(handed: &Handed, service: &Service) -> Answer {
   arguments.retain(|_, value| !value.is_null());
   // The message the call is made for rides beside the round's room, and no route reads it as an argument.
   let message = arguments.remove("message").as_ref().and_then(query_value);
-  let room = match round_room(&handed.session) {
-    Ok(room) => room,
+  let send = match round_send(&handed.session) {
+    Ok(send) => send,
     Err(why) => return Answer::refusal(why),
   };
   let mut round = vec![];
-  if let Some(room) = room {
-    round.push(("round-room", room));
-    round.extend(message.map(|message| ("round-message", message)));
+  if let Some(send) = send {
+    round.push(("round-room", send.room));
+    match message {
+      Some(message) => round.push(("round-message", message)),
+      None if !send.messages.is_empty() => {
+        let held = send.messages.iter().map(i64::to_string).collect::<Vec<_>>().join(",");
+        round.push(("round-messages", held));
+      }
+      None => {}
+    }
   }
   let (method, path) = entry
     .ways

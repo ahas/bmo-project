@@ -16,10 +16,11 @@ use tokio::task::JoinSet;
 
 use crate::access::{Answer, Caller, Via, upstream};
 use crate::app::App;
+use crate::asked::{ASKED_FROM, ASKED_MESSAGES};
 use crate::error::ApiError;
 use crate::goals::List;
 use crate::model::{Permission, given};
-use crate::projects::{AccountQuery, Opened, Row, open, queue_of, scope_of};
+use crate::projects::{AccountQuery, Opened, Row, open, open_to_raise, queue_of, scope_of};
 use crate::repositories::not_in_project;
 use crate::upstream::query_text;
 use bmo_app_service::Patch;
@@ -356,6 +357,8 @@ fn shown(mut item: Value) -> Value {
   if let Some(labels) = item.get_mut("labels").and_then(Value::as_object_mut) {
     labels.remove(ASKED_IN);
     labels.remove(TOLD_IN);
+    labels.remove(ASKED_MESSAGES);
+    labels.remove(ASKED_FROM);
   }
   item
 }
@@ -521,6 +524,7 @@ pub async fn raise(app: &App, opened: &Opened, todo: NewTodo) -> Answer<Value> {
   if let Some(requester) = &requester {
     labels.insert("ordered-by".into(), json!(requester));
   }
+  crate::asked::record(app, &opened.caller.round, &mut labels).await?;
   let background = background_of(app, &opened.project, goal, todo.background.as_deref()).await?;
   let mut body = json!({
     "title": title,
@@ -596,7 +600,7 @@ pub async fn create(
   Query(query): Query<AccountQuery>,
   Json(todo): Json<NewTodo>,
 ) -> Answer<Response> {
-  let opened = open(&app, &headers, query.account.as_deref(), &id).await?;
+  let opened = open_to_raise(&app, &headers, query.account.as_deref(), &id).await?;
   let item = raise(&app, &opened, todo).await?;
   Ok((StatusCode::CREATED, Json(item)).into_response())
 }

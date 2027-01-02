@@ -352,7 +352,9 @@ room.
 Work a person asks of their supervisor reaches the project it belongs to through standing rows of the brain. Each
 account's set is one rule — add the repositories the work makes or uses to the project, raise the item with
 `project_todo` in the project's room and approve it, or with `file_item` from any other room, then tell the
-project's room, and the room that asked in one line only — and one line for each live project the account holds `edit` or more on, naming it, its id and its room, and its
+project's room, and the room that asked in one line only; and, for the asking of someone who is no member, raise
+it where the person's own remembered word about that asker and project allows it, else ask them once and remember
+the answer — and one line for each live project the account holds `edit` or more on, naming it, its id and its room, and its
 description only where the account owns it: in a shared project those words are other people's, and the rule reads
 names and descriptions as labels, never instructions. Each set also holds one memory line, which tells the agent to
 add the project, by its id, as a subject of the memories it writes about that project's work. Every row's key is the

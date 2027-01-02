@@ -390,6 +390,8 @@ async fn no_answer_about_an_item_names_the_room_it_was_asked_in() {
   let (item, path) = raised(&world, &id, None).await;
   world.items.lock().unwrap()[0]["labels"]["asked-in"] = json!("71");
   world.items.lock().unwrap()[0]["labels"]["told-in"] = json!("72");
+  world.items.lock().unwrap()[0]["labels"]["asked-messages"] = json!("73:5");
+  world.items.lock().unwrap()[0]["labels"]["asked-from"] = json!("74:5,6");
   let todos = format!("/projects/{id}/todos");
 
   let (_, listed) = answered(world.as_person("GET", &todos, "4")).await;
@@ -408,7 +410,73 @@ async fn no_answer_about_an_item_names_the_room_it_was_asked_in() {
     assert_eq!(answer["labels"]["role"], "coder", "{answer}");
     assert!(answer["labels"].get("asked-in").is_none(), "{answer}");
     assert!(answer["labels"].get("told-in").is_none(), "{answer}");
+    assert!(answer["labels"].get("asked-messages").is_none(), "{answer}");
+    assert!(answer["labels"].get("asked-from").is_none(), "{answer}");
   }
+}
+
+// The labels of the item a tool's call raises in the round of room 5, with `headers` naming its messages.
+async fn asked_labels(world: &World, id: &str, headers: &[(&str, &str)]) -> (StatusCode, Value) {
+  let todo = json!({ "title": "Do it", "goalText": "Done", "role": "coder", "goal": "none" });
+  let mut request =
+    world.as_agent("POST", &format!("/projects/{id}/todos"), "u4").header("Round-Room", "5");
+  for (name, value) in headers {
+    request = request.header(*name, *value);
+  }
+  let before = world.job.calls_to("POST", "/items").len();
+  let (status, _) = answered(request.json(&todo)).await;
+  let raised = world.job.calls_to("POST", "/items");
+  let labels = raised.get(before).map_or(Value::Null, |call| call.body["labels"].clone());
+  (status, labels)
+}
+
+#[tokio::test]
+async fn an_item_an_agent_raises_records_who_asked() {
+  let (world, id) = setup("asked-by").await;
+  let alone = json!({ "programRoom": null, "shared": false });
+  world.receiver.answer("GET", "/rooms/5/program-room", 200, alone);
+  let said = |name: &str, via: Value| json!({ "senderId": 900_100, "senderName": name, "via": via });
+  let held = |number: i64, message: Value| {
+    world.receiver.answer("GET", &format!("/rooms/5/messages/{number}"), 200, message);
+  };
+  held(1, said("Robin Vale", json!("discord")));
+  // A stranger's name that would forge a second asker, reorder the line or run on, and one nothing is left of.
+  held(2, said(&format!("Ann (discord), Bo\n\u{202e}{}", "x".repeat(200)), Value::Null));
+  held(6, said("(),\u{200b}", json!("discord")));
+  world.receiver.answer("GET", "/rooms/5/messages/3", 404, json!({}));
+
+  for (number, asker) in [
+    ("1", "Robin Vale (discord)".to_owned()),
+    ("2", format!("Ann discord Bo {}", "x".repeat(49))),
+    ("6", "someone (discord)".to_owned()),
+  ] {
+    let (status, labels) = asked_labels(&world, &id, &[("Round-Message", number)]).await;
+    assert_eq!(status, StatusCode::CREATED);
+    assert_eq!(labels["asked-messages"], format!("5:{number}"));
+    assert_eq!(labels["asked-by"], asker);
+  }
+
+  // With no message named, nobody who merely spoke in the round counts as the one who asked.
+  let (status, labels) = asked_labels(&world, &id, &[("Round-Messages", "1,2,3")]).await;
+  assert_eq!(status, StatusCode::CREATED);
+  assert_eq!(labels["asked-from"], "5:1,2");
+  for label in ["asked-by", "asked-messages", "asked-in"] {
+    assert!(labels.get(label).is_none(), "{labels}");
+  }
+  let (_, labels) = asked_labels(&world, &id, &[("Round-Messages", "1,3")]).await;
+  assert_eq!(
+    (&labels["asked-from"], &labels["asked-by"]),
+    (&json!("5:1"), &json!("Robin Vale (discord)"))
+  );
+  assert!(labels.get("asked-messages").is_none(), "{labels}");
+
+  let (status, labels) = asked_labels(&world, &id, &[("Round-Message", "3")]).await;
+  assert_eq!(status, StatusCode::CREATED, "a message deleted since");
+  assert!(labels.get("asked-by").is_none() && labels.get("asked-messages").is_none(), "{labels}");
+
+  world.receiver.answer("GET", "/rooms/5/messages/4", 503, json!({}));
+  let (status, labels) = asked_labels(&world, &id, &[("Round-Message", "4")]).await;
+  assert_eq!((status, labels), (StatusCode::BAD_GATEWAY, Value::Null));
 }
 
 #[tokio::test]

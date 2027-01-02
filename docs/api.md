@@ -52,11 +52,13 @@ unit's design (`relations.toml`, declared at each start under the project unit's
   `GET /events`: a call with no `Owner-Key`, `Owner-Role` or `Holder-Name` header and no `account` query is judged
   on the stream itself; one sent empty still names, and is refused.
 - **A tool's call also names its round:** `Round-Room`, the room the call's round answers, and `Round-Message`,
-  the message it is made for. No other call's are read. Where that room's program serves several rooms
+  the message it is made for, or with none named `Round-Messages`, the numbers of every message the round holds,
+  comma separated, which only records who asked. No other call's are read. Where that room's program serves several rooms
   (「Linked rooms」), what the caller holds on the project room's project is no more than each account the
   receiver answers as speaking there, or the named message's alone, holds. A word of nobody who can be named, and a
   room the receiver carries no round in, hold nothing. A call the account alone would pass is refused 403
-  `forbidden`, its `next` naming `message`.
+  `forbidden`, its `next` naming `message`. Raising a TODO item (`POST /projects/{projectId}/todos`) is the one
+  call judged on the account alone, whoever else speaks.
 - **`Owner-Role` is read only from the console's key,** the one holding `editor` on `project/console:root`; a
   call of that key naming its reader in `Owner-Key` is the console's call.
 - **A refusal** is 403 `forbidden`, for a key bmo-web does not know or without the relation; 503
@@ -550,14 +552,15 @@ been told they stand unsorted (「Items standing unsorted」).
 | Method | Path | Does |
 |---|---|---|
 | GET | `/projects/{projectId}/todos?state=&goal=&after=&limit=` | The project's TODO items in queue order, as bmo-job answers them — `{items, more}`; `read`. A `goal` of `none` answers the items that name no goal of this project, which this unit picks out of the queue as it reads it; any other `goal` is bmo-job's own label filter |
-| POST | `/projects/{projectId}/todos` | Raises one: `title`, `goalText`, `background?`, `role`, `model?`, `repository?`, `repositories?`, `goal?`, `tags?` (ids of the project's tags, else 422 `unknown-tag`), `pipeline?`, `priority?` — 201 the item as bmo-job answers it; `edit` |
+| POST | `/projects/{projectId}/todos` | Raises one, judged on the account alone (「Who calls」): `title`, `goalText`, `background?`, `role`, `model?`, `repository?`, `repositories?`, `goal?`, `tags?` (ids of the project's tags, else 422 `unknown-tag`), `pipeline?`, `priority?` — 201 the item as bmo-job answers it; `edit` |
 | PATCH | `/projects/{projectId}/todos/{itemId}` | Changes `title`, `goalText`, `background` (a rewrite in bmo-job, refused 409 once the item has ended), `priority`, `position`, `goal` (with `asked?`) or `pipeline` (null takes it off), or `tags` (the whole list, written as the item's `tags` label; an empty list takes the label off), or holds it (`held` true, with a `reason`) or releases it (`held` false) — 200; `edit` |
 | PATCH | `/projects/{projectId}/todos` | Moves several at once: `items` (1 to 200 ids), `goal` (null takes them off), `asked?` — 200 `{changed, refused}`, each refused one `itemId`, `code`, `error` and where it has them `whoMay` and `next`; `edit` |
 | GET | `/projects/{projectId}/unsorted` | The items standing unsorted (「Items standing unsorted」), each `itemId`, `title`, `state` and `repository` — `{items, more}`, `more` false; `read` |
 | POST | `/projects/{projectId}/todos/{itemId}/close` | Closes it as dropped, with a `reason`, which is left on the item as a note — 200; `edit` |
 
-No answer about an item hands on its `asked-in` label, the room an item placed from elsewhere was asked in, or its
-`told-in` label, the room its news goes to in place of the project's: a member of the project may not know that room.
+No answer about an item hands on its `asked-in` label, the room an item placed from elsewhere was asked in, its
+`told-in` label, the room its news goes to in place of the project's, or its `asked-messages` or `asked-from`
+label, which begins with the room it was asked in: a member of the project may not know that room.
 
 An item another queue holds, or one of another project, is 404 `not-found` here. Raising writes the item into
 bmo-job with the project's queue and scope and:
@@ -576,6 +579,13 @@ bmo-job with the project's queue and scope and:
   for where the item is worked, and the `repositories` label — the project's repositories a change reaching
   several of them is lent. Where the item names a goal that concerns repositories of its own, every repository it
   names is one of that goal's;
+- for a tool's call that names its round, who asked, as the receiver keeps the messages:
+  - where the call names a message, the `asked-messages` label, `<room>:<number>`, whose room the platform takes
+    for the one that asked, and the `asked-by` label, `<name> (<chat service>)`, its sender;
+  - where it names none, the `asked-from` label, `<room>:<number>,…`, every message of the round, which nothing
+    reads as an asking room, and `asked-by` only where one sender's words are all of them.
+  A number the room does not hold is passed over, and with none read no label is written. A name is a stranger's
+  text, kept to one line of 64 characters at most: a record of who asked, proof of nobody;
 - the `goal` label — the goal the item belongs to, where given (「Where an item stands」);
 - the `pipeline` label, where the call names a `pipeline`: one the project runs, its own or a shared one, else 422
   `unknown-pipeline`; an item naming none runs the project's default;
@@ -647,9 +657,7 @@ account's own, and it is false where the room is made. It is false where `room` 
 
 **In a project's room or one linked to it** (「Linked rooms」) the item is that project's: the place where the
 account holds `edit` on it and every repository named is one of the project's; else `forbidden` or
-`not-in-project`. A `project` naming `none` or another project is `room-of-project`. In a room whose program serves
-several rooms, every account speaking there also holds `edit`, else `forbidden`; an ask made while no round stands
-there is judged on its account alone.
+`not-in-project`. A `project` naming `none` or another project is `room-of-project`.
 
 **In any other room, or with `room` null,** the answer is null without `byRepository`, or with `project` `none`. A `project` id is judged:
 `not-found` where no live project of that id is read, `forbidden` short of `edit`, `not-in-project` for a repository
@@ -663,9 +671,7 @@ holds `edit` on count, a `boundRoom` supervisor reaching that room's project alo
 | One, lacking some | `not-in-project`, naming those it lacks |
 | Several | `project-ambiguous`, naming each with its id and what it lacks |
 
-**A turn in a project's room** other than `room`, `room` null included, is judged as that project's room is:
-where the item goes to that project and the room's program serves several rooms, every account speaking there
-holds `edit` on it, else `forbidden`.
+A filing is judged on its account alone, whoever else speaks in the room it was asked in or the turn's room.
 
 Where a permission, the room's link or who said a message cannot be read the call itself fails, and agency files
 nothing.
@@ -734,7 +740,7 @@ call acts for the account agency files that holder under. It calls under the too
 
 Each call names the round it is made in (「Who calls」): the room as the `run.json` of the session's place records
 it, none for a person's typed line or a session with no place, and the message as the `message` argument every
-entry takes. A record that stands and does not read refuses the call.
+entry takes, or, where it names none, the numbers of the messages the send holds, those pushed into it included. A record that stands and does not read refuses the call.
 
 The tool is one executable answering eleven entries in the `bmo` namespace, each one call of a route above:
 
@@ -790,6 +796,7 @@ key naming no one is sent every event (「Who calls」).
 | receiver | `GET /events` | Following which room was talked in, for `project.talked`; opened again after 1 second, doubling to 60 |
 | receiver | `PUT /avatars/room/{roomId}` (a form's `picture`), `DELETE /avatars/room/{roomId}`, naming no account | The project's picture as its room's, or none |
 | receiver | `POST /instructions` | Telling a project's room of the items standing unsorted |
+| receiver | `GET /rooms/{roomId}/messages/{messageId}` | Who sent a message that asked for a TODO item (「The TODO queue」) |
 | receiver | `GET /answerers?room=`, `PUT /rooms/{roomId}/program-room` (with `by`), `DELETE /rooms/{roomId}/program-room?programRoom=`, `GET /rooms/{roomId}/program-rooms`, `GET /rooms/{roomId}/program-room`, `GET /program-rooms?by=`, `GET /rooms/{roomId}/speaking`, `GET /acting-account` | Linking a room to a project's room, unlinking and listing, finding a project by a linked room, the rooms to choose from, whose words a tool's round holds, and who said a message a filing answers |
 | agency | `GET /role-agents`, `POST /role-agents` (with `Owner-Key`), `PATCH /role-agents/{agentName}`, `DELETE /role-agents/{agentName}`, `POST /role-agents/{agentName}/copies` (with `Owner-Key`) | Making a member's worker, declared or copied, checking a declared one, switching it off and on, removing it |
 | agency | `GET /supervisors`, `GET /supervisors/{supervisorName}` | A member's supervisor, by its owner account; every supervisor, for the room's list and its choices; a supervisor's owner; the account a tool's holder acts for |

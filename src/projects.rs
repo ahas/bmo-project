@@ -220,6 +220,22 @@ pub struct AccountQuery {
 /// Opens `id` for the call: 404 where the caller does not read it.
 pub async fn open(app: &App, headers: &HeaderMap, account: Option<&str>, id: &str) -> Answer<Opened> {
   let caller = caller(app, headers, account).await?;
+  opened(app, caller, id).await
+}
+
+/// As `open`, for raising a TODO item: judged on the caller's account alone, whoever else its round's words are of.
+pub async fn open_to_raise(
+  app: &App,
+  headers: &HeaderMap,
+  account: Option<&str>,
+  id: &str,
+) -> Answer<Opened> {
+  let mut caller = caller(app, headers, account).await?;
+  caller.shared = None;
+  opened(app, caller, id).await
+}
+
+async fn opened(app: &App, caller: Caller, id: &str) -> Answer<Opened> {
   let project = app.store.project(id)?.ok_or_else(|| unread(id))?;
   let directory = app.directory();
   let Some(held) = permission(app, &directory, &caller, &project).await? else {

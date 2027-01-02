@@ -114,7 +114,7 @@
         "integer",
         "null"
       ],
-      "description": "The number of the message asking for this, in a room shared with people outside the project: the call is then held to who said it."
+      "description": "The number of the message asking for this. In a room shared with people outside the project the call is held to who said it; raising an item is not, and records that person as who asked."
     }
   }
 }

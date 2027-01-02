@@ -215,24 +215,23 @@ async fn the_hook_is_refused_to_the_console_and_to_a_holder_on_the_service_token
 }
 
 #[tokio::test]
-async fn a_filing_from_a_shared_room_with_an_outsider_speaking_is_refused() {
+async fn a_filing_from_a_shared_room_is_judged_on_its_account_alone() {
   let world = World::start("room-queue-outsider").await;
   let id = world.project("4", json!({ "name": "Platform" })).await;
+  world.member(&id, "4", "3", "read").await;
   let link = json!({ "programRoom": 77, "shared": true });
   world.receiver.answer("GET", "/rooms/5/program-room", 200, link);
-  let spoken = json!({ "accounts": [4, 9], "unknown": false, "carried": true });
-  world.receiver.answer("GET", "/rooms/5/speaking", 200, spoken);
 
-  let refused = answer_to(filing(&world, 5, json!(4), json!([]))).await;
+  // An outsider beside the account, then the outsider alone.
+  for accounts in [json!([4, 9]), json!([9])] {
+    let spoken = json!({ "accounts": accounts, "unknown": false, "carried": true });
+    world.receiver.answer("GET", "/rooms/5/speaking", 200, spoken);
 
-  assert_eq!(refused["code"], "forbidden", "{refused}");
-  assert!(refused["next"].as_str().unwrap_or_default().contains("project_todo"), "{refused}");
-
-  // Asked with no round running, the room holds nobody's words.
-  let quiet = json!({ "accounts": [], "unknown": false, "carried": false });
-  world.receiver.answer("GET", "/rooms/5/speaking", 200, quiet);
-  let placed = answer_to(filing(&world, 5, json!(4), json!([]))).await;
-  assert_eq!(placed["queueName"], format!("project-{id}"), "{placed}");
+    let placed = answer_to(filing(&world, 5, json!(4), json!([]))).await;
+    assert_eq!(placed["queueName"], format!("project-{id}"), "{placed}");
+    let refused = answer_to(filing(&world, 5, json!(3), json!([]))).await;
+    assert_eq!(refused["code"], "forbidden", "{refused}");
+  }
 }
 
 /// A filing from room 5, which is no project's, naming `repositories` and choosing `project`.
@@ -439,7 +438,7 @@ async fn work_no_room_asked_for_is_placed_by_its_repository_and_told_to_no_asker
 }
 
 #[tokio::test]
-async fn an_outsider_in_the_turns_room_is_not_passed_by_naming_no_room_or_another() {
+async fn an_outsider_in_the_turns_room_stops_no_filing_the_account_may_make() {
   let world = World::start("room-queue-turn-outsider").await;
   let id = holding(&world, "4", "Harbor", &["app"]).await;
   let link = json!({ "programRoom": 77, "shared": true });
@@ -447,19 +446,6 @@ async fn an_outsider_in_the_turns_room_is_not_passed_by_naming_no_room_or_anothe
   let spoken = json!({ "accounts": [4, 9], "unknown": false, "carried": true });
   world.receiver.answer("GET", "/rooms/5/speaking", 200, spoken);
 
-  for project in [Value::Null, json!(id)] {
-    let refused = roomless(&world, 5, project).await;
-
-    assert_eq!(refused["code"], "forbidden", "{refused}");
-  }
-  let ask = json!({
-    "room": 8, "turnRoom": 5, "account": 4, "repository": "app", "repositories": [], "byRepository": true,
-  });
-  let request = world.ran.call("POST", "/hooks/room-queue", TOKEN);
-  let refused = answer_to(request.json(&json!({ "ask": ask }))).await;
-  assert_eq!(refused["code"], "forbidden", "{refused}");
-
-  // A turn in a room of no project of the item's is not judged.
-  let placed = roomless(&world, 6, Value::Null).await;
+  let placed = roomless(&world, 5, Value::Null).await;
   assert_eq!(placed["queueName"], format!("project-{id}"), "{placed}");
 }
