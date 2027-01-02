@@ -61,3 +61,23 @@ async fn a_manager_makes_changes_and_deletes_the_tags_every_member_reads() {
   assert_eq!(again, StatusCode::NOT_FOUND);
   assert_eq!(left["items"], json!([idea]));
 }
+
+#[tokio::test]
+async fn the_tags_of_every_readable_project_are_listed_and_an_unreadable_one_gives_neither_name_nor_tags() {
+  let world = World::start("every-tags").await;
+  let mine = world.project("4", json!({ "name": "Mine" })).await;
+  let other = world.project("3", json!({ "name": "Theirs" })).await;
+  let bug = world.tag("4", &mine, "Bug").await;
+
+  world.tag("3", &other, "Secret").await;
+
+  let (status, listed) = world.call("GET", "/projects/tags", "4", Value::Null).await;
+
+  assert_eq!(status, StatusCode::OK, "{listed}");
+
+  let items = listed["items"].as_array().expect("items");
+
+  assert_eq!(items.len(), 1, "{listed}");
+  assert_eq!((&items[0]["project"], &items[0]["name"]), (&json!(mine), &json!("Mine")));
+  assert_eq!(items[0]["tags"][0]["id"], json!(bug));
+}

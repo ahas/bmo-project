@@ -142,7 +142,7 @@ At the sidebar count's address the console also asks where a room it is opening 
 
 | Method | Path | Does |
 |---|---|---|
-| GET | `/projects?group=&archived=&room=&after=&limit=` | The projects the caller reads, newest changed first — `{items, more}`; `group` is `own`, `member` or `unit` to read one group alone; `archived=true` answers the archived ones instead of the live; `room` answers the one whose room it is, or whose room it is linked to (「Linked rooms」) |
+| GET | `/projects?group=&archived=&room=&source=&kind=&ref=&after=&limit=` | The projects the caller reads, newest changed first — `{items, more}`; `source`, `kind` and `ref` together answer those linking that thing alone, a part of the three alone 400 `bad-request`; `group` is `own`, `member` or `unit` to read one group alone; `archived=true` answers the archived ones instead of the live; `room` answers the one whose room it is, or whose room it is linked to (「Linked rooms」) |
 | POST | `/projects` | Makes a project: `name`, `description?`, `icon?`, and `unit?`, the organisation unit that owns it, a person's project where it is left out — 201 the project, its room and its members there `pending` until made (「What stands up with a project」) |
 | GET | `/projects/last-talked` | The live project the caller reads and has not hidden whose room spoke last, `{project, talkedAt}`, both null where none has spoken or the receiver does not answer |
 | GET | `/projects/talks?project=` | The newest conversation message of the room of every project the caller reads, live, archived and hidden alike, or of `project` alone — `{items: [{project, at, message}], more}`, `more` false; a project whose room holds none, or one the caller does not read, has no item. `message` is the receiver's `{words, carried}`, null where the caller's account is not in the room or the round is shared with others. 502 `unreachable` where the receiver does not answer. Nothing of a message is kept here |
@@ -365,6 +365,7 @@ repository a goal names. A supervisor of one room, and a round holding words of 
 
 | Method | Path | Does |
 |---|---|---|
+| GET | `/projects/tags` | The tags of every project the account reads, archived ones too — `{items, more}`, each `project`, `name` and `tags`, `more` false |
 | GET | `/projects/{projectId}/tags` | The project's tags in their order — `{items, more}`; `read` |
 | POST | `/projects/{projectId}/tags` | Makes one: `name`, `description?`, `color` — 201; `manage` |
 | PATCH | `/projects/{projectId}/tags/{tagId}` | Changes `name`, `description`, `color` or `position` — 200; `manage` |

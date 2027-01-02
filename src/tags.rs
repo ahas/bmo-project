@@ -9,11 +9,12 @@ use axum::response::{IntoResponse, Json, Response};
 use rusqlite::params;
 use serde::{Deserialize, Serialize};
 
-use crate::access::Answer;
+use crate::access::{Answer, caller, permission};
 use crate::app::App;
 use crate::error::ApiError;
 use crate::model::{Permission, fresh_id, line};
-use crate::projects::{AccountQuery, COLORS, Page, open};
+use crate::projects::{AccountQuery, COLORS, Page, company_read, open};
+use crate::talks::every_project;
 
 /// A tag as the routes answer it.
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
@@ -126,6 +127,37 @@ fn standing_of(app: &App, project: &str, tag: &str) -> Result<Tag, ApiError> {
     .into_iter()
     .find(|held| held.id == tag)
     .ok_or_else(|| missing(tag))
+}
+
+/// A project the caller reads, with its tags.
+#[derive(Serialize)]
+pub struct ProjectTags {
+  pub project: String,
+  pub name: String,
+  pub tags: Vec<Tag>,
+}
+
+/// `GET /projects/tags`: the tags of every project the caller reads, live and archived.
+pub async fn every(
+  State(app): State<Arc<App>>,
+  headers: HeaderMap,
+  Query(query): Query<AccountQuery>,
+) -> Answer<Json<Page<ProjectTags>>> {
+  let caller = caller(&app, &headers, query.account.as_deref()).await?;
+  let directory = app.directory();
+  let mut items = Vec::new();
+  if let Some(company) = company_read(&directory, &caller).await? {
+    for row in every_project(&app, company.as_deref(), None)? {
+      if permission(&app, &directory, &caller, &row).await?.is_some() {
+        items.push(ProjectTags {
+          tags: app.store.tags(&row.id)?,
+          project: row.id,
+          name: row.name,
+        });
+      }
+    }
+  }
+  Ok(Json(Page { items, more: false }))
 }
 
 /// `GET /projects/{projectId}/tags`.

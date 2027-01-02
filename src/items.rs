@@ -1,6 +1,7 @@
 //! The project's links and the sections they stand in (`docs/api.md`, 「Items and sections」): each item names a
 //! thing another unit owns by its source, kind and ref, and carries nothing of the thing.
 
+use std::collections::HashSet;
 use std::sync::Arc;
 
 use axum::extract::{Path, Query, State};
@@ -85,6 +86,21 @@ impl crate::store::Store {
          ORDER BY s.position IS NULL, s.position, i.position, i.id"
       ))?;
       let rows = statement.query_map(params![project, query.section, query.source, query.kind], item_of)?;
+      rows.collect()
+    })
+  }
+
+  /// The projects that link the thing `source`, `kind` and `reference` name.
+  pub fn projects_linking(
+    &self,
+    source: &str,
+    kind: &str,
+    reference: &str,
+  ) -> Result<HashSet<String>, ApiError> {
+    self.with(|db| {
+      let mut statement =
+        db.prepare_cached("SELECT project FROM items WHERE source = ?1 AND kind = ?2 AND ref = ?3")?;
+      let rows = statement.query_map([source, kind, reference], |row| row.get(0))?;
       rows.collect()
     })
   }

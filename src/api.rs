@@ -58,6 +58,7 @@ fn screens() -> Router<Arc<App>> {
     .route("/projects", get(projects::list).post(projects::create))
     .route("/projects/last-talked", get(projects::last_talked))
     .route("/projects/rooms", get(projects::rooms))
+    .route("/projects/tags", get(tags::every))
     .route("/projects/talks", get(talks::list))
     .route("/projects/marks", get(marks::list))
     .route("/projects/{id}/marks", put(marks::set))

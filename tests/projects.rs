@@ -1278,3 +1278,33 @@ async fn what_stood_in_the_checklist_and_the_issues_becomes_one_job_each() {
   assert_eq!(world.job.calls_to("POST", "/items").len(), 3);
   assert_eq!(moved(&world, "checklist:c2")[0]["state"], "dropped");
 }
+
+#[tokio::test]
+async fn the_list_asked_for_a_linked_thing_answers_the_readable_projects_linking_it_alone() {
+  let world = World::start("linking").await;
+  let linked = world.project("4", json!({ "name": "Linked" })).await;
+  let theirs = world.project("3", json!({ "name": "Theirs" })).await;
+
+  world.project("4", json!({ "name": "Bare" })).await;
+
+  let item = json!({ "source": "note", "kind": "note", "ref": "7" });
+
+  for (project, account) in [(&linked, "4"), (&theirs, "3")] {
+    let (status, made) =
+      world.call("POST", &format!("/projects/{project}/items"), account, item.clone()).await;
+
+    assert_eq!(status, StatusCode::CREATED, "{made}");
+  }
+
+  let (status, listed) = world.call("GET", "/projects?source=note&kind=note&ref=7", "4", Value::Null).await;
+
+  assert_eq!(status, StatusCode::OK, "{listed}");
+
+  let ids: Vec<&Value> = listed["items"].as_array().expect("items").iter().map(|one| &one["id"]).collect();
+
+  assert_eq!(ids, [&json!(linked)], "{listed}");
+
+  let (status, refused) = world.call("GET", "/projects?source=note&ref=7", "4", Value::Null).await;
+
+  assert_eq!((status, refused["code"].clone()), (StatusCode::BAD_REQUEST, json!("bad-request")));
+}

@@ -129,7 +129,11 @@ pub async fn list(
 }
 
 /// The projects of `company`, live and archived, those of `room` alone where one is named.
-fn every_project(app: &App, company: Option<&str>, room: Option<&str>) -> Result<Vec<Row>, ApiError> {
+pub(crate) fn every_project(
+  app: &App,
+  company: Option<&str>,
+  room: Option<&str>,
+) -> Result<Vec<Row>, ApiError> {
   let mut rows = app.store.projects_in(company, false, room, None)?;
   rows.extend(app.store.projects_in(company, true, room, None)?);
   Ok(rows)

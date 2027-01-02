@@ -1,6 +1,7 @@
 //! The projects themselves (`docs/api.md`, 「Projects」): their rows, the guard every project route opens with,
 //! the routes that make, read, change, archive, hand over and delete them.
 
+use std::collections::HashSet;
 use std::sync::Arc;
 
 use axum::extract::{Path, Query, State};
@@ -370,6 +371,21 @@ pub struct ListQuery {
   pub room: Option<String>,
   pub after: Option<String>,
   pub limit: Option<usize>,
+  pub source: Option<String>,
+  pub kind: Option<String>,
+  #[serde(rename = "ref")]
+  pub reference: Option<String>,
+}
+
+/// The projects linking the thing the query names, none where it names no thing; a part of a name alone is refused.
+fn linking(app: &App, query: &ListQuery) -> Answer<Option<HashSet<String>>> {
+  match (&query.source, &query.kind, &query.reference) {
+    (None, None, None) => Ok(None),
+    (Some(source), Some(kind), Some(reference)) => {
+      Ok(Some(app.store.projects_linking(source, kind, reference)?))
+    }
+    _ => Err(ApiError::of("bad-request", "A linked thing is named by source, kind and ref together.")),
+  }
 }
 
 /// The group a project stands in for its reader: their own, one they are a member of, or one of their units'.
@@ -381,7 +397,8 @@ fn group_of(app: &App, caller: &Caller, row: &Row, held: Permission) -> Answer<&
   Ok(if own.is_some_and(|own| own != "none") { "member" } else { "unit" })
 }
 
-/// `GET /projects`: the projects the caller reads, newest changed first.
+/// `GET /projects`: the projects the caller reads, newest changed first; those linking one thing alone where it is
+/// named.
 pub async fn list(
   State(app): State<Arc<App>>,
   headers: HeaderMap,
@@ -393,6 +410,7 @@ pub async fn list(
   {
     return Err(ApiError::of("bad-request", "The group is own, member or unit."));
   }
+  let linked = linking(&app, &query)?;
   let directory = app.directory();
   let Some(company) = company_read(&directory, &caller).await? else {
     return Ok(Json(Page {
@@ -416,6 +434,9 @@ pub async fn list(
       .store
       .projects_in(company.as_deref(), query.archived.unwrap_or(false), room.as_deref(), after)?
   {
+    if linked.as_ref().is_some_and(|linked| !linked.contains(&row.id)) {
+      continue;
+    }
     let Some(held) = permission(&app, &directory, &caller, &row).await? else {
       continue;
     };
