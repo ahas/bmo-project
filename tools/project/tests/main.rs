@@ -122,10 +122,9 @@ fn the_manifest_declares_exactly_the_entries_the_executable_answers() {
   }
 }
 
-#[tokio::test]
-async fn each_entry_calls_its_route_naming_the_holder() {
-  let (stand, service) = stand().await;
-  let cases = [
+/// Each call as a session makes it, with the method, path and query it reaches the service as.
+fn route_cases() -> Vec<(&'static str, Value, &'static str, &'static str, &'static str)> {
+  vec![
     ("project_list", json!({ "room": "77" }), "GET", "/projects", "room=77"),
     ("project_open", json!({ "project": "p1" }), "GET", "/projects/p1/open", ""),
     (
@@ -252,8 +251,13 @@ async fn each_entry_calls_its_route_naming_the_holder() {
       "/projects/p1/todos",
       "",
     ),
-  ];
-  for (entry, arguments, method, path, query) in cases {
+  ]
+}
+
+#[tokio::test]
+async fn each_entry_calls_its_route_naming_the_holder() {
+  let (stand, service) = stand().await;
+  for (entry, arguments, method, path, query) in route_cases() {
     let answered = answer(&handed(entry, arguments.clone()), &service).await;
     assert!(!answered.is_error, "{entry}: {}", answered.text());
     let last = stand.asked.lock().unwrap().last().cloned().unwrap();
