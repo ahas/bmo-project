@@ -1,6 +1,0 @@
-# The Rust build and the deployment's own settings link.
-/target
-/settings.local.toml
-# The tool as a deployment places it.
-/tools/project/.placed
-/node_modules
