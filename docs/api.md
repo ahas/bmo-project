@@ -215,9 +215,10 @@ The room keeps a program of its own, so its turns run in sessions apart from the
 other rooms in: the room is set to it as it is made and again whenever a supervisor is brought in, which covers a
 room made before. The room's brief is the project's goal guide: the project's name and id; each goal `active`, then
 `planned`, with its title, id, state and the first 160 characters of its `why`; the five goals done last, title and
-id; and how an item is placed under a goal. It carries no count of items. The room is handed it as it is made, as
+id; how an item is placed under a goal; and, where the project holds tags, each one's name, id and the first 160
+characters of its description with how one is put on an item. It carries no count of items. The room is handed it as it is made, as
 the service starts, whenever a supervisor is brought in, and whenever the project's name or description changes or
-a goal is set, changed or deleted. Neither call fails the request it follows: one the receiver does not take is
+a goal is set, changed or deleted or a tag is made, changed or deleted. Neither call fails the request it follows: one the receiver does not take is
 logged, and the room goes on on the shared program, or on the brief it was last handed.
 
 ### A supervisor's settings in a project
@@ -353,6 +354,7 @@ The same goals with no project, of the caller's own list in the global queue:
 | POST | `/goals` | Sets one in that list |
 | GET | `/unsorted` | The account's unfinished items standing under no goal |
 | PATCH | `/todos` | Moves `items` to `goal`, or to none, as `/projects/{projectId}/todos` does |
+| GET | `/tags` | The tags of the account's own list, as bmo-job answers them — `{items, more}` |
 
 Each call goes to bmo-job as the account (`Acting-Account`), and bmo-job judges what that person sees and may
 change: this unit hands on the account, the name that set a goal and whether a person decided a move, and checks no
@@ -547,7 +549,7 @@ been told they stand unsorted (「Items standing unsorted」).
 | Method | Path | Does |
 |---|---|---|
 | GET | `/projects/{projectId}/todos?state=&goal=&after=&limit=` | The project's TODO items in queue order, as bmo-job answers them — `{items, more}`; `read`. A `goal` of `none` answers the items that name no goal of this project, which this unit picks out of the queue as it reads it; any other `goal` is bmo-job's own label filter |
-| POST | `/projects/{projectId}/todos` | Raises one: `title`, `goalText`, `background?`, `role`, `model?`, `repository?`, `repositories?`, `goal?`, `pipeline?`, `priority?` — 201 the item as bmo-job answers it; `edit` |
+| POST | `/projects/{projectId}/todos` | Raises one: `title`, `goalText`, `background?`, `role`, `model?`, `repository?`, `repositories?`, `goal?`, `tags?` (ids of the project's tags, else 422 `unknown-tag`), `pipeline?`, `priority?` — 201 the item as bmo-job answers it; `edit` |
 | PATCH | `/projects/{projectId}/todos/{itemId}` | Changes `title`, `goalText`, `background` (a rewrite in bmo-job, refused 409 once the item has ended), `priority`, `position`, `goal` (with `asked?`) or `pipeline` (null takes it off), or `tags` (the whole list, written as the item's `tags` label; an empty list takes the label off), or holds it (`held` true, with a `reason`) or releases it (`held` false) — 200; `edit` |
 | PATCH | `/projects/{projectId}/todos` | Moves several at once: `items` (1 to 200 ids), `goal` (null takes them off), `asked?` — 200 `{changed, refused}`, each refused one `itemId`, `code`, `error` and where it has them `whoMay` and `next`; `edit` |
 | GET | `/projects/{projectId}/unsorted` | The items standing unsorted (「Items standing unsorted」), each `itemId`, `title`, `state` and `repository` — `{items, more}`, `more` false; `read` |
@@ -733,7 +735,7 @@ Each call names the round it is made in (「Who calls」): the room as the `run.
 it, none for a person's typed line or a session with no place, and the message as the `message` argument every
 entry takes. A record that stands and does not read refuses the call.
 
-The tool is one executable answering ten entries in the `bmo` namespace, each one call of a route above:
+The tool is one executable answering eleven entries in the `bmo` namespace, each one call of a route above:
 
 | Entry | Does | Route |
 |---|---|---|
@@ -744,6 +746,7 @@ The tool is one executable answering ten entries in the `bmo` namespace, each on
 | `project_todo` | Raises a TODO item; with `item`, changes one: its `title`, `goalText` or `background`, or its place under another goal (`goal`) or none (`ungoal`); with `items`, moves several at once; with `unsorted` true, lists those standing unsorted. With no `project`, lists and moves the account's own global queue items | `POST` or `PATCH /projects/{projectId}/todos`, `PATCH` on one, `GET /projects/{projectId}/unsorted`; `PATCH /todos`, `GET /unsorted` |
 | `project_repository` | Lists the project's repositories; with `repository`, includes one agency holds | `GET /projects/{projectId}/repositories`, `PUT` on one |
 | `project_goal` | Lists the project's goals with their state, repositories and progress; sets one; with `goal`, changes it or, with `delete` true, takes it out, leaving its items under `미분류`. With no `project`, the same on the account's own list | `GET` or `POST /projects/{projectId}/goals`, `PATCH` or `DELETE` on one; `/goals` likewise |
+| `project_tag` | Lists the project's tags; with no `project`, those of the account's own list | `GET /projects/{projectId}/tags`; `/tags` likewise |
 | `project_context` | Reads the context; with `text` and `version`, writes it | `GET` or `PUT /projects/{projectId}/context` |
 | `project_pipeline` | Lists the pipelines the project's TODO items can name, with its default | `GET /projects/{projectId}/pipelines` |
 | `project_room` | Lists the rooms linked to the project's room; with `room`, links it, and with `unlink` true unlinks it | `GET /projects/{projectId}/linked-rooms`, `PUT` or `DELETE` on one |
@@ -797,6 +800,7 @@ key naming no one is sent every event (「Who calls」).
 | bmo-job | `PATCH /items` (`ids`, `labels`) | Taking a check off, the relabelling that merges: an item's own change replaces its labels whole |
 | bmo-job | `GET /goals?scope=`, `POST /goals`, `PATCH /goals/{goalId}`, `DELETE /goals/{goalId}` | The project's goals (「Goals」), removed with a deleted project |
 | bmo-job | `GET /goals?account=`, `POST /goals`, `PATCH /goals/{goalId}`, `DELETE /goals/{goalId}`, `POST /goal-moves`, `GET /unsorted-items?account=`, each with `Acting-Account` | The account's own goals in the global queue (「Goals of the global queue」) |
+| bmo-job | `GET /tags?account=`, with `Acting-Account` | The account's own tags |
 | bmo-job | `PUT /goals/{goalId}`, `GET /goals/{goalId}` | Carrying a goal this unit's store held, and reading it back |
 | bmo-job | `POST /goal-moves`, `GET /unsorted-items?scope=` | Moving the project's items between goals, and reading the unsorted ones |
 | bmo-job | `GET /questions?addressee=person&state=open,paused` | The questions waiting on a person, for the notices |

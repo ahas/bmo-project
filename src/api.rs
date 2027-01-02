@@ -48,6 +48,7 @@ pub fn router(app: Arc<App>, face: Option<bmo_console_face::ConsoleFace>) -> Rou
 fn screens() -> Router<Arc<App>> {
   Router::new()
     .route("/goals", get(own::list).post(own::create))
+    .route("/tags", get(own::tags))
     .route("/goals/{goal}", get(own::show).patch(own::change).delete(own::remove))
     .route("/unsorted", get(own::unsorted))
     .route("/todos", axum::routing::patch(own::move_items))

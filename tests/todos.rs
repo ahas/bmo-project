@@ -477,6 +477,25 @@ async fn a_to_do_is_tagged_by_its_label_and_its_goal_shows_the_tags_still_held()
 }
 
 #[tokio::test]
+async fn a_to_do_is_raised_with_the_project_s_tags_and_with_no_other() {
+  let (world, id) = setup("raise-tags").await;
+  let bug = world.tag("4", &id, "Bug").await;
+  let path = format!("/projects/{id}/todos");
+  let todo =
+    |tags: Value| json!({ "title": "T", "goalText": "B", "role": "coder", "model": "m", "tags": tags });
+
+  let (refused, why) =
+    answered(world.as_person("POST", &path, "4").json(&todo(json!([bug, "nowhere"])))).await;
+  let nothing_raised = world.job.calls_to("POST", "/items").is_empty();
+  let (status, item) = answered(world.as_person("POST", &path, "4").json(&todo(json!([bug, bug])))).await;
+
+  assert_eq!((refused, why["code"].as_str()), (StatusCode::UNPROCESSABLE_ENTITY, Some("unknown-tag")));
+  assert!(nothing_raised);
+  assert_eq!(status, StatusCode::CREATED, "{item}");
+  assert_eq!(item["labels"]["tags"], bug);
+}
+
+#[tokio::test]
 async fn a_worker_is_made_in_agency_for_the_member_who_declares_it() {
   let (world, id) = setup("make-worker").await;
 

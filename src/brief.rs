@@ -87,7 +87,27 @@ pub async fn goal_guide(app: &App, project: &Row) -> Answer<String> {
      share, saying in `why` what it holds; never one for a single item. Where a done goal's work starts again, set \
      it `active`. An item that fits nowhere takes a `goal` of `none`.",
   );
+  tag_guide(app, &project.id, &mut guide)?;
   Ok(guide)
+}
+
+/// The project's tags and how one is put on an item; nothing where the project holds none.
+fn tag_guide(app: &App, project: &str, guide: &mut String) -> Answer<()> {
+  let tags = app.store.tags(project)?;
+  if tags.is_empty() {
+    return Ok(());
+  }
+  guide.push_str("\nTags of the project:\n");
+  for tag in &tags {
+    let about: String = tag.description.chars().take(GUIDE_WHY_CHARS).collect();
+    let about = if about.is_empty() { about } else { format!(" — {about}") };
+    let _ = writeln!(guide, "- {} [{}]{about}", tag.name, tag.id);
+  }
+  guide.push_str(
+    "Put on an item only those that fit: project_todo takes their ids as `tags`, an array; file_item takes them \
+     in `labels.tags`, one string joined by commas.",
+  );
+  Ok(())
 }
 
 /// The brief of `project` as it stands, with `goal`'s own block ahead of the project's other goals where one is

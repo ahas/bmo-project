@@ -42,7 +42,7 @@ const PROJECT: &str = "/projects/{project}";
 const OWN_MOVE: [&str; 3] = ["item", "goal", "asked"];
 
 /// The entries this executable answers, as its manifest declares them.
-pub const ENTRIES: [Entry; 10] = [
+pub const ENTRIES: [Entry; 11] = [
   Entry {
     name: "project_list",
     method: "GET",
@@ -137,6 +137,13 @@ pub const ENTRIES: [Entry; 10] = [
         path: "/projects/{project}/goals",
       },
     ],
+    own: true,
+  },
+  Entry {
+    name: "project_tag",
+    method: "GET",
+    path: "/projects/{project}/tags",
+    ways: &[],
     own: true,
   },
   Entry {
@@ -429,7 +436,8 @@ fn own_todo(
   if path.ends_with("/todos/{item}") {
     if !arguments.contains_key("goal") || arguments.keys().any(|name| !OWN_MOVE.contains(&name.as_str())) {
       return Err(
-        "With no project, an item's change is its goal alone: name `goal`, or `ungoal` true, and nothing else."
+        "With no project, an item's change is its goal alone: name `goal`, or `ungoal` true, and nothing else. \
+         Its tags are changed with bmo/todo_set, in `labels.tags`."
           .to_owned(),
       );
     }

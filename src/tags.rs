@@ -174,6 +174,7 @@ pub async fn create(
   })?;
   app.store.touch(&id)?;
   app.events.publish("project.tags", &id, Some(&tag));
+  crate::room::hand_brief(&app, &id).await;
   Ok((StatusCode::CREATED, Json(standing_of(&app, &id, &tag)?)).into_response())
 }
 
@@ -215,6 +216,7 @@ pub async fn change(
   })?;
   app.store.touch(&id)?;
   app.events.publish("project.tags", &id, Some(&tag));
+  crate::room::hand_brief(&app, &id).await;
   Ok(Json(standing_of(&app, &id, &tag)?))
 }
 
@@ -235,5 +237,6 @@ pub async fn remove(
   }
   app.store.touch(&id)?;
   app.events.publish("project.tags", &id, Some(&tag));
+  crate::room::hand_brief(&app, &id).await;
   Ok(StatusCode::NO_CONTENT)
 }

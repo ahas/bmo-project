@@ -53,11 +53,11 @@ with `item` and `unlink` true, it is unlinked.
 
 **`project_todo`** — `project`, `title`, `goalText` (what the item is to reach), `background` if wanted, `role`, and `model` if wanted where the person declared no worker
 of the role (left out, any of their project seats of the role takes it), `repository`, `repositories`, `goal`,
-`pipeline`, `priority` to raise one. The item waits as a draft for the person's supervisor to approve. `background` holds
+`pipeline`, `priority`, `tags` (ids `project_tag` lists) to raise one. The item waits as a draft for the person's supervisor to approve. `background` holds
 your own words only, since the service adds the project's brief behind them. `goal` is a project goal's id, or `none`
 where no goal fits: an agent raises no item without it, and no unfinished item goes under a done goal (set that goal
 `active` again where its work restarts). With `item`, `title`, `goalText` and `background` change its words, `goal`
-moves it into another goal, and `ungoal` true takes it off every goal; its place in the queue and its state stand as
+moves it into another goal, `ungoal` true takes it off every goal, and `tags` is the whole new set of its tags; its place in the queue and its state stand as
 they were. With `unsorted` true alone, the answer lists the items standing under no goal that takes them: `itemId`,
 `title`, `state`, `repository`. With `items` (up to 200 ids) and `goal` or `ungoal`, they move together, and the answer
 names those `changed` and those `refused` with why. An item a person placed stays where it is; `asked` true moves it
@@ -77,6 +77,11 @@ named it go to no goal rather than being closed with it. A goal's `repositories`
 it, an empty list meaning all of them. With `project` left out, all of this is of your person's own goals in the global
 queue, whose repositories are kept as named. A supervisor of one project alone reaches nothing of them; in a room
 where others speak, name your person's message in `message`, which holds the call to them.
+
+**`project_tag`** — `project` lists the project's tags, each `id`, `name`, `description` and `color`; with
+`project` left out, the tags of your person's own global queue, under the same bounds as their goals there. An item
+takes them by id: `project_todo`'s `tags` is an array, `file_item`'s `labels.tags` one string joined by commas, and
+an own item's are changed with `bmo/todo_set`'s `labels.tags`.
 
 **`project_context`** — `project` reads it; `text` and `version` (the one read) write it. The context is written
 in the language the project's people use, never translated into English.

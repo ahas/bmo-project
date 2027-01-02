@@ -1,11 +1,12 @@
-//! The goals of the caller's own list in the global queue (`docs/api.md`, 「Goals of the global queue」): the
-//! project routes' goals with no project, which bmo-job judges for the person named.
+//! The goals and tags of the caller's own list in the global queue (`docs/api.md`, 「Goals of the global queue」):
+//! the project routes' with no project, which bmo-job judges for the person named.
 
 use std::sync::Arc;
 
 use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Json, Response};
+use reqwest::Method;
 use serde_json::Value;
 
 use crate::access::{Answer, Caller, caller, own_list};
@@ -30,6 +31,19 @@ pub async fn list(
 ) -> Answer<Json<Page<Goal>>> {
   let (_, list) = owner(&app, &headers, query.account.as_deref()).await?;
   crate::goals::page(&app, list, query.state.as_deref()).await
+}
+
+/// `GET /tags`: the tags of the account's own list, as bmo-job keeps them.
+pub async fn tags(
+  State(app): State<Arc<App>>,
+  headers: HeaderMap,
+  Query(query): Query<AccountQuery>,
+) -> Answer<Json<Value>> {
+  let (_, list) = owner(&app, &headers, query.account.as_deref()).await?;
+  let (name, value) = list.named();
+  let path = format!("/tags?{name}={value}");
+  let page = list.ask(&app, Method::GET, &path, &Value::Null).await;
+  Ok(Json(page.map_err(|failed| list.unread(failed))?))
 }
 
 /// `GET /goals/{goalId}`.

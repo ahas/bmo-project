@@ -96,6 +96,13 @@ async fn the_room_is_handed_anew_what_its_brief_is_built_from_and_nothing_else_s
       Some("Goals of the project Launch day"),
     ),
     ("POST", "/goals", "3", json!({ "title": "Open the doors" }), Some("Open the doors")),
+    (
+      "POST",
+      "/tags",
+      "4",
+      json!({ "name": "Storefront", "color": "sky" }),
+      Some("Storefront"),
+    ),
     ("PUT", "/context", "3", json!({ "text": "We ship the shop.", "version": 0 }), None),
     (
       "POST",

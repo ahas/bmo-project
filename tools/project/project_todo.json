@@ -86,6 +86,16 @@
       ],
       "description": "The id of the goal the item belongs under, one of its own list, or none where no goal fits. An agent raises no project item without it."
     },
+    "tags": {
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "type": "string"
+      },
+      "description": "The whole set of the project's tags on the item, by the ids project_tag lists, as it is raised or with item; an empty list takes every tag off. Not taken with items."
+    },
     "pipeline": {
       "type": [
         "string",

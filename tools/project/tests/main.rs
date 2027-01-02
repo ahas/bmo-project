@@ -235,6 +235,7 @@ async fn each_entry_calls_its_route_naming_the_holder() {
       "/projects/p1/todos",
       "",
     ),
+    ("project_tag", json!({ "project": "p1" }), "GET", "/projects/p1/tags", ""),
     ("project_context", json!({ "project": "p1" }), "GET", "/projects/p1/context", ""),
     (
       "project_context",
@@ -428,7 +429,7 @@ async fn the_room_entry_lists_links_and_unlinks() {
 }
 
 #[tokio::test]
-async fn with_no_project_the_goal_and_todo_entries_reach_the_persons_own_list() {
+async fn with_no_project_the_goal_tag_and_todo_entries_reach_the_persons_own_list() {
   let (stand, service) = stand().await;
   let cases = [
     ("project_goal", json!({}), "GET", "/goals"),
@@ -436,6 +437,7 @@ async fn with_no_project_the_goal_and_todo_entries_reach_the_persons_own_list() 
     ("project_goal", json!({ "goal": "g1", "state": "done" }), "PATCH", "/goals/g1"),
     ("project_goal", json!({ "goal": "g1", "delete": true }), "DELETE", "/goals/g1"),
     ("project_todo", json!({ "unsorted": true }), "GET", "/unsorted"),
+    ("project_tag", json!({}), "GET", "/tags"),
     ("project_todo", json!({ "items": ["9"], "goal": "g1" }), "PATCH", "/todos"),
     ("project_todo", json!({ "item": "9", "ungoal": true }), "PATCH", "/todos"),
   ];

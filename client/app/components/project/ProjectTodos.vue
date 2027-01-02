@@ -1,8 +1,9 @@
 <template>
   <!-- The project's queue under its goals (`docs/design.md`, 「Goals」, 「The console surface」): the console's job queue
-       panel, handed the queue and the functions over the project's goals, which it heads the items by. -->
+       panel, handed the queue, the functions over the project's goals, which it heads the items by, and those over its
+       tags. -->
   <div class="flex min-h-0 flex-1 flex-col">
-    <component :is="props.panel.component" :queue="props.project.queue" :goals="goals" :reveal="props.asked ?? null" :on-revealed="props.onAsked" />
+    <component :is="props.panel.component" :queue="props.project.queue" :goals="goals" :tags="tags" :reveal="props.asked ?? null" :on-revealed="props.onAsked" />
     <TodoDialog v-model:open="raising" :project="props.project" :goal="raisedUnder" />
   </div>
 </template>
@@ -16,7 +17,7 @@ import { useProject } from "../../composables/useProject";
 import { reaches } from "../../domain/access";
 import TodoDialog from "./TodoDialog.vue";
 
-import type { GoalFields, TodoGoalApi, TodoPanelOffer } from "../../composables/useTodoPanel";
+import type { GoalFields, TodoGoalApi, TodoPanelOffer, TodoTagApi } from "../../composables/useTodoPanel";
 import type { Goal, Project } from "../../../shared/types";
 
 const props = defineProps<{
@@ -43,6 +44,8 @@ async function worded<T>(call: () => Promise<T>): Promise<T> {
   }
 }
 
+const editable = computed(() => props.project.archivedAt === null && reaches(props.project.access, "edit"));
+
 const set = ({ dueAt, ...fields }: GoalFields) => api.setGoal(props.project.id, dueAt === null ? fields : { ...fields, dueAt });
 
 async function move(item: number, goal: string | null): Promise<void> {
@@ -53,7 +56,7 @@ async function move(item: number, goal: string | null): Promise<void> {
 const goals = computed<TodoGoalApi>(() => {
   const project = props.project.id;
   return {
-    editable: props.project.archivedAt === null && reaches(props.project.access, "edit"),
+    editable: editable.value,
     list: () => worded(async () => (await api.goals(project)).items),
     create: (fields) => worded(() => set(fields)),
     change: (id, fields) => worded(() => api.changeGoal(project, id, fields)),
@@ -65,6 +68,16 @@ const goals = computed<TodoGoalApi>(() => {
       raisedUnder.value = goal ?? undefined;
       raising.value = true;
     }
+  };
+});
+
+// A fresh object as the project is read again, which every change of its tags brings, has the panel reread them.
+const tags = computed<TodoTagApi>(() => {
+  const project = props.project.id;
+  return {
+    editable: editable.value,
+    list: () => worded(async () => (await api.tags(project)).items),
+    put: (item, ids) => worded(async () => void (await api.tagTodo(project, item, ids)))
   };
 });
 </script>

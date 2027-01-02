@@ -448,6 +448,9 @@ pub struct NewTodo {
   #[serde(default)]
   pub repositories: Vec<String>,
   pub goal: Option<String>,
+  /// The project's tags on the item.
+  #[serde(default)]
+  pub tags: Vec<String>,
   /// The pipeline the item's job runs; left out, the project's default.
   pub pipeline: Option<String>,
   pub priority: Option<i64>,
@@ -466,6 +469,7 @@ pub async fn raise(app: &App, opened: &Opened, todo: NewTodo) -> Answer<Value> {
       return Err(not_in_project(repository));
     }
   }
+  let tags = app.store.chosen_tags(id, &todo.tags)?;
   let by_person = opened.caller.via == Via::Console;
   let goal = todo.goal.as_deref().filter(|goal| *goal != NO_GOAL);
   if todo.goal.is_none() && !by_person {
@@ -493,6 +497,9 @@ pub async fn raise(app: &App, opened: &Opened, todo: NewTodo) -> Answer<Value> {
   }
   if !todo.repositories.is_empty() {
     labels.insert("repositories".into(), json!(todo.repositories.join(",")));
+  }
+  if !tags.is_empty() {
+    labels.insert("tags".into(), json!(tags.join(",")));
   }
   if let Some(chosen) = &todo.goal {
     labels.insert("goal".into(), json!(chosen));

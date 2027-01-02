@@ -85,6 +85,16 @@ capabilities = ["room.tools"]
 
 [[entry]]
 namespace = "bmo"
+name = "project_tag"
+title = "List the tags"
+description = "The tags of a project, or with no project those of the person's own global queue: each one's id, name and description."
+manual = "manual.md"
+input = "project_tag.json"
+hints = { read_only = true }
+capabilities = ["room.tools"]
+
+[[entry]]
+namespace = "bmo"
 name = "project_context"
 title = "Read or write the context"
 description = "Reads the project's context; with text and version writes it, in the language the project's people use, never translated into English."

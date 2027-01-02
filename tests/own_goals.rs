@@ -1,4 +1,4 @@
-//! The goals of a person's own list in the global queue (`docs/api.md`, 「Goals of the global queue」): who is
+//! The goals and tags of a person's own list in the global queue (`docs/api.md`, 「Goals of the global queue」): who is
 //! refused them, and what bmo-job is told of the person a call is for.
 
 use axum::http::StatusCode;
@@ -9,14 +9,18 @@ use crate::world::World;
 
 /// Every call bmo-job was given about goals.
 fn goal_calls(world: &World) -> usize {
-  let about_goals =
-    |path: &str| ["/goals", "/goal-moves", "/unsorted-items"].iter().any(|at| path.starts_with(at));
+  let about_goals = |path: &str| {
+    ["/goals", "/goal-moves", "/unsorted-items", "/tags"]
+      .iter()
+      .any(|at| path.starts_with(at))
+  };
   world.job.calls().iter().filter(|call| about_goals(&call.path)).count()
 }
 
-fn routes() -> [(&'static str, &'static str, Value); 6] {
+fn routes() -> [(&'static str, &'static str, Value); 7] {
   [
     ("GET", "/goals", Value::Null),
+    ("GET", "/tags", Value::Null),
     ("POST", "/goals", json!({ "title": "Ship" })),
     ("PATCH", "/goals/g1", json!({ "title": "Ship" })),
     ("DELETE", "/goals/g1", Value::Null),
@@ -69,11 +73,15 @@ async fn a_round_holding_anothers_words_reaches_no_list_and_one_holding_the_pers
 #[tokio::test]
 async fn bmo_job_is_asked_as_the_account_the_call_is_for() {
   let world = World::start("own-goals-account").await;
+  world
+    .job
+    .answer("GET", "/tags", 200, json!({ "items": [{ "id": "t1" }], "more": false }));
 
   let (status, made) =
     answered(world.as_agent("POST", "/goals", "u4").json(&json!({ "title": "Ship" }))).await;
   assert_eq!(status, StatusCode::CREATED, "{made}");
   answered(world.as_agent("GET", "/unsorted", "u4")).await;
+  let (_, tags) = answered(world.as_agent("GET", "/tags", "u4")).await;
   answered(world.as_agent("PATCH", "/todos", "u4").json(&json!({ "items": ["1"], "goal": null }))).await;
   answered(world.as_person("PATCH", "/todos", "4").json(&json!({ "items": ["1"], "goal": null }))).await;
 
@@ -86,6 +94,9 @@ async fn bmo_job_is_asked_as_the_account_the_call_is_for() {
   let listed = &world.job.calls_to("GET", "/goals")[0];
   assert_eq!(listed.acting, "4");
   assert!(listed.path.contains("account=4"), "{}", listed.path);
+  let read = &world.job.calls_to("GET", "/tags")[0];
+  assert_eq!((read.acting.as_str(), read.path.as_str()), ("4", "/tags?account=4"));
+  assert_eq!(tags["items"][0]["id"], "t1");
   let unsorted = &world.job.calls_to("GET", "/unsorted-items")[0];
   assert_eq!(unsorted.acting, "4");
   assert_eq!(unsorted.path, "/unsorted-items?account=4&state=draft%2Copen%2Cleased%2Cheld");

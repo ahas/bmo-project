@@ -105,6 +105,7 @@ export function createProjectApi(raw: Call) {
       id: string,
       body: { title: string; goalText: string; background?: string; role: string; model?: string; repository?: string; goal?: string; pipeline?: string }
     ) => call<Todo>(at(id, "/todos"), { method: "POST", body }),
+    tagTodo: (id: string, item: number, tags: string[]) => call<Todo>(at(id, `/todos/${item}`), { method: "PATCH", body: { tags } }),
     moveTodos: (id: string, items: string[], goal: string | null) =>
       call<{ refused: { itemId: string; code: string; error: string }[] }>(at(id, "/todos"), { method: "PATCH", body: { items, goal } }),
 

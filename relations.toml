@@ -236,6 +236,12 @@ why = "The project unit keeps the goals of its projects there: it reads, sets, c
 
 [[relation]]
 subject = "service:project"
+relation = "editor"
+object = "job/tag:*"
+why = "The project unit reads a person's own tags there for them."
+
+[[relation]]
+subject = "service:project"
 relation = "act_for"
 object = "job/user:*"
 why = "The project unit calls for the person whose own goals are asked for."

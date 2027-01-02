@@ -1,7 +1,7 @@
 import { inject } from "vue";
 
 import type { Component } from "vue";
-import type { Goal, GoalState } from "../../shared/types";
+import type { Goal, GoalState, Tag } from "../../shared/types";
 
 // The console's job queue panel, which a screen lends a tab under the key bmo-ui's bundle contract names
 // (`docs/console-bundles.md`, the job queue panel). Where no console offers it, the screen stands without the tab.
@@ -33,6 +33,14 @@ export interface TodoGoalApi {
   repositories: () => Promise<string[]>;
   /** Raises a new item, under a goal where one is named. */
   raise?: (goal: Goal | null) => void;
+}
+
+/** The functions over the screen's tags an item of its queue takes, refused as the goals' are. */
+export interface TodoTagApi {
+  editable: boolean;
+  list: () => Promise<Tag[]>;
+  /** The whole set of tags on the item. */
+  put: (item: number, ids: string[]) => Promise<void>;
 }
 
 export interface TodoPanelOffer {

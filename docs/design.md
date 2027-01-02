@@ -113,6 +113,7 @@ A tag says what sort of thing a Job of the project is: it classifies the Job and
   settings do; putting one on an entry or taking it off asks `edit`.
 - **A Job's tags are bmo-job's `tags` label** on its item, the tag ids joined by commas, so nothing of the item
   is kept here. A run working the item does not stop it being tagged.
+- **An agent raising an item puts on it the tags that fit,** and none where none does; a person's choice stands.
 - **The tags of agency's job are kept here,** since agency's job has nowhere to hold one.
 - **A tag the project no longer holds is dropped from every reading.** Deleting a tag takes it off agency's
   jobs; the id left in an item's label is passed over.
@@ -416,7 +417,7 @@ to the agents the account owns.
   does. A kind with a tab of its own is left to that tab, by this view and its picker alike. An item whose service is
   not attached stands here saying so, its keys in the kind's place.
 - **Its TODO tab** is the console's job queue panel (bmo-ui's `docs/console-bundles.md`, 「How a bundle mounts」, the
-  job queue panel), handed the project's queue and the calls on its goals, so its state tabs, search, filter, rows,
+  job queue panel), handed the project's queue and the calls on its goals and tags, so its state tabs, search, filter, rows,
   goal headings, goal forms and item window are the console's own, the same as the global queue's. The goals are
   headings in its one list, `진행 중` first, `계획 중` next and `완료` last and folded,
   each with a bar of its progress and a count on a line that stays at the top while its rows scroll, `done/all`
