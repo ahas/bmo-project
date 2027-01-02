@@ -105,7 +105,7 @@ read; `forbidden` asks a permission they lack; `version-conflict` asks to read t
 offered: link again with one of them. `not-in-project` is a repository the project does not include: add it with
 `project_repository`. A `file_item` filing is also refused as `project-ambiguous` where several projects hold its
 repository (ask which where you cannot tell, and file again with its id in `project`, or `none`) and as
-`room-of-project` where a project's room names another `project` (leave it out). `unknown-pipeline` is a name
+`room-of-project` where a project's room names another `project` (leave it out). `unknown-tag` is an id that is no tag of the project: read them with `project_tag`. `unknown-pipeline` is a name
 `project_pipeline` does not list. `unknown-repository` is one agency does not hold: run `bmo repository add` first. `forbidden`
 on adding a repository asks the `manage` permission. `goal-needed` is an item raised with no goal and lists the
 goals to choose from; `goal-done` is an unfinished item put under a done goal; `placed-by-person` is a move of an item

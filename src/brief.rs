@@ -1,7 +1,7 @@
 //! What an agent working on a project is handed. A turn's brief (`docs/api.md`, 「The turn's brief」) is the context,
 //! and the goals not done with the goal of the item it works ahead of them, all
-//! of them as one block of plain text bounded by the brief's limit. The goal guide is the goals and how an item is
-//! placed under one, which the project's room holds.
+//! of them as one block of plain text bounded by the brief's limit. The goal guide is the goals and the tags and how an
+//! item takes them, which the project's room holds.
 
 use std::fmt::Write;
 use std::sync::Arc;
@@ -59,7 +59,8 @@ fn active_first(mut goals: Vec<Goal>) -> Vec<Goal> {
   goals
 }
 
-/// The goals an item may be put under, active before planned, those done last, and how one is put under them.
+/// The goals an item may be put under, active before planned, those done last, and how one is put under them; then
+/// the project's tags.
 pub async fn goal_guide(app: &App, project: &Row) -> Answer<String> {
   let mut guide = format!("Goals of the project {} ({}):\n", project.name, project.id);
   let held = crate::goals::held(app, &project.id, false).await?;

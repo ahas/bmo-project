@@ -278,7 +278,7 @@ definePageMeta({ key: "project" });
 
 // The service's event types a project's screen reads again on (`docs/api.md`, 「Events」), each its prefix and kind.
 const EVENT_PREFIX = "project.";
-const EVENT_KINDS = ["changed", "members", "item", "goals", "context", "workers", "repositories", "pipelines"];
+const EVENT_KINDS = ["changed", "members", "item", "goals", "tags", "context", "workers", "repositories", "pipelines"];
 // How often the notices are read again while a project stands chosen: a question or a check arrives from bmo-job,
 // which tells this unit nothing of it.
 const NOTICES_EVERY_MS = 60_000;
