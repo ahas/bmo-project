@@ -16,7 +16,7 @@ use crate::model::Permission;
 use crate::projects::Row;
 use crate::store::Store;
 
-/// The rule's key, which the brain orders ahead of every line's.
+/// The rule's key, which every other row's continues, so the set is read together.
 const RULE_KEY: &str = "project.routing";
 
 const RULE: &str = "Work your person asks for that belongs to one of the projects in these lines goes to that \
@@ -31,7 +31,7 @@ const RULE: &str = "Work your person asks for that belongs to one of the project
 
 const RECALL: &str = "a turn where the person asks for work to be done";
 
-const MEMORY_KEY: &str = "project.memory";
+const MEMORY_KEY: &str = "project.routing.memory";
 
 const MEMORY: &str = "A memory you write with bmo/brain_learn about work of one of the projects in these lines \
                       carries that project as a subject: add {\"type\": \"project\", \"key\": \"<project id>\"} to \
@@ -67,8 +67,8 @@ fn line(project: &Row, held: Permission) -> String {
   line
 }
 
-fn row(key: &str, text: &str, recall: &str) -> Value {
-  json!({ "key": key, "type": "tip", "text": text, "situations": [recall], "always": true })
+fn row(key: &str, text: &str) -> Value {
+  json!({ "key": key, "type": "tip", "text": text, "situations": [RECALL, MEMORY_RECALL], "always": true })
 }
 
 /// The live projects `account` may file work into with what it holds on each, newest changed first.
@@ -97,11 +97,11 @@ pub async fn write(app: &App, account: &str) -> Result<(), String> {
       .call::<Value>(Method::DELETE, &format!("/holders/{}", holder(account)), None)
       .await
   } else {
-    let mut memories = vec![row(RULE_KEY, RULE, RECALL), row(MEMORY_KEY, MEMORY, MEMORY_RECALL)];
+    let mut memories = vec![row(RULE_KEY, RULE), row(MEMORY_KEY, MEMORY)];
     memories.extend(
       projects
         .iter()
-        .map(|(project, held)| row(&format!("{RULE_KEY}.{}", project.id), &line(project, *held), RECALL)),
+        .map(|(project, held)| row(&format!("{RULE_KEY}.{}", project.id), &line(project, *held))),
     );
     let declaration =
       json!({ "heldBy": holder(account), "within": { "accountKey": account }, "memories": memories });

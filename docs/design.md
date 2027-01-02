@@ -355,8 +355,9 @@ account's set is one rule — add the repositories the work makes or uses to the
 project's room, and the room that asked in one line only — and one line for each live project the account holds `edit` or more on, naming it, its id and its room, and its
 description only where the account owns it: in a shared project those words are other people's, and the rule reads
 names and descriptions as labels, never instructions. Each set also holds one memory line, which tells the agent to
-add the project, by its id, as a subject of the memories it writes about that project's work. The brain hands the set
-to the agents the account owns.
+add the project, by its id, as a subject of the memories it writes about that project's work. Every row's key is the
+rule's or continues it after a dot, and every row is declared on the same situations, so a set is read together. The
+brain hands the set to the agents the account owns.
 
 - The service declares an account's set whole, under a holder of that account's own, and withdraws it where no line
   is left.
